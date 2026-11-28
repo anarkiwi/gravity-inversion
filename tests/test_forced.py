@@ -105,6 +105,23 @@ def test_report(tune):
         (syms["bdeep"], syms["bdeep"] + 5),
     } <= edges
     assert (syms["bsong"], syms["bsong"] + 2) not in edges
+    assert [t["calls"] for t in got["certify"]] == [4] and got["certify"][0][
+        "seconds"
+    ] >= 0
+
+
+def test_gaps_sides():
+    """A branch is one-way where it only falls through or only branches, to however many
+    targets a stored operand gives it; one that does both is not."""
+    mem = np.zeros(0x10000, np.uint8)
+    mem[[0x10, 0x20, 0x30]] = 0x90
+    keys = np.asarray(
+        [0x10 << 16 | 0x40, 0x10 << 16 | 0x50, 0x20 << 16 | 0x22, 0x30 << 16 | 0x32]
+        + [0x30 << 16 | 0x60],
+        np.int64,
+    )
+    assert forced.gaps(keys, mem) == {0x10: 0x40, 0x20: 0x22}
+    assert forced.other_side(mem, 0x10, 0x50) == 0x12
 
 
 def test_cli(tune, tmp_path, capsys):

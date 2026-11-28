@@ -3,7 +3,8 @@
 `tools/forced.py PSID... [--json PATH]` finds the code of play that a song never runs.
 
 Play's verified jennings certificate (`jennings.coverage.certificate`, per song state) gives its
-conditional branches that go one way. For each, play is run to a call that reaches the branch, stopped
+conditional branches that go one way: those that never fall through, to however many targets a
+stored operand gives them, or never branch (`forced.gaps`). For each, play is run to a call that reaches the branch, stopped
 there, resumed at the successor never taken and run to the call's return. One-way branches in
 the code that exposes are forced the same way within that call, to a fixed point. A branch is
 forced from the first song state whose certificate has it one-way.
@@ -21,7 +22,7 @@ A forced run is dropped where the call does not return or breaks the run rule
   the song runs both ways is kept, but one entry of it reached only by a forced or patched
   run is not.
 
-A tune whose play loads voice 3 (below) has no certificate yet: jennings 0.27.0 certifies
+A tune whose play loads voice 3 (below) has no certificate yet: jennings 0.27.1 certifies
 such a read as RAM, so `forced.proven` refuses it (`forced.Uncertified`, naming the read) and
 the report holds only `uncertified`, the reason.
 
@@ -35,6 +36,7 @@ about any song.
 | `strays` | `[branch, other]` of the forced branches whose run was dropped |
 | `left` | branches still one-way |
 | `runs`, `seconds` | forced runs kept and the time forcing took, the certificates excluded |
+| `certify` | per song state, the calls its certificate covers and the seconds certifying took |
 
 ## Walking back
 
@@ -87,7 +89,8 @@ facts a certificate gives: edges, first calls, song data) and not forced; its re
 why in `uncertified`.
 
 A guard the walk leaves open is reported with the hop it stopped at and why: a constant the player
-stores, no song data feeding it (a register or the stack at play's entry, a cell only init sets,
+stores (also for a branch whose operand walks to song data while its flag is a constant: a
+branch used as a jump), no song data feeding it (a register or the stack at play's entry, a cell only init sets,
 player code), a transfer target the player loads with no selector behind it, two song bytes
 at once, no value of the byte changing it, a rejected run, or kept runs leaving it one-way.
 
@@ -103,6 +106,10 @@ at once, no value of the byte changing it, a rejected run, or kept runs leaving 
 | `seconds` | the certificates, forcing, walking and the patched runs |
 
 `--images DIR` writes each tune's kept patched images (each a whole address space) to `DIR/<tune>.npz`.
+`--hops PC` prints the walk of guard `PC` from the first base that runs it, at the search's
+fixed point (`walkback.explain`): each root, the song bytes and input reads it reaches with every
+hop (call, instruction, output, input, loads), and the successor each value of the byte sends the
+guard to, `!` where a table read leaves its extent.
 
 ## Ledger
 
@@ -115,6 +122,7 @@ init for each song. A byte takes the first class that holds:
 | `certified` | of an instruction the certificate runs |
 | `forced` | of an instruction only forcing runs |
 | `patched` | of an instruction only a kept patched run runs |
+| `entry` | of an entry table slot, or an instruction only entry calls and play after them run ([entries](#entries)) |
 | `state` | stored by the certified or kept patched runs |
 | `target` | loaded by a load site of a transfer target (`targets` above) |
 | `song` | loaded by those runs: song data |
@@ -124,7 +132,7 @@ init for each song. A byte takes the first class that holds:
 | `fill` | in a run of one value, at least `FILL` bytes, of bytes none of the above holds |
 | `untouched` | none of these |
 
-A kept patched run counts for the song state its bases descend from; forced runs give
+A kept patched run counts for the song state its bases descend from; forced and entry runs give
 instructions only, their accesses being no song's. Init runs once per song on the machine the
 post-init states come from (`transliterate.c64_init`, which hands back its instruction starts
 and access log); each run counts for the state it leaves. The image is what the PSID loads, so
@@ -144,3 +152,34 @@ With a layout (`--layout`, or a gtpack layout JSON beside the PSID) the report a
 untouched runs inside its `code` range and each table, orderlist and pattern (`untouched`),
 `init` and `init_data` bytes inside a table play reads (`init`), and `song` and `target` bytes
 inside `code` outside every table (`play`); the last two are disagreements with the layout.
+
+## Entries
+
+A PSID names init and play; a player's other entries (stop, sound effect, volume, tempo) are
+for a host program to call. The ledger finds them (`tools/entries.py`) from its first
+classification and calls them before classifying again.
+
+- **Finding**: from the image's load address, init, play and each untouched `JMP` to init or
+  play, the `JMP abs` slots three bytes apart, both ways, while each slot's bytes and target
+  lie in the image (`entries.vectors`). The slots no run touches are the entries, each with
+  its target's kind: `init`, `play`, `code` (an instruction start of a run or of init),
+  `decodes` (untouched bytes decoding to an exit or run code, as candidates do), `inside`
+  (a byte inside a run instruction) or `data`. No other slot form occurs in the tunes here.
+- **Running**: a slot to init or play is a vector: it is not called, and counts as `entry` in
+  every song state. Every other slot is called from each song's post-init state and after
+  `entries.AFTER` calls of play, with A, X and Y each from `entries.VALUES`
+  (`0, 1, $7F, $80, $FF`, the parameters of a host API), under the run rule patched runs keep
+  (`walkback.observe`: the call returns, its instructions keep to `forced.Code`, it loads no
+  I/O but voice 3), the known starts growing with each kept call. From each distinct RAM a
+  kept call leaves, play runs `entries.FOLLOW` calls under the same rule. Their edges are the
+  state's `entry` evidence.
+
+Entry runs are code-shape evidence, as forced runs are: real player code in made-up
+circumstances, never part of a song's certified facts.
+
+| `entries` key | Meaning |
+|---|---|
+| `slot`, `target`, `kind` | the slot, its `JMP` target and the target's kind |
+| `calls` | calls kept (not for `init` or `play`) |
+| `rejected` | `{reason: calls}` of the calls dropped, and of play's runs after them (`play after it: ...`) |
+| `ran`, `after` | the instructions the kept calls, and play after them, run that no certified, forced or patched run does |

@@ -13,12 +13,12 @@ import pathlib
 
 import numpy as np
 from deity_informant import postinit
-from jennings.coverage.cfg import JMP, JSR, LEN, STOPS, instruction_bytes
+from jennings.coverage.cfg import JMP, JSR, instruction_bytes
 from jennings.devices.mpu6502 import MPU
 from jennings.disassembler import Disassembler
-from jennings.opcodes import ILLEGAL_OPCODES
 from pysidtracker.header import parse_sid_header
 
+import entries
 import forced
 import sidtrace
 import transliterate
@@ -29,6 +29,7 @@ CLASSES = (
     "certified",
     "forced",
     "patched",
+    "entry",
     "state",
     "target",
     "song",
@@ -44,8 +45,6 @@ OUTSIDE = 255
 FILL = 8
 #: The bytes of an unexplained run its preview shows.
 PREVIEW = 16
-#: Opcodes a decode of unrun code stops at as implausible: BRK and the illegal opcodes.
-IMPLAUSIBLE = np.isin(np.arange(256), [0x00, *ILLEGAL_OPCODES])
 
 
 def init_runs(psid, states):
@@ -78,7 +77,7 @@ def init_runs(psid, states):
 
 def classify(mem, span, edges, log, targets, *, init):
     """uint8 [65536]: each byte of `span`'s :data:`CLASSES` index, :data:`OUTSIDE` beyond
-    it; `edges` the certified, forced and patched edge keys over `mem`, `log` the access keys
+    it; `edges` the certified, forced, patched and entry edge keys over `mem`, `log` the access keys
     of the certified and patched runs, `targets` the load sites of transfer targets, `init`
     one state's :func:`init_runs`."""
     out = np.full(0x10000, OUTSIDE, np.uint8)
@@ -121,9 +120,10 @@ def counts(classes):
     return dict(zip(CLASSES, n.tolist()))
 
 
-def ledger(w, init):
+def ledger(w, init, entry=None):
     """(per-state classes, union classes, union instruction starts run) of
-    :class:`walkback.Walked` `w` and its :func:`init_runs` `init`."""
+    :class:`walkback.Walked` `w`, its :func:`init_runs` `init` and per state the edge keys
+    of its entry runs `entry` (:class:`entries.Runs`), none where None."""
     mem = np.frombuffer(w.states[0], np.uint8)
     empty = np.zeros(0, np.int64)
     per = []
@@ -132,15 +132,15 @@ def ledger(w, init):
         patched = np.unique(np.concatenate([empty, *(r[1] for r in mine)]))
         extra = w.forced[s] if s < len(w.forced) else empty
         log = np.concatenate([w.logs[s], *(r[2] for r in mine)])
-        per.append((edges, extra, patched, log))
-    union = [np.unique(np.concatenate([p[k] for p in per])) for k in range(4)]
+        per.append((edges, extra, patched, empty if entry is None else entry[s], log))
+    union = [np.unique(np.concatenate([p[k] for p in per])) for k in range(5)]
     targets = w.search.targets
     each = [
-        classify(mem, w.span, p[:3], p[3], targets, init=i) for p, i in zip(per, init)
+        classify(mem, w.span, p[:4], p[4], targets, init=i) for p, i in zip(per, init)
     ]
     both = init.any(axis=0)
-    ran = forced.starts(np.concatenate(union[:3])) | both[0]
-    return each, classify(mem, w.span, union[:3], union[3], targets, init=both), ran
+    ran = forced.starts(np.concatenate(union[:4])) | both[0]
+    return each, classify(mem, w.span, union[:4], union[4], targets, init=both), ran
 
 
 def transfers(mem, starts):
@@ -157,21 +157,6 @@ def transfers(mem, starts):
     return src, np.concatenate([np.where(branch, rel, word)[sel], pcs[branch] + 2])
 
 
-def decode(mem, at, left, starts):
-    """(instructions, end, last byte) of a linear decode of `mem` from `at` over `left`: `end`
-    ``stop`` at an exit or ``JMP``, ``joins`` where it reaches an instruction start of
-    `starts`, else where it stops being plausible (``opcode``, ``data``)."""
-    n = 0
-    while left[at]:
-        if IMPLAUSIBLE[mem[at]]:
-            return n, "opcode", at - 1
-        n, step = n + 1, int(LEN[mem[at]])
-        if int(mem[at]) in STOPS:
-            return n, "stop", at + step - 1
-        at = (at + step) & 0xFFFF
-    return n, "joins" if starts[at] else "data", at - 1
-
-
 def left_over(classes, mem, starts):
     """(unrun code candidates, unexplained runs) of the never-touched bytes of `classes`: the
     code from each target of a direct transfer of `starts` that decodes plausibly, with its
@@ -183,8 +168,8 @@ def left_over(classes, mem, starts):
     code = np.zeros(0x10000, bool)
     cands, dis = [], Disassembler(MPU(memory=mem.tolist()))
     for t in np.unique(dst).tolist():
-        n, end, last = decode(mem, t, left, starts)
-        if end in ("stop", "joins"):
+        n, end, last = entries.decode(mem, t, left, starts)
+        if end in entries.PLAUSIBLE:
             code[t : last + 1] = True
             names = [
                 f"${s:04X} {dis.instruction_at(s)[1].upper()}"
@@ -233,17 +218,26 @@ def layout_check(classes, layout):
 
 def report(psid, jobs=1, layout=None):
     """The JSON-ready ledger of `psid`: byte counts per class per song state and in union,
-    the union's fill runs, unrun code candidates and unexplained runs, and with `layout`
-    (gtpack's) :func:`layout_check`; only `uncertified` where play has no run."""
+    its :func:`entries.found` entries and their runs, the union's fill runs, unrun code
+    candidates and unexplained runs, with `layout` (gtpack's) :func:`layout_check`; only
+    `uncertified` where play has no run."""
     try:
         w = walkback.walked(psid, jobs)
     except forced.Uncertified as e:
         return {"uncertified": str(e)}
-    each, union, ran = ledger(w, init_runs(psid, w.states))
+    init = init_runs(psid, w.states)
+    mem = np.frombuffer(w.states[0], np.uint8)
+    _, union, ran = ledger(w, init)
+    _, start, _, _ = sidtrace.psid_parts(psid)
+    untouched = union == CLASSES.index("untouched")
+    slots = entries.found(mem, w.span, (start, w.play), untouched, ran)
+    called = entries.run(w, slots)
+    each, union, ran = ledger(w, init, called.edges)
     out = {"states": [counts(c) for c in each], "union": counts(union)}
     if w.uncertified is not None:
         out["uncertified"] = w.uncertified
-    mem = np.frombuffer(w.states[0], np.uint8)
+    stats = {s["slot"]: s for s in called.slots}
+    out["entries"] = [s | stats.get(s["slot"], {}) for s in slots]
     filled = runs(union == CLASSES.index("fill")).tolist()
     out["fill"] = [[lo, hi, int(mem[lo])] for lo, hi in filled]
     out["candidates"], out["unexplained"] = left_over(union, mem, ran)
@@ -278,6 +272,18 @@ def lines(r):
         f"  fill {len(r['fill'])}: "
         + " ".join(f"{_span(lo, hi)}=${v:02X}" for lo, hi, v in r["fill"])
     )
+    out.append(f"  entries {len(r['entries'])}:")
+    out += [
+        f"    ${e['slot']:04X} JMP ${e['target']:04X} {e['kind']}"
+        + (
+            f": {e['calls']} calls kept, {len(e['ran'])} instructions, "
+            f"{len(e['after'])} by play after; rejected "
+            + (", ".join(f"{n} {why}" for why, n in e["rejected"].items()) or "none")
+            if "calls" in e
+            else ""
+        )
+        for e in r["entries"]
+    ]
     out.append(f"  candidates {len(r['candidates'])}:")
     out += [
         f"    {_span(*c['run'])} from {', '.join(c['from'])}: "

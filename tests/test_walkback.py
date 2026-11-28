@@ -219,6 +219,39 @@ c1 !byte 0
 c2 !byte 0
 """
 
+NIBBLE = f"""
+init:
+    rts
+offsets !byte 0, 0, t2 - t0, t3 - t0, t4 - t0
+play:
+    ldx pos
+    lda song,x
+    cmp #$20
+    bcc back
+    lsr
+    lsr
+    lsr
+    lsr
+    tay
+    lda offsets,y
+    sta guard+1
+clear clc
+guard bcc t0
+t0  rts
+t2  inc c2
+    jmp back
+t3  inc c3
+    jmp back
+t4  inc c4
+back:
+{COUNT}
+song !byte $21, $32, $23, $34
+pos !byte 0
+c2 !byte 0
+c3 !byte 0
+c4 !byte 0
+"""
+
 VOICE3 = {
     "write": f"""
 init:
@@ -308,6 +341,7 @@ def fixture_reports():
         "two": TWO,
         "selectors": SELECTORS,
         "jumps": JUMPS,
+        "nibble": NIBBLE,
         **{f"voice3-{k}": v for k, v in VOICE3.items()},
     }.items():
         psid, syms = _tune(src)
@@ -406,6 +440,37 @@ def test_jump_table_in_code(reports):
     inner = {syms[t] + k for t in ("t0", "t1", "t2") for k in (1, 3)}
     assert not inner & set(r["executed"])
     assert r["targets"] == [syms["play"] + 13]
+
+
+def test_nibble_dispatch(reports):
+    """A branch used as a jump, its operand stored from a table indexed by a song byte's high
+    nibble: the entry the song never selects is reached by patching the byte; the entry no
+    byte that reaches the guard selects is the side forcing runs, the flag a constant.
+    """
+    r, syms, psid = reports["nibble"]
+    got = {p["changes"][0][2] >> 4 for p in r["patches"] if p["guard"] == syms["guard"]}
+    assert got == {4} and syms["t4"] in r["executed"]
+    assert [syms["guard"], syms["t0"]] in forced.report(psid)["forced_edges"]
+    assert (
+        syms["t0"] in r["executed"]
+        and r["instructions"]["forced"] > r["instructions"]["certificates"]
+    )
+    u = _guard(r, syms["guard"])
+    assert u["reason"] == W.CONSTANT and u["pc"] == syms["clear"]
+
+
+def test_explain(reports, tmp_path, capsys):
+    """The command line prints one guard's walk: its roots, the song byte with each hop,
+    and where each value of the byte sends the guard."""
+    psid, syms = reports["nibble"][2], reports["nibble"][1]
+    path = tmp_path / "nibble.sid"
+    path.write_bytes(psid)
+    assert W.main([str(path), "--hops", hex(syms["guard"])]) == 0
+    text = capsys.readouterr().out
+    assert f" root C: stop Stop(call=0, pc={syms['clear']}" in text
+    assert f"  source ${syms['song']:04X} = $21" in text
+    assert f"00:${syms['t0']:04X} 20:${syms['t2']:04X} 30:${syms['t3']:04X}" in text
+    assert f"40:${syms['t4']:04X} 50:" in text and "!" in text
 
 
 def test_jump_table_overlap():

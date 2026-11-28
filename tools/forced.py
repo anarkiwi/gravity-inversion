@@ -96,13 +96,17 @@ class Code:
 
 
 def gaps(keys, mem):
-    """{branch: its only successor} of the conditional branches of `mem` that the edge
-    `keys` (``pc << 16 | next``) show going one way."""
-    src = keys >> 16
+    """{branch: its successor, the first where several} of the conditional branches of `mem`
+    that the edge `keys` (``pc << 16 | next``) show taking one side only: never falling
+    through, or never branching (to any target, its operand stored or not)."""
+    src, nxt = keys >> 16, keys & 0xFFFF
     cond = np.isin(mem[src], BRANCH)
-    pcs, n = np.unique(src[cond], return_counts=True)
-    sel = cond & np.isin(src, pcs[n == 1])
-    return dict(zip(src[sel].tolist(), (keys[sel] & 0xFFFF).tolist()))
+    src, nxt = src[cond], nxt[cond]
+    fall = nxt == (src + 2) & 0xFFFF
+    one = np.setxor1d(src[fall], src[~fall])
+    pcs, first = np.unique(src, return_index=True)
+    sel = np.isin(pcs, one)
+    return dict(zip(pcs[sel].tolist(), nxt[first[sel]].tolist()))
 
 
 def instructions(keys):
@@ -137,17 +141,22 @@ def other_side(mem, pc, nxt):
 
 
 def proven(
-    image, play, volatile, stores=None, *, log=None
+    image, play, volatile, stores=None, *, log=None, timing=None
 ):  # pylint: disable=too-many-locals
     """(edge keys, {pc: first call running it}, song data bool [65536]) play's verified
     certificate proves from `image` (song data: loaded, never stored, no instruction's);
-    `stores` (bool [65536]) gets the bytes stored set, `log` (a list) its :func:`access_keys`.
-    Raises :class:`Uncertified` where play has no verified certificate or loads an input.
-    """
+    `stores` (bool [65536]) gets the bytes stored set, `log` (a list) its :func:`access_keys`,
+    `timing` (a list) ``{calls, seconds}`` of its certification. Raises :class:`Uncertified`
+    where play has no verified certificate or loads an input."""
     exclude = [(C.STACK.start, C.STACK.stop), *volatile]
+    start = time.time()
     cert = V.certify(
         image, play, LIMIT, max_cycles=sidtrace.MAX_CYCLES, exclude=exclude
     )
+    if timing is not None:
+        timing.append(
+            {"calls": int(cert.calls), "seconds": round(time.time() - start, 2)}
+        )
     if isinstance(cert, V.Open):
         raise Uncertified(
             f"play at ${play:04X} has no cover point within {LIMIT} calls"
@@ -279,9 +288,12 @@ def report(psid):  # pylint: disable=too-many-locals
     play, states = liftcheck.song_states(psid)
     load, _, _, body = sidtrace.psid_parts(psid)
     mem = np.frombuffer(states[0], np.uint8)
-    stored = np.zeros(0x10000, bool)
+    stored, timing = np.zeros(0x10000, bool), []
     try:
-        proofs = [proven(s, play, transliterate.VOLATILE, stored) for s in states]
+        proofs = [
+            proven(s, play, transliterate.VOLATILE, stored, timing=timing)
+            for s in states
+        ]
     except Uncertified as e:
         return {"play": play, "states": len(states), "uncertified": str(e)}
     allowed = np.zeros(0x10000, bool)
@@ -314,6 +326,7 @@ def report(psid):  # pylint: disable=too-many-locals
         "strays": [list(step) for step in sorted(strays)],
         "left": sorted(gaps(both, mem)),
         "seconds": round(time.time() - start, 2),
+        "certify": timing,
     }
 
 
@@ -342,7 +355,8 @@ def main(argv=None):
             f"{pathlib.Path(name).stem}: instructions {r['instructions'][0]} -> "
             f"{r['instructions'][1]}, one-way {r['one_way'][0]} -> {r['one_way'][1]}, "
             f"{r['runs']} forced runs in {r['seconds']} s, {len(r['strays'])} strayed; "
-            f"left {left}"
+            f"left {left}; certify "
+            + " ".join(f"{t['calls']} calls {t['seconds']} s" for t in r["certify"])
         )
     return 0
 
