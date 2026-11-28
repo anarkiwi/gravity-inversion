@@ -10,6 +10,7 @@ from jennings.acme import assemble
 
 import forced
 import fuzzplayer
+import liftcheck
 import walkback as W
 
 COUNT = """
@@ -163,6 +164,130 @@ pos !byte 0
 c0 !byte 0
 """
 
+SELECTORS = f"""
+init:
+    rts
+play:
+    ldx pos
+    ldy song,x
+    lda lo,y
+    sta ptr
+    ldy song+4,x
+    lda hi,y
+    sta ptr+1
+guard jmp (ptr)
+t0  inc c0
+    jmp back
+back:
+{COUNT}
+lo !byte <t0
+hi !byte >t0
+song !byte 0, 0, 0, 0, 0, 0, 0, 0
+ptr !word 0
+pos !byte 0
+c0 !byte 0
+"""
+
+JUMPS = f"""
+init:
+    rts
+jumps !byte <t0, <t1, <t2
+play:
+    ldx pos
+    lda song,x
+    bmi +
+    lda #0
++   and #3
+    tay
+    lda jumps,y
+    sta guard+1
+guard jsr t0
+{COUNT}
+t0  lda #$60
+    sta c0
+    rts
+t1  lda #$60
+    sta c1
+    rts
+t2  lda #$60
+    sta c2
+    rts
+song !byte 1, 2, 3, 4
+pos !byte 0
+c0 !byte 0
+c1 !byte 0
+c2 !byte 0
+"""
+
+VOICE3 = {
+    "write": f"""
+init:
+    rts
+play:
+    lda $d41b
+    sta $d400
+    ldx pos
+    lda song,x
+    cmp #$42
+guard beq hit
+back:
+{COUNT}
+hit:
+    inc extra
+    jmp back
+song !byte 1, 2, 3, 4
+pos !byte 0
+extra !byte 0
+""",
+    "branch": """
+init:
+    rts
+play:
+    lda $d43b
+    cmp #$80
+guard bcs hit
+    rts
+hit inc extra
+    rts
+extra !byte 0
+""",
+    "index": """
+init:
+    rts
+play:
+    ldx $d41c
+    lda lo,x
+    sta guard+1
+guard jmp t0
+t0  inc c0
+    rts
+t1  inc c1
+    rts
+lo !byte <t0, <t1
+c0 !byte 0
+c1 !byte 0
+""",
+    "other": f"""
+init:
+    rts
+play:
+    lda $d41b
+    ldx pos
+    lda song,x
+    cmp #$42
+guard beq hit
+back:
+{COUNT}
+hit:
+    lda $d012
+    sta extra
+    jmp back
+song !byte 1, 2, 3, 4
+pos !byte 0
+extra !byte 0
+""",
+}
+
 
 def _tune(src):
     """(PSID, symbols) of a synthetic player."""
@@ -181,6 +306,9 @@ def fixture_reports():
         "table": TABLE,
         "pushed": PUSHED,
         "two": TWO,
+        "selectors": SELECTORS,
+        "jumps": JUMPS,
+        **{f"voice3-{k}": v for k, v in VOICE3.items()},
     }.items():
         psid, syms = _tune(src)
         out[name] = (W.report(psid), syms, psid)
@@ -250,11 +378,100 @@ def test_pushed_return(reports):
     assert syms["t1"] in r["executed"]
 
 
-def test_two_bytes(reports):
-    """A jump through a pointer whose bytes come from two song bytes needs both at once."""
+def test_pointer_table(reports):
+    """A jump through a pointer loaded from a table is walked to the table's index, not the
+    table: the pointer's loads are transfer targets and no patch writes the table."""
     r, syms, _ = reports["two"]
     u = _guard(r, syms["guard"])
+    assert u["reason"] == W.NO_DATA and u["kind"] == "indirect"
+    assert u["loc"] == f"${syms['pos']:04X}" and not r["patches"]
+    assert r["targets"] == [syms["play"] + 3, syms["play"] + 9]
+
+
+def test_two_bytes(reports):
+    """A jump through a pointer whose bytes two song bytes select needs both at once."""
+    r, syms, _ = reports["selectors"]
+    u = _guard(r, syms["guard"])
     assert u["reason"] == W.TWO_BYTES and u["kind"] == "indirect"
+    assert f"${syms['song']:04X}" in u["detail"]
+
+
+def test_jump_table_in_code(reports):
+    """A jump table among play's code is never patched: each target is reached through the
+    command byte selecting it, and no run starts inside an instruction."""
+    r, syms, _ = reports["jumps"]
+    written = {a for p in r["patches"] for a, _, _ in p["changes"]}
+    assert written == {syms["song"]}
+    assert {syms["t0"], syms["t1"], syms["t2"]} <= set(r["executed"])
+    inner = {syms[t] + k for t in ("t0", "t1", "t2") for k in (1, 3)}
+    assert not inner & set(r["executed"])
+    assert r["targets"] == [syms["play"] + 13]
+
+
+def test_jump_table_overlap():
+    """The jump table patched to a byte inside a target's first instruction is a run that
+    starts there, which the shared rule rejects; the table as it stands is kept."""
+    psid, syms = _tune(JUMPS)
+    play, (image,) = liftcheck.song_states(psid)
+    known = forced.starts(W.observe(image, play, 4, forced.Code(_span(image)))[0])
+    rule = forced.Code(_span(image), known)
+    bad = bytearray(image)
+    bad[syms["jumps"]] = (syms["t0"] + 1) & 0xFF
+    got = W.observe(bytes(bad), play, 4, rule)
+    assert got == f"starts ${syms['t0'] + 1:04X} inside another instruction"
+    assert not isinstance(W.observe(image, play, 4, rule), str)
+
+
+def _span(image):
+    """bool [65536]: the whole address space, as a :class:`forced.Code` allows it."""
+    return np.ones(len(image), bool)
+
+
+def test_voice3_written(reports):
+    """A tune reading voice 3 has no certificate, and says why; its plain run is walked, and
+    the patched run, which reads voice 3 with no script, is kept."""
+    r, syms, psid = reports["voice3-write"]
+    assert "voice 3 at $D41B" in r["uncertified"]
+    assert [p["changes"] for p in r["patches"]] == [[[syms["song"], 1, 0x42]]]
+    assert r["patches"][0]["inputs"] == [] and syms["hit"] in r["executed"]
+    assert forced.report(psid)["uncertified"] == r["uncertified"]
+
+
+def test_voice3_compared(reports):
+    """A branch on a compare of a voice 3 read (a mirror) is sent the other way by a script
+    of that read: the first read of the register returns the compared immediate."""
+    r, syms, _ = reports["voice3-branch"]
+    assert [p["inputs"] for p in r["patches"]] == [[[0xD41B, 0, 0, 0x80]]]
+    assert [p["changes"] for p in r["patches"]] == [[]]
+    assert syms["hit"] in r["executed"] and not r["unresolved"]
+
+
+def test_voice3_index(reports):
+    """A voice 3 read indexing a jump table is scripted to the other entry's index."""
+    r, syms, _ = reports["voice3-index"]
+    assert [p["inputs"] for p in r["patches"]] == [[[0xD41C, 0, 0, 1]]]
+    assert syms["t1"] in r["executed"] and r["targets"] == [syms["play"] + 3]
+
+
+def test_no_plain_run(tmp_path, capsys):
+    """A tune reading voice 3 whose plain run loads other I/O has neither a certificate nor a
+    plain run to walk: the report and the command line say so."""
+    psid, _ = _tune(VOICE3["branch"].replace("rts\nhit", "lda $d012\n    rts\nhit"))
+    got = W.report(psid)
+    assert list(got) == ["uncertified"] and "$D012" in got["uncertified"]
+    path = tmp_path / "noplain.sid"
+    path.write_bytes(psid)
+    assert W.main([str(path), "--jobs", "1"]) == 0
+    assert "noplain: no certificate: play's plain run" in capsys.readouterr().out
+    assert forced.main([str(path)]) == 0
+    assert "noplain: no certificate: play loads voice 3" in capsys.readouterr().out
+
+
+def test_other_io_rejected(reports):
+    """A patched run loading I/O other than voice 3 is still rejected."""
+    r, syms, _ = reports["voice3-other"]
+    u = _guard(r, syms["guard"])
+    assert u["reason"] == W.REJECTED and u["detail"] == "loads I/O at $D012"
 
 
 def test_evaluate_reads_off_instructions():

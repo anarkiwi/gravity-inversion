@@ -9,11 +9,12 @@ import argparse
 import json
 import pathlib
 import time
+from dataclasses import dataclass
 
 import numpy as np
 from jennings.coverage import certificate as V
 from jennings.coverage import components as C
-from jennings.coverage.cfg import instruction_bytes
+from jennings.coverage.cfg import LEN, instruction_bytes
 from jennings.opcodes import OPCODES
 from tqdm import tqdm
 
@@ -27,6 +28,71 @@ LIMIT = 2_000_000
 DEPTH = 8
 #: The conditional branch opcodes.
 BRANCH = [op for op in range(256) if OPCODES[op][1] == "rel"]
+#: The SID's voice 3 oscillator and envelope registers and their mirrors: inputs.
+INPUTS = np.asarray(
+    [a for a in range(0xD400, 0xD800) if a & 0x1F in (0x1B, 0x1C)], np.int64
+)
+
+
+class Uncertified(RuntimeError):
+    """Play of a tune has no verified certificate."""
+
+
+class Inputs:
+    """The values reads of :data:`INPUTS` return: the k-th read of a register (``$D41B`` or
+    ``$D41C``, mirrors alike) is ``script[(register, k)]``, else the register's byte in
+    `image` (the RAM of the machine first attached)."""
+
+    def __init__(self, script=(), counts=(), image=None):
+        self.script, self.counts, self.image = dict(script), dict(counts), image
+        self.reads = []
+
+    def attach(self, m):
+        """Answer machine `m`'s input reads from here; `m` returned."""
+        if self.image is None:
+            self.image = bytes(m.memory)
+        m.memory.subscribe_to_read(INPUTS.tolist(), self.read)
+        return m
+
+    def read(self, addr):
+        """The value read `addr` returns, logged ``(address, register, k, value)``."""
+        reg = 0xD400 | (addr & 0x1F)
+        k = self.counts.get(reg, 0)
+        self.counts[reg] = k + 1
+        value = self.script.get((reg, k), self.image[reg])
+        self.reads.append((addr, reg, k, value))
+        return value
+
+    def at(self):
+        """A fresh :class:`Inputs` of the same script and image, counting on from here."""
+        return Inputs(self.script, self.counts, self.image)
+
+
+@dataclass(frozen=True)
+class Code:
+    """Where runs may execute: instruction bytes within `allowed`, no start inside another
+    instruction of the run or of the `known` starts; an instruction whose opcode byte is
+    `stored` has no fixed extent."""
+
+    allowed: np.ndarray
+    known: np.ndarray = None
+    stored: np.ndarray = None
+
+    def fault(self, mem, pcs):
+        """The rule the instruction starts `pcs` run over `mem` break, None where none."""
+        mem = np.frombuffer(bytes(mem), np.uint8)
+        new = np.zeros(0x10000, bool)
+        new[np.asarray(pcs, np.int64)] = True
+        out = np.flatnonzero(instruction_bytes(mem, new) & ~self.allowed)
+        if out.size:
+            return f"runs ${out[0]:04X}, outside the code"
+        old = np.zeros(0x10000, bool) if self.known is None else self.known
+        fixed = np.ones(0x10000, bool) if self.stored is None else ~self.stored
+        new &= ~old
+        bad = np.flatnonzero(
+            new & inside(mem, (new | old) & fixed) | old & inside(mem, new & fixed)
+        )
+        return f"starts ${bad[0]:04X} inside another instruction" if bad.size else None
 
 
 def gaps(keys, mem):
@@ -45,6 +111,24 @@ def instructions(keys):
     return np.unique(np.concatenate([keys >> 16, keys & 0xFFFF]))
 
 
+def inside(mem, mask):
+    """bool [65536]: the bytes after the first of each instruction starting where `mask`
+    is set, wrapping at ``$FFFF``."""
+    pcs = np.flatnonzero(mask)
+    n = LEN[mem[pcs]]
+    out = np.zeros(0x10000, bool)
+    for k in (1, 2):
+        out[(pcs[n > k] + k) & 0xFFFF] = True
+    return out
+
+
+def starts(keys):
+    """bool [65536]: the instruction addresses of edge keys `keys`."""
+    out = np.zeros(0x10000, bool)
+    out[instructions(keys)] = True
+    return out
+
+
 def other_side(mem, pc, nxt):
     """The successor of the conditional branch at `pc` that is not `nxt`."""
     off = int(mem[pc + 1])
@@ -52,22 +136,38 @@ def other_side(mem, pc, nxt):
     return target if nxt == (pc + 2) & 0xFFFF else (pc + 2) & 0xFFFF
 
 
-def proven(image, play, volatile, stores=None):
+def proven(
+    image, play, volatile, stores=None, *, log=None
+):  # pylint: disable=too-many-locals
     """(edge keys, {pc: first call running it}, song data bool [65536]) play's verified
-    certificate proves from `image`: song data the bytes loaded, never stored, no
-    instruction's; `stores` (bool [65536]) gets the bytes stored set. Raises RuntimeError
-    where play has no verified certificate."""
+    certificate proves from `image` (song data: loaded, never stored, no instruction's);
+    `stores` (bool [65536]) gets the bytes stored set, `log` (a list) its :func:`access_keys`.
+    Raises :class:`Uncertified` where play has no verified certificate or loads an input.
+    """
     exclude = [(C.STACK.start, C.STACK.stop), *volatile]
     cert = V.certify(
         image, play, LIMIT, max_cycles=sidtrace.MAX_CYCLES, exclude=exclude
     )
     if isinstance(cert, V.Open):
-        raise RuntimeError(
+        raise Uncertified(
             f"play at ${play:04X} has no cover point within {LIMIT} calls"
+        )
+    reads = sorted(
+        (pc, a)
+        for (pc, kind), addrs in cert.accesses.items()
+        if kind != C.STORE
+        for a in addrs
+        if a in INPUTS
+    )
+    if reads:
+        pc, a = reads[0]
+        raise Uncertified(
+            f"play loads voice 3 at ${a:04X} (${pc:04X}), an input the certificate "
+            "takes as RAM"
         )
     verdict = V.verify(image, cert)
     if not verdict.ok or verdict.assumed:
-        raise RuntimeError(f"play at ${play:04X}: {verdict.failed or verdict.assumed}")
+        raise Uncertified(f"play at ${play:04X}: {verdict.failed or verdict.assumed}")
     e = np.asarray(sorted(map(tuple, cert.edges)), np.int64).reshape(-1, 2)
     calls = C.Calls(image, play, max_cycles=sidtrace.MAX_CYCLES).run(cert.calls)
     seen, at = calls.seen("edges", cert.calls)
@@ -78,12 +178,25 @@ def proven(image, play, volatile, stores=None):
     ran[np.unique(e)] = True
     if stores is not None:
         stores |= stored
+    if log is not None:
+        log.append(access_keys(cert.accesses))
     code = instruction_bytes(np.frombuffer(image, np.uint8), ran)
     return (
         np.unique(e[:, 0] << 16 | e[:, 1]),
         dict(zip(pcs.tolist(), at[where].tolist())),
         loaded & ~stored & ~code,
     )
+
+
+def access_keys(accesses):
+    """The access keys ``pc << 17 | store << 16 | address`` of a certificate's accesses
+    ``{(pc, kind): addresses}``, ascending."""
+    out = [
+        pc << 17 | (kind == C.STORE) << 16 | a
+        for (pc, kind), addrs in accesses.items()
+        for a in addrs
+    ]
+    return np.unique(np.asarray(out, np.int64))
 
 
 def snapshots(image, play, calls):
@@ -99,11 +212,13 @@ def snapshots(image, play, calls):
 
 def run(snapshot, play, chain, code):
     """Edge keys ``pc << 16 | next`` of one call of play from `snapshot`, each branch of
-    `chain` (``(branch, other)``) resumed at its other side when reached. None where a branch
-    of the chain is not reached; False where the call does not return or leaves `code`.
+    `chain` (``(branch, other)``) resumed at its other side when reached, inputs as
+    :class:`Inputs` answers them. None where a branch of the chain is not reached; False
+    where the call does not return or breaks `code` (a :class:`Code` or its `allowed`).
     """
     memory, regs = snapshot
-    m = C.machine(memory)
+    code = code if isinstance(code, Code) else Code(code)
+    m = Inputs().attach(C.machine(memory))
     m.a, m.x, m.y, m.sp, m.p = regs
     floor = m.sp - 1
     (first, other), rest = chain[0], chain[1:]
@@ -119,7 +234,7 @@ def run(snapshot, play, chain, code):
             return None
         first, other = branch, nxt
     pcs = np.concatenate(parts)
-    if reason != "sp" or not code[pcs].all():
+    if reason != "sp" or code.fault(memory, pcs) is not None:
         return False
     return np.unique(pcs[:-1] << 16 | pcs[1:])
 
@@ -127,9 +242,10 @@ def run(snapshot, play, chain, code):
 def force(image, play, code, known):  # pylint: disable=too-many-locals
     """(forced edge keys, runs kept, strays) of play from `image`, whose certificate proves
     ``(edges, first)`` `known`: each one-way branch not among `known[2]` (steps already
-    forced) forced, to the fixed point or :data:`DEPTH` deep; `code` as :func:`run` takes it.
-    """
+    forced) forced, to the fixed point or :data:`DEPTH` deep; `code` as :func:`run` takes it,
+    its known starts those of the runs so far."""
     base, first, done = known
+    code = code if isinstance(code, Code) else Code(code)
     mem = np.frombuffer(image, np.uint8)
     todo = [
         (first[pc], (step,))
@@ -142,7 +258,8 @@ def force(image, play, code, known):  # pylint: disable=too-many-locals
     while todo:
         work, todo = todo, []
         for call, chain in work:
-            got = run(shots[call], play, chain, code)
+            rule = Code(code.allowed, starts(seen), code.stored)
+            got = run(shots[call], play, chain, rule)
             if got is None or got is False:
                 strays |= {chain[-1]} if got is False else set()
                 continue
@@ -162,11 +279,16 @@ def report(psid):  # pylint: disable=too-many-locals
     play, states = liftcheck.song_states(psid)
     load, _, _, body = sidtrace.psid_parts(psid)
     mem = np.frombuffer(states[0], np.uint8)
-    proofs = [proven(s, play, transliterate.VOLATILE) for s in states]
-    code = np.zeros(0x10000, bool)
-    code[load : load + len(body)] = True
+    stored = np.zeros(0x10000, bool)
+    try:
+        proofs = [proven(s, play, transliterate.VOLATILE, stored) for s in states]
+    except Uncertified as e:
+        return {"play": play, "states": len(states), "uncertified": str(e)}
+    allowed = np.zeros(0x10000, bool)
+    allowed[load : load + len(body)] = True
     for _, _, data in proofs:
-        code &= ~data
+        allowed &= ~data
+    code = Code(allowed, None, stored)
     base = np.unique(np.concatenate([edges for edges, _, _ in proofs]))
     extra, runs, strays, done, start = (
         np.zeros(0, np.int64),
@@ -195,6 +317,14 @@ def report(psid):  # pylint: disable=too-many-locals
     }
 
 
+def says_uncertified(name, r):
+    """Print why the tune at `name` has no certificate where report `r` says; whether it
+    does."""
+    if "uncertified" in r:
+        print(f"{pathlib.Path(name).stem}: no certificate: {r['uncertified']}")
+    return "uncertified" in r
+
+
 def main(argv=None):
     """Command line entry."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
@@ -205,6 +335,8 @@ def main(argv=None):
     if args.json:
         args.json.write_text(json.dumps(out, indent=1), "utf-8")
     for name, r in out.items():
+        if says_uncertified(name, r):
+            continue
         left = " ".join(f"${pc:04X}" for pc in r["left"])
         print(
             f"{pathlib.Path(name).stem}: instructions {r['instructions'][0]} -> "

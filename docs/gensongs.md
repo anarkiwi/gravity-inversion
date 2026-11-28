@@ -146,4 +146,5 @@ per fixed set and for the full build, the packed 6502 image's SID writes against
 pygoattracker's playspec of the song for each subtune of sweep songs, the layout against the
 image (instrument columns, speed and pulse rows, orderlists and patterns read back with
 pygoattracker's decoders), every load of play inside the layout or the playroutine, and runs the
-smoke run.
+smoke run; a slow test runs check B over a `small` full-build sweep, whose songs play packed
+rests and every command, and requires both differences empty.
