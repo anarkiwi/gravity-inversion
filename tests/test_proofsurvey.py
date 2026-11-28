@@ -314,6 +314,8 @@ def test_ended():
     assert rec["outcome"] == "crash" and rec["killed"]["why"] == "signal 11"
     rec = S.ended({"stage": "ledger", "outcome": "certified"}, None, -24, 1.0)
     assert rec["outcome"] == "certified" and rec["killed"]["why"] == "cpu"
+    rec = S.ended({"outcome": "certified", "done": True}, None, 255, 1.0)
+    assert "killed" not in rec
     assert S.ended({"outcome": "certified", "done": True}, None, 0, 2.0) == {
         "outcome": "certified",
         "seconds": 2.0,

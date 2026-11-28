@@ -559,10 +559,12 @@ def contained(path, opts, limits, ctx):
 
 def ended(rec, why, code, seconds):
     """`rec` completed for a process that exited with `code`: killed by the wall clock
-    (`why`), its CPU limit, or a signal, the stage it was in named."""
+    (`why`), its CPU limit, or a signal, the stage it was in named; a record sent done
+    stands whatever the code."""
+    finished = rec.get("done", False)
     rec = {k: v for k, v in rec.items() if k != "done"}
     rec["seconds"] = round(seconds, 2)
-    if "stage" not in rec and code == 0:
+    if finished or ("stage" not in rec and code == 0):
         return rec
     if why is None:
         why = (

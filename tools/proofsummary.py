@@ -129,6 +129,20 @@ def ledger_fractions(records):
     return untouched, unexplained
 
 
+def classes(records):
+    """``({class: bytes}, image bytes, entries per tune, {entry kind: slots})`` summed
+    over the tunes with a ledger."""
+    total, image, each, kinds = collections.Counter(), 0, [], collections.Counter()
+    for r in records:
+        led = r["stages"].get("ledger", {})
+        if "union" in led:
+            total.update(led["union"])
+            image += led["image"]
+            each.append(len(led["entries"]))
+            kinds.update(led["entries"])
+    return dict(total), image, each, dict(kinds)
+
+
 def forcing(records):
     """``(added, one-way left, strays)`` per forced tune: instructions forcing adds, the
     branches still one-way, the forced branches whose run was dropped."""
@@ -234,6 +248,14 @@ def _certificates(records):
     )
     with_io = sum(1 for r in records if "certified" in r["reached"] and r.get("io"))
     out.append(f"certified tunes whose play loads I/O: {with_io}")
+    total, image, each, kinds = classes(records)
+    out += ["", "### Ledger classes in union, summed", ""]
+    rows = [(k, n, percent(n, image)) for k, n in total.items()]
+    out += table(("class", "bytes", "% image"), [*rows, ("image", image, 100.0)])
+    out += table(SPREAD, _spread_rows((("entries found", each),)))
+    out.append(
+        "entry kinds: " + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items()))
+    )
     return out
 
 

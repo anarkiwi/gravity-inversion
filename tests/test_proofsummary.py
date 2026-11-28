@@ -29,9 +29,10 @@ def certified(path, calls, seconds, untouched, unexplained, **kw):
         "certificate": {"certify": [{"calls": calls, "form": "Certificate"}]},
         "forcing": {"instructions": [10, 15], "one_way": [3, 1], "strays": 1},
         "ledger": {
-            "union": {"untouched": untouched},
+            "union": {"untouched": untouched, "song": 100 - untouched},
             "image": 100,
             "unexplained": unexplained,
+            "entries": ["code", "data"],
         },
     }
     stages["certificate"]["seconds"] = seconds
@@ -82,6 +83,9 @@ def test_spread_and_certificates():
     assert calls == [10, 30] and seconds == [1.0, 3.0] and forms == {"Certificate": 2}
     assert P.ledger_fractions(RECORDS) == ([0.2, 0.4], [0.1, 0.3])
     assert P.forcing(RECORDS) == ([5, 5], [1, 1], [1, 1])
+    total, image, each, kinds = P.classes(RECORDS)
+    assert total == {"untouched": 60, "song": 140} and image == 200
+    assert each == [2, 2] and kinds == {"code": 2, "data": 2}
 
 
 def test_reasons_and_io():
@@ -145,3 +149,4 @@ def test_summary(tmp_path):
     assert "certified  2      16.7       20.0" in text
     assert "$D012    8" in text and "Walkback subsample" in text
     assert "tunes 1, walked 1" in text
+    assert "untouched  60     30.0" in text and "entry kinds: code 2, data 2" in text
