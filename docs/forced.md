@@ -8,8 +8,22 @@ there, resumed at the successor never taken and run to the call's return. One-wa
 the code that exposes are forced the same way within that call, to a fixed point. A branch is
 forced from the first song state whose certificate has it one-way.
 
-A forced run is dropped where the call does not return, or runs an instruction outside the PSID
-image or at a byte of song data (loaded by play, never stored, no instruction's).
+A forced run is dropped where the call does not return or breaks the run rule
+(`forced.Code`), which patched runs share:
+
+- every byte of every instruction it runs lies in the PSID image and is not song data (loaded
+  by play, never stored, no instruction's);
+- no instruction it runs starts at a byte inside another instruction that it, the
+  certificates or the runs already kept run (overlapping instructions). The extent of an
+  instruction is its opcode's length; an instruction whose opcode byte play stores has no
+  fixed extent and is left out, while one whose operand play rewrites is still one
+  instruction at one start. Overlaps the certificates already show stand, so a `BIT` skip
+  the song runs both ways is kept, but one entry of it reached only by a forced or patched
+  run is not.
+
+A tune whose play loads voice 3 (below) has no certificate yet: jennings 0.27.0 certifies
+such a read as RAM, so `forced.proven` refuses it (`forced.Uncertified`, naming the read) and
+the report holds only `uncertified`, the reason.
 
 A forced run shows which instructions and edges the player has. Its data accesses are not facts
 about any song.
@@ -30,11 +44,20 @@ to song data and runs the real player, unforced, on the changed post-init state.
 Guards are the one-way branches the unforced runs show, branches and jumps whose operand bytes
 play stores, `JMP (ind)`, and returns to an address no `JSR` pushed. Each is walked back from its
 first runs in the first call that runs it, through per-instruction data flow
-(`jennings.dataflow.flow` over a native trace of the call): from the flag, operand, pointer or
-pulled bytes deciding where it goes, to the instruction setting each, its inputs, the loads, and
-the song-data byte loaded. A state cell play stores is followed to its last store, in an earlier
-call where needed. Loaded values are followed before their addresses; for a computed transfer an
-indexed table's index comes first, so the walk reaches the byte selecting the entry.
+(`jennings.dataflow.flow` over a native trace of the call, `tools/pcode.py`): from the flag,
+operand, pointer or pulled bytes deciding where it goes, to the instruction setting each, its
+inputs, the loads, and the song-data byte loaded. A state cell play stores is followed to its
+last store, in an earlier call where needed. Loaded values are followed before their
+addresses; for a computed transfer an indexed table's index comes first.
+
+A computed transfer is walked to the byte that selects its target, never to the table of
+targets. Its roots are the bytes its target is made of: a branch's or jump's operand that play
+stores, the pointer a `JMP (ind)` reads, the bytes an `RTS` pulls. A byte the walk reaches from
+a root through value inputs alone (each hop's input among the values its instruction computes
+the output from, none among the addresses it loads from) is a transfer target the player
+loads: it is not patched, its load site is reported in `targets`, and the walk goes on through
+the load's address inputs (the index, the pointer) to the byte selecting the entry. A byte
+reached across any address input is a selector and is patched as song data.
 
 The values of that byte that send the guard elsewhere are read off the instructions: their P-Code
 (deity-informant's lift) is evaluated over the byte's 256 values along the walk, other inputs as
@@ -44,22 +67,63 @@ between the load and the guard (those whose flag is computed from the byte) the 
 the nearest the byte's own.
 
 Each change is written to the post-init image and play run, unforced, to `WINDOW` calls past the
-guard's call. A run is rejected where a call does not return, runs song data or leaves the image,
-or loads I/O. A run that adds edges is kept as a new base: its guards are walked in turn and its
-changes compose with later ones, to the fixed point.
+guard's call. A run is rejected where a call does not return, breaks the run rule, or loads I/O
+other than voice 3. A run that adds edges is kept as a new base: its guards are walked in turn
+and its changes compose with later ones, to the fixed point.
+
+### Voice 3
+
+A read of the SID's voice 3 oscillator or envelope (`$D41B`, `$D41C` and their mirrors through
+`$D7FF`, every `$20`) is an input: it returns any byte, supplied from outside
+(`forced.Inputs`, answering the machine's reads through jennings' `subscribe_to_read`). Reads
+are counted per register from a run's first call, mirrors alike; the k-th read of a register
+returns the base's script value for `(register, k)`, and without one the post-init image's
+byte at the register (the value jennings' flat machine reads there). A walk that ends at an
+input read sets that read's value as it would a song byte's, read off the instructions, and the
+kept patch records it as a script entry beside its memory changes.
+
+A tune without a certificate is walked from `PLAIN` plain calls of each song state (the same
+facts a certificate gives: edges, first calls, song data) and not forced; its report says
+why in `uncertified`.
 
 A guard the walk leaves open is reported with the hop it stopped at and why: a constant the player
 stores, no song data feeding it (a register or the stack at play's entry, a cell only init sets,
-player code), two song bytes at once, no value of the byte changing it, a rejected run, or kept
-runs leaving it one-way.
+player code), a transfer target the player loads with no selector behind it, two song bytes
+at once, no value of the byte changing it, a rejected run, or kept runs leaving it one-way.
 
 | Report key | Meaning |
 |---|---|
 | `instructions` | counts from the certificates, with forcing, with the kept patched runs, and all |
-| `patches` | per kept run, its guard, `[address, old, new]` changes, calls and new edges |
+| `uncertified` | why play has no certificate, where it has none |
+| `patches` | per kept run, its guard, `[address, old, new]` changes, `[register, k, old, new]` input script, calls and new edges |
 | `patched_edges` | `[pc, next]` edges the kept runs add to the certificates' |
 | `executed` | the instructions any of them runs |
+| `targets` | load sites of the transfer targets the walks reached |
 | `unresolved` | guards still open: the hop (`call`, `pc`, `loc`) and `reason` |
 | `seconds` | the certificates, forcing, walking and the patched runs |
 
 `--images DIR` writes each tune's kept patched images (each a whole address space) to `DIR/<tune>.npz`.
+
+## Ledger
+
+`tools/ledger.py PSID... [--json PATH] [--layout JSON] [--jobs N]` accounts for every byte of the
+PSID image, per song state and in union over them, from one `walkback.walked` run. A byte takes
+the first class that holds:
+
+| Class | Byte |
+|---|---|
+| `certified` | of an instruction the certificate runs |
+| `forced` | of an instruction only forcing runs |
+| `patched` | of an instruction only a kept patched run runs |
+| `state` | stored by the certified or kept patched runs |
+| `target` | loaded by a load site of a transfer target (`targets` above) |
+| `song` | loaded by those runs: song data |
+| `untouched` | none of these |
+
+A kept patched run counts for the song state its bases descend from; forced runs give
+instructions only, their accesses being no song's. The maximal runs of `untouched` bytes in the
+union are listed with their addresses: on a tune with no ground truth they are the measure of
+how complete coverage is, each to be explained or investigated. With a layout (`--layout`, or a
+gtpack layout JSON beside the PSID) the untouched runs inside its `code` range and inside each
+table, orderlist and pattern are listed by span.
+

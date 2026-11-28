@@ -269,6 +269,18 @@ def test_smoke_check_b(smoke):
     assert all(isinstance(name, str) for _, name in v["tools_only"] + v["songs_only"])
 
 
+@pytest.mark.slow
+def test_check_b_full_build(tmp_path):
+    """Check B on a small full-build sweep: forcing and walking back from the plain song
+    reach exactly the instructions the sweep's songs run, none inside another."""
+    d = tmp_path / "full"
+    gensongs.generate(d, gensongs.specs(0, 1, "small", "sweep", build="full"), "sweep")
+    variations = gensongs.run_b(d, 2)["variations"]
+    v = variations[0]
+    assert len(variations) == 1 and v["tools_only"] == [] and v["songs_only"] == []
+    assert v["instructions"]["walked"] == v["instructions"]["union"]
+
+
 def test_cli(tmp_path, capsys):
     """generate, check-a, certify and summary from the command line, with --json."""
     d = tmp_path / "songs"

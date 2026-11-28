@@ -116,3 +116,40 @@ def test_cli(tune, tmp_path, capsys):
     assert got["one_way"] == [2, 1]
     text = capsys.readouterr().out
     assert "synthetic: instructions" in text and f"left ${tune[1]['bmode']:04X}" in text
+
+
+def test_overlapping_starts():
+    """A start inside another instruction breaks the rule, the new one inside a known one or
+    a known one inside a new one; known overlaps stand, and an instruction whose opcode
+    play stores has no fixed extent."""
+    mem = bytearray(0x10000)
+    mem[0x1000:0x1006] = bytes([0xAD, 0x00, 0x20, 0xA9, 0x60, 0x60])
+    known = np.zeros(0x10000, bool)
+    known[[0x1000, 0x1003]] = True
+    code = forced.Code(np.ones(0x10000, bool), known)
+    assert code.fault(mem, [0x1000, 0x1003, 0x1005]) is None
+    assert code.fault(mem, [0x1004]) == "starts $1004 inside another instruction"
+    assert code.fault(mem, [0x1002]) == "starts $1002 inside another instruction"
+    mem[0x0FFF] = 0x2C
+    assert code.fault(mem, [0x0FFF]) == "starts $1000 inside another instruction"
+    both = known.copy()
+    both[0x1004] = True
+    assert forced.Code(np.ones(0x10000, bool), both).fault(mem, [0x1004]) is None
+    stored = np.zeros(0x10000, bool)
+    stored[0x1003] = True
+    assert forced.Code(code.allowed, known, stored).fault(mem, [0x1004]) is None
+    outside = forced.Code(np.zeros(0x10000, bool))
+    assert outside.fault(mem, [0x1003]) == "runs $1003, outside the code"
+
+
+def test_inputs():
+    """Voice 3 reads are answered per register, mirrors alike: scripted reads by their
+    count, the others the image's byte at the register."""
+    image = bytearray(0x10000)
+    image[0xD41B], image[0xD41C] = 7, 9
+    feed = forced.Inputs({(0xD41B, 1): 0x80}, image=bytes(image))
+    got = [feed.read(a) for a in (0xD41B, 0xD43B, 0xD7FC, 0xD41B)]
+    assert got == [7, 0x80, 9, 7]
+    assert feed.at().read(0xD41B) == 7 and feed.counts == {0xD41B: 3, 0xD41C: 1}
+    assert 0xD41B in forced.INPUTS and 0xD7FC in forced.INPUTS
+    assert 0xD41D not in forced.INPUTS and len(forced.INPUTS) == 64
