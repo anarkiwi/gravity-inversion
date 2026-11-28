@@ -51,6 +51,34 @@ ADDR = $1000
 !pseudopc ADDR {
 """
 
+#: Players reading hardware, one per outcome: the read reaching only hardware writes
+#: (``timer``, ``border``, and with the flags set again before the return ``*_reset`` and
+#: ``volume``), or steering a branch, a table index or a state cell.
+HARDWARE = {
+    "timer": "play:\n    lda $dc04\n    sta $d400\n    rts\n",
+    "border": "play:\n    inc $d020\n    rts\n",
+    "timer_reset": "play:\n    lda $dc04\n    sta $d400\n    lda #0\n    rts\n",
+    "border_reset": "play:\n    inc $d020\n    lda #0\n    rts\n",
+    "volume": "play:\n    asl $d418\n    clc\n    lda #0\n    rts\n",
+    "branch": (
+        "play:\n    lda $dc04\n    bmi +\n    inc c\n+   lda c\n    sta $d400\n"
+        "    rts\nc !byte 0\n"
+    ),
+    "index": (
+        "play:\n    ldx $d012\n    lda tab,x\n    sta $d400\n    rts\n"
+        "tab !byte 1, 2, 3, 4\n"
+    ),
+    "state": (
+        "play:\n    lda cell\n    beq +\n    inc c\n+   lda $dc04\n    sta cell\n"
+        "    rts\ncell !byte 0\nc !byte 0\n"
+    ),
+}
+
+
+def hardware(name):
+    """The PSID source of :data:`HARDWARE` player `name`, init a bare return."""
+    return HEADER + "init:\n    rts\n" + HARDWARE[name] + "}\n"
+
 
 def body(rng, fields, regs=VOICE):
     """Voice routine statements drawn from `rng` over state `fields`, writing SID voice

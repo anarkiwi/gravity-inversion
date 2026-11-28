@@ -58,6 +58,8 @@ HEAD = 0x80
 MODULE = "proofsurvey"
 #: The paths of a summary's examples per reason.
 EXAMPLES = 5
+#: The outcome of a tune whose certificate a hardware read steers.
+DEPENDENT = "dependent on input"
 
 
 def bucket(value, edges, labels):
@@ -283,8 +285,7 @@ class Survey:
                 raise Stop("play does not return", str(e)) from e
             io |= set(io_loads(ran, calls).tolist())
         info["calls"] = calls
-        self.rec["io"] = sorted(io - set(forced.INPUTS.tolist()))
-        self.rec["inputs"] = sorted(io & set(forced.INPUTS.tolist()))
+        self.rec["io"] = sorted(io)
         self.rec["reached"].append("play")
 
     def certify(self, info, play, states):
@@ -307,11 +308,17 @@ class Survey:
                         )
                     )
                     timing[-1]["form"] = type(seen["cert"]).__name__
+            except forced.Dependent as e:
+                info["dependent"] = e.json()
+                self.rec["hardware"] = "dependent"
+                raise Stop(DEPENDENT, str(e)) from e
             except forced.Uncertified as e:
                 raise refusal(seen, str(e)) from e
             except RuntimeError as e:
                 why = "a call does not return" if "not its RTS" in str(e) else str(e)
                 raise Stop(f"certify: {generic(why)}", str(e)) from e
+        hard = forced.hardware(timing)
+        info["reads"], self.rec["hardware"] = hard["reads"], hard["hardware"]
         self.rec["reached"].append("certified")
         return proofs, logs, stored
 
@@ -476,8 +483,6 @@ def refusal(seen, message):
     jennings certificate and verdict `seen` last."""
     if isinstance(seen.get("cert"), V.Open):
         return Stop("no cover point", seen["cert"].segments or message)
-    if "voice 3" in message:
-        return Stop("loads voice 3", message)
     verdict = seen.get("verdict")
     if verdict is not None and not verdict.ok:
         return Stop(f"verify: {verdict.failed}", verdict.detail)

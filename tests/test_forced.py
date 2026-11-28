@@ -160,13 +160,107 @@ def test_overlapping_starts():
 
 
 def test_inputs():
-    """Voice 3 reads are answered per register, mirrors alike: scripted reads by their
-    count, the others the image's byte at the register."""
+    """I/O reads are answered per register, mirrors alike: scripted reads by their count,
+    the others the image's byte at the register."""
     image = bytearray(0x10000)
-    image[0xD41B], image[0xD41C] = 7, 9
-    feed = forced.Inputs({(0xD41B, 1): 0x80}, image=bytes(image))
-    got = [feed.read(a) for a in (0xD41B, 0xD43B, 0xD7FC, 0xD41B)]
-    assert got == [7, 0x80, 9, 7]
-    assert feed.at().read(0xD41B) == 7 and feed.counts == {0xD41B: 3, 0xD41C: 1}
+    image[0xD41B], image[0xD41C], image[0xDC04] = 7, 9, 3
+    feed = forced.Inputs({(0xD41B, 1): 0x80, (0xDC04, 0): 0x55}, image=bytes(image))
+    got = [feed.read(a) for a in (0xD41B, 0xD43B, 0xD7FC, 0xD41B, 0xDCF4, 0xDC04)]
+    assert got == [7, 0x80, 9, 7, 0x55, 3]
+    assert feed.at().read(0xD41B) == 7
+    assert feed.counts == {0xD41B: 3, 0xD41C: 1, 0xDC04: 2}
     assert 0xD41B in forced.INPUTS and 0xD7FC in forced.INPUTS
-    assert 0xD41D not in forced.INPUTS and len(forced.INPUTS) == 64
+    assert 0xD000 in forced.INPUTS and len(forced.INPUTS) == 0x1000
+    regs = [0xD020, 0xD060, 0xD3D2, 0xD800, 0xDD1D, 0xDE01]
+    assert [forced.register(a) for a in regs] == [
+        0xD020,
+        0xD020,
+        0xD012,
+        0xD800,
+        0xDD0D,
+        0xDE01,
+    ]
+
+
+def _hardware(name):
+    """(PSID, symbols, image, play) of :data:`fuzzplayer.HARDWARE` player `name`."""
+    psid, syms = assemble(fuzzplayer.hardware(name))
+    play, (image,) = liftcheck.song_states(psid)
+    return psid, syms, image, play
+
+
+def _independent(name, address):
+    """Assert :data:`fuzzplayer.HARDWARE` player `name`, reading `address` at play, is
+    certified input-independent, its site listed, with no song data in I/O."""
+    psid, syms, image, play = _hardware(name)
+    facts = []
+    _, _, data = forced.proven(image, play, transliterate.VOLATILE, timing=facts)
+    site = [[syms["play"], address]]
+    assert facts[0]["reads"] == site and not data[0xD000:0xE000].any()
+    want = {"hardware": "independent", "reads": site}
+    assert forced.hardware(facts) == want
+    r = forced.report(psid)
+    assert {k: r[k] for k in want} == want and "uncertified" not in r
+    words = f"input-independent, reads ${syms['play']:04X}:${address:04X}"
+    assert forced.says_hardware(r) == words
+
+
+@pytest.mark.parametrize(
+    "name,address",
+    [("timer_reset", 0xDC04), ("border_reset", 0xD020), ("volume", 0xD418)],
+)
+def test_independent(name, address):
+    """A hardware read whose value reaches only hardware writes, a copy to the SID or a
+    read-modify-write of the border colour or the volume, is certified input-independent.
+    """
+    _independent(name, address)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=forced.Dependent,
+    reason="jennings 0.27.2 holds the flags at play's return as state",
+)
+@pytest.mark.parametrize("name,address", [("timer", 0xDC04), ("border", 0xD020)])
+def test_independent_flags(name, address):
+    """The same reads leaving their flags at play's return, which no call reads before
+    setting, are input-independent."""
+    _independent(name, address)
+
+
+@pytest.mark.parametrize(
+    "name,address,steers",
+    [
+        ("branch", 0xDC04, "branch"),
+        ("index", 0xD012, "access"),
+        ("state", 0xDC04, "state cell"),
+    ],
+)
+def test_dependent(name, address, steers):
+    """A hardware read steering a branch, a table index or a state cell a later call
+    branches on is refused, each site named with what it steers in jennings' words."""
+    psid, _, image, play = _hardware(name)
+    with pytest.raises(forced.Dependent) as e:
+        forced.proven(image, play, transliterate.VOLATILE)
+    (site,) = e.value.json()
+    assert (site["address"], site["register"], site["steers"]) == (
+        address,
+        address,
+        steers,
+    )
+    assert site["detail"] in str(e.value) and "depends on input" in str(e.value)
+    r = forced.report(psid)
+    assert r["hardware"] == "dependent" and r["dependent"] == [site]
+    assert r["uncertified"] == str(e.value) and "instructions" not in r
+    assert forced.says_hardware(r).startswith("input-dependent: ")
+    assert not forced.hardware(error=forced.Uncertified("x"))
+
+
+def test_no_hardware(tune, capsys, tmp_path):
+    """A play loading no I/O is certified with no hardware load, and says so."""
+    r = forced.report(tune[0])
+    assert r["hardware"] == "none" and r["reads"] == []
+    path = tmp_path / "plain.sid"
+    path.write_bytes(tune[0])
+    assert forced.main([str(path)]) == 0
+    assert "plain: certified, no hardware load" in capsys.readouterr().out

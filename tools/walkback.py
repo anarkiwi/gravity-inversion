@@ -516,9 +516,7 @@ def guards(mem, edges, ran, stored):
 def observe(image, play, calls, code, script=()):
     """(edge keys, {pc: first call}, :func:`forced.access_keys`) of `calls` calls of play
     from `image`, its inputs `script` (as :class:`forced.Inputs` takes it); or the rule a run
-    breaks: a call does not return, breaks `code` (a :class:`forced.Code`), or loads I/O not
-    an input.
-    """
+    breaks: a call does not return or breaks `code` (a :class:`forced.Code`)."""
     ran = C.Calls(image, play, max_cycles=sidtrace.MAX_CYCLES)
     forced.Inputs(script).attach(ran.machine)
     return checked(ran, image, calls, code)
@@ -538,9 +536,6 @@ def checked(ran, image, calls, code):
         return why
     acc = ran.seen("accesses", calls)[0].astype(np.int64)
     addr, load = acc & 0xFFFF, np.isin(acc >> 16 & 7, LOADS)
-    io = addr[load][(addr[load] >= C.IO.start) & (addr[load] < C.IO.stop)]
-    if np.setdiff1d(io, forced.INPUTS).size:
-        return f"loads I/O at ${np.setdiff1d(io, forced.INPUTS)[0]:04X}"
     first, where = np.unique(edges >> 16, return_index=True)
     return (
         np.unique(edges),
@@ -783,6 +778,7 @@ class Walked:  # pylint: disable=too-many-instance-attributes
     search: Search
     uncertified: str = None
     seconds: dict = field(default_factory=dict)
+    hardware: dict = field(default_factory=dict)
 
     @property
     def base(self):
@@ -796,18 +792,21 @@ class Walked:  # pylint: disable=too-many-instance-attributes
 
 
 def _proofs(play, states):
-    """(proofs, access keys, stored, why) of `states`: certified, else from plain calls
-    with `why` the reason."""
-    stored, logs = np.zeros(0x10000, bool), []
+    """(proofs, access keys, stored, why, :func:`forced.hardware`) of `states`: certified,
+    else from plain calls with `why` the reason."""
+    stored, logs, facts = np.zeros(0x10000, bool), [], []
     try:
         proofs = [
-            forced.proven(s, play, transliterate.VOLATILE, stored, log=logs)
+            forced.proven(
+                s, play, transliterate.VOLATILE, stored, log=logs, timing=facts
+            )
             for s in states
         ]
-        return proofs, logs, stored, None
+        return proofs, logs, stored, None, forced.hardware(facts)
     except forced.Uncertified as e:
         stored, logs = np.zeros(0x10000, bool), []
-        return [plain(s, play, stored, logs) for s in states], logs, stored, str(e)
+        proofs = [plain(s, play, stored, logs) for s in states]
+        return proofs, logs, stored, str(e), forced.hardware(error=e)
 
 
 def walked(psid, jobs=1):  # pylint: disable=too-many-locals
@@ -816,7 +815,7 @@ def walked(psid, jobs=1):  # pylint: disable=too-many-locals
     start = time.time()
     play, states = liftcheck.song_states(psid)
     load, _, _, body = sidtrace.psid_parts(psid)
-    proofs, logs, stored, why = _proofs(play, states)
+    proofs, logs, stored, why, hard = _proofs(play, states)
     seconds = {"certificate": time.time() - start}
     start, span = time.time(), np.zeros(0x10000, bool)
     span[load : load + len(body)] = True
@@ -837,7 +836,7 @@ def walked(psid, jobs=1):  # pylint: disable=too-many-locals
         search.run()
     seconds.update(search.seconds)
     out = Walked(play, span, states, proofs, logs, stored, extra, search, why)
-    out.seconds = seconds
+    out.seconds, out.hardware = seconds, hard
     return out
 
 
@@ -861,7 +860,7 @@ def report(psid, jobs=1, images=None):
     for u in left:
         reasons[u["reason"]] = reasons.get(u["reason"], 0) + 1
     every = np.union1d(search.edges, extra)
-    out = {"play": w.play, "states": len(w.states)}
+    out = {"play": w.play, "states": len(w.states), **w.hardware}
     if w.uncertified is not None:
         out["uncertified"] = w.uncertified
     return out | {

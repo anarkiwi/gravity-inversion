@@ -46,7 +46,7 @@ start song first.
 |---|---|---|
 | `init` | init of each song on sidtrace's PSID machine within its cycle limit, then `postinit.run` on the machine `tools/transliterate.py` lifts from | `init: C64 BASIC` (an RSID flagged so), `init does not return`, `play address zero` (out of the once-per-call model; the vectors init set are recorded) |
 | `play` | the first `--play` calls of play from each song state, recording the I/O addresses they load | `play does not return` |
-| `certificate` | `forced.proven` per state within `--calls` calls, the jennings certificate's form, calls and seconds recorded | `no cover point` (`Open`), `loads voice 3`, `verify: <failed>` (the verdict's `failed`, its `detail` kept), `verify: assumed`, `certify: <reason>` (jennings raised: a call does not return, the feed does not settle) |
+| `certificate` | `forced.proven` per state within `--calls` calls, every I/O load an input, the jennings certificate's form, calls, seconds and I/O read sites recorded | `no cover point` (`Open`), `dependent on input` (`forced.Dependent`: its sites kept as `dependent`), `verify: <failed>` (the verdict's `failed`, its `detail` kept), `verify: assumed`, `certify: <reason>` (jennings raised: a call does not return, the feed does not settle) |
 | `forcing` | `forced.force` per state, as `forced.report` does | |
 | `walk` | `walk` only: the walk search (`walkback.Search.run`): instructions added, patches kept, unresolved guards by reason | |
 | `ledger` | `ledger.ledger` with its entries found and run, as `ledger.report` does, init's classes from `ledger.init_runs` of every song: union class totals, image bytes, entry kinds, candidate and unexplained bytes | |
@@ -59,7 +59,8 @@ the certificate stage made. Without the walk, the ledger's search is the certifi
 
 Each record holds the header facts, `stages` (each with its `seconds` and `cpu`), `reached`
 (the milestones `init`, `model`, `play`, `certified`, `forced`, `walked`, `ledger`), `io`
-and `inputs` (the I/O and voice 3 addresses play loads), and `outcome` with `detail`. The
+(the I/O addresses the play stage loads), `hardware` (`none`, `independent` or `dependent`:
+the [hardware outcome](forced.md#hardware-reads)), and `outcome` with `detail`. The
 outcome is the first reason a tune stops, or `certified`. Other outcomes:
 
 | Outcome | Meaning |
@@ -77,13 +78,16 @@ A tool error or kill after certification keeps the outcome `certified` and adds 
 ## Summary
 
 `proofsummary.py OUT` prints the run log; the funnel (sampled, `init`, `model`, `play`,
-`certified`, then `forced`, `ledger`) with counts and percents, and by each stratum and
+`certified`, split into no hardware load and input-independent, then `forced`, `ledger`)
+with counts and percents, and by each stratum and
 `multispeed`; for certified tunes, the certificate forms and the distributions (count,
 median, 90th and 99th percentile, maximum) of certificate calls and seconds, instructions
 forcing adds, branches left one-way, strays, and never-touched and unexplained bytes as
 fractions of the image, the union class totals and entry kinds; the outcomes of the rest
 (a kill with its stage and why, no cover point with the search that ended it), most common
-first, with five example paths each; the I/O addresses play loads, by tunes, for refused
+first, with five example paths each; for the tunes dependent on input, their sites by
+register and what the read steers, with tunes, sites and an example path and site in
+jennings' words; the I/O addresses play loads, by tunes, for refused
 and for certified tunes; tool errors grouped by stage, type and message (numbers as `#`) with an example each; and
 the walk subsample's instructions added, patches, seconds, ledger fractions and unresolved
 reasons.
