@@ -34,11 +34,11 @@ STORE = np.uint64(1 << 16)
 STACK = range(0x100, 0x200)
 
 
-def c64_init(mem, pc, a, sid_model="6581"):
+def c64_init(mem, pc, a, sid_model="6581", trace=None):
     """``postinit`` machine: init at ``pc`` with ``A = a`` on sidtrace's C64 (its `sid_model`
     SID answers hardware probes), ``mem`` left as init leaves it; (volatile writes, addresses
-    stored). The data stores come from the core's access log; only the volatile writes and
-    the stack page's (its pushes) reach Python."""
+    stored), from the core's access log, which with its instruction starts `trace` (a list)
+    gets as ``(pcs, access keys)``; only volatile and stack page writes reach Python."""
     io, stored = [], set()
 
     def on_write(addr, value):
@@ -50,9 +50,11 @@ def c64_init(mem, pc, a, sid_model="6581"):
     mpu, _ = wire_mpu(mem, sid_model=sid_model)
     writes = [STACK, *(range(lo, hi) for lo, hi in VOLATILE)]
     observe_data_access(mpu, on_write=on_write, writes=writes)
-    _, log = mpu.run_to_rts_accesses(pc, a, MAX_CYCLES)
+    ran, log = mpu.run_to_rts_accesses(pc, a, MAX_CYCLES)
     sync_ram(mpu)
     log = np.asarray(log, np.uint64)
+    if trace is not None:
+        trace.append((np.asarray(ran.pc, np.int64), log.astype(np.int64)))
     return io, stored | set((log[log & STORE != 0] & 0xFFFF).tolist())
 
 

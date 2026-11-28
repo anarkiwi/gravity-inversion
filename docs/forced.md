@@ -107,8 +107,8 @@ at once, no value of the byte changing it, a rejected run, or kept runs leaving 
 ## Ledger
 
 `tools/ledger.py PSID... [--json PATH] [--layout JSON] [--jobs N]` accounts for every byte of the
-PSID image, per song state and in union over them, from one `walkback.walked` run. A byte takes
-the first class that holds:
+PSID image, per song state and in union over them, from one `walkback.walked` run and a trace of
+init for each song. A byte takes the first class that holds:
 
 | Class | Byte |
 |---|---|
@@ -118,12 +118,29 @@ the first class that holds:
 | `state` | stored by the certified or kept patched runs |
 | `target` | loaded by a load site of a transfer target (`targets` above) |
 | `song` | loaded by those runs: song data |
+| `init` | of an instruction init runs |
+| `init_state` | stored by init |
+| `init_data` | loaded by init |
+| `fill` | in a run of one value, at least `FILL` bytes, of bytes none of the above holds |
 | `untouched` | none of these |
 
 A kept patched run counts for the song state its bases descend from; forced runs give
-instructions only, their accesses being no song's. The maximal runs of `untouched` bytes in the
-union are listed with their addresses: on a tune with no ground truth they are the measure of
-how complete coverage is, each to be explained or investigated. With a layout (`--layout`, or a
-gtpack layout JSON beside the PSID) the untouched runs inside its `code` range and inside each
-table, orderlist and pattern are listed by span.
+instructions only, their accesses being no song's. Init runs once per song on the machine the
+post-init states come from (`transliterate.c64_init`, which hands back its instruction starts
+and access log); each run counts for the state it leaves. The image is what the PSID loads, so
+no byte of it lies outside the load.
 
+The `untouched` bytes of the union are what is left to explain, in two lists:
+
+- `candidates`: unrun code. From each target of a direct transfer (either side of a branch, a
+  `JMP` or `JSR` operand) of an instruction some run or init runs, the untouched bytes are
+  decoded in a line to an exit or `JMP` (`stop`), or to a start of run code (`joins`), with no
+  `BRK` or illegal opcode on the way. Each lists its bytes, the transfers into it and the
+  instructions decoded. This is the only static decoding in the ledger: evidence of coverage
+  the tools may have missed, never a class.
+- `unexplained`: the maximal runs of the rest, each with a hex preview.
+
+With a layout (`--layout`, or a gtpack layout JSON beside the PSID) the report adds, by span:
+untouched runs inside its `code` range and each table, orderlist and pattern (`untouched`),
+`init` and `init_data` bytes inside a table play reads (`init`), and `song` and `target` bytes
+inside `code` outside every table (`play`); the last two are disagreements with the layout.
