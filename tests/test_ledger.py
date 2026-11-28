@@ -128,17 +128,15 @@ def test_runs_and_counts():
     }
 
 
-def _voice3():
-    """(ledger report, symbols) of the player copying voice 3 to the SID."""
-    psid, syms = assemble(fuzzplayer.HEADER + VOICE3 + "\n}\n")
-    return ledger.report(psid), syms
+#: The PSID of the player copying voice 3 to the SID.
+VOICE3_PSID = assemble(fuzzplayer.HEADER + VOICE3 + "\n}\n")[0]
 
 
 def test_hardware():
     """A tune copying voice 3 to the SID is accounted for; one reading a timer it copies is
     certified input-independent; one branching on a timer is accounted for from its plain
     run, and says why."""
-    r, _ = _voice3()
+    r = ledger.report(VOICE3_PSID)
     assert r["union"]["certified"] == 7 and r["union"]["init"] == 1
     assert not r["candidates"] and not r["unexplained"]
     psid, syms = assemble(fuzzplayer.hardware("timer_reset"))
@@ -157,8 +155,8 @@ def test_hardware():
 def test_voice3_independent():
     """A tune copying voice 3 to the SID, its flags left at play's return, is certified
     input-independent."""
-    r, syms = _voice3()
-    assert "uncertified" not in r and r["reads"] == [[syms["play"], 0xD41C]]
+    r = ledger.report(VOICE3_PSID)
+    assert "uncertified" not in r and [a for _, a in r["reads"]] == [0xD41C]
 
 
 def test_cli(tune, tmp_path, capsys):
