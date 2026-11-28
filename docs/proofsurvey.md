@@ -81,7 +81,9 @@ A tool error or kill after certification keeps the outcome `certified` and adds 
 `multispeed`; for certified tunes, the certificate forms and the distributions (count,
 median, 90th and 99th percentile, maximum) of certificate calls and seconds, instructions
 forcing adds, branches left one-way, strays, and never-touched and unexplained bytes as
-fractions of the image; the outcomes of the rest, most common first, with five example
-paths each; the I/O addresses play loads, by tunes, for refused and for certified tunes;
-tool errors grouped by stage, type and message (numbers as `#`) with an example each; and
-the walk subsample's instructions added, patches and unresolved reasons.
+fractions of the image, the union class totals and entry kinds; the outcomes of the rest
+(a kill with its stage and why, no cover point with the search that ended it), most common
+first, with five example paths each; the I/O addresses play loads, by tunes, for refused
+and for certified tunes; tool errors grouped by stage, type and message (numbers as `#`) with an example each; and
+the walk subsample's instructions added, patches, seconds, ledger fractions and unresolved
+reasons.
