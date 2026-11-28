@@ -90,9 +90,14 @@ def certificates(records):
 
 
 def reason(r):
-    """The reason of record `r`: its outcome, with the stage and why for a kill."""
+    """The reason of record `r`: its outcome, with the stage and why for a kill, and the
+    kind of search that found no cover point."""
     k = r.get("killed")
-    return r["outcome"] if k is None else f"{r['outcome']}: {k['why']} in {k['stage']}"
+    if k is not None:
+        return f"{r['outcome']}: {k['why']} in {k['stage']}"
+    if r["outcome"] == "no cover point" and ":" in r.get("detail", ""):
+        return f"{r['outcome']}: {r['detail'].split(':', 1)[0]}"
+    return r["outcome"]
 
 
 def reasons(records):
@@ -285,10 +290,14 @@ def _walks(records):
     added, patches, why = walks(records)
     out = ["", "## Walkback subsample", ""]
     out += funnel_line(records)
-    out += table(
-        SPREAD,
-        _spread_rows((("instructions added", added), ("patches kept", patches))),
-    )
+    seconds = [
+        r["stages"]["walk"]["seconds"] for r in records if "walked" in r["reached"]
+    ]
+    untouched, unexplained = ledger_fractions(records)
+    rows = (("instructions added", added), ("patches kept", patches))
+    rows += (("walk seconds", seconds), ("ledger: untouched / image", untouched))
+    rows += (("ledger: unexplained / image", unexplained),)
+    out += table(SPREAD, _spread_rows(rows))
     out += [f"{n:5}  unresolved: {k}" for k, n in why.items()]
     return out
 

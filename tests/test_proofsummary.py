@@ -100,6 +100,8 @@ def test_reasons_and_io():
     assert got["no cover point"] == (7, [f"z{k}" for k in range(5)])
     killed = rec("k", ["init"], "timeout", killed={"stage": "play", "why": "cpu"})
     assert P.reason(killed) == "timeout: cpu in play"
+    open_ = rec("o", CERT[:3], "no cover point", detail="replay: more than # runs")
+    assert P.reason(open_) == "no cover point: replay"
     assert P.io_table(RECORDS, False) == [(0xD012, 8), (0xD020, 1)]
     assert P.io_table(RECORDS, True) == [(0xD020, 1)]
 
@@ -140,6 +142,7 @@ def test_summary(tmp_path):
         "instructions": {"forced": 1, "all": 2},
         "patches": 0,
         "reasons": {},
+        "seconds": 2.5,
     }
     (tmp_path / "walk.jsonl").write_text(json.dumps(walked) + "\n")
     run = {"kind": "run start", "time": 0, "load": [1.0, 2.0, 3.0], "seed": 1}
@@ -149,4 +152,5 @@ def test_summary(tmp_path):
     assert "certified  2      16.7       20.0" in text
     assert "$D012    8" in text and "Walkback subsample" in text
     assert "tunes 1, walked 1" in text
+    assert any(x.split()[:3] == ["walk", "seconds", "1"] for x in text.splitlines())
     assert "untouched  60     30.0" in text and "entry kinds: code 2, data 2" in text
