@@ -1,6 +1,7 @@
 """Tests for tools/proofsurvey.py on hand-assembled PSIDs, one per outcome: init does not
-return, play address zero, play does not return, voice 3 and $D012 loads, no cover point, a
-certificate refused for a call not returning, certified; contained runs and resuming."""
+return, play address zero, play does not return, hardware reads independent of and steering
+play, no cover point, a certificate refused for a call not returning, certified; contained
+runs and resuming."""
 
 import json
 import os
@@ -64,7 +65,7 @@ def fixture_ok():
         ("loop_init", "init does not return", []),
         ("irq", "play address zero", ["init"]),
         ("loop_play", "play does not return", ["init", "model"]),
-        ("voice3", "loads voice 3", ["init", "model", "play"]),
+        ("raster", S.DEPENDENT, ["init", "model", "play"]),
         ("late_loop", "certify: a call does not return", ["init", "model", "play"]),
     ],
 )
@@ -82,13 +83,41 @@ def test_irq_vector():
     assert rec["stages"]["init"]["returns"][0]["returns"]
 
 
-def test_voice3_and_raster_io():
-    """Voice 3 is an input, not I/O; a $D012 load is I/O, and the certificate takes it."""
-    rec = S.survey(psid("voice3"), {"play": 4})
-    assert rec["inputs"] == [0xD41B] and rec["io"] == []
-    rec = S.survey(psid("raster"), {"play": 4, "ledger": False})
-    assert rec["outcome"] == "certified" and rec["io"] == [0xD012]
-    assert "forcing" not in rec["stages"]
+@pytest.mark.xfail(
+    strict=True, reason="jennings 0.27.2 holds the flags at play's return as state"
+)
+def test_voice3_io():
+    """A voice 3 read copied to the SID is certified input-independent, its site
+    recorded."""
+    rec = S.survey(psid("voice3"), {"play": 4, "ledger": False})
+    assert rec["io"] == [0xD41B] and rec["outcome"] == "certified"
+    assert rec["hardware"] == "independent" and "forcing" not in rec["stages"]
+    assert rec["stages"]["certificate"]["reads"] == [[0x1001, 0xD41B]]
+
+
+def test_raster_io():
+    """A branch on $D012 is dependent on input, its site and what it steers recorded."""
+    rec = S.survey(psid("raster"), {"play": 4})
+    assert rec["outcome"] == S.DEPENDENT and rec["io"] == [0xD012]
+    (site,) = rec["stages"]["certificate"]["dependent"]
+    assert rec["hardware"] == "dependent" and site["steers"] == "branch"
+    assert site["detail"] in rec["detail"]
+
+
+@pytest.mark.parametrize(
+    "name,hardware",
+    [
+        ("timer_reset", "independent"),
+        ("border_reset", "independent"),
+        ("index", "dependent"),
+    ],
+)
+def test_hardware(name, hardware):
+    """Each hardware player's survey has its hardware outcome."""
+    data = assemble(fuzzplayer.hardware(name))[0]
+    rec = S.survey(data, {"play": 4, "ledger": False})
+    assert rec["hardware"] == hardware
+    assert (rec["outcome"] == "certified") == (hardware == "independent")
 
 
 def test_no_cover_point():
@@ -110,7 +139,7 @@ def test_certified(ok):
     led = ok["stages"]["ledger"]
     assert sum(led["union"].values()) == led["image"]
     assert led["union"]["song"] == 4 and led["union"]["forced"] > 0
-    assert ok["io"] == [] and ok["multispeed"] is False
+    assert ok["io"] == [] and ok["multispeed"] is False and ok["hardware"] == "none"
 
 
 def test_all_songs():
@@ -160,13 +189,11 @@ def test_memory(monkeypatch):
 
 
 def test_refusal():
-    """Refusals map to their reasons: no cover point, voice 3, a failed or assumed
-    verdict."""
+    """Refusals map to their reasons: no cover point, a failed or assumed verdict."""
     assert (
         S.refusal({"cert": V.Open(5, (), (), 1, "why")}, "m").outcome
         == "no cover point"
     )
-    assert S.refusal({}, "play loads voice 3 at $D41B").outcome == "loads voice 3"
     bad = S.refusal({"verdict": V.Verdict(False, "control", "how")}, "m")
     assert (bad.outcome, bad.detail) == ("verify: control", "how")
     assert S.refusal({"verdict": V.Verdict(True)}, "m").outcome == "verify: assumed"
@@ -253,7 +280,8 @@ def test_run_resume_summary(tmp_path, capsys):
     ]
     assert proofsummary.main([str(out)]) == 0
     text = capsys.readouterr().out
-    assert "certified  2      66.7" in text and "$D012" in text
+    assert "certified  1      33.3" in text and "$D012" in text
+    assert "certified, no hardware load: 1 (33.3% sampled)" in text
     walk = ["walk", str(out), "--hvsc", str(tmp_path), "-n", "1", "--jobs", "1"]
     assert S.main(walk + ["--cpu", "60", "--cpu-after", "60"]) == 0
     assert len((out / "walk.jsonl").read_text().splitlines()) == 1

@@ -22,9 +22,28 @@ A forced run is dropped where the call does not return or breaks the run rule
   the song runs both ways is kept, but one entry of it reached only by a forced or patched
   run is not.
 
-A tune whose play loads voice 3 (below) has no certificate yet: jennings 0.27.1 certifies
-such a read as RAM, so `forced.proven` refuses it (`forced.Uncertified`, naming the read) and
-the report holds only `uncertified`, the reason.
+### Hardware reads
+
+A load of I/O (`$D000-$DFFF`, `forced.IO`: the VIC, the SID, colour RAM, the CIAs) is an
+external input: its value is any byte, supplied from outside, neither memory nor by itself a
+reason to refuse a tune. `forced.proven` certifies with that range as jennings' `inputs`:
+`verify` makes each load of it again with every other byte and checks that nothing but
+hardware writes changes. A certificate has one of three hardware outcomes
+(`forced.hardware`), in every report built on it:
+
+| `hardware` | Meaning |
+|---|---|
+| `none` | play loads no I/O |
+| `independent` | play loads I/O, `reads` its `[pc, address]` sites, and each value reaches only hardware writes: the certificate holds for every input value |
+| `dependent` | refused (`forced.Dependent`): `dependent` lists each read site jennings shows steering more, with its `register` (mirrors alike), jennings' `change` and `detail`, and what it `steers`: a `branch` (another edge), an `access` (another address, a table index), a `state cell` (a register or byte held otherwise where its window ends), or the call ending otherwise |
+
+A read-modify-write of a register (`INC $D020`) loads and stores the same address: the value
+goes back to hardware only, so it is independent. jennings holds the registers and flags at
+play's return (A aside) as state, so a read whose flags reach the return (`LDA $DC04`,
+`STA $D400`, `RTS`) is reported dependent (`Z holds otherwise`) even where no call reads them
+before setting them; the tests mark that case as expected to fail. A verdict that assumes any location holds
+what flat RAM holds (`Verdict.assumed`) is refused, naming them. A refused tune's report holds
+`uncertified`, the reason; walkback and the ledger then run from plain calls.
 
 A forced run shows which instructions and edges the player has. Its data accesses are not facts
 about any song.
@@ -36,7 +55,8 @@ about any song.
 | `strays` | `[branch, other]` of the forced branches whose run was dropped |
 | `left` | branches still one-way |
 | `runs`, `seconds` | forced runs kept and the time forcing took, the certificates excluded |
-| `certify` | per song state, the calls its certificate covers and the seconds certifying took |
+| `certify` | per song state, the calls its certificate covers, the seconds certifying took and its I/O `reads` |
+| `hardware`, `reads`, `dependent` | the [hardware outcome](#hardware-reads); a refused tune has `uncertified`, the reason |
 
 ## Walking back
 
@@ -69,24 +89,22 @@ between the load and the guard (those whose flag is computed from the byte) the 
 the nearest the byte's own.
 
 Each change is written to the post-init image and play run, unforced, to `WINDOW` calls past the
-guard's call. A run is rejected where a call does not return, breaks the run rule, or loads I/O
-other than voice 3. A run that adds edges is kept as a new base: its guards are walked in turn
+guard's call. A run is rejected where a call does not return or breaks the run rule. A run that adds edges is kept as a new base: its guards are walked in turn
 and its changes compose with later ones, to the fixed point.
 
-### Voice 3
+### Inputs
 
-A read of the SID's voice 3 oscillator or envelope (`$D41B`, `$D41C` and their mirrors through
-`$D7FF`, every `$20`) is an input: it returns any byte, supplied from outside
-(`forced.Inputs`, answering the machine's reads through jennings' `subscribe_to_read`). Reads
-are counted per register from a run's first call, mirrors alike; the k-th read of a register
-returns the base's script value for `(register, k)`, and without one the post-init image's
-byte at the register (the value jennings' flat machine reads there). A walk that ends at an
+Forced, patched and entry runs answer every I/O read from `forced.Inputs` (through jennings'
+`subscribe_to_read`). Reads are counted per register (`forced.register`: the VIC's mirrored
+every `$40`, the SID's every `$20`, each CIA's every `$10`) from a run's first call; the k-th
+read of a register returns the base's script value for `(register, k)`, and without one the
+post-init image's byte at the register. A walk that ends at an
 input read sets that read's value as it would a song byte's, read off the instructions, and the
 kept patch records it as a script entry beside its memory changes.
 
-A tune without a certificate is walked from `PLAIN` plain calls of each song state (the same
-facts a certificate gives: edges, first calls, song data) and not forced; its report says
-why in `uncertified`.
+A tune without a certificate (one dependent on input among them) is walked from `PLAIN`
+plain calls of each song state (the same facts a certificate gives: edges, first calls, song
+data) and not forced; its report says why in `uncertified`.
 
 A guard the walk leaves open is reported with the hop it stopped at and why: a constant the player
 stores (also for a branch whose operand walks to song data while its flag is a constant: a
@@ -98,6 +116,7 @@ at once, no value of the byte changing it, a rejected run, or kept runs leaving 
 |---|---|
 | `instructions` | counts from the certificates, with forcing, with the kept patched runs, and all |
 | `uncertified` | why play has no certificate, where it has none |
+| `hardware`, `reads`, `dependent` | the [hardware outcome](#hardware-reads) |
 | `patches` | per kept run, its guard, `[address, old, new]` changes, `[register, k, old, new]` input script, calls and new edges |
 | `patched_edges` | `[pc, next]` edges the kept runs add to the certificates' |
 | `executed` | the instructions any of them runs |
@@ -115,7 +134,8 @@ guard to, `!` where a table read leaves its extent.
 
 `tools/ledger.py PSID... [--json PATH] [--layout JSON] [--jobs N]` accounts for every byte of the
 PSID image, per song state and in union over them, from one `walkback.walked` run and a trace of
-init for each song. A byte takes the first class that holds:
+init for each song; its report and printed line carry the [hardware outcome](#hardware-reads).
+A byte takes the first class that holds:
 
 | Class | Byte |
 |---|---|
@@ -169,8 +189,8 @@ classification and calls them before classifying again.
   every song state. Every other slot is called from each song's post-init state and after
   `entries.AFTER` calls of play, with A, X and Y each from `entries.VALUES`
   (`0, 1, $7F, $80, $FF`, the parameters of a host API), under the run rule patched runs keep
-  (`walkback.observe`: the call returns, its instructions keep to `forced.Code`, it loads no
-  I/O but voice 3), the known starts growing with each kept call. From each distinct RAM a
+  (`walkback.observe`: the call returns and its instructions keep to `forced.Code`, its I/O
+  reads answered by `forced.Inputs`), the known starts growing with each kept call. From each distinct RAM a
   kept call leaves, play runs `entries.FOLLOW` calls under the same rule. Their edges are the
   state's `entry` evidence.
 

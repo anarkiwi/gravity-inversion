@@ -12,12 +12,23 @@ import time
 
 import numpy as np
 
-from proofsurvey import AFTER, EXAMPLES, FUNNEL, SIZE_LABELS, STRATA, done, generic
+from proofsurvey import (
+    AFTER,
+    DEPENDENT,
+    EXAMPLES,
+    FUNNEL,
+    SIZE_LABELS,
+    STRATA,
+    done,
+    generic,
+)
 
 #: The percentiles each distribution shows, then its maximum.
 PERCENTILES = (50, 90, 99)
 #: The I/O addresses each table shows at most.
 TOP = 20
+#: The words of each hardware outcome of a certified tune.
+HARDWARE = {"none": "no hardware load", "independent": "input-independent"}
 
 
 def percent(k, n):
@@ -110,6 +121,35 @@ def reasons(records):
             n, ex = out.get(why, (0, []))
             out[why] = (n + 1, ex if len(ex) >= EXAMPLES else [*ex, r["path"]])
     return dict(sorted(out.items(), key=lambda kv: (-kv[1][0], kv[0])))
+
+
+def hardware(records):
+    """{hardware outcome: tunes} of the certified records: ``none`` (no load of I/O) and
+    ``independent`` (hardware read, reaching only hardware writes)."""
+    count = collections.Counter(
+        r.get("hardware", "?") for r in records if "certified" in r["reached"]
+    )
+    return dict(sorted(count.items()))
+
+
+def dependence(records):
+    """[(register, what it steers, tunes, sites, an example path, its site's words)] of the
+    dependent sites of the records refused as dependent on input, the most tunes first.
+    """
+    rows = {}
+    for r in sorted(records, key=lambda r: r["path"]):
+        sites = r["stages"].get("certificate", {}).get("dependent", ())
+        for key in {(d["register"], d["steers"]) for d in sites}:
+            n, k, ex = rows.get(key, (0, 0, None))
+            mine = [d for d in sites if (d["register"], d["steers"]) == key]
+            ex = ex or (r["path"], mine[0]["detail"])
+            rows[key] = (n + 1, k + len(mine), ex)
+    return [
+        (f"${reg:04X}", steers, n, k, *ex)
+        for (reg, steers), (n, k, ex) in sorted(
+            rows.items(), key=lambda kv: (-kv[1][0], kv[0])
+        )
+    ]
 
 
 def io_table(records, certified):
@@ -218,6 +258,10 @@ def _funnels(records):
     """Lines of the funnel and its breakdown by each stratum."""
     out = ["## Funnel", ""]
     out += table(("milestone", "tunes", "% sampled", "% previous"), funnel(records))
+    out += [
+        f"  certified, {HARDWARE.get(h, h)}: {k} ({percent(k, len(records))}% sampled)"
+        for h, k in hardware(records).items()
+    ]
     after = funnel(records, ("certified", *AFTER))[2:]
     out += [f"  then {s}: {k} ({p}% sampled)" for s, k, p, _ in after]
     for key in (*STRATA, "multispeed"):
@@ -251,8 +295,6 @@ def _certificates(records):
             )
         ),
     )
-    with_io = sum(1 for r in records if "certified" in r["reached"] and r.get("io"))
-    out.append(f"certified tunes whose play loads I/O: {with_io}")
     total, image, each, kinds = classes(records)
     out += ["", "### Ledger classes in union, summed", ""]
     rows = [(k, n, percent(n, image)) for k, n in total.items()]
@@ -270,6 +312,11 @@ def _reasons(records):
     for why, (n, ex) in reasons(records).items():
         out.append(f"{n:5}  {why}")
         out += [f"         {p}" for p in ex]
+    out += ["", f"## Sites of tunes {DEPENDENT}", ""]
+    out += table(
+        ("register", "steers", "tunes", "sites", "example", "site"),
+        dependence(records),
+    )
     for label, certified in (("refused", False), ("certified", True)):
         rows = [(f"${a:04X}", n) for a, n in io_table(records, certified)[:TOP]]
         out += ["", f"## I/O play loads, {label} tunes", ""]

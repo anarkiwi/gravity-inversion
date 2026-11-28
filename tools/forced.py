@@ -28,20 +28,112 @@ LIMIT = 2_000_000
 DEPTH = 8
 #: The conditional branch opcodes.
 BRANCH = [op for op in range(256) if OPCODES[op][1] == "rel"]
-#: The SID's voice 3 oscillator and envelope registers and their mirrors: inputs.
-INPUTS = np.asarray(
-    [a for a in range(0xD400, 0xD800) if a & 0x1F in (0x1B, 0x1C)], np.int64
-)
+#: The I/O range as jennings takes ranges: every load of it is an input, a byte supplied
+#: from outside.
+IO = ((C.IO.start, C.IO.stop),)
+#: The I/O addresses.
+INPUTS = np.arange(C.IO.start, C.IO.stop, dtype=np.int64)
+#: What a dependent read's value is shown to steer, by jennings' change.
+STEERS = {
+    "edge": "branch",
+    "access": "access",
+    "ends": "call end",
+    "read": "read",
+    "state": "state cell",
+    "reached": "reached",
+    "made again": "segment",
+}
+
+
+def _registers():
+    """int64 [4096]: the register each I/O address reads, mirrors alike: the VIC's every
+    ``$40``, the SID's every ``$20``, each CIA's every ``$10``; colour RAM and the expansion
+    pages as they stand."""
+    a = INPUTS.copy()
+    for lo, hi, mask in ((0xD000, 0xD400, 0x3F), (0xD400, 0xD800, 0x1F)):
+        sel = (a >= lo) & (a < hi)
+        a[sel] = lo | a[sel] & mask
+    cia = (a >= 0xDC00) & (a < 0xDE00)
+    a[cia] = a[cia] & 0xFF00 | a[cia] & 0x0F
+    return a
+
+
+#: The register of each I/O address, indexed from ``$D000``.
+REGISTER = _registers()
+
+
+def register(addr):
+    """The register I/O address `addr` reads."""
+    return int(REGISTER[addr - C.IO.start])
 
 
 class Uncertified(RuntimeError):
     """Play of a tune has no verified certificate."""
 
 
+class Dependent(Uncertified):
+    """Play's certificate is refused: a hardware read steers more than hardware writes;
+    `sites` holds jennings' ``Dependent`` of each read site, ``detail`` its words."""
+
+    def __init__(self, play, sites):
+        self.sites = tuple(sites)
+        words = "; ".join(d.detail for d in self.sites)
+        super().__init__(f"play at ${play:04X} depends on input: {words}")
+
+    def json(self):
+        """The JSON-ready sites: the read, its register, the change and what it steers."""
+        return [
+            {
+                "pc": d.pc,
+                "address": d.address,
+                "register": register(d.address),
+                "change": d.change,
+                "steers": STEERS.get(d.change, d.change),
+                "at": d.at,
+                "location": C.location(d.location),
+                "call": d.call,
+                "value": d.value,
+                "detail": d.detail,
+            }
+            for d in self.sites
+        ]
+
+
+def hardware(facts=(), error=None):
+    """The hardware outcome of certificates whose `facts` (as :func:`proven` fills them)
+    or refusal `error` are given: ``none`` (no load of I/O), ``independent`` (loads, the
+    ``reads`` sites, reaching only hardware writes) or ``dependent`` (its sites)."""
+    if isinstance(error, Dependent):
+        return {"hardware": "dependent", "dependent": error.json()}
+    if error is not None:
+        return {}
+    reads = sorted({tuple(r) for f in facts for r in f.get("reads", ())})
+    return {
+        "hardware": "independent" if reads else "none",
+        "reads": [list(r) for r in reads],
+    }
+
+
+def says_hardware(r):
+    """The words of report `r`'s hardware outcome, empty where it has none."""
+    kind = r.get("hardware")
+    if kind == "none":
+        return "no hardware load"
+    if kind == "independent":
+        sites = " ".join(f"${pc:04X}:${a:04X}" for pc, a in r["reads"])
+        return f"input-independent, reads {sites}"
+    if kind == "dependent":
+        return "input-dependent: " + "; ".join(
+            f"${d['pc']:04X}:${d['address']:04X} steers {d['steers']}"
+            for d in r["dependent"]
+        )
+    return ""
+
+
 class Inputs:
-    """The values reads of :data:`INPUTS` return: the k-th read of a register (``$D41B`` or
-    ``$D41C``, mirrors alike) is ``script[(register, k)]``, else the register's byte in
-    `image` (the RAM of the machine first attached)."""
+    """The values reads of I/O return: the k-th read of a register (:func:`register`,
+    mirrors alike) is ``script[(register, k)]``, else the register's byte in `image` (the
+    RAM of the machine first attached)."""
 
     def __init__(self, script=(), counts=(), image=None):
         self.script, self.counts, self.image = dict(script), dict(counts), image
@@ -51,12 +143,12 @@ class Inputs:
         """Answer machine `m`'s input reads from here; `m` returned."""
         if self.image is None:
             self.image = bytes(m.memory)
-        m.memory.subscribe_to_read(INPUTS.tolist(), self.read)
+        m.memory.subscribe_to_read(range(C.IO.start, C.IO.stop), self.read)
         return m
 
     def read(self, addr):
         """The value read `addr` returns, logged ``(address, register, k, value)``."""
-        reg = 0xD400 | (addr & 0x1F)
+        reg = register(addr)
         k = self.counts.get(reg, 0)
         self.counts[reg] = k + 1
         value = self.script.get((reg, k), self.image[reg])
@@ -144,39 +236,33 @@ def proven(
     image, play, volatile, stores=None, *, log=None, timing=None
 ):  # pylint: disable=too-many-locals
     """(edge keys, {pc: first call running it}, song data bool [65536]) play's verified
-    certificate proves from `image` (song data: loaded, never stored, no instruction's);
-    `stores` (bool [65536]) gets the bytes stored set, `log` (a list) its :func:`access_keys`,
-    `timing` (a list) ``{calls, seconds}`` of its certification. Raises :class:`Uncertified`
-    where play has no verified certificate or loads an input."""
+    certificate proves from `image`, every load of I/O an input (song data: loaded, never
+    stored, no instruction's); `stores` gets the bytes stored, `log` its :func:`access_keys`,
+    `timing` ``{calls, seconds, reads}``. Raises :class:`Uncertified` where none is had.
+    """
     exclude = [(C.STACK.start, C.STACK.stop), *volatile]
     start = time.time()
     cert = V.certify(
-        image, play, LIMIT, max_cycles=sidtrace.MAX_CYCLES, exclude=exclude
+        image, play, LIMIT, max_cycles=sidtrace.MAX_CYCLES, exclude=exclude, inputs=IO
     )
+    facts = {"calls": int(cert.calls), "seconds": round(time.time() - start, 2)}
     if timing is not None:
-        timing.append(
-            {"calls": int(cert.calls), "seconds": round(time.time() - start, 2)}
-        )
+        timing.append(facts)
     if isinstance(cert, V.Open):
         raise Uncertified(
             f"play at ${play:04X} has no cover point within {LIMIT} calls"
         )
-    reads = sorted(
-        (pc, a)
-        for (pc, kind), addrs in cert.accesses.items()
-        if kind != C.STORE
-        for a in addrs
-        if a in INPUTS
-    )
-    if reads:
-        pc, a = reads[0]
-        raise Uncertified(
-            f"play loads voice 3 at ${a:04X} (${pc:04X}), an input the certificate "
-            "takes as RAM"
-        )
     verdict = V.verify(image, cert)
-    if not verdict.ok or verdict.assumed:
-        raise Uncertified(f"play at ${play:04X}: {verdict.failed or verdict.assumed}")
+    if verdict.dependent:
+        raise Dependent(play, verdict.dependent)
+    if not verdict.ok:
+        raise Uncertified(f"play at ${play:04X}: {verdict.failed}")
+    if verdict.assumed:
+        held = " ".join(C.location(a) for a in verdict.assumed)
+        raise Uncertified(
+            f"play at ${play:04X} assumes {held} hold what flat RAM holds"
+        )
+    facts["reads"] = [list(r) for r in cert.reads]
     e = np.asarray(sorted(map(tuple, cert.edges)), np.int64).reshape(-1, 2)
     calls = C.Calls(image, play, max_cycles=sidtrace.MAX_CYCLES).run(cert.calls)
     seen, at = calls.seen("edges", cert.calls)
@@ -295,7 +381,8 @@ def report(psid):  # pylint: disable=too-many-locals
             for s in states
         ]
     except Uncertified as e:
-        return {"play": play, "states": len(states), "uncertified": str(e)}
+        why = {"uncertified": str(e), **hardware(error=e)}
+        return {"play": play, "states": len(states), **why}
     allowed = np.zeros(0x10000, bool)
     allowed[load : load + len(body)] = True
     for _, _, data in proofs:
@@ -327,14 +414,18 @@ def report(psid):  # pylint: disable=too-many-locals
         "left": sorted(gaps(both, mem)),
         "seconds": round(time.time() - start, 2),
         "certify": timing,
+        **hardware(timing),
     }
 
 
 def says_uncertified(name, r):
-    """Print why the tune at `name` has no certificate where report `r` says; whether it
-    does."""
+    """Print why the tune at `name` has no certificate where report `r` says, else its
+    hardware outcome; whether it has none."""
+    stem = pathlib.Path(name).stem
     if "uncertified" in r:
-        print(f"{pathlib.Path(name).stem}: no certificate: {r['uncertified']}")
+        print(f"{stem}: no certificate: {r['uncertified']}")
+    elif "hardware" in r:
+        print(f"{stem}: certified, {says_hardware(r)}")
     return "uncertified" in r
 
 

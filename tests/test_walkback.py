@@ -349,9 +349,11 @@ def fixture_reports():
     return out
 
 
-def _guard(report, pc):
-    """The unresolved entry of guard `pc` of `report`."""
-    return next(u for u in report["unresolved"] if u["guard"] == pc)
+def _guard(report, pc, name=None):
+    """The unresolved entry of guard `pc` of `report`, or of the symbol `name` of `pc`'s
+    symbols where given."""
+    at = pc if name is None else pc[name]
+    return next(u for u in report["unresolved"] if u["guard"] == at)
 
 
 def test_immediate(reports):
@@ -399,7 +401,7 @@ def test_constant(reports):
 def test_song_table(reports):
     """The patch that sends a branch into the song table is rejected with its rule."""
     r, syms, _ = reports["table"]
-    u = _guard(r, syms["guard"])
+    u = _guard(r, syms, "guard")
     assert u["reason"] == W.REJECTED and f"${syms['song']:04X}" in u["detail"]
     assert not r["patches"]
 
@@ -493,19 +495,22 @@ def _span(image):
 
 
 def test_voice3_written(reports):
-    """A tune reading voice 3 has no certificate, and says why; its plain run is walked, and
-    the patched run, which reads voice 3 with no script, is kept."""
+    """A tune copying voice 3 to the SID is certified input-independent, its read site
+    listed; its guard is walked, and the patched run, which reads voice 3 with no script, is
+    kept."""
     r, syms, psid = reports["voice3-write"]
-    assert "voice 3 at $D41B" in r["uncertified"]
-    assert [p["changes"] for p in r["patches"]] == [[[syms["song"], 1, 0x42]]]
-    assert r["patches"][0]["inputs"] == [] and syms["hit"] in r["executed"]
-    assert forced.report(psid)["uncertified"] == r["uncertified"]
+    assert "uncertified" not in r and r["hardware"] == "independent"
+    assert r["reads"] == forced.report(psid)["reads"] == [[syms["play"], 0xD41B]]
+    (kept,) = r["patches"]
+    assert (kept["changes"], kept["inputs"]) == ([[syms["song"], 1, 0x42]], [])
+    assert syms["hit"] in r["executed"]
 
 
 def test_voice3_compared(reports):
     """A branch on a compare of a voice 3 read (a mirror) is sent the other way by a script
     of that read: the first read of the register returns the compared immediate."""
     r, syms, _ = reports["voice3-branch"]
+    assert r["hardware"] == "dependent" and "depends on input" in r["uncertified"]
     assert [p["inputs"] for p in r["patches"]] == [[[0xD41B, 0, 0, 0x80]]]
     assert [p["changes"] for p in r["patches"]] == [[]]
     assert syms["hit"] in r["executed"] and not r["unresolved"]
@@ -514,29 +519,35 @@ def test_voice3_compared(reports):
 def test_voice3_index(reports):
     """A voice 3 read indexing a jump table is scripted to the other entry's index."""
     r, syms, _ = reports["voice3-index"]
+    assert r["hardware"] == "dependent"
     assert [p["inputs"] for p in r["patches"]] == [[[0xD41C, 0, 0, 1]]]
     assert syms["t1"] in r["executed"] and r["targets"] == [syms["play"] + 3]
 
 
-def test_no_plain_run(tmp_path, capsys):
-    """A tune reading voice 3 whose plain run loads other I/O has neither a certificate nor a
-    plain run to walk: the report and the command line say so."""
-    psid, _ = _tune(VOICE3["branch"].replace("rts\nhit", "lda $d012\n    rts\nhit"))
+def test_plain_run(tmp_path, capsys):
+    """A tune dependent on voice 3 whose plain run loads other I/O is walked from that plain
+    run, every I/O read an input: the report and the command line say why it has no
+    certificate."""
+    psid, syms = _tune(VOICE3["branch"].replace("rts\nhit", "lda $d012\n    rts\nhit"))
     got = W.report(psid)
-    assert list(got) == ["uncertified"] and "$D012" in got["uncertified"]
-    path = tmp_path / "noplain.sid"
+    assert got["hardware"] == "dependent" and got["patches"]
+    path = tmp_path / "plain.sid"
     path.write_bytes(psid)
     assert W.main([str(path), "--jobs", "1"]) == 0
-    assert "noplain: no certificate: play's plain run" in capsys.readouterr().out
-    assert forced.main([str(path)]) == 0
-    assert "noplain: no certificate: play loads voice 3" in capsys.readouterr().out
+    text = capsys.readouterr().out
+    assert (
+        f"plain: no certificate: play at ${syms['play']:04X} depends on input" in text
+    )
+    assert "plain: instructions" in text
 
 
-def test_other_io_rejected(reports):
-    """A patched run loading I/O other than voice 3 is still rejected."""
+def test_other_io_input(reports):
+    """A patched run loading I/O other than voice 3 is kept, the read an input, and runs
+    the guard's other side; its tune, whose voice 3 read is overwritten, is certified.
+    """
     r, syms, _ = reports["voice3-other"]
-    u = _guard(r, syms["guard"])
-    assert u["reason"] == W.REJECTED and u["detail"] == "loads I/O at $D012"
+    assert r["hardware"] == "independent" and syms["hit"] in r["executed"]
+    assert syms["guard"] not in [u["guard"] for u in r["unresolved"]]
 
 
 def test_evaluate_reads_off_instructions():

@@ -128,18 +128,35 @@ def test_runs_and_counts():
     }
 
 
-def test_uncertified():
-    """A tune reading voice 3 is accounted for from its plain run, and says why; one whose
-    plain run also loads other I/O has no ledger, only the reason."""
-    psid, _ = assemble(fuzzplayer.HEADER + VOICE3 + "\n}\n")
-    r = ledger.report(psid)
-    assert "voice 3" in r["uncertified"]
+#: The PSID of the player copying voice 3 to the SID.
+VOICE3_PSID = assemble(fuzzplayer.HEADER + VOICE3 + "\n}\n")[0]
+
+
+def test_hardware():
+    """A tune copying voice 3 to the SID is accounted for; one reading a timer it copies is
+    certified input-independent; one branching on a timer is accounted for from its plain
+    run, and says why."""
+    r = ledger.report(VOICE3_PSID)
     assert r["union"]["certified"] == 7 and r["union"]["init"] == 1
     assert not r["candidates"] and not r["unexplained"]
-    psid, _ = assemble(fuzzplayer.HEADER + NOPLAIN + "\n}\n")
-    assert ledger.report(psid) == {
-        "uncertified": "play's plain run: loads I/O at $D012"
-    }
+    psid, syms = assemble(fuzzplayer.hardware("timer_reset"))
+    r = ledger.report(psid)
+    assert "uncertified" not in r and r["hardware"] == "independent"
+    assert r["reads"] == [[syms["play"], 0xDC04]]
+    psid, _ = assemble(fuzzplayer.hardware("branch"))
+    r = ledger.report(psid)
+    assert r["hardware"] == "dependent" and "depends on input" in r["uncertified"]
+    assert r["union"]["certified"] > 0 and r["dependent"][0]["steers"] == "branch"
+
+
+@pytest.mark.xfail(
+    strict=True, reason="jennings 0.27.2 holds the flags at play's return as state"
+)
+def test_voice3_independent():
+    """A tune copying voice 3 to the SID, its flags left at play's return, is certified
+    input-independent."""
+    r = ledger.report(VOICE3_PSID)
+    assert "uncertified" not in r and [a for _, a in r["reads"]] == [0xD41C]
 
 
 def test_cli(tune, tmp_path, capsys):
@@ -166,7 +183,9 @@ def test_cli(tune, tmp_path, capsys):
     bare.write_bytes(assemble(fuzzplayer.HEADER + NOPLAIN + "\n}\n")[0])
     assert ledger.main([str(path), str(bare), "--jobs", "1"]) == 0
     text = capsys.readouterr().out
-    assert "layout untouched" not in text and "noplain: play's plain run" in text
+    assert "layout untouched" not in text
+    r = ledger.report(bare.read_bytes())
+    assert f"noplain: {r.get('uncertified', 'certified')}" in text and "union" in r
 
 
 INIT = """

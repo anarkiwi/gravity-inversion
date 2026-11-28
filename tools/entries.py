@@ -116,6 +116,7 @@ def _points(image, play):
     calls of play where they return."""
     out = [C.machine(image)]
     ran = C.Calls(image, play, max_cycles=sidtrace.MAX_CYCLES)
+    forced.Inputs().attach(ran.machine)
     try:
         ran.run(AFTER)
         out.append(C.machine(ran.machine))
@@ -130,6 +131,7 @@ def call(point, slot, regs, rule):
     m = C.machine(point)
     m.x, m.y = regs[1], regs[2]
     ran = C.Calls(m, slot, acc=regs[0], max_cycles=sidtrace.MAX_CYCLES)
+    forced.Inputs().attach(ran.machine)
     got = walkback.checked(ran, bytes(point.memory), 1, rule)
     return got if isinstance(got, str) else (got[0], bytes(ran.machine.memory))
 

@@ -233,7 +233,7 @@ def report(psid, jobs=1, layout=None):
     slots = entries.found(mem, w.span, (start, w.play), untouched, ran)
     called = entries.run(w, slots)
     each, union, ran = ledger(w, init, called.edges)
-    out = {"states": [counts(c) for c in each], "union": counts(union)}
+    out = {"states": [counts(c) for c in each], "union": counts(union), **w.hardware}
     if w.uncertified is not None:
         out["uncertified"] = w.uncertified
     stats = {s["slot"]: s for s in called.slots}
@@ -315,7 +315,8 @@ def main(argv=None):
     if args.json:
         args.json.write_text(json.dumps(out, indent=1), "utf-8")
     for name, r in out.items():
-        print(f"{pathlib.Path(name).stem}: {r.get('uncertified', 'certified')}")
+        what = r.get("uncertified", f"certified, {forced.says_hardware(r)}")
+        print(f"{pathlib.Path(name).stem}: {what}")
         if "union" in r:
             print("\n".join(lines(r)))
     return 0

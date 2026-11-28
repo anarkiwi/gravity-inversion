@@ -39,10 +39,24 @@ def certified(path, calls, seconds, untouched, unexplained, **kw):
     return rec(path, [*CERT, "forced", "ledger"], "certified", stages=stages, **kw)
 
 
+#: The dependent sites of a tune: a timer read steering a branch twice, a raster read a
+#: table index.
+SITES = [
+    {"register": 0xDC04, "steers": "branch", "detail": "the read at $1000"},
+    {"register": 0xDC04, "steers": "branch", "detail": "the read at $1008"},
+    {"register": 0xD012, "steers": "access", "detail": "the read at $1010"},
+]
 RECORDS = [
-    certified("a", 10, 1.0, 20, 10, io=[0xD020], size="4-8K"),
-    certified("b", 30, 3.0, 40, 30, io=[]),
-    rec("c", ["init", "model", "play"], "loads voice 3", io=[0xD012, 0xD020]),
+    certified("a", 10, 1.0, 20, 10, io=[0xD020], size="4-8K", hardware="independent"),
+    certified("b", 30, 3.0, 40, 30, io=[], hardware="none"),
+    rec(
+        "c",
+        ["init", "model", "play"],
+        "dependent on input",
+        io=[0xD012, 0xD020],
+        stages={"certificate": {"dependent": SITES}},
+        hardware="dependent",
+    ),
     rec("d", ["init"], "play address zero", multispeed=True),
     rec("e", [], "init does not return"),
     *(
@@ -93,8 +107,8 @@ def test_reasons_and_io():
     got = P.reasons(RECORDS)
     assert list(got) == [
         "no cover point",
+        "dependent on input",
         "init does not return",
-        "loads voice 3",
         "play address zero",
     ]
     assert got["no cover point"] == (7, [f"z{k}" for k in range(5)])
@@ -104,6 +118,11 @@ def test_reasons_and_io():
     assert P.reason(open_) == "no cover point: replay"
     assert P.io_table(RECORDS, False) == [(0xD012, 8), (0xD020, 1)]
     assert P.io_table(RECORDS, True) == [(0xD020, 1)]
+    assert P.hardware(RECORDS) == {"independent": 1, "none": 1}
+    assert P.dependence([*RECORDS, rec("y", [], "x", stages={})]) == [
+        ("$D012", "access", 1, 1, "c", "the read at $1010"),
+        ("$DC04", "branch", 1, 2, "c", "the read at $1000"),
+    ]
 
 
 def test_errors_and_walks():
@@ -154,3 +173,5 @@ def test_summary(tmp_path):
     assert "tunes 1, walked 1" in text
     assert any(x.split()[:3] == ["walk", "seconds", "1"] for x in text.splitlines())
     assert "untouched  60     30.0" in text and "entry kinds: code 2, data 2" in text
+    assert "certified, input-independent: 1 (8.3% sampled)" in text
+    assert "$DC04     branch  1      2      c        the read at $1000" in text
