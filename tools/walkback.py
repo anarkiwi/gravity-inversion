@@ -425,10 +425,16 @@ def _against(base, at, flag, key, facts):
     return (~ok | (got != went)).astype(np.int64)
 
 
+def _constant(found):
+    """The stop of :func:`walks` result `found` where it reached no byte, at a constant."""
+    stop = None if found[0] else found[1]
+    return stop if stop is not None and stop.reason == CONSTANT else None
+
+
 def candidates(base, at, facts):
     """(changes, stop): the :func:`_choose` song-byte changes that send the guard run by
-    record `at` ``(call, record)`` to a successor not among `facts.known`; else the
-    :class:`Stop` of the walk."""
+    record `at` ``(call, record)`` to a successor not among `facts.known`, `stop` the first
+    root's where it is a constant; else the :class:`Stop` of the walk."""
     call, i = at
     trace = base.trace(call)
     pc = trace.records[i][0]
@@ -452,7 +458,7 @@ def candidates(base, at, facts):
             stop = stop or Stop(call, pc, locs[0], NO_DATA, f"P-Code {e}")
             continue
         if picks:
-            return picks, None
+            return picks, _constant(found[0])
         why = found[0][1]
         detail = f"${addr:04X}" + (f"; {why.reason} at ${why.pc:04X}" if why else "")
         stop = stop or Stop(call, pc, addr, NO_VALUE, detail)
@@ -515,6 +521,12 @@ def observe(image, play, calls, code, script=()):
     """
     ran = C.Calls(image, play, max_cycles=sidtrace.MAX_CYCLES)
     forced.Inputs(script).attach(ran.machine)
+    return checked(ran, image, calls, code)
+
+
+def checked(ran, image, calls, code):
+    """:func:`observe` 's result of `ran` (a jennings ``Calls`` from `image`, not yet run)
+    run to `calls` calls under `code`."""
     try:
         ran.run(calls)
     except RuntimeError:
@@ -551,9 +563,9 @@ KEPT = 4
 
 
 def attempt(task):
-    """``(pc, changes, stop, targets)``: the :func:`candidates` of guard `pc` from its first
-    runs in call `call` of a base, else where its walk stopped, and the load sites of the
-    transfer targets walked to; a pool worker's job."""
+    """``(pc, changes, stop, targets)``: the :func:`candidates` of guard `pc` and their stop
+    from its first runs in call `call` of a base, else where its walk stopped, and the load
+    sites of the transfer targets walked to; a pool worker's job."""
     image, script, play, pc, call, facts = task
     key = (
         hash(image),
@@ -569,7 +581,7 @@ def attempt(task):
     for i in [i for i, r in enumerate(trace.records) if r[0] == pc][:INSTANCES]:
         picks, why = candidates(base, (call, i), facts)
         if picks:
-            return pc, picks, None, facts.targets
+            return pc, picks, why, facts.targets
         stop = stop or why
     stop = stop or Stop(call, pc, "PC", NO_DATA, "not run in its call")
     return pc, [], stop, facts.targets
@@ -733,6 +745,8 @@ class Search:  # pylint: disable=too-many-instance-attributes
                 "reason": REJECTED if pc in self.rejected else UNFLIPPED,
                 "detail": self.rejected.get(pc, " ".join(self.values.get(pc, ()))),
             }
+            if self.stops.get(pc, (0, Stop(0, 0, "", "")))[1].reason == CONSTANT:
+                out[pc].update(self.stops[pc][1].json())
         return [out[pc] for pc in sorted(out)]
 
 
@@ -869,6 +883,57 @@ def report(psid, jobs=1, images=None):
     }
 
 
+def _hops(base, src):
+    """The printed hops of :class:`Source` `src`, its byte's first."""
+    out = [f"  source {_named(src.key)} = ${src.old:02X}"]
+    for c, j, at, inp in src.hops:
+        r = base.trace(c).records[j]
+        loads = " ".join(f"${a:04X}" for a in r[2])
+        out.append(f"   call {c} ${r[0]:04X} {r[1].hex()} {at} <- {inp} [{loads}]")
+    return out
+
+
+def explain(psid, pc):  # pylint: disable=too-many-locals
+    """The printed walk of guard `pc` of `psid` from the first base running it, at the
+    search's fixed point: each root, the :class:`Source` s it reaches with their hops, and
+    where each value of the byte sends the guard (``!`` where a table read is not valid).
+    """
+    search = walked(psid).search
+    search.tried.clear()
+    task = next(t for _, _, t in search.tasks(range(len(search.bases))) if t[3] == pc)
+    base = Base(task[0], task[2], task[5].stored, task[1])
+    at = (
+        task[4],
+        next(i for i, r in enumerate(base.trace(task[4]).records) if r[0] == pc),
+    )
+    trace, facts = base.trace(at[0]), task[5]
+    locs, seen, succ = roots(trace, at[1], facts.stored)
+    nxt = at[1] + 1
+    fixed = [
+        np.full(256, v, np.int64)
+        for v in seen(trace.records[nxt][0] if nxt < len(trace.records) else RETURN)
+    ]
+    out = [
+        f"${pc:04X} call {at[0]}: known " + " ".join(f"${k:04X}" for k in facts.known)
+    ]
+    for k, loc in enumerate(locs):
+        got, stop = walks(base, at, loc, facts)
+        out.append(f" root {_named(loc) if isinstance(loc, int) else loc}: stop {stop}")
+        for src in got:
+            vals, ok = computed(base, src, facts.table)
+            sent = succ(fixed[:k] + [vals] + fixed[k + 1 :]).tolist()
+            out += _hops(base, src)
+            out.append(
+                "   "
+                + " ".join(
+                    f"{v:02X}:${t:04X}{'' if ok[v] else '!'}"
+                    for v, t in enumerate(sent)
+                    if v == 0 or t != sent[v - 1] or ok[v] != ok[v - 1]
+                )
+            )
+    return out
+
+
 def main(argv=None):
     """Command line entry."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
@@ -876,7 +941,12 @@ def main(argv=None):
     ap.add_argument("--json", type=pathlib.Path)
     ap.add_argument("--images", type=pathlib.Path, help="directory for patched images")
     ap.add_argument("--jobs", type=int, default=len(os.sched_getaffinity(0)))
+    ap.add_argument("--hops", type=lambda v: int(v, 0), help="print one guard's walk")
     args = ap.parse_args(argv)
+    if args.hops is not None:
+        for p in args.psid:
+            print("\n".join(explain(p.read_bytes(), args.hops)))
+        return 0
     out = {}
     for p in args.psid:
         npz = None if args.images is None else args.images / f"{p.stem}.npz"
