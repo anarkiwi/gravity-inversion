@@ -216,11 +216,6 @@ def test_independent(name, address):
     _independent(name, address)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=forced.Dependent,
-    reason="jennings 0.27.2 holds the flags at play's return as state",
-)
 @pytest.mark.parametrize("name,address", [("timer", 0xDC04), ("border", 0xD020)])
 def test_independent_flags(name, address):
     """The same reads leaving their flags at play's return, which no call reads before

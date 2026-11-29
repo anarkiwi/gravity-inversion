@@ -83,9 +83,6 @@ def test_irq_vector():
     assert rec["stages"]["init"]["returns"][0]["returns"]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="jennings 0.27.2 holds the flags at play's return as state"
-)
 def test_voice3_io():
     """A voice 3 read copied to the SID is certified input-independent, its site
     recorded."""

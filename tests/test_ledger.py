@@ -149,9 +149,6 @@ def test_hardware():
     assert r["union"]["certified"] > 0 and r["dependent"][0]["steers"] == "branch"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="jennings 0.27.2 holds the flags at play's return as state"
-)
 def test_voice3_independent():
     """A tune copying voice 3 to the SID, its flags left at play's return, is certified
     input-independent."""
