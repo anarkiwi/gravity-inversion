@@ -15,6 +15,7 @@ import numpy as np
 from jennings.coverage import certificate as V
 from jennings.coverage import components as C
 from jennings.coverage.cfg import LEN, instruction_bytes
+from jennings.coverage.facts import LIMIT
 from jennings.opcodes import OPCODES
 from tqdm import tqdm
 
@@ -22,8 +23,6 @@ import liftcheck
 import sidtrace
 import transliterate
 
-#: The calls a certificate may cover.
-LIMIT = 2_000_000
 #: The forced branches one run may chain.
 DEPTH = 8
 #: The conditional branch opcodes.
