@@ -95,10 +95,12 @@ Only branches in the functions the entries reach count.
 builds the same graph from the 6502, with no lift, and runs it through steps 3 to 6 above
 (registers contracted, `machines`, `classes`, `quotient`, `roles`). Play runs on the reference
 machine (`sidtrace.boot`, pysidtracker's `oracle.boot_flat`) and jennings
-(`jennings.coverage.components`, 0.21) learns it:
+(`jennings.coverage.components`, 0.27 and 0.28) learns it:
 
-- **calls**: `cover_calls`, the feed set's preperiod plus period, after which every data
-  access and control edge has been seen; the taints are learned over those calls.
+- **calls**: `cover`, the feed set's preperiod plus period, after which every data access and
+  control edge has been seen; the taints are learned over those calls. Where the feed set
+  repeats with a conflict no persistent cell explains, `cover` learns the components again
+  over more calls (Commando and Automatas need it).
 - **cell**: a persistent location (`learn`: read before written in some call, written in some
   call), so transient scratch such as SID-Wizard's `$02/$03` is not a node. Persistent
   registers (flags, X, Y) are contracted as the lift's register cells are.
@@ -115,14 +117,52 @@ one `STA $D400,X` serving three voices ties each voice's state to its own regist
 the implicit part of `gated` (stores that did not happen) is per branch and can cross voices.
 
 Each machine also gets its cycle `(preperiod, period)`: the closure cycles `cycles` measures
-on a trajectory, refined to the machine's own cells; whether it is in the feed set (it decides
-an address or a branch) or only arithmetic (dashed); the voice its registers share, reached
-through cells; and tracker roles where the trajectory shows them: **order position** and
-**pattern row** (table machines, the row taking one value at every change of the order
-position, which changes only with it), **tick** (a timer or flag whose dependences are its own
-and which gates machines), **row timer** (one reloaded from song data that gates a sequencer)
-and **program** by the groups its tables drive. Song tables are contracted in the drawing and
-counted on each machine.
+on a trajectory, refined to the machine's own cells (none where they do not repeat); whether it
+is in the feed set (it decides an address or a branch) or only arithmetic (dashed); the voice
+its registers share, reached through cells; each member's motion and the machine's shape; and
+its tracker roles. Song tables are contracted in the drawing and counted on each machine.
+
+### Shapes
+
+A role says where a machine sits in the value flow; its **shape** says how its value moves.
+Each member's trajectory over the covering calls gives its motion (`orbitflow.motion`): its
+distinct values, changes, the most common signed step (mod 256, as -128 to 127) and the counts
+of that step and of its negation, reversals of direction, the longest runs of one step and of
+no change, and the other changes (resets) with the distinct values they set. The shape
+(`orbitflow.shape`) is that of the member that changes most:
+
+| Shape | Motion |
+|---|---|
+| `constant` | one value |
+| `toggle` | two values |
+| `oscillator` | the step's negation at least a quarter as often as the step, the two at least half the changes |
+| `ramp` | the step at least half the changes, resets the rest |
+| `latch` | set by jumps: none of the above |
+
+A **counter** is a ramp by one.
+
+### Tracker roles
+
+Tracker roles (`orbitflow.tracker`) name what a machine does in the player, from its role, its
+shape and its edges. The **score** is the tune's order positions and pattern rows (else its
+sequencers, else its table machines) and, to a fixpoint, every counter gating it.
+
+| Tracker role | Machine |
+|---|---|
+| order position | a cell of a machine with an address edge, a ramp stepping up, with a pattern row |
+| pattern row | a table machine cell changing at least `ROWS` (4) times as often as an order position and, after each of its steps, at its least value (a program: falling no more often than the order position changes) or, for a sequencer, there or just jumped off its own step |
+| program (groups) | a program, by the register groups its tables drive |
+| tick | a counter gating the score and not reloaded from the score's tables; a timer or flag whose dependences are its own and which gates machines |
+| row timer | a counter gating the score, reloaded from a song table a score machine indexes |
+| delay | a counter gating registers or machines but not the score: vibrato and program step delays, gate and hard restart timers |
+| clock | a ramp of a timer or flag that never resets or reverses: a frame counter |
+| swing | a toggle or oscillator, not a modulator, setting a tick by value: alternating tempos |
+| slide, vibrato | a frequency modulator that is a ramp, an oscillator |
+| pulse sweep, filter sweep | a pulse or cutoff modulator that is a ramp or an oscillator |
+
+A latch modulator that steps by one amount for `RUN` (4) calls in a row somewhere counts as an
+oscillator where its step's negation is at least a quarter as common, else as a ramp: a
+frequency set by notes and slid or vibrated between them.
 
 SID-Wizard (`fixtures/Emomyst.sid`; `cover_calls` 8084, the feed set repeats at (1964, 6120)),
 against the table above and against the IR route rerun with deity-informant 0.40.22:
@@ -149,8 +189,9 @@ against the table above and against the IR route rerun with deity-informant 0.40
   (`$102F` from `$1028/$1036`, `$1046` from `$103F/$104D`), which accounts for the extra
   modulators and flag; the rest are the IR route's by address (`$1202` resonance, `$121F`
   cutoff, where it names lifted state `S_1FF+0`, `S_21C+0`). `$1027`, `$1032`, `$1033` and
-  `$121F` are arithmetic only (outside the feed set). `$10A4` is the tick (period 8) and
-  `$103A` the row timer (period 6), each gating every group.
+  `$121F` are arithmetic only (outside the feed set). `$10A4` (period 8) and `$103A`
+  (period 6), each gating every group, are ticks; `$1039` is the row timer, `$1066` the
+  vibrato delay and `$1068` its counter (a ramp, so a slide: see below).
 
 ## Input conditioning
 
