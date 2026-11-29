@@ -82,8 +82,7 @@ def observe(data, song=None, limit=LIMIT):
     """:class:`Orbit` of 0-based ``song`` (default the start song) of PSID ``data`` booted on
     the reference machine (``sidtrace.boot``), over at most ``limit`` calls."""
     mpu, _mem, play = sidtrace.boot(data, song)
-    comps = C.learn(mpu, play, LEARN)
-    calls, comps = C.cover_calls(mpu, play, comps, limit)
+    calls, comps, _ran = C.cover(mpu, play, limit, first=LEARN)
     learned = comps.calls
     flows = C.explicit(mpu, play, learned)
     _cd, written = C.control(mpu, play, learned)
@@ -196,12 +195,18 @@ def registers(orbit):
 
 
 def projection(sub, mu, lam):
-    """``(preperiod, period)`` of the rows of ``sub``, periodic with ``lam`` from ``mu``."""
+    """``(preperiod, period)`` of the rows of ``sub``, periodic with ``lam`` from ``mu``;
+    None where they are not."""
     period = next(
-        p
-        for p in range(1, lam + 1)
-        if lam % p == 0 and (sub[mu + p : mu + lam + p] == sub[mu : mu + lam]).all()
+        (
+            p
+            for p in range(1, lam + 1)
+            if lam % p == 0 and (sub[mu + p : mu + lam + p] == sub[mu : mu + lam]).all()
+        ),
+        None,
     )
+    if period is None:
+        return None
     bad = np.flatnonzero((sub[period : mu + period] != sub[:mu]).any(axis=1))
     return (int(bad[-1]) + 1 if bad.size else 0), period
 
@@ -250,45 +255,241 @@ def events(col):
     return col[1:] != col[:-1]
 
 
-def tracker(orbit, q, roles):  # pylint: disable=too-many-locals
-    """``{machine: [tracker role]}``: ``order position`` and ``pattern row`` for table machine
-    cells, one restarting the other at each of its changes; ``tick`` an autonomous counter
-    gating machines; ``row timer`` a counter reloaded from song data gating a sequencer;
-    ``program`` positions by the register groups their tables drive."""
-    span = len(orbit.rows)
-    if orbit.calls is not None:
-        span = min(span, orbit.calls + 1)
+def deltas(col):
+    """The step mod 256 of each call transition of the column ``col``."""
+    return (col[1:].astype(np.int16) - col[:-1]) % 256
+
+
+def motion(col):
+    """Trajectory facts of one cell's values ``col``: distinct values, changes, the most
+    common signed step and the count of it and of its negation, reversals of direction,
+    the longest runs of one step and of no change, other changes and the values they set.
+    """
+    d = (deltas(col) + 128) % 256 - 128
+    moved = d[d != 0]
+    out = {"distinct": int(np.unique(col).size), "changes": int(moved.size)}
+    out.update(calls=int(d.size), step=0, steps=0, back=0, reversals=0, run=0)
+    out.update(resets=0, targets=0)
+    edges = np.flatnonzero(np.diff(d) != 0) + 1
+    starts, ends = np.r_[0, edges], np.r_[edges, d.size]
+    vals = d[starts] if d.size else d
+    lens = ends - starts
+    out["held"] = int(lens[vals == 0].max(initial=0)) if d.size else 0
+    if moved.size:
+        steps, counts = np.unique(moved, return_counts=True)
+        out["step"] = int(steps[np.argmax(counts)])
+        out["steps"] = int(counts.max())
+        out["back"] = int((moved == -out["step"]).sum())
+        sign = np.sign(moved)
+        out["reversals"] = int((sign[1:] != sign[:-1]).sum())
+        out["run"] = int(lens[vals != 0].max(initial=0))
+        at = np.flatnonzero(d)
+        at = at[d[at] != out["step"]]
+        out["resets"], out["targets"] = int(at.size), int(np.unique(col[at + 1]).size)
+    return out
+
+
+def span(orbit):
+    """The trajectory rows of the covering calls (all of them where the feed set does not
+    repeat)."""
+    n = len(orbit.rows)
+    return orbit.rows[: n if orbit.calls is None else min(n, orbit.calls + 1)]
+
+
+def columns(orbit, locs):
+    """The :func:`span` column of each of the persistent locations ``locs``."""
     col = {c: i for i, c in enumerate(orbit.comps.persistent)}
-    rows = orbit.rows[:span]
-    seq = {
-        loc: n
-        for n, r in roles.items()
-        if r[0] in ("sequencer", "program")
-        for loc in locations(orbit, q.nodes[n]["members"])
-    }
-    ev = {loc: events(rows[:, col[loc]]) for loc in seq}
-    out = {n: set() for n in roles}
-    for o, eo in ev.items():
-        for r, er in ev.items():
-            if o == r or not eo.any() or (eo & ~er).any() or (er == eo).all():
+    rows = span(orbit)
+    return {c: rows[:, col[c]] for c in locs}
+
+
+def motions(orbit, locs):
+    """:func:`motion` of each of the persistent locations ``locs``, by name."""
+    return {C.location(c): motion(v) for c, v in columns(orbit, locs).items()}
+
+
+#: The calls a latch steps by one amount in a row that make it an effect, not a jump.
+RUN = 4
+#: The fewest changes of a pattern row per change of its order position.
+ROWS = 4
+#: Trajectory shapes, by :func:`shape`.
+SHAPES = ("constant", "toggle", "ramp", "oscillator", "latch")
+#: The effect a modulator's shape names, per register group it feeds.
+EFFECTS = {
+    ("freq", "ramp"): "slide",
+    ("freq", "oscillator"): "vibrato",
+    ("pulse", "ramp"): "pulse sweep",
+    ("pulse", "oscillator"): "pulse sweep",
+    ("cutoff", "ramp"): "filter sweep",
+    ("cutoff", "oscillator"): "filter sweep",
+}
+
+
+def shape(m):
+    """The trajectory shape of a :func:`motion`: ``constant``, ``toggle`` (two values),
+    ``oscillator`` (one step both ways), ``ramp`` (one step one way, resets between),
+    else ``latch`` (set by jumps)."""
+    if m["distinct"] < 2:
+        return "constant"
+    if m["distinct"] == 2:
+        return "toggle"
+    if 4 * m["back"] >= m["steps"] and 2 * (m["steps"] + m["back"]) >= m["changes"]:
+        return "oscillator"
+    if 2 * m["steps"] >= m["changes"]:
+        return "ramp"
+    return "latch"
+
+
+def lead(motions_):
+    """The :func:`motion` of the member that changes most, None for none."""
+    return max(motions_.values(), key=lambda m: m["changes"], default=None)
+
+
+def counter(m):
+    """Whether a :func:`motion` counts: a ramp by one."""
+    return shape(m) == "ramp" and abs(m["step"]) == 1
+
+
+def stepped(col, step):
+    """Per call transition, whether the column ``col`` moves by ``step``."""
+    return deltas(col) == step % 256
+
+
+def falls(col):
+    """The transitions of the column ``col`` that move down (by a negative signed step)."""
+    return int((deltas(col) >= 128).sum())
+
+
+def positions(orbit, q, roles):
+    """``{machine: {order position | pattern row}}``: a cell ``o`` of a machine with an
+    address edge stepping up between resets, and a table machine cell changing :data:`ROWS`
+    times as often, after every step of ``o`` at its least value (falling no more often than
+    ``o`` changes) or, for a sequencer, there or just jumped off its own step."""
+    of = {loc: n for n in roles for loc in locations(orbit, q.nodes[n]["members"])}
+    cols = columns(orbit, of)
+    ev = {c: events(v) for c, v in cols.items()}
+    steps, jumps = {}, {}
+    for c, n in of.items():
+        m = motion(cols[c])
+        jumps[c] = ev[c] & ~stepped(cols[c], m["step"])
+        indexes = any(d["kind"] == "address" for _, _, d in q.out_edges(n, data=True))
+        if indexes and m["step"] > 0 and shape(m) == "ramp":
+            steps[c] = stepped(cols[c], m["step"])
+    tables = [r for r in of if roles[of[r]][0] in ("sequencer", "program")]
+    out = {}
+    for o, so in steps.items():
+        for r in tables:
+            if r == o or ROWS * ev[o].sum() > ev[r].sum():
                 continue
-            if len(set(rows[1:, col[r]][eo].tolist())) == 1:
-                out[seq[o]].add("order position")
-                out[seq[r]].add("pattern row")
-    sequencers = {n for n, r in roles.items() if r[0] == "sequencer"}
+            least = cols[r][1:][so] == cols[r].min()
+            if (
+                (least | jumps[r][so]).all()
+                if roles[of[r]][0] == "sequencer"
+                else (least.all() and falls(cols[r]) <= ev[o].sum())
+            ):
+                out.setdefault(of[o], set()).add("order position")
+                out.setdefault(of[r], set()).add("pattern row")
+    return out
+
+
+def reloads(q, n):
+    """The machines indexing the song tables whose values ``n`` takes."""
+    return {
+        u
+        for s, _, k in q.in_edges(n, data="kind")
+        if k == "value" and q.nodes[s]["kind"] == "song"
+        for u, _, a in q.in_edges(s, data="kind")
+        if a == "address" and u != n
+    }
+
+
+def clocking(roles, leads, score):
+    """``score`` with the timers and flags counting by one (by their ``leads`` motions)
+    that gate it, to a fixpoint."""
+    out, grew = set(score), True
+    while grew:
+        grew = False
+        for n, r in roles.items():
+            if n in out or r[0] not in ("timer", "flag") or not set(r[4]) & out:
+                continue
+            if leads[n] is not None and counter(leads[n]):
+                out.add(n)
+                grew = True
+    return out
+
+
+def timing(orbit, q, machine, score):
+    """The tracker roles of a timer or flag ``machine`` (``(name, role, locations,
+    lead motion)``): a ramp stepping without reset is a ``clock``; a counter gating
+    registers or machines but no ``score`` machine (:func:`clocking`) a ``delay``, one
+    gating the score a ``row timer`` where reloaded from the score's tables, else a
+    ``tick``."""
+    n, r, locs, m = machine
+    held = set().union(*(orbit.comps.deps.get(loc, frozenset()) for loc in locs))
+    if shape(m) == "ramp" and m["steps"] == m["changes"] and not m["reversals"]:
+        return {"clock"}
+    if (r[3] or r[4]) and counter(m):
+        if not set(r[4]) & score:
+            return {"delay"}
+        return {"row timer"} if reloads(q, n) & score else {"tick"}
+    if r[4] and held <= set(locs):
+        return {"tick"}
+    return set()
+
+
+def tracker(orbit, q, roles):
+    """``{machine: [tracker role]}``: ``order position`` and ``pattern row``
+    (:func:`positions`); ``program`` positions by the register groups their tables drive;
+    timers and flags by :func:`timing`, the score its order positions and pattern rows, else
+    its sequencers, else its table machines; modulators by :func:`effects`; swings
+    (:func:`swings`)."""
+    out = {n: set() for n in roles}
+    for n, tags in positions(orbit, q, roles).items():
+        out[n] |= tags
+    mots = {n: motions(orbit, locations(orbit, q.nodes[n]["members"])) for n in roles}
+    leads = {n: lead(m) for n, m in mots.items()}
+    score = {n for n in roles if out[n] & {"order position", "pattern row"}}
+    for kinds in (("sequencer",), ("sequencer", "program")):
+        score = score or {n for n, r in roles.items() if r[0] in kinds}
+    score = clocking(roles, leads, score)
     for n, r in roles.items():
-        locs = locations(orbit, q.nodes[n]["members"])
+        m = leads[n]
         if r[0] == "program":
             out[n].add(f"program ({'/'.join(r[1])})")
-        if r[0] not in ("timer", "flag") or not locs:
+        if m is None:
             continue
-        held = set().union(*(orbit.comps.deps.get(loc, frozenset()) for loc in locs))
-        from_song = any(q.nodes[u]["kind"] == "song" for u in q.predecessors(n))
-        if held <= set(locs) and r[4]:
-            out[n].add("tick")
-        elif from_song and set(r[4]) & sequencers:
-            out[n].add("row timer")
+        if r[0] == "modulator":
+            out[n] |= effects(r[1], m, max(x["run"] for x in mots[n].values()))
+        if r[0] in ("timer", "flag"):
+            locs = locations(orbit, q.nodes[n]["members"])
+            out[n] |= timing(orbit, q, (n, r, locs, m), score)
+    for n in swings(q, roles, leads, {n for n, v in out.items() if "tick" in v}):
+        out[n].add("swing")
     return {n: sorted(v) for n, v in out.items() if v}
+
+
+def swings(q, roles, leads, ticks):
+    """The machines other than modulators and ``ticks`` whose lead motion (``leads``) is a
+    toggle or oscillator setting a tick by value."""
+    return {
+        n
+        for n, r in roles.items()
+        if r[0] != "modulator"
+        and n not in ticks
+        and leads[n] is not None
+        and shape(leads[n]) in ("toggle", "oscillator")
+        and any(v in ticks for _, v, k in q.out_edges(n, data="kind") if k == "value")
+    }
+
+
+def effects(groups, m, run):
+    """The effects of a modulator feeding register ``groups`` with lead :func:`motion`
+    ``m`` (:data:`EFFECTS`): by its shape, or for a latch that runs one step for
+    :data:`RUN` calls somewhere (``run``), by whether it steps both ways."""
+    sh = shape(m)
+    if sh == "latch" and run >= RUN:
+        sh = "oscillator" if 4 * m["back"] >= m["steps"] else "ramp"
+    return {EFFECTS[g, sh] for g in groups if (g, sh) in EFFECTS}
 
 
 def segment(data, song=None, limit=LIMIT):
@@ -296,18 +497,23 @@ def segment(data, song=None, limit=LIMIT):
     machines, classes and quotient over :func:`graph`, the registers contracted; each node's
     ``voice`` by its members (:func:`voice`)."""
     orbit = observe(data, song, limit)
+    return machine_graph(orbit), orbit
+
+
+def machine_graph(orbit):
+    """The state machine graph of an :class:`Orbit`, as :func:`segment` gives it."""
     g = flowsegment.contract(graph(orbit), registers(orbit))
     g = flowsegment.machines(g)
     q = flowsegment.quotient(g, flowsegment.classes(g))
     for n, members in q.nodes(data="members"):
         q.nodes[n]["voice"] = voice(g, members)
-    return q, orbit
+    return q
 
 
 def report(q, orbit):
     """JSON summary of a state machine graph from :func:`segment`: per machine its role,
-    register groups, tables, gates, cycle, feed membership, voice and tracker roles, and the
-    coverage."""
+    register groups, tables, gates, cycle, feed membership, voice, tracker roles, each
+    member's :func:`motion` and the lead's :func:`shape`, and the coverage."""
     roles = flowsegment.roles(q)
     track = tracker(orbit, q, roles)
     feed = set(orbit.comps.feed)
@@ -325,7 +531,10 @@ def report(q, orbit):
             "feed": bool(feed & set(locs)),
             "voice": q.nodes[n]["voice"],
             "tracker": track.get(n, []),
+            "motion": motions(orbit, locs),
         }
+        lead_ = lead(machines[n]["motion"])
+        machines[n]["shape"] = None if lead_ is None else shape(lead_)
     return {
         **flowsegment.summary(q),
         "roles": dict(Counter(m["role"] for m in machines.values())),
@@ -364,6 +573,8 @@ def dot(q, rep):
         if m is None:
             return f'"{n}" [shape=box, style=filled, fillcolor="lightblue"];'
         label = [n, m["role"] + ("" if m["feed"] else ", arithmetic")]
+        if m["shape"]:
+            label.append(m["shape"])
         if m["cycle"]:
             mu, lam = m["cycle"]
             label.append(f"period {lam}, preperiod {mu}")

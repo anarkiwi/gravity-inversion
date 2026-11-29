@@ -95,10 +95,12 @@ Only branches in the functions the entries reach count.
 builds the same graph from the 6502, with no lift, and runs it through steps 3 to 6 above
 (registers contracted, `machines`, `classes`, `quotient`, `roles`). Play runs on the reference
 machine (`sidtrace.boot`, pysidtracker's `oracle.boot_flat`) and jennings
-(`jennings.coverage.components`, 0.21) learns it:
+(`jennings.coverage.components`, 0.27 and 0.28) learns it:
 
-- **calls**: `cover_calls`, the feed set's preperiod plus period, after which every data
-  access and control edge has been seen; the taints are learned over those calls.
+- **calls**: `cover`, the feed set's preperiod plus period, after which every data access and
+  control edge has been seen; the taints are learned over those calls. Where the feed set
+  repeats with a conflict no persistent cell explains, `cover` learns the components again
+  over more calls (Commando and Automatas need it).
 - **cell**: a persistent location (`learn`: read before written in some call, written in some
   call), so transient scratch such as SID-Wizard's `$02/$03` is not a node. Persistent
   registers (flags, X, Y) are contracted as the lift's register cells are.
@@ -115,14 +117,52 @@ one `STA $D400,X` serving three voices ties each voice's state to its own regist
 the implicit part of `gated` (stores that did not happen) is per branch and can cross voices.
 
 Each machine also gets its cycle `(preperiod, period)`: the closure cycles `cycles` measures
-on a trajectory, refined to the machine's own cells; whether it is in the feed set (it decides
-an address or a branch) or only arithmetic (dashed); the voice its registers share, reached
-through cells; and tracker roles where the trajectory shows them: **order position** and
-**pattern row** (table machines, the row taking one value at every change of the order
-position, which changes only with it), **tick** (a timer or flag whose dependences are its own
-and which gates machines), **row timer** (one reloaded from song data that gates a sequencer)
-and **program** by the groups its tables drive. Song tables are contracted in the drawing and
-counted on each machine.
+on a trajectory, refined to the machine's own cells (none where they do not repeat); whether it
+is in the feed set (it decides an address or a branch) or only arithmetic (dashed); the voice
+its registers share, reached through cells; each member's motion and the machine's shape; and
+its tracker roles. Song tables are contracted in the drawing and counted on each machine.
+
+### Shapes
+
+A role says where a machine sits in the value flow; its **shape** says how its value moves.
+Each member's trajectory over the covering calls gives its motion (`orbitflow.motion`): its
+distinct values, changes, the most common signed step (mod 256, as -128 to 127) and the counts
+of that step and of its negation, reversals of direction, the longest runs of one step and of
+no change, and the other changes (resets) with the distinct values they set. The shape
+(`orbitflow.shape`) is that of the member that changes most:
+
+| Shape | Motion |
+|---|---|
+| `constant` | one value |
+| `toggle` | two values |
+| `oscillator` | the step's negation at least a quarter as often as the step, the two at least half the changes |
+| `ramp` | the step at least half the changes, resets the rest |
+| `latch` | set by jumps: none of the above |
+
+A **counter** is a ramp by one.
+
+### Tracker roles
+
+Tracker roles (`orbitflow.tracker`) name what a machine does in the player, from its role, its
+shape and its edges. The **score** is the tune's order positions and pattern rows (else its
+sequencers, else its table machines) and, to a fixpoint, every counter gating it.
+
+| Tracker role | Machine |
+|---|---|
+| order position | a cell of a machine with an address edge, a ramp stepping up, with a pattern row |
+| pattern row | a table machine cell changing at least `ROWS` (4) times as often as an order position and, after each of its steps, at its least value (a program: falling no more often than the order position changes) or, for a sequencer, there or just jumped off its own step |
+| program (groups) | a program, by the register groups its tables drive |
+| tick | a counter gating the score and not reloaded from the score's tables; a timer or flag whose dependences are its own and which gates machines |
+| row timer | a counter gating the score, reloaded from a song table a score machine indexes |
+| delay | a counter gating registers or machines but not the score: vibrato and program step delays, gate and hard restart timers |
+| clock | a ramp of a timer or flag that never resets or reverses: a frame counter |
+| swing | a toggle or oscillator, not a modulator, setting a tick by value: alternating tempos |
+| slide, vibrato | a frequency modulator that is a ramp, an oscillator |
+| pulse sweep, filter sweep | a pulse or cutoff modulator that is a ramp or an oscillator |
+
+A latch modulator that steps by one amount for `RUN` (4) calls in a row somewhere counts as an
+oscillator where its step's negation is at least a quarter as common, else as a ramp: a
+frequency set by notes and slid or vibrated between them.
 
 SID-Wizard (`fixtures/Emomyst.sid`; `cover_calls` 8084, the feed set repeats at (1964, 6120)),
 against the table above and against the IR route rerun with deity-informant 0.40.22:
@@ -149,8 +189,121 @@ against the table above and against the IR route rerun with deity-informant 0.40
   (`$102F` from `$1028/$1036`, `$1046` from `$103F/$104D`), which accounts for the extra
   modulators and flag; the rest are the IR route's by address (`$1202` resonance, `$121F`
   cutoff, where it names lifted state `S_1FF+0`, `S_21C+0`). `$1027`, `$1032`, `$1033` and
-  `$121F` are arithmetic only (outside the feed set). `$10A4` is the tick (period 8) and
-  `$103A` the row timer (period 6), each gating every group.
+  `$121F` are arithmetic only (outside the feed set). `$10A4` (period 8) and `$103A`
+  (period 6), each gating every group, are ticks; `$1039` is the row timer, `$1066` the
+  vibrato delay and `$1068` its counter (a ramp, so a slide: see below).
+
+## Survey
+
+    python tools/orbitsurvey.py run OUT [-n N | --only FILE] [--seed S] [--jobs J] [--cpu S] [--memory GB] [--wall S]
+    python tools/orbitsurvey.py summary OUT [--truth JSON]
+
+`run` draws `tools/proofsurvey.py`'s seeded sample (stratified by format, play address, songs,
+timing and size), runs each tune's start song through `orbitflow.observe`, `machine_graph`
+and `report` in a contained process (`proofsurvey.confine`: its own CPUs, CPU seconds,
+address space, a wall clock) and appends one JSON line per tune to `OUT/tunes.jsonl`
+(report, compact machine graph, stage CPU seconds, or the outcome that stopped it); a rerun
+skips the tunes already there. `summary` gives outcomes, roles, role by shape, tracker roles,
+the machines with no tracker role by role, the per-voice copies left apart (machines in one
+voice with a machine of the same role, register groups and shape in another voice of their
+tune) and, given `--truth` (`{tune: {cell: [labels]}}`), each labelled cell some machine
+holds against that machine's role, shape and tracker roles.
+
+12,000 tunes (seed 0, 32 jobs of 2 CPUs, 300 CPU seconds, 6 GB and 900 seconds each), before
+the shapes and the tracker roles above and after:
+
+| Outcome | before | after |
+|---|---|---|
+| ok | 11,114 | 11,150 |
+| play address zero | 673 | 673 |
+| init: C64 BASIC | 119 | 119 |
+| tool error (`projection` finding no period of an unrepeating closure) | 37 | 0 |
+| timeout (CPU, in the orbit) | 29 | 30 |
+| init does not return | 19 | 19 |
+| a call ends at the cycle limit or a JAM | 4 | 4 |
+| conflicts no persistent cell explains after relearning | 3 | 3 |
+| crash (abort in the orbit) | 2 | 2 |
+
+Roles (unchanged rules) over 241,612 machines: flag 37.3%, modulator 34.2%, program 21.7%,
+sequencer 4.0%, timer 2.8%. Before, `flag`, the role of everything whose edges are control
+only, was the catch-all, and 69.8% of machines had no tracker role (all modulators, 82.5% of
+flags, 93.1% of timers). By shape the flags are ramps (64.8%), toggles (19.0%), oscillators
+(8.7%), constants (6.2%) and latches (1.3%); a constant is a cell play rewrites unchanged.
+
+| Tracker role | before (% machines) | after |
+|---|---|---|
+| none | 69.8 | 28.8 |
+| program | 21.7 | 21.7 |
+| delay | | 11.7 |
+| pulse sweep | | 9.6 |
+| tick | 2.4 | 6.3 |
+| row timer | 4.3 | 5.8 |
+| vibrato | | 5.6 |
+| pattern row | 4.9 | 4.3 |
+| slide | | 4.3 |
+| order position | 3.6 | 3.8 |
+| filter sweep | | 3.6 |
+| clock | | 0.4 |
+| swing | | 0.3 |
+
+After, the machines with no tracker role are 36.3% of flags (toggles 14,555, oscillators 7,837,
+constants 5,608, ramps gating nothing 3,547, latches 1,163), 32.8% of modulators, 47.3% of
+sequencers and 78.6% of timers. Per-voice copies left apart, by role and register groups: 9,195
+of 27,368 voiced machines before, 9,237 of 27,483 after (the graph is unchanged). Of 2,286 such
+groups in the before survey, 1,545 differ in none of gated groups, gated machine count, table
+count, feed membership or member count: their classes differ only through the classes of
+their neighbours.
+
+Cells labelled from the hand C (field addresses from each tune's generator and state struct)
+and, for the families, from the cells this document names (GoatTracker's per-voice block is
+`tunes/incoherent/gen_incoherent.py`'s at +$0613 in Orbyte, its filter at +$071B; JCH and
+Future Composer name no cell's purpose, so have none): agreeing / labelled cells a machine
+holds, with every label, then with only the labels the old vocabulary has (order position,
+pattern row, program, tick, row timer):
+
+| Tune | all labels, before | after | old labels, before | after |
+|---|---|---|---|---|
+| Commando | 1/25 | 20/25 | 1/10 | 9/10 |
+| Automatas (defMON) | 0/15 | 14/15 | 0/1 | 0/1 |
+| Incoherent Nightmare (GoatTracker V2) | 10/46 | 41/46 | 10/19 | 19/19 |
+| Emomyst (SID-Wizard) | 18/47 | 38/47 | 18/22 | 21/22 |
+| Ghouls'n'Ghosts | 10/49 | 40/49 | 10/18 | 18/18 |
+| Orbyte (GoatTracker V2) | 8/27 | 25/27 | 8/18 | 17/18 |
+| Fading Lights (defMON) | 1/2 | 2/2 | 1/2 | 2/2 |
+| 2Pac Intro (DMC) | 4/7 | 7/7 | 4/7 | 7/7 |
+| 7 Years (Music Assembler) | 1/1 | 1/1 | 1/1 | 1/1 |
+| total | 53/219 | 188/219 | 53/98 | 94/98 |
+
+The rules were refined against these tunes, so the agreement is not out of sample. What
+disagrees:
+
+- vibrato counters stepping one way (GoatTracker `$0CAC`, SID-Wizard `$1068`) are ramps and
+  so slides: the trajectory of a phase counter and of a slid frequency differ only in range;
+- counters seen with two values in the song (Ghouls' vibrato wait and hard restart counters)
+  are toggles, and a counter reloaded beside a pattern read (SID-Wizard's arpeggio counters
+  `$103F/$1046`) is a row timer;
+- Commando's notes share a component with its pattern rows (`$145F` +11), so carry their
+  tags; SID-Wizard's instrument component and `$107D` take pattern row and order position
+  through the jump rule;
+- Automatas' orderlist `$10EB` pairs with no pattern pointer: the pointers jump on other
+  calls than its steps.
+
+The orbit's tracker roles per family (machines, then per tracker role):
+
+| Family | Tune | machines | order position | pattern row | program | tick | row timer | delay | slide | vibrato | pulse sweep | filter sweep | swing / clock | none |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| GoatTracker V2 | Orbyte | 15 | 1 | 1 | 4 | 2 | 1 | 2 | 0 | 0 | 1 | 1 | 0 / 0 | 3 |
+| GoatTracker V2 | Incoherent Nightmare | 20 | 1 | 1 | 4 | 2 | 1 | 3 | 2 | 1 | 2 | 1 | 2 / 0 | 1 |
+| defMON | Fading Lights | 18 | 1 | 1 | 4 | 0 | 1 | 3 | 0 | 0 | 2 | 2 | 0 / 0 | 5 |
+| defMON | Automatas | 23 | 0 | 0 | 1 | 0 | 2 | 4 | 2 | 0 | 2 | 2 | 0 / 1 | 9 |
+| DMC | 2Pac Intro | 22 | 2 | 2 | 4 | 4 | 1 | 3 | 1 | 0 | 2 | 0 | 0 / 0 | 7 |
+| JCH NewPlayer | 1st Chaff | 16 | 1 | 1 | 4 | 2 | 0 | 0 | 0 | 0 | 4 | 0 | 0 / 0 | 5 |
+| Future Composer | Demo 07 | 17 | 1 | 1 | 7 | 1 | 3 | 1 | 0 | 0 | 2 | 1 | 0 / 0 | 2 |
+| SID-Wizard | Emomyst | 26 | 2 | 2 | 4 | 3 | 3 | 2 | 2 | 2 | 2 | 0 | 0 / 0 | 5 |
+| Music Assembler | 7 Years | 26 | 1 | 1 | 6 | 1 | 0 | 3 | 0 | 1 | 4 | 1 | 0 / 0 | 10 |
+| Soundmonitor | 1988 Carat 1 | 24 | 1 | 2 | 5 | 1 | 0 | 5 | 1 | 1 | 2 | 2 | 0 / 0 | 6 |
+| Rob Hubbard | Commando | 13 | 2 | 1 | 1 | 1 | 1 | 0 | 3 | 1 | 3 | 0 | 0 / 1 | 1 |
+| Tim Follin | Ghouls'n'Ghosts | 50 | 3 | 3 | 3 | 0 | 6 | 7 | 1 | 5 | 6 | 1 | 0 / 0 | 18 |
 
 ## Input conditioning
 
@@ -277,5 +430,9 @@ component (GoatTracker's score holds its wavetable), and whether tables are reac
 - Restart edges from the score explicitly, so each program and modulator names the score
   row field that restarts it (the control edges from song nodes already show which score
   bytes a branch tests).
-- Name flags by what they gate across families (tempo, duration, new-note, gate bit) from
-  the gated groups and the machines they reload from.
+- Tell a vibrato phase counter from a slid frequency, and a counter seen with two values
+  from a flag, by more than one trajectory (other songs of the tune).
+- Merge per-voice copies whose classes differ only through their neighbours'.
+- Hard restart, arpeggio and transposition are not machines of their own here: a hard
+  restart is a delay or a toggle gating adsr and control, an arpeggio a program or a clock
+  gating frequency, a transposition a value no call derives from its own.

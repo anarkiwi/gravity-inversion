@@ -503,18 +503,23 @@ def _limit(cpu):
     resource.setrlimit(resource.RLIMIT_CPU, (min(soft, hard), hard))
 
 
-def child(conn, path, opts, limits):
-    """A contained tune's process: its CPUs and limits set, no core dumped, each stage's
-    record sent on `conn`."""
+def confine(limits, hard):
+    """Contain this process: stderr discarded, no core dumped, on ``limits["cpus"]``, within
+    ``limits["cpu"]`` CPU seconds (`hard` at most) and ``limits["memory"]`` GB."""
     os.dup2(os.open(os.devnull, os.O_WRONLY), 2)
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     if limits.get("cpus"):
         os.sched_setaffinity(0, limits["cpus"])
-    total = limits["cpu"] + 2 * limits["after"] + limits.get("walk", 0) + 30
-    resource.setrlimit(resource.RLIMIT_CPU, (int(limits["cpu"]) + 1, int(total)))
+    resource.setrlimit(resource.RLIMIT_CPU, (int(limits["cpu"]) + 1, int(hard)))
     gb = limits.get("memory")
     if gb:
         resource.setrlimit(resource.RLIMIT_AS, (gb << 30, gb << 30))
+
+
+def child(conn, path, opts, limits):
+    """A contained tune's process: its CPUs and limits set, no core dumped, each stage's
+    record sent on `conn`."""
+    confine(limits, limits["cpu"] + 2 * limits["after"] + limits.get("walk", 0) + 30)
     report(conn, path, opts, limits, _limit)
 
 
@@ -533,12 +538,12 @@ def report(conn, path, opts, limits, limit):
     conn.send({**rec, "done": True})
 
 
-def contained(path, opts, limits, ctx):
-    """The record of the tune at `path` surveyed in a process of `ctx` under `limits`
-    (``cpu``, ``after``, ``walk`` seconds, ``memory`` GB, ``wall`` seconds); a process
-    killed or ended marks the stage it was in."""
+def contained(path, opts, limits, ctx, module=MODULE):
+    """The record of the tune at `path` surveyed by `module`'s ``child`` in a process of
+    `ctx` under `limits` (``cpu``, ``after``, ``walk`` seconds, ``memory`` GB, ``wall``
+    seconds); a process killed or ended marks the stage it was in."""
     recv, send = ctx.Pipe(duplex=False)
-    target = importlib.import_module(MODULE).child
+    target = importlib.import_module(module).child
     proc = ctx.Process(target=target, args=(send, path, opts, limits), daemon=True)
     start = time.time()
     proc.start()
@@ -601,11 +606,11 @@ def threads():
         os.environ.setdefault(v, "2")
 
 
-def context():
-    """The forkserver context tunes are contained in, this module preloaded."""
+def context(module=MODULE):
+    """The forkserver context tunes are contained in, `module` preloaded."""
     threads()
     ctx = multiprocessing.get_context("forkserver")
-    ctx.set_forkserver_preload([MODULE])
+    ctx.set_forkserver_preload([module])
     return ctx
 
 
@@ -616,10 +621,12 @@ def slots(cpus, jobs):
     return [cpus[k * size % len(cpus) :][:size] for k in range(jobs)]
 
 
-def survey_all(todo, hvsc, out, opts, limits, *, jobs):
-    """Survey each row of `todo` contained, `jobs` at a time each on its own CPUs, each
-    record appended to `out` as it completes with the row's header facts."""
-    ctx, free = context(), queue.Queue()
+def survey_all(  # pylint: disable=too-many-arguments
+    todo, hvsc, out, opts, limits, *, jobs, module=MODULE
+):
+    """Survey each row of `todo` contained by `module`, `jobs` at a time each on its own
+    CPUs, each record appended to `out` as it completes with the row's header facts."""
+    ctx, free = context(module), queue.Queue()
     for group in slots(os.sched_getaffinity(0), jobs):
         free.put(group)
 
@@ -627,7 +634,7 @@ def survey_all(todo, hvsc, out, opts, limits, *, jobs):
         group = free.get()
         try:
             lim = {**limits, "cpus": group}
-            return contained(str(hvsc / row["path"]), opts, lim, ctx)
+            return contained(str(hvsc / row["path"]), opts, lim, ctx, module)
         finally:
             free.put(group)
 
@@ -649,7 +656,7 @@ def _limits(args):
     return lim
 
 
-def _log_run(out, kind, extra):
+def log_run(out, kind, extra):
     """Append one invocation's settings and host load to `out`/runs.jsonl."""
     row = {"kind": kind, "time": time.time(), "load": os.getloadavg(), **extra}
     with (out / "runs.jsonl").open("a", encoding="utf-8") as f:
@@ -672,9 +679,9 @@ def cmd_run(args):
     opts = {"songs": args.songs, "play": args.play, "calls": args.calls}
     limits = _limits(args)
     meta = {"seed": args.seed, "n": len(rows), "opts": opts, "limits": limits}
-    _log_run(out, "run start", {**meta, "jobs": args.jobs, "todo": len(todo)})
+    log_run(out, "run start", {**meta, "jobs": args.jobs, "todo": len(todo)})
     survey_all(todo, args.hvsc, tunes, opts, limits, jobs=args.jobs)
-    _log_run(out, "run end", meta)
+    log_run(out, "run end", meta)
     return 0
 
 
@@ -692,9 +699,9 @@ def cmd_walk(args):
     todo = [rows[certified[i]] for i in sorted(pick) if certified[i] not in have]
     opts = {"songs": args.songs, "play": args.play, "calls": args.calls, "walk": True}
     limits = _limits(args)
-    _log_run(out, "walk start", {"seed": args.seed, "n": len(pick), "limits": limits})
+    log_run(out, "walk start", {"seed": args.seed, "n": len(pick), "limits": limits})
     survey_all(todo, args.hvsc, walks, opts, limits, jobs=args.jobs)
-    _log_run(out, "walk end", {"seed": args.seed, "n": len(pick)})
+    log_run(out, "walk end", {"seed": args.seed, "n": len(pick)})
     return 0
 
 
