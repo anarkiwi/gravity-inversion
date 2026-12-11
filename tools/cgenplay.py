@@ -13,6 +13,7 @@ from deity_informant.cgen import harness
 from deity_informant.cgen.__main__ import addr_range
 from pysidtracker.image import SidImage
 from vagrant_moses.cgen import VOLATILE
+from vagrant_moses.lift.devices import MODEL
 
 
 def program(data):
@@ -67,6 +68,7 @@ def main(argv=None):
             loaded=loaded,
             overrun=args.overrun,
             proof=args.proof,
+            devices=MODEL,
         )
     except ValueError as e:
         raise SystemExit(str(e)) from e
