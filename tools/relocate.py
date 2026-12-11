@@ -27,6 +27,7 @@ from pysidtracker.survey import hvsc_capture
 from tqdm import tqdm
 from vagrant_moses import memmap as mm
 from vagrant_moses.cgen import VOLATILE
+from vagrant_moses.psid import PAGE
 
 from sidtrace import (
     against,
@@ -44,7 +45,6 @@ from sidtrace import (
 from footprint import mask
 from playtables import (
     LOW,
-    PAGE,
     groups,
     masks,
     overreach,

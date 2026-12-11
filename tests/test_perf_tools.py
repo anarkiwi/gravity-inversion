@@ -1,0 +1,98 @@
+"""tools/corpusequiv.py and factsequiv.py: run equivalence."""
+
+import json
+
+from deity_informant import trace
+from pysidtracker.header import write_psid
+import zstandard
+
+import corpusequiv
+import factsequiv
+
+
+def _run(path, rows, facts=()):
+    path.mkdir()
+    (path / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    if facts:
+        z = zstandard.ZstdCompressor()
+        (path / "facts.jsonl.zst").write_bytes(
+            b"".join(z.compress((json.dumps(f) + "\n").encode()) for f in facts)
+        )
+    return str(path)
+
+
+def test_corpusequiv(tmp_path, capsys):
+    """Runs that agree compare equal with their speedups; a differing one names its fields."""
+    row = {
+        "path": "a",
+        "song": 1,
+        "mode": "flat",
+        "exact": True,
+        "timing": {"calls": 9},
+    }
+    fact = {"path": "a", "song": 1, "facts": {"starts": [1]}}
+    before = _run(
+        tmp_path / "b",
+        [
+            row | {"song_ms": 40.0, "timing": {"calls": 9, "lifted_s": 1.0}},
+            {"path": "i", "song": 1, "irq": {}, "song_ms": 30.0, "cells": [1]},
+        ],
+        [fact],
+    )
+    same = _run(
+        tmp_path / "s",
+        [
+            row
+            | {
+                "song_ms": 10.0,
+                "facts_ms": 3.0,
+                "timing": {"calls": 9, "lifted_s": 0.1},
+            },
+            {"path": "i", "song": 1, "irq": {}, "song_ms": 10.0, "cells": [1]},
+            {"path": "new", "song": 1},
+        ],
+        [fact],
+    )
+    assert corpusequiv.main([before, same]) == 0
+    out = capsys.readouterr().out
+    assert "compared 2 songs, 0 differ" in out and "flat: n=1 speedup p10 4.00" in out
+    assert "irq: n=1 speedup p10 3.00" in out
+    other = _run(
+        tmp_path / "o",
+        [row | {"exact": False}, {"path": "i", "song": 1, "irq": {}, "cells": [2]}],
+        [fact | {"facts": {"starts": [2]}}],
+    )
+    assert corpusequiv.main([before, other]) == 1
+    out = capsys.readouterr().out
+    assert "2 differ" in out and "a #1: exact, facts" in out and "i #1: cells" in out
+
+
+def test_factsequiv(tmp_path, capsys):
+    """Each differing song is attributed to its state, its facts or neither."""
+    code = bytes.fromhex(
+        "a9018d00d4a9028d01d460"
+    )  # LDA #1; STA $D400; LDA #2; STA $D401; RTS
+    data = write_psid(
+        load=0x1000, init=0x1000, play=0x1000, image=code, embed_load=True
+    )
+    (tmp_path / "t.sid").write_bytes(data)
+    img = factsequiv.wpcorpus.sidfile(data)[1]
+    facts = trace.collect(img, lambda s: s.call(0x1000), 10_000).to_dict()
+    row = {"path": "t.sid", "mode": "flat", "play": 0x1000, "extra_sids": []}
+    rec = {"path": "t.sid", "state": [], "facts": facts}
+    variants = {
+        "same": rec,
+        "state": rec | {"state": [[0x1005, "60"]]},
+        "facts": rec | {"facts": facts | {"writes": {0x1001: [5]}}},
+    }
+    rows, recs = [], []
+    for song, (cause, after) in enumerate(variants.items(), 1):
+        got, diff = factsequiv.attribute(img, row, rec, after)
+        assert got == cause and diff == ([0x1005] if cause == "state" else [])
+        rows.append(row | {"song": song})
+        recs.append(after | {"song": song})
+    before = _run(tmp_path / "b", rows, [rec | {"song": r["song"]} for r in rows])
+    after = _run(tmp_path / "a", rows, recs)
+    assert factsequiv.main([str(tmp_path), before, after, "--list"]) == 0
+    out = capsys.readouterr().out
+    assert "3 flat songs: facts 1, same 1, state 1" in out and "t.sid #2: state" in out

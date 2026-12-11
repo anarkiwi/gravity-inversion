@@ -7,6 +7,7 @@ import disasm
 import gen_ghouls
 import sidtrace
 import tunetest
+from transliterate import song_build
 from ghouls_support import (
     HVSC,
     BUILD,
@@ -19,7 +20,14 @@ from ghouls_support import (
 
 SONGS = range(32)
 PRG = str(BUILD / "ghouls.prg")
-PRGS = {"hand": PRG, "generated": str(BUILD / "gen.prg")}
+
+
+def _gen(psid, song):
+    """The generated build of 0-based `song`, with its own header."""
+    return str(song_build(BUILD, psid, song) / "gen.prg")
+
+
+PRGS = {"hand": lambda _psid, _song: PRG, "generated": _gen}
 VARIANT_SONG, VARIANT_FRAMES = 4, 150
 CMD_GOTO, CMD_GOSUB = 0x87, 0x8A
 
@@ -67,7 +75,7 @@ UNREACHABLE = {
 def test_subtune_identical(kind, song, psid):
     """Every SID write of each subtune matches the original to its HVSC length."""
     frames = sidtrace.song_calls(psid, song, HVSC)
-    _, writes, bad = sidtrace.compare(psid, PRGS[kind], frames, song)
+    _, writes, bad = sidtrace.compare(psid, PRGS[kind](psid, song), frames, song)
     assert bad is None and writes
 
 
@@ -92,7 +100,7 @@ def test_variant_c_identical(variant, psid):
 
 def test_variant_generated(variant, tmp_path):
     """The C generated from the patched song matches it."""
-    prg = gen_prg(variant[0], tmp_path)
+    prg = gen_prg(variant[0], tmp_path, VARIANT_SONG)
     _, writes, bad = sidtrace.compare(
         variant[0], str(prg), VARIANT_FRAMES, VARIANT_SONG
     )

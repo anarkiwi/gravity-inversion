@@ -21,45 +21,6 @@
    "transform": "T2"
   },
   {
-   "id": "init-voice-loop",
-   "kind": "loop",
-   "head": "$1145",
-   "back": "$1160",
-   "hand": {
-    "fn": "tune_init",
-    "form": "for (x = 14;; x -= 7)"
-   },
-   "why": "A real loop: TXA / SEC / SBC #7 / TAX / BPL.",
-   "lift": "init: run on the host, not lifted; the state it leaves is in the .h",
-   "transform": "T4"
-  },
-  {
-   "id": "state-clear",
-   "kind": "loop",
-   "head": "$1127",
-   "back": "$112B",
-   "hand": {
-    "fn": "tune_init",
-    "form": "for (r < CLEARED)"
-   },
-   "why": "DEY/BPL clear.",
-   "lift": "init: run on the host, not lifted; the state it leaves is in the .h",
-   "transform": "T4"
-  },
-  {
-   "id": "sid-clear",
-   "kind": "loop",
-   "head": "$112F",
-   "back": "$1133",
-   "hand": {
-    "fn": "tune_init",
-    "form": "do SIDREG(--r) = 0; while (r)"
-   },
-   "why": "DEY/BPL clear.",
-   "lift": "init: run on the host, not lifted; the state it leaves is in the .h",
-   "transform": "T4"
-  },
-  {
    "id": "note_fx.done",
    "kind": "tail_call",
    "hand": {
@@ -579,7 +540,7 @@
     "form": "arp"
    },
    "why": "The arpeggio value is kept in LDA #'s operand.",
-   "lift": "variable",
+   "lift": "forwarded",
    "transform": "T1"
   },
   {

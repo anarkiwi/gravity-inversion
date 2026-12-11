@@ -2,13 +2,14 @@
 
 Writes the player as deity-informant's translation units (the state's, each entry's, the
 shared functions') and the C64 host (`tune_init`/`tune_play` for c64/driver.c) as its own unit
-into OUT_DIR, with the song data in the header. Init runs on sidtrace's C64 (`c64_init`) with A
-each song the PSID header counts; play is lifted from the state it leaves, which the header
-holds, its bounds and branch decisions from the code and the read-only data alone (play's orbit
-is `tools/liftcheck.py`'s check)."""
+into OUT_DIR, with the song data in the header. Init runs once per song on sidtrace's C64
+(`c64_init`, `song_states`) and is not translated: play is lifted once from every state it
+leaves, its bounds and branch decisions from the code and the read-only data alone (play's orbit
+is `tools/liftcheck.py`'s check), into one set of units, a header per song and a prologue
+(`cgen_init`) replaying init's I/O; each song builds with its own header (`song_build`).
+"""
 
 import argparse
-import functools
 import json
 import os
 import pathlib
@@ -17,12 +18,14 @@ import subprocess
 import sys
 
 from deity_informant import cgen
+from deity_informant.cgen.starts import State
 import numpy as np
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
 from pysidtracker.header import parse_sid_header
-from vagrant_moses.cgen import ENTRIES, HOST, SENSITIVE, TRAP, VOLATILE
+from vagrant_moses.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP, VOLATILE
+from vagrant_moses.lift.devices import MODEL
 
-from sidtrace import MAX_CYCLES, boot_ram, header_model, psid_parts
+from sidtrace import MAX_CYCLES, boot_ram, default_song, header_model, psid_parts
 
 DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
 #: deity-informant's overrun rule, as `cgen` takes it (`info["overruns"]` are the sites the rule
@@ -32,10 +35,12 @@ OVERRUN = "trap"
 STORE = np.uint64(1 << 16)
 #: The stack page.
 STACK = range(0x100, 0x200)
+#: The prototypes of the entries the host calls: init replayed, play called with ``A = 0``.
+PROTOS = f"void {ENTRIES[0]}(void);\nvoid {ENTRIES[1]}(uint8_t a);\n"
 
 
 def c64_init(mem, pc, a, sid_model="6581", trace=None):
-    """``postinit`` machine: init at ``pc`` with ``A = a`` on sidtrace's C64 (its `sid_model`
+    """Init machine: init at ``pc`` with ``A = a`` on sidtrace's C64 (its `sid_model`
     SID answers hardware probes), ``mem`` left as init leaves it; (volatile writes, addresses
     stored), from the core's access log, which with its instruction starts `trace` (a list)
     gets as ``(pcs, access keys)``; only volatile and stack page writes reach Python."""
@@ -58,29 +63,64 @@ def c64_init(mem, pc, a, sid_model="6581", trace=None):
     return io, stored | set((log[log & STORE != 0] & 0xFFFF).tolist())
 
 
-def transliterate(psid, header, lines=False, split=False):
-    """(c, h, info) of `psid` on sidtrace's PSID boot RAM; the C includes `header`; `lines`:
-    with deity-informant's `#line` markers (docs/sizes.md, *Byte ownership*); `split`: `c` the
-    translation units `{file: text}` with the host's (:func:`host_unit`), else one text.
+def song_states(psid, songs=None, trace=None):
+    """The :class:`~deity_informant.cgen.starts.State` init leaves on sidtrace's C64
+    (`c64_init` on the header's SID model) for each of 0-based `songs` (default every song of
+    `psid`) from its boot RAM, labelled by song; `trace` as `c64_init`'s, one entry per song.
     """
-    load, init, play, image = psid_parts(psid)
+    _, init, _, _ = psid_parts(psid)
+    songs = range(parse_sid_header(psid).songs) if songs is None else songs
+    boot, model = bytes(boot_ram(psid)), header_model(psid)
+    out = []
+    for song in songs:
+        mem = bytearray(boot)
+        io, stored = c64_init(mem, init, song, sid_model=model, trace=trace)
+        out.append(
+            State(
+                song,
+                bytes(mem),
+                tuple((a, v, True) for a, v in io),
+                tuple(sorted(stored)),
+            )
+        )
+    return out
+
+
+def transliterate(psid, header, lines=False, split=False):
+    """(c, h, info) of `psid` lifted once from every song's start state (`song_states`) on
+    its boot RAM; the C includes `header`, `h` the start song's (each song's in
+    ``info["headers"]`` by its 0-based number); `lines`: with deity-informant's `#line`
+    markers (docs/sizes.md, *Byte ownership*); `split`: `c` the translation units
+    `{file: text}` with the host's (:func:`host_unit`), else one text.
+    """
+    load, _, play, image = psid_parts(psid)
+    states = song_states(psid)
+    start = default_song(psid)
+    states.sort(key=lambda s: s.label != start)
     c, h, info = cgen.translate(
         boot_ram(psid),
-        list(zip((init, play), ENTRIES)),
+        [(play, ENTRIES[1])],
         VOLATILE,
         SENSITIVE,
         loaded=(load, load + len(image)),
         header=header,
-        init=0,
-        songs=range(parse_sid_header(psid).songs),
-        machine=functools.partial(c64_init, sid_model=header_model(psid)),
+        states=states,
+        prologue=ENTRIES[0],
+        devices=MODEL,
         lines=lines,
         split=split,
         overrun=OVERRUN,
     )
     if split:
         return {**c, f"{stem(header)}_host.c": host_unit(header)}, h, info
-    return c + HOST, h, info
+    return c + HOST_REPLAYED, h, info
+
+
+def song_build(root, psid, song):
+    """The build directory of 0-based `song` of `psid` in a tune's build directory `root`:
+    `root` itself for the PSID's start song, else root/song<song>."""
+    root = pathlib.Path(root)
+    return root if song == default_song(psid) else root / f"song{song}"
 
 
 def stem(header):
@@ -89,9 +129,9 @@ def stem(header):
 
 
 def host_unit(header):
-    """vagrant-moses' C64 host as a translation unit: the entries' prototypes before it."""
-    protos = "".join(f"void {name}(uint8_t a);\n" for name in ENTRIES)
-    return f'#include "{header}"\n{protos}{HOST}'
+    """vagrant-moses' C64 host replaying init (`tune_init` ignores its song: each song builds
+    with its own header) as a translation unit: the entries' prototypes before it."""
+    return f'#include "{header}"\n{PROTOS}{HOST_REPLAYED}'
 
 
 def write(out_dir, c, h, header):
@@ -133,10 +173,13 @@ def code(c):
     return TABLE.sub(sub, text)
 
 
-def build(psid, out_dir, name="gen", flags=()):
+def build(psid, out_dir, name="gen", flags=(), song=None):
     """(PRG path, units, h) of the C generated from `psid` as translation units of out_dir/name.h,
-    built for the C64 by `compile_prg`."""
-    c, h, _ = transliterate(psid, f"{name}.h", split=True)
+    0-based `song`'s header (default the start song's), built for the C64 by `compile_prg`.
+    """
+    c, h, info = transliterate(psid, f"{name}.h", split=True)
+    if song is not None:
+        h = info["headers"][song]
     return compile_prg(write(out_dir, c, h, f"{name}.h"), name, flags), c, h
 
 
@@ -169,11 +212,31 @@ def compile_prg(units, name="gen", flags=()):
     return prg
 
 
+def song_builds(root, psid, c, info, header):
+    """Each song but the start song of `psid` written into its `song_build` of `root` as
+    gen/: the units `c` with its own header from ``info["headers"]``; `root`/songs lists
+    those songs, one per line. The songs' units paths."""
+    others = [k for k in info["headers"] if k != default_song(psid)]
+    out = []
+    for k in others:
+        gen = song_build(root, psid, k) / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        paths = write(gen, c, info["headers"][k], header)
+        (gen / "units").write_text("".join(f"{p}\n" for p in paths), encoding="utf-8")
+        out.append(paths)
+    pathlib.Path(root, "songs").write_text(
+        "".join(f"{k}\n" for k in others), encoding="utf-8"
+    )
+    return out
+
+
 def main(argv=None):
     """CLI entry point."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("psid")
-    ap.add_argument("out", help="output directory (cgen_trap.c in it too)")
+    ap.add_argument(
+        "out", help="the start song's output directory (cgen_trap.c in it too)"
+    )
     ap.add_argument("--header", required=True, help="the units' header name")
     ap.add_argument("--list", help="write the units' paths, one per line, to this file")
     ap.add_argument("--overruns", help="write info['overruns'] as JSON to this file")
@@ -181,14 +244,20 @@ def main(argv=None):
         "--song-data",
         help="write info['song_data'] (null where the lifter has none) here",
     )
+    ap.add_argument(
+        "--song-builds",
+        help="the tune's build directory: each other song's units and header in its "
+        "song_build/gen, those songs listed in its `songs`",
+    )
     args = ap.parse_args(argv)
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    c, h, info = transliterate(
-        pathlib.Path(args.psid).read_bytes(), args.header, split=True
-    )
+    psid = pathlib.Path(args.psid).read_bytes()
+    c, h, info = transliterate(psid, args.header, split=True)
     paths = write(out, c, h, args.header)
     trap_source(out)
+    if args.song_builds:
+        song_builds(args.song_builds, psid, c, info, args.header)
     if args.list:
         pathlib.Path(args.list).write_text(
             "".join(f"{p}\n" for p in paths), encoding="utf-8"
@@ -203,7 +272,10 @@ def main(argv=None):
         )
     times = " ".join(f"{k} {v:.2f}s" for k, v in info["times"].items())
     size = sum(len(t) for t in c.values())
-    print(f"{out}: {len(c)} units, {size} B, {len(info['traps'])} traps; {times}")
+    print(
+        f"{out}: {len(c)} units, {size} B, {len(info['traps'])} traps, "
+        f"{len(info['headers'])} songs; {times}"
+    )
     return 0
 
 

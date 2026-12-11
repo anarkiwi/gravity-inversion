@@ -28,12 +28,13 @@ from pysidtracker.survey import (
     song_list,
 )
 from tqdm import tqdm
+from vagrant_moses import memmap as mm
 
 MODEL_FLAGS = {"6581": 0x10, "8580": 0x20}
 #: The (zp,X) and (zp),Y opcodes: the overrun rule reads their pointer bytes as they are.
 POINTER_OPCODES = [op for op, (_, mode) in OPCODES.items() if mode in ("indx", "indy")]
 #: The I/O page: SID writes are logged there, and the overrun rule leaves it to the machine.
-IO = range(0xD000, 0xE000)
+IO = range(mm.IO_BASE, mm.IO_LAST + 1)
 
 
 def machine(load, image, poke=None, sid_model="6581"):
@@ -444,7 +445,16 @@ def main(argv=None):
         help="the lift's song data (JSON runs, `info['song_data']`): a site of --overruns whose "
         "rule replaces a read of it on the original fails",
     )
+    ap.add_argument(
+        "--song-prg",
+        nargs=2,
+        action="append",
+        default=[],
+        metavar=("SONG", "PRG"),
+        help="0-based SONG's own C build in place of prg (a song built with its own header)",
+    )
     args = ap.parse_args(argv)
+    prgs = {int(k): path for k, path in args.song_prg}
     with open(args.psid, "rb") as f:
         psid = f.read()
     sites = read_sites(args.overruns)
@@ -459,7 +469,9 @@ def main(argv=None):
             with open(args.wrap[0], encoding="ascii") as f:
                 addr = read_symbol_list(f.read())[args.wrap[1]]
             frames = loop_frame(psid, addr, args.limit)
-        frames, writes, bad = compare(psid, args.prg, args.times * frames, song, sites)
+        frames, writes, bad = compare(
+            psid, prgs.get(song, args.prg), args.times * frames, song, sites
+        )
         if bad:
             failed += 1
             print(

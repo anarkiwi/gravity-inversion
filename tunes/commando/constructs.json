@@ -30,19 +30,6 @@
    "transform": "T4"
   },
   {
-   "id": "init-copy",
-   "kind": "loop",
-   "head": "$137C",
-   "back": "$1386",
-   "hand": {
-    "fn": "tune_init",
-    "form": "for (j = 0; j < 6; ++j)"
-   },
-   "why": "Copies the song's track pointers.",
-   "lift": "init: run on the host, not lifted; the state it leaves is in the .h",
-   "transform": "T4"
-  },
-  {
    "id": "track-restart",
    "kind": "loop",
    "head": "$1075",

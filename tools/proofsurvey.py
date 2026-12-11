@@ -20,7 +20,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
-from deity_informant import postinit
 from jennings.coverage import certificate as V
 from jennings.coverage import components as C
 from pysidtracker.errors import SidError
@@ -254,15 +253,12 @@ class Survey:
         if not all(r["returns"] for r in info["returns"]):
             raise Stop("init does not return", f"songs {songs}")
         self.rec["reached"].append("init")
-        _, init, play, _ = sidtrace.psid_parts(self.data)
+        play = sidtrace.psid_parts(self.data)[2]
         boot = bytes(sidtrace.boot_ram(self.data))
-        machine = functools.partial(
-            transliterate.c64_init, sid_model=sidtrace.header_model(self.data)
-        )
-        got = postinit.run(boot, init, songs, transliterate.VOLATILE, machine)
-        states = list(dict.fromkeys(bytes(s) for s in got.states))
+        got = transliterate.song_states(self.data, songs)
+        states = list(dict.fromkeys(s.memory for s in got))
         info["states"] = len(states)
-        info["timer"] = cia_timer(got.writes[0])
+        info["timer"] = cia_timer([(a, v) for a, v, w in got[0].io if w])
         info["vectors"] = vectors(boot, states[0])
         frame = FRAME[bool(self.head.flags >> 2 & 3 == 2)]
         self.rec["multispeed"] = bool(info["timer"] and info["timer"] * 4 < frame * 3)
@@ -470,7 +466,7 @@ def io_loads(ran, calls):
     """int64: the I/O addresses the first `calls` calls of jennings ``Calls`` `ran` load."""
     acc = ran.seen("accesses", calls)[0].astype(np.int64)
     addr = acc[np.isin(acc >> 16 & 7, walkback.LOADS)] & 0xFFFF
-    return np.unique(addr[(addr >= C.IO.start) & (addr < C.IO.stop)])
+    return np.unique(addr[(addr >= sidtrace.IO.start) & (addr < sidtrace.IO.stop)])
 
 
 def generic(text):

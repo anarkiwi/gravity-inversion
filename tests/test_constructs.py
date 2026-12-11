@@ -83,6 +83,8 @@ def lifted(c, prov):  # pylint: disable=too-many-return-statements
     if k == "smc":
         if c["lift"] == "variable":
             return c["cell"] in prov["vars"]
+        if c["lift"] == "forwarded":
+            return c["cell"] in prov["cells"] and c["cell"] not in prov["vars"]
         if c["lift"].startswith("no variable"):
             return c["cell"] not in prov["vars"] and c["reader"] in prov["switches"]
         return c["cell"] in prov["cells"]
@@ -125,5 +127,4 @@ def test_main(capsys):
     assert constructs.main(["commando", "--jobs", "2"]) == 0
     out = capsys.readouterr().out
     assert "commando:drum-condition: ok (covered)" in out
-    assert "commando:init-copy: ok (init only)" in out
     assert "commando:skydive-condition: ok (not covered)" in out

@@ -95,6 +95,13 @@ def seeds(psid, entries):
     return out
 
 
+def raw_import(path, load):
+    """The ``analyzeHeadless`` arguments importing the raw image at ``path`` loaded at
+    ``load`` as a 6510 program."""
+    return ["-import", path, "-loader", "BinaryLoader", "-loader-baseAddr", f"0x{load:04X}",
+            "-processor", PROCESSOR]  # fmt: skip
+
+
 def headless(work, load, addresses, scripts="/scripts"):
     """The ``analyzeHeadless`` argv over work dir ``work`` (``image.bin`` in, ``dump.json``
     out) of the image loaded at ``load``, seeded at ``addresses``."""
@@ -102,14 +109,7 @@ def headless(work, load, addresses, scripts="/scripts"):
         f"{GHIDRA}/support/analyzeHeadless",
         work,
         "ref",
-        "-import",
-        f"{work}/image.bin",
-        "-loader",
-        "BinaryLoader",
-        "-loader-baseAddr",
-        f"0x{load:04X}",
-        "-processor",
-        PROCESSOR,
+        *raw_import(f"{work}/image.bin", load),
         "-scriptPath",
         scripts,
         "-preScript",
@@ -138,21 +138,22 @@ def run_ghidra(psid, addresses, work, tag):
             f"{SCRIPTS.resolve()}:/scripts:ro",
         ]
         argv += ["-e", "HOME=/work", "-e", "JAVA_TOOL_OPTIONS=-Duser.home=/work", tag]
-        r = subprocess.run(
-            argv + headless("/work", load, addresses),
-            capture_output=True,
-            encoding="latin-1",
-            timeout=TIMEOUT,
-            check=False,
-        )
-        dump = work / "dump.json"
-        if r.returncode or not dump.exists():
-            raise RuntimeError(
-                f"analyzeHeadless failed ({r.returncode}):\n{r.stdout[-4000:]}"
-            )
-        return json.loads(dump.read_text(encoding="utf-8"))
+        return analyze(argv + headless("/work", load, addresses), work, TIMEOUT)
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def analyze(argv, work, timeout):
+    """The ``dump.json`` the ``analyzeHeadless`` run ``argv`` leaves in ``work``."""
+    r = subprocess.run(
+        argv, capture_output=True, encoding="latin-1", timeout=timeout, check=False
+    )
+    dump = work / "dump.json"
+    if r.returncode or not dump.exists():
+        raise RuntimeError(
+            f"analyzeHeadless failed ({r.returncode}):\n{r.stdout[-4000:]}"
+        )
+    return json.loads(dump.read_text(encoding="utf-8"))
 
 
 def externs(functions):

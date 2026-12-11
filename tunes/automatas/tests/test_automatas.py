@@ -1,6 +1,9 @@
 """The hand and generated C translations against the original, per SID write and play call."""
 
+import functools
+
 import pytest
+from pysidtracker.header import parse_sid_header
 from pysidtracker.reglog import first_divergence
 
 from automatas_support import BUILD, FIX, SID, build_prg, gen_prg
@@ -9,6 +12,7 @@ from vagrant_moses.memmap import PAL
 import gen_automatas
 import sidtrace
 import tunetest
+from transliterate import transliterate
 
 ARRANGER_POS = range(0x10EB, 0x10EC)
 VARIANT_CALLS = 30000
@@ -80,15 +84,33 @@ def test_variant_identical(name, kind, psid, tmp_path):
 MACHINES = {m: {"sid_model": m} for m in ("6581", "8580")}
 
 
+def _on_chip(psid, model):
+    """`psid` with its header naming SID `model` alone."""
+    head = parse_sid_header(psid)
+    flags = head.flags & ~0x30 | sidtrace.MODEL_FLAGS[model]
+    return head.replace(flags=flags).to_bytes() + psid[head.data_offset :]
+
+
+@functools.cache
+def _lift(psid, model=None):
+    """(c, h) of `psid` lifted from a header naming `model` (default its own header)."""
+    return transliterate(psid if model is None else _on_chip(psid, model), "gen.h")[:2]
+
+
 @pytest.mark.parametrize("model", sorted(MACHINES))
-def test_generated_model_probe(model, psid):
-    """Init's SID model probe runs in the generated C: on each chip it plays as the
-    original does on that chip, and the chips' plays differ."""
+def test_generated_model_probe(model, psid, tmp_path):
+    """Init's SID model probe is answered once at lift time on the header's chip: the tune's
+    lift is its header chip's, the chips' lifts and plays differ, and the C lifted on each
+    chip plays as the original does on that chip."""
+    chip = _on_chip(psid, model)
+    assert sidtrace.header_model(chip) == model
+    assert (_lift(psid) == _lift(psid, model)) == (model == MODEL)
     ref = sidtrace.trace_psid(psid, VARIANT_CALLS, **MACHINES[model])
     for other in set(MACHINES) - {model}:
         alt = sidtrace.trace_psid(psid, VARIANT_CALLS, **MACHINES[other])
         assert first_divergence(ref, alt) is not None
-    got = sidtrace.trace_prg(PRGS["generated"], VARIANT_CALLS, **MACHINES[model])
+        assert _lift(psid, model) != _lift(psid, other)
+    got = sidtrace.trace_prg(gen_prg(chip, tmp_path), VARIANT_CALLS, **MACHINES[model])
     assert first_divergence(ref, got) is None
 
 

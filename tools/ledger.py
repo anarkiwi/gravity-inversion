@@ -6,17 +6,14 @@ unrun code candidates and the unexplained (docs/forced.md#ledger).
 """
 
 import argparse
-import functools
 import json
 import os
 import pathlib
 
 import numpy as np
-from deity_informant import postinit
 from jennings.coverage.cfg import JMP, JSR, instruction_bytes
 from jennings.devices.mpu6502 import MPU
 from jennings.disassembler import Disassembler
-from pysidtracker.header import parse_sid_header
 
 import entries
 import forced
@@ -51,23 +48,13 @@ def init_runs(psid, states):
     """bool [state, 4, 65536]: per state of `states` (the distinct states init leaves), init's
     instruction starts and their bytes, its loads and its stores over the songs leaving it,
     on the machine tools/transliterate.py lifts from."""
-    _, init, _, _ = sidtrace.psid_parts(psid)
     traces = []
-    machine = functools.partial(
-        transliterate.c64_init, sid_model=sidtrace.header_model(psid), trace=traces
-    )
     boot = bytes(sidtrace.boot_ram(psid))
-    got = postinit.run(
-        boot,
-        init,
-        range(parse_sid_header(psid).songs),
-        transliterate.VOLATILE,
-        machine,
-    )
+    got = transliterate.song_states(psid, trace=traces)
     index = {bytes(s): k for k, s in enumerate(states)}
     out = np.zeros((len(states), 4, 0x10000), bool)
-    for state, (pcs, log) in zip(got.states, traces):
-        k = index[bytes(state)]
+    for state, (pcs, log) in zip(got, traces):
+        k = index[state.memory]
         out[k, 0, pcs] = True
         out[k, 2 + (log >> 16 & 1), log & 0xFFFF] = True
     for k in out:

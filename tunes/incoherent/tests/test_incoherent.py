@@ -55,12 +55,6 @@ def test_without_init_identical(psid):
     assert first_divergence(ref, got) is None
 
 
-def test_song_outside_range_traps():
-    """The generated init is translated for the songs the PSID header counts: a song number
-    outside them (bit 7 set) traps at init."""
-    tunetest.assert_traps(r"\d+", PRGS["generated"], VARIANT_FRAMES, song=0x80)
-
-
 def test_outside_data_traps(psid, tmp_path):
     """A read outside the data the hand C holds traps: every pattern pointer at the image's
     end."""

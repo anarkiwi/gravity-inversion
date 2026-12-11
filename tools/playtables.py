@@ -2,7 +2,6 @@
 instruction and base on sidtrace's C64, the tables its indexed bases start, the instructions
 reading past them and the rule under which those reads read the last entry."""
 
-import functools
 from collections import defaultdict
 
 import numpy as np
@@ -13,16 +12,14 @@ from jennings.coverage.cfg import control_operands, instruction_bytes
 from jennings.devices.mpu6502 import Remap
 from jennings.opcodes import OPCODES
 from pysidtracker.emu import wire_mpu
-from pysidtracker.header import parse_sid_header
 from tqdm import tqdm
 from vagrant_moses.cgen import ENTRIES, SENSITIVE, VOLATILE
+from vagrant_moses.lift.devices import MODEL
 
 from footprint import mask
 from sidtrace import IO, MAX_CYCLES, boot_ram, header_model, overrun_sources, psid_parts
-from transliterate import c64_init
+import transliterate
 
-#: A 6502 page.
-PAGE = 0x100
 #: Zero page and the stack: never play's data.
 LOW = 0x200
 #: Addressing mode by opcode.
@@ -302,16 +299,16 @@ def groups(run, table, extent, reach, joined=((), ())):
 def static_reach(data):
     """{pc: last address} of each access of PSID `data` deity-informant's lift bounds from
     its code and read-only data (`Program.addr_sets`)."""
-    load, init, play, image = psid_parts(data)
+    load, _, play, image = psid_parts(data)
     prog, _ = cgen.lift(
         boot_ram(data),
-        list(zip((init, play), ENTRIES)),
+        [(play, ENTRIES[1])],
         VOLATILE,
         sensitive=SENSITIVE,
         loaded=(load, load + len(image)),
-        init=0,
-        songs=range(parse_sid_header(data).songs),
-        machine=functools.partial(c64_init, sid_model=header_model(data)),
+        states=transliterate.song_states(data),
+        prologue=ENTRIES[0],
+        devices=MODEL,
         overrun="zero",
     )
     out = defaultdict(lambda: -1)

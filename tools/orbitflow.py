@@ -82,7 +82,9 @@ def observe(data, song=None, limit=LIMIT):
     """:class:`Orbit` of 0-based ``song`` (default the start song) of PSID ``data`` booted on
     the reference machine (``sidtrace.boot``), over at most ``limit`` calls."""
     mpu, _mem, play = sidtrace.boot(data, song)
-    calls, comps, _ran = C.cover(mpu, play, limit, first=LEARN)
+    calls, comps, _ran = C.cover(
+        mpu, play, limit, first=LEARN, exclude=(C.STACK, sidtrace.IO)
+    )
     learned = comps.calls
     flows = C.explicit(mpu, play, learned)
     _cd, written = C.control(mpu, play, learned)
