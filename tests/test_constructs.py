@@ -5,8 +5,11 @@ provenance)."""
 import functools
 
 import pytest
+from deity_informant import runfacts
+from vagrant_moses.cgen import VOLATILE
 
-from transliterate import transliterate
+from sidtrace import default_song, psid_parts
+from transliterate import song_states, transliterate
 import constructs
 
 TUNES = ("commando", "incoherent", "automatas", "ghouls", "emomyst")
@@ -23,13 +26,25 @@ def checked(tune):
 @functools.cache
 def provenance(tune):
     """cgen's provenance of the tune's generated C, with the instructions the C translates
-    (`starts`) and the addresses of its promoted variables (`vars`)."""
+    (`starts`), the addresses of its promoted variables (`vars`) and those its reads and
+    pointer sets reach (`reads`, from play's certified facts from the start song's state).
+    """
     m = constructs.load(tune)
-    _, _, info = transliterate((constructs.ROOT / m["psid"]).read_bytes(), "t.h")
+    psid = (constructs.ROOT / m["psid"]).read_bytes()
+    _, _, info = transliterate(psid, "t.h")
+    state = song_states(psid, [default_song(psid)])[0]
+    facts = runfacts.certify([state.memory], psid_parts(psid)[2], VOLATILE)
+    reads = {
+        int(a)
+        for (pc, store), addrs in facts.accesses.items()
+        if not store and pc in info["starts"]
+        for a in addrs
+    }
     return {
         **info["provenance"],
         "starts": set(info["starts"]),
         "vars": set(info["state"]["vars"].values()),
+        "reads": reads | {int(a) for w in info["ptr_sets"].values() for a in w},
     }
 
 
@@ -84,7 +99,11 @@ def lifted(c, prov):  # pylint: disable=too-many-return-statements
         if c["lift"] == "variable":
             return c["cell"] in prov["vars"]
         if c["lift"] == "forwarded":
-            return c["cell"] in prov["cells"] and c["cell"] not in prov["vars"]
+            return (
+                c["cell"] in prov["cells"]
+                and c["cell"] not in prov["vars"]
+                and c["cell"] not in prov["reads"]
+            )
         if c["lift"].startswith("no variable"):
             return c["cell"] not in prov["vars"] and c["reader"] in prov["switches"]
         return c["cell"] in prov["cells"]

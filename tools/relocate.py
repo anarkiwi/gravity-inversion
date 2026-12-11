@@ -14,7 +14,7 @@ import sys
 from collections import defaultdict
 
 import numpy as np
-from deity_informant.postinit import X, Run
+from deity_informant.initruns import X, Run
 from jennings.acme import read_symbol_list
 from jennings.coverage.cfg import LEN
 from jennings.devices.mpu6502 import NativeMPU
@@ -187,7 +187,7 @@ def _add(f, g, sign=1):
 
 
 class Sources(Run):  # pylint: disable=too-many-instance-attributes
-    """deity-informant's :class:`~deity_informant.postinit.Run` tagging each value with its
+    """deity-informant's :class:`~deity_informant.initruns.Run` tagging each value with its
     form, ``((addr, coefficient), ...)``: the image bytes it adds up, an immediate being its
     operand's byte; carries come from low bytes, which relocation keeps. `events`: each
     access's (pc, form of its address's high byte, base: an absolute access's operand, an

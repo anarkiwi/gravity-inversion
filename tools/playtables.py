@@ -7,7 +7,7 @@ from collections import defaultdict
 import numpy as np
 
 from deity_informant import cgen
-from deity_informant.postinit import X
+from deity_informant.initruns import X
 from jennings.coverage.cfg import control_operands, instruction_bytes
 from jennings.devices.mpu6502 import Remap
 from jennings.opcodes import OPCODES

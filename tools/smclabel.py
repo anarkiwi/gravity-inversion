@@ -35,13 +35,20 @@ from vagrant_moses.lift.machine import C64
 from vagrant_moses.lift.oracle import MachineOracle, core
 
 
+def sid_image(data):
+    """The :class:`~pysidtracker.image.SidImage` of ``data``, or None when it is no SID."""
+    try:
+        return SidImage.from_sid(data)
+    except SidError:
+        return None
+
+
 def sidfile(data):
     """``(kind, image, init, play, songs)`` for a PSID/RSID file, or ``None``: the tune over the
     power-on RAM, ``$02A6`` the video flag of its clock (NTSC only for an NTSC-only header).
     """
-    try:
-        tune = SidImage.from_sid(data)
-    except SidError:
+    tune = sid_image(data)
+    if tune is None:
         return None
     h = tune.header
     if not tune.load:

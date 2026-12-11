@@ -84,6 +84,7 @@ versions and native modules), so a pin or wheel change regenerates it.
 | `tools/corpussum.py`, `tools/rowsdiff.py`, `tools/corpusequiv.py`, `tools/factsequiv.py`, `tools/decimal_scan.py`, `tools/sidcmp.py` | corpus summaries and run comparisons, decimal-mode songs, and the machine's SID register changes against sidplayfp's ([docs/corpus.md](docs/corpus.md)) |
 | `tools/layout.py`, `tools/ghidra_layout.py`, `tools/layoutscore.py` | a PSID's layout map, applied to Ghidra, scored against ground truth ([docs/layout.md](docs/layout.md), [docs/validation.md](docs/validation.md)) |
 | `tools/vtools.py`, `tools/sidid.py`, `tools/sidreloc.py`, `tools/gtruth.py` | the `gi-vtools` image and its SIDId, sidreloc and GoatTracker 2 ground truth ([docs/validation.md](docs/validation.md)) |
+| `tools/cgenplay.py`, `tools/liftsweep.py`, `tools/wpsurvey.py` | a PSID's play translated and replayed against the reference (deity-informant's C harness); many PSIDs translated and replayed under time limits; play lifted across a tree, with what keeps its stack in memory and `--check` against the reference |
 | `tools/ptrloads.py`, `tools/cgengraph.py`, `tools/cgenref.py` | a PSID's pointer loads and what bounds each, its lift's call graph, and the generated C of every tune and fuzz player kept as a reference for a deity-informant wheel |
 | `tools/header.py` | shared header formatting and CLI of the tune data generators |
 | `tools/tunetest.py` | checks the tunes' tests share: header values, traps, data footprint, generated C of patched songs |
