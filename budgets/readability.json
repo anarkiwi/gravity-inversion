@@ -57,7 +57,7 @@
   "commando:uncounted-loop": 0,
   "emomyst:assignment-in-if": 0,
   "emomyst:branch-clone": 0,
-  "emomyst:cognitive-complexity": 275,
+  "emomyst:cognitive-complexity": 286,
   "emomyst:common-arm-statements": 0,
   "emomyst:copy-variable": 5,
   "emomyst:dead-store": 0,

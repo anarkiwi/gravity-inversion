@@ -527,7 +527,13 @@
    "covered": false,
    "uncovered": "the song uses neither gate-off nor portamento note fx, which enter $19AB by jump; the patched variants reach them",
    "hand_differs": "the hand C reaches it from note_fx by goto done rather than as a call",
-   "transform": "T2"
+   "transform": "T2",
+   "shared": [
+    [
+     "$196F",
+     "$1943"
+    ]
+   ]
   },
   {
    "id": "arp-cell",
