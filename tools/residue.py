@@ -282,14 +282,6 @@ class Census:  # pylint: disable=too-many-instance-attributes
                         out += self._subscript(fn, n)
                     elif n.get("kind") == "CallExpr":
                         out += self._call(fn, n)
-            dst = cflow.header_list(self.lf.header, "CGEN_CP_DST")
-            for d, n in zip(dst, cflow.header_list(self.lf.header, "CGEN_CP_LEN")):
-                m = re.fullmatch(r"(\w+) \+ (\w+)", d)
-                if m and f"{m[1]}_ORG" in self.defs and int(n, 0):
-                    lo = self.defs[f"{m[1]}_ORG"] + int(m[2], 0)
-                    out.append(
-                        Access("cgen_init", "CP_DST", lo, lo + int(n, 0) - 1, True)
-                    )
             self._accesses = out
         return self._accesses
 
@@ -899,6 +891,7 @@ def manifest(found, old):
     causes = {}
     for n in found:
         g = group(n)
+        causes.setdefault(g, {})
         for k in {**sites[n], **info[n]}:
             causes.setdefault(g, {})[k] = old.get("causes", {}).get(g, {}).get(k, "")
     return {

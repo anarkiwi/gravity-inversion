@@ -43,28 +43,37 @@ $(SONGLENGTHS):
 ifdef GEN
 TUNE := $(notdir $(CURDIR))
 
-all: $(B)/gen.prg
+all: $(B)/gen.prg gen-songs
+
+# The PRG of each song but the start song (tools/transliterate.py song_build), listed in
+# $(B)/songs, each built with its own header; a sub-make builds them by the pattern rules below.
+SONG_PRGS = $$(sed 's,.*,$(B)/song&/gen.prg,' $(B)/songs 2>/dev/null)
 
 # The installed lifter's identity, rewritten only when it changes: a pin or wheel change
 # regenerates the C.
 $(B)/lifter.stamp: FORCE
 	$(PY) $(ROOT)/tools/lifterstamp.py $@
 
-# The translation units, their paths listed in $(B)/gen/units.
+# The translation units of one lift from every song's start state, their paths listed in
+# $(B)/gen/units beside the start song's header; every other song's units and header in its
+# own build directory's gen, those songs listed in $(B)/songs.
 $(B)/gen/units $(B)/gen/$(TUNE).h $(B)/gen/cgen_trap.c $(B)/gen/overruns.json $(B)/gen/song_data.json &: $(PSID) $(ROOT)/tools/transliterate.py $(B)/lifter.stamp
 	$(PY) $(ROOT)/tools/transliterate.py $< $(B)/gen --header $(TUNE).h --list $(B)/gen/units --overruns $(B)/gen/overruns.json \
-	  --song-data $(B)/gen/song_data.json
+	  --song-data $(B)/gen/song_data.json --song-builds $(B)
 
-# Each unit's bitcode, left for the whole program's optimization, linked into one module
-# (tools/transliterate.py UNIT and MERGE): the PRG is optimized as one file is.
-$(B)/gen.bc: $(B)/gen/units $(B)/gen/$(TUNE).h
-	for u in $$(cat $(B)/gen/units); do \
-	  $(CC) $(CFLAGS) $(CFLAGS_TUNE) -I$(B)/gen -I$(ROOT)/c64 $(UNIT) -o $$u.bc $$u || exit 1; \
+# Each unit's bitcode with one song's header, left for the whole program's optimization, linked
+# into one module (tools/transliterate.py UNIT and MERGE): the PRG is optimized as one file is.
+%/gen.bc: %/gen/units
+	for u in $$(cat $*/gen/units); do \
+	  $(CC) $(CFLAGS) $(CFLAGS_TUNE) -I$*/gen -I$(ROOT)/c64 $(UNIT) -o $$u.bc $$u || exit 1; \
 	done
-	$(CC) $(MERGE) -o $@ $$(sed 's/$$/.bc/' $(B)/gen/units)
+	$(CC) $(MERGE) -o $@ $$(sed 's/$$/.bc/' $*/gen/units)
 
-$(B)/gen.prg: $(B)/gen.bc $(B)/gen/cgen_trap.c $(DRIVER)
-	$(call mosbuild,$@,$(B)/gen,$< $(B)/gen/cgen_trap.c)
+%/gen.prg: %/gen.bc $(B)/gen/cgen_trap.c $(DRIVER)
+	$(call mosbuild,$@,$*/gen,$< $(B)/gen/cgen_trap.c)
+
+gen-songs: $(B)/gen/units
+	+@s="$(SONG_PRGS)"; [ -z "$$s" ] || $(MAKE) --no-print-directory $$s
 
 check: check-gen
 
@@ -74,11 +83,13 @@ all: $(B)/hand-O0.prg
 $(B)/hand-O0.prg: src/$(TUNE).c $(B)/$(TUNE)_data.h $(DRIVER)
 	$(CC) -O0 -Wall -Wextra -Werror $(CFLAGS_TUNE) -I$(B) -I$(ROOT)/c64 -o $@ $< $(ROOT)/c64/driver.c
 
-check-gen: $(B)/gen.prg $(B)/gen/overruns.json $(B)/gen/song_data.json
+# Each song the comparison picks against its own PRG.
+check-gen: $(B)/gen.prg gen-songs $(B)/gen/overruns.json $(B)/gen/song_data.json
 	$(PY) $(ROOT)/tools/sidtrace.py $(PSID) $< $(CHECK_ARGS) --overruns $(B)/gen/overruns.json \
-	  --song-data $(B)/gen/song_data.json
+	  --song-data $(B)/gen/song_data.json \
+	  $$(sed 's,.*,--song-prg & $(B)/song&/gen.prg,' $(B)/songs 2>/dev/null)
 
-.PHONY: check-gen
+.PHONY: check-gen gen-songs
 endif
 
 clean:

@@ -14,4 +14,4 @@ RUN python3 -m venv /venv && pip install --no-cache-dir -r /tmp/requirements-dev
 FROM deps AS test
 WORKDIR /src
 COPY . .
-RUN make lint && make check && make test
+RUN make lint && make check

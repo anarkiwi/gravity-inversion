@@ -14,6 +14,7 @@ from jennings.coverage.cfg import instruction_bytes
 from jennings.coverage.listing import Listing
 from pysidtracker.image import SidImage
 from tqdm import tqdm
+from vagrant_moses import memmap as mm
 
 from sidtrace import (
     MAX_CYCLES,
@@ -46,7 +47,13 @@ def _cover(
     mpu = CoverageMPU()
     if init_cov:
         mpu.memory = list(boot_ram(data))
-        call(mpu, psid_parts(data)[1], song, max_steps=MAX_CYCLES, raster=RASTER_STEPS)
+        call(
+            mpu,
+            psid_parts(data)[1],
+            song,
+            max_steps=MAX_CYCLES,
+            counter=(mm.VIC_RASTER, RASTER_STEPS),
+        )
     cov = mpu.cov
     _, mem, play = boot(data, song)
     mpu = CoverageMPU()

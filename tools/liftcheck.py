@@ -17,8 +17,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import numpy as np
 from deity_informant import orbit as orbit_mod
-from deity_informant import postinit
-from pysidtracker.header import parse_sid_header
+from jennings import isa
 from tqdm import tqdm
 
 import fcomplex
@@ -135,15 +134,8 @@ def measure(d, psid, frames):
 def song_states(psid):
     """(play's PC, the distinct states init leaves for the songs of `psid`) on the machine
     tools/transliterate.py lifts from."""
-    _, init, play, _ = sidtrace.psid_parts(psid)
-    songs = range(parse_sid_header(psid).songs)
-    machine = functools.partial(
-        transliterate.c64_init, sid_model=sidtrace.header_model(psid)
-    )
-    got = postinit.run(
-        bytes(sidtrace.boot_ram(psid)), init, songs, transliterate.VOLATILE, machine
-    )
-    return play, sorted({bytes(s) for s in got.states})
+    play = sidtrace.psid_parts(psid)[2]
+    return play, sorted({s.memory for s in transliterate.song_states(psid)})
 
 
 def violations(accesses, succ, sites, tables, starts):
@@ -165,6 +157,22 @@ def violations(accesses, succ, sites, tables, starts):
     lifted = set(starts)
     arms = {pc for pc, ss in succ.items() if not lifted.issuperset(ss)}
     return sorted(out), sorted(arms)
+
+
+def data_accesses(accesses, image):
+    """`accesses` {(pc, store): addresses} without each indirect instruction's reads of its
+    zero-page pointer (jennings' orbit logs them beside its data accesses): an ``(zp),Y``
+    load's two pointer bytes, a ``(zp,X)`` load's zero page."""
+    out = {}
+    for (pc, store), addrs in accesses.items():
+        mode, zp = isa.mode(image[pc]), image[(pc + 1) & 0xFFFF]
+        if not store and mode == "indy":
+            addrs = [a for a in addrs if a not in (zp, (zp + 1) & 0xFF)]
+        elif not store and mode == "indx":
+            addrs = [a for a in addrs if a >= 0x100]
+        if addrs:
+            out[(pc, store)] = addrs
+    return out
 
 
 def walks(states, play, sites, calls):
@@ -201,6 +209,7 @@ def check_orbit(d, psid, calls=ORBIT_CALLS):
     play, states = song_states(psid)
     bad, arms, ran, ends = set(), set(), 0, {}
     for how, n, got, succ in walks(states, play, sites, calls):
+        got = data_accesses(got, states[0])
         b, a = violations(got, succ, sites, bounds["tables"], bounds["starts"])
         bad.update(b)
         arms.update(a)

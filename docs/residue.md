@@ -31,8 +31,7 @@ An access's **interval** is the hull of the addresses its C expression can take,
 over its C type: a subscript of a header array (`R*`, `C*`, a region slice, `CGEN_IX`) its base's
 origin plus the index's interval, within the held array (else the block) holding the base;
 `rdCj(p, y)` the interval of `p + y` within span `Cj`; `rd`/`wr`/`oob_rd`/`oob_wr` that of
-their address; each `CGEN_CP_DST` entry its destination and `CGEN_CP_LEN` bytes. The held
-arrays are `CGEN_ARRAYS`.
+their address. The held arrays are `CGEN_ARRAYS`.
 
 A **block** `B<b>` (`info["blocks"]`, `B<b>_ORG`, `B<b>_LEN`, stored by `CGEN_STORAGE`) holds
 the image's bytes; the held arrays and regions are **slices** of it (`#define C1 (B0 + (C1_ORG -
@@ -157,10 +156,9 @@ a new site fails as a regression, a removed one until the manifest records the i
 kind) still present, and lists the new ones to write; a pin bump's change to the lift is then
 the manifest's diff.
 
-Informational in every fuzz player by construction: init's song guard (a trap for `A`
-outside the PSID header's songs), and the `jam` motif's JAM trap. The `rmw` motif's ISC
-immediate and the `smc` style's operand cells are immediates: state, no site. The manifest's
-causes name the rest, which are lift residue.
+Informational by construction: the `jam` motif's JAM trap. The `rmw` motif's ISC immediate
+and the `smc` style's operand cells are immediates: state, no site. The manifest's causes name
+the rest, which are lift residue.
 
 ## Undercounted and accepted constructs
 

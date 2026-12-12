@@ -8,6 +8,8 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      VAGRANT_MOSES_ROMCACHE: ${{ github.workspace }}/.romcache
     steps:
       - uses: actions/checkout@v7
         with:
@@ -19,10 +21,13 @@ jobs:
           restore-keys: fixtures-
       - run: make fixture
       - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
+      - name: Lint, build and compare
+        uses: docker/build-push-action@v7
         with:
           context: .
-          push: false
+          target: test
+          load: true
+          tags: gravity-inversion-test
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - uses: docker/build-push-action@v7
@@ -32,9 +37,57 @@ jobs:
           load: true
           tags: gravity-inversion-deps
           cache-from: type=gha
+      - name: C64 ROM cache key
+        id: roms
+        run: >-
+          docker run --rm gravity-inversion-deps python -c
+          "from vagrant_moses.roms import ASSETS, ROMS;
+          print('key=c64-roms-' + '-'.join(r.sha256 for r in {**ROMS, **ASSETS}.values()))"
+          >> "$GITHUB_OUTPUT"
+      - name: C64 ROM cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.VAGRANT_MOSES_ROMCACHE }}
+          key: ${{ steps.roms.outputs.key }}
+      - name: Fetch and verify C64 ROMs
+        run: >-
+          mkdir -p "$VAGRANT_MOSES_ROMCACHE"
+          && docker run --rm -u "$(id -u):$(id -g)" -e VAGRANT_MOSES_ROMCACHE=/roms
+          -v "$VAGRANT_MOSES_ROMCACHE:/roms" gravity-inversion-deps python -c
+          "from vagrant_moses.roms import ASSETS, ROMS, fetch_rom;
+          [fetch_rom(n) for n in {**ROMS, **ASSETS}]"
+      # The ROMs are mounted into the test container, never into an image layer or the build cache.
+      - name: Test
+        run: >-
+          docker run --rm -e C64_ROMS=/roms -e VAGRANT_MOSES_ROMCACHE=/roms
+          -e OMP_NUM_THREADS=2 -e MKL_NUM_THREADS=2 -e OPENBLAS_NUM_THREADS=2
+          -v "$VAGRANT_MOSES_ROMCACHE:/roms:ro" gravity-inversion-test make test
       - name: Readability and PRG ratchets
         run: >-
           docker run --rm -v "$PWD:/src" -w /src gravity-inversion-deps
           sh -c 'git config --global --add safe.directory /src
           && make readability AGAINST=origin/main
           && make prg AGAINST=origin/main'
+  vtools-integration:
+    # SIDId, sidreloc and GoatTracker 2's gt2reloc (docker/vtools.Dockerfile, one cached stage per
+    # tool) against each other on GoatTracker ground truth, tests/test_vtools_docker.py.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: docker/setup-buildx-action@v4
+      - name: Build validation tools image
+        uses: docker/build-push-action@v7
+        with:
+          context: docker/vtools
+          file: docker/vtools.Dockerfile
+          tags: gi-vtools
+          load: true
+          cache-from: type=gha,scope=vtools
+          cache-to: type=gha,scope=vtools,mode=max
+      - name: Install
+        run: pip install -r requirements.txt pytest
+      - name: Test
+        run: python -m pytest -q -p no:cacheprovider tests/test_vtools.py tests/test_vtools_docker.py

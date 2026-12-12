@@ -18,6 +18,7 @@ from jennings.coverage.cfg import LEN, instruction_bytes
 from jennings.coverage.facts import LIMIT
 from jennings.opcodes import OPCODES
 from tqdm import tqdm
+from vagrant_moses import memmap as mm
 
 import liftcheck
 import sidtrace
@@ -29,9 +30,9 @@ DEPTH = 8
 BRANCH = [op for op in range(256) if OPCODES[op][1] == "rel"]
 #: The I/O range as jennings takes ranges: every load of it is an input, a byte supplied
 #: from outside.
-IO = ((C.IO.start, C.IO.stop),)
+IO = ((sidtrace.IO.start, sidtrace.IO.stop),)
 #: The I/O addresses.
-INPUTS = np.arange(C.IO.start, C.IO.stop, dtype=np.int64)
+INPUTS = np.arange(sidtrace.IO.start, sidtrace.IO.stop, dtype=np.int64)
 #: What a dependent read's value is shown to steer, by jennings' change.
 STEERS = {
     "edge": "branch",
@@ -44,26 +45,14 @@ STEERS = {
 }
 
 
-def _registers():
-    """int64 [4096]: the register each I/O address reads, mirrors alike: the VIC's every
-    ``$40``, the SID's every ``$20``, each CIA's every ``$10``; colour RAM and the expansion
-    pages as they stand."""
-    a = INPUTS.copy()
-    for lo, hi, mask in ((0xD000, 0xD400, 0x3F), (0xD400, 0xD800, 0x1F)):
-        sel = (a >= lo) & (a < hi)
-        a[sel] = lo | a[sel] & mask
-    cia = (a >= 0xDC00) & (a < 0xDE00)
-    a[cia] = a[cia] & 0xFF00 | a[cia] & 0x0F
-    return a
-
-
-#: The register of each I/O address, indexed from ``$D000``.
-REGISTER = _registers()
+#: The register each I/O address reads (vagrant-moses' ``io_register``: mirrors alike, colour
+#: RAM and the expansion pages as they stand), indexed from the I/O base.
+REGISTER = np.array([mm.io_register(a) for a in INPUTS.tolist()], np.int64)
 
 
 def register(addr):
     """The register I/O address `addr` reads."""
-    return int(REGISTER[addr - C.IO.start])
+    return int(REGISTER[addr - sidtrace.IO.start])
 
 
 class Uncertified(RuntimeError):
@@ -142,7 +131,7 @@ class Inputs:
         """Answer machine `m`'s input reads from here; `m` returned."""
         if self.image is None:
             self.image = bytes(m.memory)
-        m.memory.subscribe_to_read(range(C.IO.start, C.IO.stop), self.read)
+        m.memory.subscribe_to_read(sidtrace.IO, self.read)
         return m
 
     def read(self, addr):

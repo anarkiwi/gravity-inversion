@@ -32,9 +32,10 @@ def build_prg(psid, out_dir):
     return prg
 
 
-def gen_prg(psid, out_dir):
-    """Compile the C transliterated from `psid`; return its path."""
-    return build(psid, out_dir)[0]
+def gen_prg(psid, out_dir, song=None):
+    """Compile the C transliterated from `psid` with 0-based `song`'s header (default the
+    start song's); return its path."""
+    return build(psid, out_dir, song=song)[0]
 
 
 def _image(psid):

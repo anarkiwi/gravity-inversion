@@ -3,7 +3,7 @@ what they reach after a relocation (docs/relocate.md, `entries`)."""
 
 from collections import defaultdict
 
-from playtables import PAGE
+from vagrant_moses.psid import PAGE
 
 
 def lands(word, offs, pads, taken):

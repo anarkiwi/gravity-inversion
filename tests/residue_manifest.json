@@ -1,87 +1,62 @@
 {
  "pins": {
-  "deity-informant": "0.40.18",
-  "vagrant-moses": "0.19.0",
-  "jennings": "0.14.1",
-  "pysidtracker": "0.63.0"
+  "deity-informant": "0.64.0",
+  "vagrant-moses": "0.28.0",
+  "jennings": "0.35.0",
+  "pysidtracker": "0.65.0"
  },
  "causes": {
   "automatas": {
    "code-as-data": "span C1 $14CB-$1713 holds play's code $14CB-$1553 and $168C-$1713, which the reads at $0FE3 and $1022 (the note reads at $1426/$143F) indexed by a note byte reach through C1 and the song data slice R33 inside it, and $14CB-$1553 where the loaded object's runs meet it, read past its check by the row reads at $112A (B0, B0c0); span C0 $101F-$1083 holds the voice copies' gate bit and mask bytes ($1020-$1021 at the copies' $31 stride), constant after init and read at $12BE by voice index, and the copies' code $1022-$1049 and $1053-$107A between them, which the reads at $0FE3 and $1022 reach too",
    "duplicate-check": "the memory map's per-read objchk (fused checked reads B0c0 among them) of reads through one pointer value, checked again at each offset",
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction); $1146 the row reads' operand pointer at $1149, checked at the store completing it, outside the loaded object it points into (objchk); $1690-$1748 the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it"
+   "invalid-input-guard": "$1146 the row reads' operand pointer at $1149, checked at the store completing it, outside the loaded object it points into (objchk); $1690-$1748 the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it",
+   "replayed-init": "init runs on the host once per song and is not translated: the prologue cgen_init replays the I/O writes its run leaves (CGEN_IO), its RAM effect being the song's header"
   },
   "commando": {
    "code-as-data": "span C0 starts at R1's origin $1368, init's code $1368-$139D, which the song pointers' reads (CGEN_IX subscripts of C0) reach",
    "duplicate-check": "the memory map's per-read objchk and the index guards of reads through one pointer value or one index register definition over the song data run, checked again at each read",
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction); $1212 and $1275 the pulse width stores into the instrument row an instrument byte selects, past the loaded program's end; $1078-$1145, $117F-$118B, $120C and $1241-$125F the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it"
+   "invalid-input-guard": "$1212 and $1275 the pulse width stores into the instrument row an instrument byte selects, past the loaded program's end; $1078-$1145, $117F-$118B, $120C and $1241-$125F the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it",
+   "replayed-init": "init runs on the host once per song and is not translated: the prologue cgen_init replays the I/O writes its run leaves (CGEN_IO), its RAM effect being the song's header"
   },
   "emomyst": {
-   "address-dispatch": "init's voice setup at $17C8 reads through the voice pointers $17CF/$17D3/$17D7 (R46-R48) and init's helper at $1163 through its own patched operand (S_162 with the byte at R3[0xD5], the call counted at $1163), through span C0's bounds-checked reader; init's relocator subscripts span C0 by the 16-bit operand addresses its relocation table lists less C0_ORG; play's patched immediates (S_C9-S_9ED), held in span C0 where the relocator's subscripts reach, are found through cgen_var",
-   "address-value": "the effect dispatches $19CF and $1A13 lift as switches over the effect index, but the stores of each handler's address byte into the JMPs' operands (S_9CE, S_A11) stay: the cells lie where span C0's reads reach, so the C keeps the code address bytes as values",
    "code-as-data": "span C0 $1000-$24A1 holds the whole image: init's relocator reads and patches the operands its relocation table lists by subscripts of C0 with their 16-bit addresses, and init's voice pointers and its helper's patched operand are bounds-checked reads of C0, while play's song and pattern pointer reads, checked against the loaded object (B0, B0c1), meet it where that object's runs lie in the code, so init's and play's code ($1000-$1B54, one site per set of accesses reaching it) is held; the effect offset table at $1A03 inside the code is read at $1A00 by a byte index, whose interval reaches the code after it; init's relocation loop, cut into its own piece with an int counter (wayward-eagle's counted loop), reads the relocation table R62 by subscripts whose type-bounded intervals meet the code too",
    "duplicate-check": "the memory map's per-read objchk (fused checked reads B0c1) of the song and pattern pointers at each Y offset, and of reads indexed by one Y definition over the song data run, each pointer value checked again at every read",
    "duplicate-code": "Instructions held by more than one C function (code init's lift and play's lift both print, or a procedure's fall-through held per procedure) and instructions the structuring prints in more than one place in one function (a shared tail or tail call printed in place per edge into it).",
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction); $1947 an effect byte past its table's extent (the code after it); $1255-$175A, $1A46 and $1B22-$1B4C the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it"
+   "invalid-input-guard": "$1947 an effect byte past its table's extent (the code after it); $1255-$175A, $1A46 and $1B22-$1B4C the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it",
+   "replayed-init": "init runs on the host once per song and is not translated: the prologue cgen_init replays the I/O writes its run leaves (CGEN_IO), its RAM effect being the song's header"
   },
-  "fuzz-brk": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)"
-  },
-  "fuzz-decimal": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)"
-  },
-  "fuzz-fallthrough": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)"
-  },
-  "fuzz-indx": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)"
-  },
-  "fuzz-inlineargs": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)"
-  },
+  "fuzz-brk": {},
+  "fuzz-decimal": {},
+  "fuzz-fallthrough": {},
+  "fuzz-indx": {},
+  "fuzz-inlineargs": {},
   "fuzz-jam": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction); the JAM opcode the motif places (by construction)"
+   "invalid-input-guard": "the JAM opcode the motif places (by construction)"
   },
-  "fuzz-jsr3": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)"
-  },
-  "fuzz-loop": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)"
-  },
-  "fuzz-rmw": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)"
-  },
-  "fuzz-rti": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)"
-  },
-  "fuzz-skip": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)"
-  },
+  "fuzz-jsr3": {},
+  "fuzz-loop": {},
+  "fuzz-rmw": {},
+  "fuzz-rti": {},
+  "fuzz-skip": {},
   "fuzz-smc": {
-   "code-as-data": "each copy reads its own code byte (C0[K2[k]]): span C0 holds the copies' code between the three bytes read",
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)"
+   "code-as-data": "each copy reads its own code byte (C0[K2[k]]): span C0 holds the copies' code between the three bytes read"
   },
-  "fuzz-stackswitch": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)"
-  },
+  "fuzz-stackswitch": {},
   "fuzz-unrolled": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)",
    "unwritten-held": "one state field per voice at the copies' stride held as a run over the three copies: the bytes between the copies' fields are held and never written"
   },
-  "fuzz-vflag": {
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction)"
-  },
+  "fuzz-vflag": {},
   "ghouls": {
-   "address-dispatch": "init's copy loop at $2999 subscripts span C1 by its 16-bit copy pointers ($FA/$FB, $FC/$FD) less C1_ORG; init's song setup at $6110 reads the song list and record through the pointers it loads (the record pointer at $96/$97) through span C1's bounds-checked reader and subscripts C1 by the 16-bit address it assembles less C1_ORG",
-   "address-value": "play's command dispatch at $6234 reads each voice copy's handler address bytes from the split tables at $6C37/$6C76 by the copy's offset and a command byte $80-$94: the reads lie in the song data R38 ($6CB7 on), but the instructions' base operands lie below it, so the C spells them as CODE_ORG offsets less R38_ORG",
    "code-as-data": "span C1 $2980-$A013 holds init's code ($2980-$29E6, $6110-$6122, $6153-$622D, $7316-$733E) and play's ($6234-$6CB6 runs): init's copy loop stores through its 16-bit copy pointers into C1, its song setup reads the song list and records through C1's bounds-checked reader and subscripts C1 by the 16-bit addresses it loads, and the song pointers' CGEN_IX subscripts of C1 by the 16-bit pointer at $6234 reach it; the per-voice cells init clears that are not promoted are held as regions inside it",
    "duplicate-check": "objchk and bounds-checked rdC reads through one pointer value or index register definition already checked",
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction) ($6110); $299B a song's copy selector (from $2A1A/$2A25) past the ten copy pointer pairs at $29E7/$29FB (the next object) and $61FC the song number less $0A indexing the song list pointers past their extent (a byte another column reads), each implied by the entry guard; $6362 a voice's song pointer outside the song data $6CB7-$9E07 it points into (objchk); $6368 a song command byte outside $80-$94 indexing the command table past its extent (the next object); $6AC3 and $6ACA the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it"
+   "invalid-input-guard": "$6368 a song command byte outside $80-$94 indexing the command table past its extent (the next object); $6AC3 and $6ACA the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it",
+   "replayed-init": "init runs on the host once per song and is not translated: the prologue cgen_init replays the I/O writes its run leaves (CGEN_IO), its RAM effect being the song's header",
+   "unwritten-held": "span C3 $6CB7-$9E06 reaches past the loaded image ($2980-$733E) to the hull of play's song pointer reads at $6234 (B0c0, B0c2-B0c5), whose pointer bytes bound them only by type; no init run or store writes $86E9-$914E of it"
   },
   "incoherent": {
    "duplicate-check": "the memory map's per-read objchk of reads through one zero-page pointer value, checked again at each read",
    "duplicate-code": "Instructions held by more than one C function (code init's lift and play's lift both print, or a procedure's fall-through held per procedure) and instructions the structuring prints in more than one place in one function (a shared tail or tail call printed in place per edge into it).",
-   "invalid-input-guard": "init's song guard: A outside the PSID header's songs (by construction); $0AC7 a song byte indexing the 24-entry table $12CA past its extent (a byte another column reads); $0B84-$0BEE the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it"
+   "invalid-input-guard": "$0AC7 a song byte indexing the 24-entry table $12CA past its extent (a byte another column reads); $0B84-$0BEE the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it"
   }
  },
  "sites": {
@@ -90,6 +65,12 @@
     [
      "$1368",
      "R1 $1368-$139D (54 B): CGEN_IX@$1003"
+    ]
+   ],
+   "replayed-init": [
+    [
+     "$1000",
+     "4 I/O writes"
     ]
    ],
    "duplicate-check": [
@@ -153,11 +134,17 @@
     ],
     [
      "$14CB",
-     "C1 $14CB-$1553 (137 B): B0c0@$112A, B0c2@$112A, R33@$12BE"
+     "C1 $14CB-$14E8, $14F2-$1553 (128 B): B0c0@$112A, B0c2@$112A, table10@$12BE"
     ],
     [
      "$168C",
-     "C1 $168C-$1713 (136 B): B0c2@$112A, C1@$12BE, R33@$12BE"
+     "C1 $168C-$1713 (136 B): B0c2@$112A, C1@$12BE, table9@$12BE"
+    ]
+   ],
+   "replayed-init": [
+    [
+     "$0FD0",
+     "30 I/O writes"
     ]
    ],
    "duplicate-check": [
@@ -222,310 +209,116 @@
   "ghouls": {
    "code-as-data": [
     [
-     "$2980",
-     "C1 $2980-$29E6 (103 B): B0c3@$6234, C1@$2999, C1@$6110, CGEN_IX@$6234, R3@$2999, rdC1@$6110"
-    ],
-    [
-     "$6110",
-     "C1 $6110-$6122 (19 B): B0c3@$6234, C1@$2999, C1@$6110, CGEN_IX@$6234, rdC1@$6110"
-    ],
-    [
-     "$6153",
-     "C1 $6153-$622D (219 B): B0c3@$6234, C1@$2999, C1@$6110, CGEN_IX@$6234, R3@$6110, rdC1@$6110"
-    ],
-    [
-     "$6234",
-     "C1 $6234-$6A04 (2001 B): B0c3@$6234, C1@$2999, C1@$6110, CGEN_IX@$6234, R11@$6110, R14@$6110, R16@$6110, R19@$6110, R22@$6110, R24@$6110, R27@$6110, R28@$6110, R28@$6234, R29@$6110, R29@$6234, R30@$6110, R30@$6234, R31@$6110, R31@$6234, R32@$6110, R32@$6234, R3@$6110, R6@$6110, R8@$6110, rdC1@$6110"
-    ],
-    [
-     "$6A0B",
-     "C1 $6A0B-$6B1E (276 B): B0c3@$6234, C1@$2999, C1@$6110, CGEN_IX@$6234, R33@$6234, rdC1@$6110"
-    ],
-    [
      "$6B31",
-     "C1 $6B31-$6BD9, $6BDC-$6BF4, $6BF7-$6C0F, $6C12-$6CB6 (384 B): B0c3@$6234, C1@$2999, C1@$6110, C1@$6234, CGEN_IX@$6234, R34@$6234, rdC1@$6110"
+     "C2 $6B31-$6BD9, $6BDC-$6BF4, $6BF7-$6C0F, $6C12-$6C2D (247 B): B0c2@$6234, B0c3@$6234, B0c4@$6234, B0c5@$6234, C2@$6234, R3@$6234"
     ],
     [
      "$7316",
-     "C1 $7316-$733E (41 B): B0c3@$6234, C1@$2999, C1@$6110, CGEN_IX@$6234, R38@$6110, R38@$6234, rdC1@$6110"
+     "C3 $7316-$733E (41 B): B0c0@$6234, B0c2@$6234, B0c3@$6234, B0c4@$6234, B0c5@$6234"
     ]
    ],
-   "address-dispatch": [
+   "unwritten-held": [
     [
-     "$2999",
-     "subscript by address C1[(uint16_t)((R2[0] | ((uint16_t)R2[1] << 8)) + v7 - C1_ORG)]"
-    ],
-    [
-     "$2999",
-     "subscript by address C1[(uint16_t)((R2[0] | ((uint16_t)R2[1] << 8)) + v8 - C1_ORG)]"
-    ],
-    [
-     "$2999",
-     "subscript by address C1[(uint16_t)((R2[2] | ((uint16_t)R2[3] << 8)) + v7 - C1_ORG)]"
-    ],
-    [
-     "$2999",
-     "subscript by address C1[(uint16_t)((R2[2] | ((uint16_t)R2[3] << 8)) + v8 - C1_ORG)]"
-    ],
-    [
-     "$6110",
-     "rdC1(R1[0x75] | ((uint16_t)R1[0x76] << 8), v2 + 2)"
-    ],
-    [
-     "$6110",
-     "rdC1(v3, v2 + 1)"
-    ],
-    [
-     "$6110",
-     "rdC1(v3, v2)"
-    ],
-    [
-     "$6110",
-     "subscript by address C1[(uint16_t)((((uint16_t)v10 << 8) | v9) - C1_ORG)]"
+     "$86E9",
+     "C3 $86E9-$914E (2662 B): B0c0@$6234, B0c2@$6234, B0c3@$6234, B0c4@$6234, B0c5@$6234"
     ]
    ],
-   "address-value": [
+   "replayed-init": [
     [
-     "$6234",
-     "value CODE_ORG + 0xA03 + v7 + v39 - R38_ORG"
-    ],
-    [
-     "$6234",
-     "value CODE_ORG + 0xA42 + v7 + v39 - R38_ORG"
+     "$6110",
+     "58 I/O writes"
     ]
    ],
    "duplicate-check": [
     [
-     "$61EF",
-     "rdC of $0096 by $61E0, $0097 by $61E5, $0096 by $61F1, $0097 by $61F1, $0096 by $61F6, $0097 by $61F6, $0096 by $620A, $0097 by $620A, $0096 by $620E, $0097 by $620E, $0096 by $621D, $0097 by $621D, $0096 by $621F, $0097 by $621F, $0096 by $6221, $0097 by $6221, $0096 by $6223, $0096 by $6225, $0097 by $6225, $0096 by $6227, $0097 by $6227, $0096 by $6229, $0097 by $6229"
+     "$6412",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
     ],
     [
-     "$61F4",
-     "rdC of $0096 by $61E0, $0097 by $61E5, $0096 by $61F1, $0097 by $61F1, $0096 by $61F6, $0097 by $61F6, $0096 by $620A, $0097 by $620A, $0096 by $620E, $0097 by $620E, $0096 by $621D, $0097 by $621D, $0096 by $621F, $0097 by $621F, $0096 by $6221, $0097 by $6221, $0096 by $6223, $0096 by $6225, $0097 by $6225, $0096 by $6227, $0097 by $6227, $0096 by $6229, $0097 by $6229"
+     "$6858",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$68D2",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$68EE",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$6909",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$690D",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$693F",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$6999",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$6A0B",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
     ],
     [
      "$6ACA",
      "objchk of X in $6B1F by $6ABC, X in $6B1F by $6ADD, X in $6B1F by $6AFE"
+    ],
+    [
+     "$6AD0",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$6B64",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$6B7C",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$6BC1",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$6C12",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$6C2A",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$6C60",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
+    ],
+    [
+     "$6C8A",
+     "objchk of $0021 by entry, $0022 by entry, $0021 by $635A, $0022 by $635E, $0021 by $6864, $0022 by $686C, $0021 by $68A9, $0022 by $68AD, $0022 by $6AD6, $0021 by $6AD8, $0021 by $6B38, $0022 by $6B3D, $0023 by entry, $0024 by entry, $0023 by $6547, $0024 by $654B, $0023 by $687D, $0024 by $6885, $0023 by $68B8, $0024 by $68BC, $0024 by $6AF7, $0023 by $6AF9, $0023 by $6B49, $0024 by $6B4E, $0025 by entry, $0026 by entry, $0025 by $6736, $0026 by $673A, $0025 by $6896, $0026 by $689E, $0025 by $68C7, $0026 by $68CB, $0026 by $6B18, $0025 by $6B1A, $0025 by $6B5A, $0026 by $6B5F"
     ]
    ]
   },
   "emomyst": {
    "code-as-data": [
     [
-     "$1000",
-     "C0 $1000-$1005, $1015-$101B (13 B): B0c1@$124D, B0c1@$1400, B0c1@$1537, B0c1@$16D6, B0c1@$17C8, B0c1@$19AB, B0c1@$19D3, B0c1@$19DB, B0c1@$1AC1, B0c2@$124D, B0c3@$1400, B0c4@$1400, B0c5@$124D, B0c5@$1400, B0c6@$1400, C0@$1000, CGEN_IX@$1000, R62@$1000, rdC0@$1000, rdC0@$1163"
-    ],
-    [
-     "$10A5",
-     "C0 $10A5-$1166 (194 B): B0c1@$124D, B0c1@$1400, B0c1@$1537, B0c1@$16D6, B0c1@$17C8, B0c1@$19AB, B0c1@$19D3, B0c1@$19DB, B0c1@$1AC1, B0c2@$124D, B0c3@$1400, B0c4@$1400, B0c5@$124D, B0c5@$1400, B0c6@$1400, C0@$1000, CGEN_IX@$1000, R2@$1000, R2@$1003, R2@$124D, R2@$1400, R2@$1537, R2@$16D6, R2@$17BA, R2@$17E5, R2@$1802, R2@$19AB, R2@$1A00, R2@$1A59, R2@$1AB4, R2@$1B2A, R2@$1B31, R62@$1000, rdC0@$1000, rdC0@$1163"
-    ],
-    [
-     "$1186",
-     "C0 $1186-$118F (10 B): B0c2@$124D, B0c3@$1400, B0c4@$1400, B0c5@$124D, B0c5@$1400, B0c6@$1400, C0@$1000, CGEN_IX@$1000, R2@$1400, R2@$1B2A, R62@$1000, rdC0@$1000, rdC0@$1163"
-    ],
-    [
-     "$11AA",
-     "C0 $11AA, $11C4-$1223, $1243-$124B (106 B): B0c2@$124D, B0c3@$1400, B0c4@$1400, B0c5@$124D, B0c5@$1400, B0c6@$1400, C0@$1000, CGEN_IX@$1000, R62@$1000, rdC0@$1000, rdC0@$1163"
-    ],
-    [
-     "$124D",
-     "C0 $124D-$182F (1507 B): B0c1@$124D, B0c1@$1400, B0c1@$1537, B0c1@$16D6, B0c1@$17C8, B0c1@$19AB, B0c1@$19D3, B0c1@$19DB, B0c1@$1AC1, B0c2@$124D, B0c3@$1400, B0c4@$1400, B0c5@$124D, B0c5@$1400, B0c6@$1400, C0@$1000, CGEN_IX@$1000, R45@$1000, R46@$1000, R46@$17C8, R47@$1000, R47@$17C8, R48@$1000, R48@$17C8, R62@$1000, rdC0@$1000, rdC0@$1163"
+     "$1015",
+     "R2 $1015-$101B (7 B): B0c1@$124D, B0c1@$1400, B0c1@$1537, B0c1@$16D6, B0c1@$19AB, B0c1@$19D3, B0c1@$19DB, B0c1@$1AC1, B0c2@$124D, B0c3@$1400, B0c4@$1400, B0c5@$124D, B0c5@$1400, B0c6@$1400"
     ],
     [
      "$1939",
-     "C0 $1939-$19F1 (185 B): B0c2@$124D, B0c3@$1400, B0c4@$1400, B0c5@$124D, B0c5@$1400, B0c6@$1400, C0@$1000, C0@$1003, C0@$1537, C0@$16D6, CGEN_IX@$1000, R49@$1400, R50@$19AB, R62@$1000, R63@$1400, R63@$16D6, R63@$1802, R64@$1A00, rdC0@$1000, rdC0@$1163"
-    ],
-    [
-     "$1A00",
-     "C0 $1A00-$1A14, $1A16-$1A6F (111 B): B0c2@$124D, B0c3@$1400, B0c4@$1400, B0c5@$124D, B0c5@$1400, B0c6@$1400, C0@$1000, CGEN_IX@$1000, R62@$1000, R63@$1400, R63@$1802, R64@$1A00, rdC0@$1000, rdC0@$1163"
-    ],
-    [
-     "$1AAE",
-     "C0 $1AAE-$1B54 (167 B): B0c2@$124D, B0c3@$1400, B0c4@$1400, B0c5@$124D, B0c5@$1400, B0c6@$1400, C0@$1000, CGEN_IX@$1000, R62@$1000, R63@$1802, R64@$1A00, R65@$19AB, rdC0@$1000, rdC0@$1163"
+     "C2 $1939-$19D0 (152 B): B0c2@$124D, B0c3@$1400, B0c4@$1400, B0c5@$124D, B0c5@$1400, B0c6@$1400, C2@$1003, C2@$1537, C2@$16D6, R13@$1400, R14@$19AB, R16@$1802, table1@$1400, table1@$16D6, table2@$1400, table4@$1400, table5@$1400, table6@$1802, table7@$1802"
     ]
    ],
-   "address-dispatch": [
+   "replayed-init": [
     [
      "$1000",
-     "rdC0(R46[0] | ((uint16_t)R46[1] << 8), v20)"
-    ],
-    [
-     "$1000",
-     "rdC0(R47[0] | ((uint16_t)R47[1] << 8), v20)"
-    ],
-    [
-     "$1000",
-     "rdC0(R48[0] | ((uint16_t)R48[1] << 8), v20)"
-    ],
-    [
-     "$1000",
-     "subscript by address C0[(uint16_t)((R45[1] | ((uint16_t)R45[2] << 8)) - C0_ORG)]"
-    ],
-    [
-     "$1000",
-     "subscript by address C0[(uint16_t)((R45[4] | ((uint16_t)R45[5] << 8)) - C0_ORG)]"
-    ],
-    [
-     "$1000",
-     "subscript by address C0[(uint16_t)((uint16_t)(1 + (((uint16_t)v2 << 8) | v3)) - C0_ORG)]"
-    ],
-    [
-     "$1000",
-     "subscript by address C0[(uint16_t)((uint16_t)(1 + (R0[0] | ((uint16_t)R0[1] << 8))) - C0_ORG)]"
-    ],
-    [
-     "$1000",
-     "subscript by address C0[(uint16_t)((uint16_t)(1 + v9) - C0_ORG)]"
-    ],
-    [
-     "$1000",
-     "subscript by address C0[(uint16_t)((uint16_t)(1 + v9) - C0_ORG)]"
-    ],
-    [
-     "$1000",
-     "subscript by address C0[(uint16_t)((uint16_t)(2 + (R0[0] | ((uint16_t)R0[1] << 8))) - C0_ORG)]"
-    ],
-    [
-     "$1000",
-     "subscript by address C0[(uint16_t)((uint16_t)(2 + (R0[0] | ((uint16_t)R0[1] << 8))) - C0_ORG)]"
-    ],
-    [
-     "$1000",
-     "subscript by address C0[(uint16_t)((uint16_t)(2 + (R0[0] | ((uint16_t)R0[1] << 8))) - C0_ORG)]"
-    ],
-    [
-     "$10CC",
-     "S_C9 reached by address"
-    ],
-    [
-     "$10CD",
-     "S_CA reached by address"
-    ],
-    [
-     "$10DB",
-     "S_D8 reached by address"
-    ],
-    [
-     "$10DC",
-     "S_D9 reached by address"
-    ],
-    [
-     "$111F",
-     "S_11C reached by address"
-    ],
-    [
-     "$1163",
-     "rdC0(S_161 | ((uint16_t)S_162 << 8), v1)"
-    ],
-    [
-     "$1164",
-     "S_161 reached by address"
-    ],
-    [
-     "$1165",
-     "S_162 reached by address"
-    ],
-    [
-     "$1202",
-     "S_1FF reached by address"
-    ],
-    [
-     "$1204",
-     "S_201 reached by address"
-    ],
-    [
-     "$1209",
-     "S_206 reached by address"
-    ],
-    [
-     "$120B",
-     "S_208 reached by address"
-    ],
-    [
-     "$1211",
-     "S_20E reached by address"
-    ],
-    [
-     "$121F",
-     "S_21C reached by address"
-    ],
-    [
-     "$1247",
-     "S_244 reached by address"
-    ],
-    [
-     "$1464",
-     "S_461 reached by address"
-    ],
-    [
-     "$146E",
-     "S_46B reached by address"
-    ],
-    [
-     "$14F3",
-     "S_4F0 reached by address"
-    ],
-    [
-     "$155B",
-     "S_558 reached by address"
-    ],
-    [
-     "$15D2",
-     "S_5CF reached by address"
-    ],
-    [
-     "$15D6",
-     "S_5D3 reached by address"
-    ],
-    [
-     "$15DD",
-     "S_5DA reached by address"
-    ],
-    [
-     "$171C",
-     "S_719 reached by address"
-    ],
-    [
-     "$17AA",
-     "S_7A7 reached by address"
-    ],
-    [
-     "$17AD",
-     "S_7AA reached by address"
-    ],
-    [
-     "$17AF",
-     "S_7AC reached by address"
-    ],
-    [
-     "$17B4",
-     "S_7B1 reached by address"
-    ],
-    [
-     "$17B6",
-     "S_7B3 reached by address"
-    ],
-    [
-     "$19E3",
-     "S_9E0 reached by address"
-    ],
-    [
-     "$19E9",
-     "S_9E6 reached by address"
-    ],
-    [
-     "$19F0",
-     "S_9ED reached by address"
-    ]
-   ],
-   "address-value": [
-    [
-     "$19CF",
-     "transfer operand of $19CF: S_9CE"
-    ],
-    [
-     "$1A13",
-     "transfer operand of $1A13: S_A11"
+     "24 I/O writes"
     ]
    ],
    "duplicate-code": [
@@ -556,30 +349,6 @@
     [
      "$145C",
      "copy 3 of 3"
-    ],
-    [
-     "$17C8",
-     "copy 2 of 2"
-    ],
-    [
-     "$17CA",
-     "copy 2 of 2"
-    ],
-    [
-     "$17CC",
-     "copy 2 of 2"
-    ],
-    [
-     "$17CE",
-     "copy 2 of 2"
-    ],
-    [
-     "$17D2",
-     "copy 2 of 2"
-    ],
-    [
-     "$17D6",
-     "copy 2 of 2"
     ],
     [
      "$1943",
@@ -645,19 +414,19 @@
     ],
     [
      "$12A6",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $127F, $0003 by $1287"
     ],
     [
      "$12C9",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $127F, $0003 by $1287"
     ],
     [
      "$12D8",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $127F, $0003 by $1287"
     ],
     [
      "$12E2",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $127F, $0003 by $1287"
     ],
     [
      "$1341",
@@ -697,19 +466,19 @@
     ],
     [
      "$1499",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A"
     ],
     [
      "$14AC",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A"
     ],
     [
      "$14B8",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A"
     ],
     [
      "$14BB",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A"
     ],
     [
      "$152F",
@@ -717,71 +486,67 @@
     ],
     [
      "$15D7",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$15E4",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$1624",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$162C",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$163F",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$164A",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$1668",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$1675",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$1693",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$169B",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$16A5",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$16AB",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$16E6",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1382, $0003 by $138A, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$16FB",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1382, $0003 by $138A, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$1703",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1382, $0003 by $138A, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$170C",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
-    ],
-    [
-     "$1729",
-     "objchk of $0002 by entry, $0003 by entry, $0002 by $127F, $0003 by $1287, $0002 by $133F, $0003 by $1347, $0002 by $1382, $0003 by $138A, $0002 by $139D, $0003 by $13A5, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
+     "objchk of $0002 by $1382, $0003 by $138A, $0002 by $1412, $0003 by $141A, $0002 by $152D, $0003 by $1535"
     ],
     [
      "$17DC",
@@ -834,7 +599,7 @@
    "unwritten-held": [
     [
      "$3021",
-     "R0 $3021-$3026, $3028-$302D (12 B): R0@$103D"
+     "R0 $3021-$3026, $3028-$302D (12 B): table0@$103D"
     ]
    ]
   },
@@ -842,11 +607,11 @@
    "unwritten-held": [
     [
      "$3041",
-     "R2 $3041-$3046, $3048-$304D (12 B): R2@$103D"
+     "R2 $3041-$3046, $3048-$304D (12 B): table1@$103D"
     ],
     [
      "$3061",
-     "R3 $3061-$3066, $3068-$306D (12 B): R3@$103D"
+     "R3 $3061-$3066, $3068-$306D (12 B): table0@$103D"
     ]
    ]
   },
@@ -854,7 +619,7 @@
    "unwritten-held": [
     [
      "$3061",
-     "R3 $3061-$3066, $3068-$306D (12 B): R3@$103D"
+     "R3 $3061-$3066, $3068-$306D (12 B): table0@$103D"
     ]
    ]
   },
@@ -917,664 +682,280 @@
   "commando": {
    "invalid-input-guard": [
     [
-     "$1000",
-     "trap(0) entry"
-    ],
-    [
-     "$1078",
-     "trap(3) objchk"
-    ],
-    [
      "$10AE",
-     "trap(6) objchk"
-    ],
-    [
-     "$10C9",
-     "trap(10) objchk"
-    ],
-    [
-     "$10DA",
-     "trap(9) objchk"
-    ],
-    [
-     "$110F",
-     "trap(11) objchk"
-    ],
-    [
-     "$1145",
-     "trap(13) objchk"
-    ],
-    [
-     "$117F",
-     "trap(2) objchk"
-    ],
-    [
-     "$120C",
      "trap(4) objchk"
     ],
     [
-     "$1212",
-     "trap(5) index"
-    ],
-    [
-     "$1241",
+     "$10C9",
      "trap(8) objchk"
     ],
     [
-     "$1258",
+     "$10DA",
      "trap(7) objchk"
     ],
     [
+     "$110F",
+     "trap(9) objchk"
+    ],
+    [
+     "$1145",
+     "trap(11) objchk"
+    ],
+    [
+     "$117F",
+     "trap(1) objchk"
+    ],
+    [
+     "$120C",
+     "trap(2) objchk"
+    ],
+    [
+     "$1212",
+     "trap(3) index"
+    ],
+    [
+     "$1241",
+     "trap(6) objchk"
+    ],
+    [
+     "$1258",
+     "trap(5) objchk"
+    ],
+    [
      "$1275",
-     "trap(12) index"
+     "trap(10) index"
     ]
    ]
   },
   "incoherent": {
    "invalid-input-guard": [
     [
-     "$0800",
-     "trap(0) entry"
-    ],
-    [
      "$0AC7",
-     "trap(2) index"
+     "trap(1) index"
     ],
     [
      "$0B84",
-     "trap(3) objchk"
+     "trap(2) objchk"
     ],
     [
      "$0BA6",
-     "trap(4) objchk"
+     "trap(3) objchk"
     ],
     [
      "$0BB6",
-     "trap(5) objchk"
+     "trap(4) objchk"
     ],
     [
      "$0BBE",
-     "trap(7) objchk"
+     "trap(6) objchk"
     ],
     [
      "$0BEE",
-     "trap(6) objchk"
+     "trap(5) objchk"
     ]
    ]
   },
   "automatas": {
    "invalid-input-guard": [
     [
-     "$0FD0",
-     "trap(0) entry"
-    ],
-    [
      "$1690",
-     "trap(6) objchk"
+     "trap(5) objchk"
     ],
     [
      "$169A",
-     "trap(8) objchk"
-    ],
-    [
-     "$16A2",
-     "trap(9) objchk"
-    ],
-    [
-     "$16AC",
-     "trap(11) objchk"
-    ],
-    [
-     "$16B8",
-     "trap(12) objchk"
-    ],
-    [
-     "$16C4",
-     "trap(14) objchk"
-    ],
-    [
-     "$16D4",
-     "trap(16) objchk"
-    ],
-    [
-     "$16E0",
-     "trap(18) objchk"
-    ],
-    [
-     "$16EB",
      "trap(7) objchk"
     ],
     [
-     "$16F5",
+     "$16A2",
+     "trap(8) objchk"
+    ],
+    [
+     "$16AC",
      "trap(10) objchk"
     ],
     [
-     "$1703",
+     "$16B8",
+     "trap(11) objchk"
+    ],
+    [
+     "$16C4",
      "trap(13) objchk"
     ],
     [
-     "$172F",
+     "$16D4",
      "trap(15) objchk"
     ],
     [
-     "$173A",
+     "$16E0",
      "trap(17) objchk"
     ],
     [
+     "$16EB",
+     "trap(6) objchk"
+    ],
+    [
+     "$16F5",
+     "trap(9) objchk"
+    ],
+    [
+     "$1703",
+     "trap(12) objchk"
+    ],
+    [
+     "$172F",
+     "trap(14) objchk"
+    ],
+    [
+     "$173A",
+     "trap(16) objchk"
+    ],
+    [
      "$1745",
-     "trap(19) objchk"
+     "trap(18) objchk"
     ],
     [
      "$1748",
-     "trap(20) objchk"
+     "trap(19) objchk"
     ]
    ]
   },
   "ghouls": {
    "invalid-input-guard": [
     [
-     "$299B",
-     "trap(0) index implied by the entry guard"
-    ],
-    [
-     "$6110",
-     "trap(1) entry"
-    ],
-    [
-     "$61FC",
-     "trap(2) index implied by the entry guard"
-    ],
-    [
-     "$6362",
-     "trap(4) objchk"
-    ],
-    [
      "$6368",
-     "trap(5) index"
+     "trap(2) index"
     ],
     [
      "$6AC3",
-     "trap(7) objchk"
+     "trap(20) objchk"
     ],
     [
      "$6ACA",
-     "trap(8) objchk"
+     "trap(21) objchk"
     ]
    ]
   },
   "emomyst": {
    "invalid-input-guard": [
     [
-     "$1000",
-     "trap(0) entry"
-    ],
-    [
      "$1255",
-     "trap(2) objchk"
+     "trap(1) objchk"
     ],
     [
      "$1278",
-     "trap(3) objchk"
+     "trap(2) objchk"
     ],
     [
      "$1281",
-     "trap(5) objchk"
-    ],
-    [
-     "$1338",
-     "trap(13) objchk"
-    ],
-    [
-     "$1341",
-     "trap(15) objchk"
-    ],
-    [
-     "$137B",
-     "trap(16) objchk"
-    ],
-    [
-     "$1384",
-     "trap(18) objchk"
-    ],
-    [
-     "$1396",
      "trap(4) objchk"
     ],
     [
+     "$1338",
+     "trap(12) objchk"
+    ],
+    [
+     "$1341",
+     "trap(14) objchk"
+    ],
+    [
+     "$137B",
+     "trap(15) objchk"
+    ],
+    [
+     "$1384",
+     "trap(17) objchk"
+    ],
+    [
+     "$1396",
+     "trap(3) objchk"
+    ],
+    [
      "$139F",
-     "trap(7) objchk"
-    ],
-    [
-     "$140B",
-     "trap(20) objchk"
-    ],
-    [
-     "$1414",
-     "trap(21) objchk"
-    ],
-    [
-     "$149F",
-     "trap(26) objchk"
-    ],
-    [
-     "$1526",
      "trap(6) objchk"
     ],
     [
+     "$140B",
+     "trap(19) objchk"
+    ],
+    [
+     "$1414",
+     "trap(20) objchk"
+    ],
+    [
+     "$149F",
+     "trap(25) objchk"
+    ],
+    [
+     "$1526",
+     "trap(5) objchk"
+    ],
+    [
      "$152F",
-     "trap(8) objchk"
+     "trap(7) objchk"
     ],
     [
      "$1731",
-     "trap(47) objchk"
+     "trap(46) objchk"
     ],
     [
      "$173B",
-     "trap(48) objchk"
+     "trap(47) objchk"
     ],
     [
      "$1753",
-     "trap(49) objchk"
+     "trap(48) objchk"
     ],
     [
      "$175A",
-     "trap(50) objchk"
+     "trap(49) objchk"
     ],
     [
      "$1947",
-     "trap(55) index"
+     "trap(51) index"
     ],
     [
      "$1A46",
-     "trap(58) objchk"
+     "trap(54) objchk"
     ],
     [
      "$1B22",
-     "trap(61) objchk"
+     "trap(57) objchk"
     ],
     [
      "$1B2D",
-     "trap(67) objchk"
-    ],
-    [
-     "$1B45",
      "trap(63) objchk"
     ],
     [
+     "$1B45",
+     "trap(59) objchk"
+    ],
+    [
      "$1B4C",
-     "trap(62) objchk"
-    ]
-   ]
-  },
-  "fuzz-loop-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-loop-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-loop-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-jsr3-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-jsr3-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-jsr3-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-fallthrough-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-fallthrough-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-fallthrough-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-unrolled-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-unrolled-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-unrolled-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-smc-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-smc-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-smc-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-rti-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-rti-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-rti-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-brk-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-brk-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-brk-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-stackswitch-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-stackswitch-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-stackswitch-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-inlineargs-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-inlineargs-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-inlineargs-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-skip-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-skip-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-skip-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-decimal-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-decimal-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-decimal-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-rmw-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-rmw-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-rmw-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-vflag-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-vflag-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-vflag-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-indx-0": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-indx-1": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
-    ]
-   ]
-  },
-  "fuzz-indx-2": {
-   "invalid-input-guard": [
-    [
-     "$1000",
-     "trap(0) entry"
+     "trap(58) objchk"
     ]
    ]
   },
   "fuzz-jam-0": {
    "invalid-input-guard": [
     [
-     "$1000",
-     "trap(0) entry"
-    ],
-    [
      "$1085",
-     "trap(2) jam"
+     "trap(1) jam"
     ]
    ]
   },
   "fuzz-jam-1": {
    "invalid-input-guard": [
     [
-     "$1000",
-     "trap(0) entry"
-    ],
-    [
      "$1089",
-     "trap(2) jam"
+     "trap(1) jam"
     ]
    ]
   },
   "fuzz-jam-2": {
    "invalid-input-guard": [
     [
-     "$1000",
-     "trap(0) entry"
-    ],
-    [
      "$1088",
-     "trap(2) jam"
+     "trap(1) jam"
     ]
    ]
   }

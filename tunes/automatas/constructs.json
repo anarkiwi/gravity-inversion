@@ -71,45 +71,6 @@
    "transform": "T4"
   },
   {
-   "id": "sid-clear",
-   "kind": "loop",
-   "head": "$1505",
-   "back": "$1509",
-   "hand": {
-    "fn": "tune_init",
-    "form": "for (r = 0x17; r >= 0; --r)"
-   },
-   "why": "DEY/BPL clear of the SID.",
-   "lift": "init: run on the host, not lifted; the state it leaves is in the .h",
-   "transform": "T4"
-  },
-  {
-   "id": "voice-reset",
-   "kind": "loop",
-   "head": "$1525",
-   "back": "$154C",
-   "hand": {
-    "fn": "tune_init",
-    "form": "for (v in voice[3])"
-   },
-   "why": "A real X loop resetting voice state.",
-   "lift": "init: run on the host, not lifted; the state it leaves is in the .h",
-   "transform": "T4"
-  },
-  {
-   "id": "raster-wait",
-   "kind": "loop",
-   "head": "$14CE",
-   "back": "$14D1",
-   "hand": {
-    "fn": "tune_init",
-    "form": "while (VIC.rasterline != DETECT_LINE)"
-   },
-   "why": "Polls raster line $FC before the SID model probe.",
-   "lift": "init: run on the host, not lifted; the state it leaves is in the .h",
-   "transform": "T4"
-  },
-  {
    "id": "full-call-cell",
    "kind": "smc",
    "writer": "$100C",
@@ -121,22 +82,6 @@
    },
    "why": "Play patches RTS over $10D8 to stop before the row step on most calls, restoring it after.",
    "lift": "opcode cell with a closed value set",
-   "transform": "T1"
-  },
-  {
-   "id": "cutoff-shift-cell",
-   "kind": "smc",
-   "writer": "$14F9",
-   "cell": "$10D4",
-   "reader": "$10D4",
-   "hand": {
-    "fn": "band",
-    "form": "a << cut_shift"
-   },
-   "why": "Init writes ASL or NOP at $10D4 by SID model.",
-   "lift": "opcode cell with a closed value set",
-   "covered": false,
-   "uncovered": "written by init, read by play: def-use is not linked across the init and play coverage runs",
    "transform": "T1"
   },
   {
