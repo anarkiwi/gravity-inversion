@@ -1,0 +1,424 @@
+#!/usr/bin/env python3
+"""Ground-truth tables of the curated tunes, and table extents scored against them.
+
+``build TUNE...`` writes ``tunes/<tune>/tables.json`` from the tune's own source in
+``tools/gtruth.py``'s region schema; ``score TUNE...`` prints deity-informant's verdicts.
+"""
+
+import argparse
+import json
+import pathlib
+import re
+import sys
+
+from tqdm import tqdm
+
+from constructs import ROOT, load
+from gtruth import parallel
+from vtools import sid_body
+
+#: The source reader of each tune's truth.
+SOURCES = {"commando": "acme"}
+
+
+def truth_path(tune):
+    """The committed truth of ``tune``."""
+    return ROOT / "tunes" / tune / "tables.json"
+
+
+def acme_labels(path):
+    """``{name: address}`` of an ACME ``-l`` label file."""
+    out = {}
+    for line in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
+        m = re.match(r"\s*(\w+)\s*=\s*\$([0-9a-fA-F]+)", line)
+        if m:
+            out[m[1]] = int(m[2], 16)
+    return out
+
+
+def _eval(expr, labels):
+    """The value of an ACME expression of numbers, names, ``|``, ``&``, ``+`` and ``-``."""
+
+    def atom(t):
+        t = t.strip()
+        if t.startswith("$"):
+            return int(t[1:], 16)
+        if t.startswith("%"):
+            return int(t[1:], 2)
+        return int(t) if t.isdigit() else labels[t]
+
+    parts = re.split(r"([|&+-])", expr)
+    v = atom(parts[0])
+    for op, t in zip(parts[1::2], parts[2::2]):
+        w = atom(t)
+        v = {"|": v | w, "&": v & w, "+": v + w, "-": v - w}[op]
+    return v
+
+
+def _value(tok, labels):
+    """``(byte, role, target)`` of an ACME byte operand ``tok``."""
+    tok = tok.strip()
+    if tok[0] in "<>":
+        t = _eval(tok[1:], labels)
+        lo = tok[0] == "<"
+        return (t & 0xFF if lo else t >> 8), ("lo" if lo else "hi"), t
+    return _eval(tok, labels) & 0xFF, "const", None
+
+
+def _directive(kind, args, labels):
+    """``(size, [(value, role, target)])`` of one ``!h``/``!by``/``!wo`` directive."""
+    if kind == "!h":
+        return 1, [(int(b, 16), "const", None) for b in args.split()]
+    if kind == "!by":
+        return 1, [_value(t, labels) for t in args.split(",")]
+    return 2, [(_eval(t, labels), "const", None) for t in args.split(",")]
+
+
+def _source(lines):
+    """ACME ``lines`` with ``name = value`` constants as ``{name: value}`` and each ``+MACRO``
+    call replaced by its ``!macro`` body, the macro's parameters substituted."""
+    consts, macros, out, i = {}, {}, [], 0
+    while i < len(lines):
+        line = lines[i].split(";")[0].rstrip()
+        m = re.match(r"!macro\s+(\w+)\s+(.*?)\s*\{", line.strip())
+        if m:
+            body = []
+            i += 1
+            while lines[i].strip() != "}":
+                body.append(lines[i].split(";")[0])
+                i += 1
+            macros[m[1]] = ([a.strip() for a in m[2].split(",")], body)
+        elif (m := re.match(r"(\w+)?\s*\+(\w+)\s+(.*)$", line.strip())) and m[
+            2
+        ] in macros:
+            params, body = macros[m[2]]
+            args = [a.strip() for a in m[3].split(",")]
+            for j, b in enumerate(body):
+                for p, a in zip(params, args):
+                    b = b.replace(p, a)
+                out.append(((m[1] or "") if j == 0 else "") + " " + b.strip())
+        else:
+            m = re.match(r"(\w+)\s*=\s*([^*].*)$", line.strip())
+            if m:
+                consts[m[1]] = m[2].strip()
+            out.append(line)
+        i += 1
+    return out, consts
+
+
+def _symbols(labels, consts):
+    """``labels`` with each constant of ``consts`` that evaluates from them and earlier ones."""
+    syms = dict(labels)
+    for n, e in consts.items():
+        try:
+            syms.setdefault(n, _eval(e, syms))
+        except (KeyError, ValueError):
+            pass
+    return syms
+
+
+def acme_data(asm, labels, first):
+    """Data elements ``(addr, size, role, target, labels, value)`` of ACME source ``asm`` from
+    the ``first = *`` line on, and ``{name: (address, offset)}`` of its ``name = * + k`` views;
+    every label's address is checked against ``labels``."""
+    lines, consts = _source(pathlib.Path(asm).read_text(encoding="utf-8").splitlines())
+    syms = _symbols(labels, consts)
+    start = next(
+        i for i, l in enumerate(lines) if re.match(rf"{first}\s*=\s*\*", l.strip())
+    )
+    return _scan(lines[start:], labels, syms, labels[first])
+
+
+def _scan(lines, labels, syms, pc):
+    """``(elements, views)`` of data ``lines`` assembled from ``pc``; see ``acme_data``."""
+    els, views, pending = [], {}, []
+    for raw in lines:
+        line = raw.split(";")[0].strip()
+        m = re.match(r"(\w+)\s*=\s*\*\s*(?:\+\s*(\d+))?$", line)
+        if m:
+            views[m[1]] = (pc + int(m[2] or 0), int(m[2] or 0))
+            continue
+        m = re.match(r"(\w+)?\s*(!h|!by|!wo)\s+(.*)$", line)
+        if not m:
+            if line in labels:
+                pending.append(line)
+            continue
+        names, pending = pending + ([m[1]] if m[1] else []), []
+        for n in names:
+            if labels[n] != pc:
+                raise ValueError(f"{n} at ${pc:04X}, label file ${labels[n]:04X}")
+        size, vals = _directive(m[2], m[3], syms)
+        for j, (v, role, target) in enumerate(vals):
+            els.append((pc, size, role, target, names if j == 0 else [], v))
+            pc += size
+    return els, views
+
+
+def _segments(els, views):
+    """Elements split at labels and offset-0 views: ``[(labels, [elements])]``."""
+    at = {}
+    for n, (a, off) in views.items():
+        if off == 0:
+            at.setdefault(a, []).append(n)
+    segs = []
+    for el in els:
+        names = el[4] + at.get(el[0], [])
+        if not segs or names or sum(segs[-1][1][-1][:2]) != el[0]:
+            segs.append((sorted(names), []))
+        segs[-1][1].append(el)
+    return segs
+
+
+def _region(labels, els, views):
+    """A segment's region: ``records`` where views name its offsets 1..k-1, ``words``,
+    ``addr_lo``/``addr_hi``, else ``bytes``."""
+    addr, size = els[0][0], sum(e[1] for e in els)
+    inner = sorted(
+        (off, n) for n, (a, off) in views.items() if off > 0 and a - off == addr
+    )
+    roles = {e[2] for e in els}
+    r = {"labels": labels, "addr": addr, "size": size}
+    if inner and all(e[1] == 1 for e in els):
+        k = inner[-1][0] + 1
+        fields = [{"labels": labels, "offset": 0}]
+        fields += [{"labels": [n], "offset": off} for off, n in inner]
+        return r | {
+            "kind": "records",
+            "stride": k,
+            "count": size // k,
+            "fields": fields,
+        }
+    n = len(els) // 2
+    if (
+        len(els) == 2 * n > 0
+        and [e[2] for e in els] == ["lo"] * n + ["hi"] * n
+        and [e[3] for e in els[:n]] == [e[3] for e in els[n:]]
+    ):
+        targets = [e[3] for e in els[:n]]
+        return (
+            r
+            | {"kind": "addr_table", "size": n, "count": n}
+            | {"hi": addr + n, "hi_labels": labels}
+            | {"targets": targets}
+        )
+    if roles in ({"lo"}, {"hi"}):
+        k = "addr_lo" if roles == {"lo"} else "addr_hi"
+        return r | {"kind": k, "count": len(els), "targets": [e[3] for e in els]}
+    if any(e[1] == 2 for e in els):
+        return r | {"kind": "words", "count": len(els), "views": [n for _, n in inner]}
+    return r | {"kind": "bytes", "count": len(els)}
+
+
+def _pair(regions):
+    """Each ``addr_lo`` followed by an ``addr_hi`` of equal targets as one ``addr_table``."""
+    out, i = [], 0
+    while i < len(regions):
+        r, nxt = regions[i], regions[i + 1] if i + 1 < len(regions) else None
+        if r["kind"] == "addr_lo" and nxt and nxt["kind"] == "addr_hi":
+            if nxt["targets"] == r["targets"]:
+                out.append(
+                    r
+                    | {
+                        "kind": "addr_table",
+                        "hi": nxt["addr"],
+                        "hi_labels": nxt["labels"],
+                    }
+                )
+                i += 2
+                continue
+        out.append(r)
+        i += 1
+    return out
+
+
+def acme_truth(asm, labels_file, sid, first):
+    """The truth record of a tune ACME assembled from ``asm``, its data from label ``first``."""
+    labels = acme_labels(labels_file)
+    els, views = acme_data(asm, labels, first)
+    regions = _pair([_region(n, e, views) for n, e in _segments(els, views)])
+    owner = {}
+    for r in regions:
+        for t in r.get("targets", []):
+            owner.setdefault(t, set()).add(r["addr"])
+    for r in regions:
+        if r["addr"] in owner:
+            r["target_of"] = sorted(owner[r["addr"]])
+    base, _, body = sid_body(pathlib.Path(sid).read_bytes())
+    bad = [
+        a + j
+        for a, size, *_, v in els
+        for j, b in enumerate(v.to_bytes(size, "little"))
+        if not 0 <= a + j - base < len(body) or body[a + j - base] != b
+    ]
+    return {
+        "source": pathlib.Path(asm).name,
+        "load": base,
+        "size": len(body),
+        "regions": regions + parallel(regions),
+        "mismatches": bad,
+    }
+
+
+def build(tune):
+    """The truth record of ``tune`` from its source."""
+    if SOURCES.get(tune) != "acme":
+        raise SystemExit(f"{tune}: no source reader")
+    b = ROOT / "tunes" / tune / "build"
+    asm = ROOT / "fixtures" / "Hubbard_Rob_Commando.asm"
+    return acme_truth(asm, b / "ref.labels", b / "ref.sid", "freqsl")
+
+
+def spans(truth):
+    """``[(start, end, region)]`` of the truth's tables, an ``addr_table`` as its two halves."""
+    out = []
+    for r in truth["regions"]:
+        if r["kind"] == "addr_table":
+            out.append((r["addr"], r["addr"] + r["count"], r))
+            out.append((r["hi"], r["hi"] + r["count"], r))
+        elif r["kind"] != "parallel":
+            out.append((r["addr"], r["addr"] + r["size"], r))
+    return sorted(out, key=lambda s: s[0])
+
+
+def region_at(truth, addr):
+    """``(start, end, region)`` of the truth table holding ``addr``, or None."""
+    return next(((s, e, r) for s, e, r in spans(truth) if s <= addr < e), None)
+
+
+def reach(lay, key):
+    """The addresses site ``key`` of layout ``lay`` accesses."""
+    st = lay.site[key]
+    return sorted(st["base"] + i for i in st["ix"])
+
+
+def verdict(s, e, over):
+    """How the objects ``over`` holding table ``[s, e)`` differ from it."""
+    if not over:
+        return "missing"
+    if len(over) > 1:
+        return "split"
+    a, b = over[0]
+    if (a, b) == (s, e):
+        return "exact"
+    if a < s and b > e:
+        return "merged"
+    if a != s:
+        return "early" if a < s else "late"
+    return "short" if b < e else "long"
+
+
+def verdicts(truth, lay):
+    """``{table start: verdict}`` of each truth table play's indexed sites reach: ``exact``
+    where one object spans exactly it, else ``missing``/``split``/``merged``/``early``/
+    ``late``/``short``/``long``."""
+    objs = [(o["start"], o["end"]) for o in lay.objects]
+    reached = {a for k in lay.site for a in reach(lay, k)}
+    return {
+        s: verdict(s, e, [(a, b) for a, b in objs if a < e and b > s])
+        for s, e, _ in spans(truth)
+        if any(s <= a < e for a in reached)
+    }
+
+
+def stride(region):
+    """The record stride of a truth table: a record's, a word's, else one byte."""
+    return region.get("stride") or (2 if region["kind"] == "words" else 1)
+
+
+def last_valid(home, base):
+    """The address a read past table ``home`` ``(start, end, region)`` from ``base`` takes: the
+    same field of its last record."""
+    s, e, r = home
+    k = stride(r)
+    return e - k + (base - s) % k
+
+
+def overruns(truth, lay, label):
+    """``(false, missed, wrong)`` ``[site, base, addresses]``: overruns of ``lay`` inside their
+    base's true table, reads past it ``lay`` reports none for, and overruns whose last valid
+    entry is not the true one (``[site, base, [reported, true]]``)."""
+    told, last = {}, {}
+    for o in lay.objects:
+        for r in o["overruns"]:
+            told.setdefault((r.pc, r.store), set()).update(r.past)
+            last[(r.pc, r.store)] = r.last
+    false, missed, wrong = [], [], []
+    for key in sorted(lay.site):
+        base = lay.site[key]["base"]
+        home = region_at(truth, base)
+        if home is None:
+            continue
+        out = {a for a in reach(lay, key) if not home[0] <= a < home[1]}
+        past = told.get(key, set())
+        if past - out:
+            false.append([label(*key), base, sorted(past - out)])
+        if out - past:
+            missed.append([label(*key), base, sorted(out - past)])
+        if key in last and not key[1] and last[key] != last_valid(home, base):
+            wrong.append([label(*key), base, [last[key], last_valid(home, base)]])
+    return false, missed, wrong
+
+
+def tune_layout(tune):
+    """deity-informant's table extents of ``tune``'s certified run facts."""
+    # pylint: disable=import-outside-toplevel
+    from deity_informant import extents
+    from vagrant_moses.lift.devices import MODEL
+
+    import transliterate
+    from sidtrace import psid_parts
+
+    psid = (ROOT / load(tune)["psid"]).read_bytes()
+    play = psid_parts(psid)[2]
+    states = transliterate.song_states(psid)
+    return extents.layout(
+        transliterate.play_facts(states, play),
+        [s.memory for s in states],
+        [play],
+        transliterate.VOLATILE,
+        lambda a: MODEL.names(MODEL.canon(a)),
+    )
+
+
+def score(tune):
+    """Print ``tune``'s table verdicts and overrun disagreements against its truth."""
+    from deity_informant.extents import label  # pylint: disable=import-outside-toplevel
+
+    truth = json.loads(truth_path(tune).read_text(encoding="utf-8"))
+    lay = tune_layout(tune)
+    for s, v in sorted(verdicts(truth, lay).items()):
+        r = region_at(truth, s)[2]
+        print(f"{tune} ${s:04X} {r['kind']} {'/'.join(r['labels'])}: {v}")
+    false, missed, wrong = overruns(truth, lay, label)
+    for site, base, past in false:
+        print(f"{tune} {site} base ${base:04X}: overrun inside its table {past}")
+    for site, base, past in missed:
+        print(f"{tune} {site} base ${base:04X}: unreported read past its table {past}")
+    for site, base, (got, want) in wrong:
+        print(
+            f"{tune} {site} base ${base:04X}: last valid ${got:04X}, true ${want:04X}"
+        )
+
+
+def main(argv=None):
+    """Build truth or score layouts."""
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("cmd", choices=("build", "score"))
+    ap.add_argument("tunes", nargs="+")
+    ap.add_argument("--out", type=pathlib.Path)
+    args = ap.parse_args(argv)
+    for tune in tqdm(args.tunes, unit="tune", file=sys.stderr):
+        if args.cmd == "score":
+            score(tune)
+            continue
+        rec = build(tune)
+        path = args.out / f"{tune}.json" if args.out else truth_path(tune)
+        path.write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
+        print(
+            f"{tune}: {len(rec['regions'])} regions, {len(rec['mismatches'])} mismatches"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
