@@ -4,9 +4,9 @@ Writes the player as deity-informant's translation units (the state's, each entr
 shared functions') and the C64 host (`tune_init`/`tune_play` for c64/driver.c) as its own unit
 into OUT_DIR, with the song data in the header. Init runs once per song on sidtrace's C64
 (`c64_init`, `song_states`) and is not translated: play is lifted once from every state it
-leaves, its bounds and branch decisions from the code and the read-only data alone (play's orbit
-is `tools/liftcheck.py`'s check), into one set of units, a header per song and a prologue
-(`cgen_init`) replaying init's I/O; each song builds with its own header (`song_build`).
+leaves, with play's run facts from those states certified (`play_facts`: a verified jennings
+certificate of play's orbit) as the lift's proof, into one set of units, a header per song and a
+prologue (`cgen_init`) replaying init's I/O; each song builds with its own header (`song_build`).
 """
 
 import argparse
@@ -17,7 +17,7 @@ import re
 import subprocess
 import sys
 
-from deity_informant import cgen
+from deity_informant import cgen, runfacts
 from deity_informant.cgen.starts import State
 import numpy as np
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
@@ -86,12 +86,20 @@ def song_states(psid, songs=None, trace=None):
     return out
 
 
+def play_facts(states, play):
+    """The certified run facts (:func:`deity_informant.runfacts.certify`) of `play` called
+    from each of `states`; :class:`deity_informant.runfacts.Unproven` where play's orbit has
+    no verified certificate."""
+    return runfacts.certify([s.memory for s in states], play, VOLATILE)
+
+
 def transliterate(psid, header, lines=False, split=False):
     """(c, h, info) of `psid` lifted once from every song's start state (`song_states`) on
-    its boot RAM; the C includes `header`, `h` the start song's (each song's in
-    ``info["headers"]`` by its 0-based number); `lines`: with deity-informant's `#line`
-    markers (docs/sizes.md, *Byte ownership*); `split`: `c` the translation units
-    `{file: text}` with the host's (:func:`host_unit`), else one text.
+    its boot RAM, with play's certified run facts from them (`play_facts`); the C includes
+    `header`, `h` the start song's (each song's in ``info["headers"]`` by its 0-based
+    number); `lines`: with deity-informant's `#line` markers (docs/sizes.md, *Byte
+    ownership*); `split`: `c` the translation units `{file: text}` with the host's
+    (:func:`host_unit`), else one text.
     """
     load, _, play, image = psid_parts(psid)
     states = song_states(psid)
@@ -110,6 +118,7 @@ def transliterate(psid, header, lines=False, split=False):
         lines=lines,
         split=split,
         overrun=OVERRUN,
+        proof=play_facts(states, play),
     )
     if split:
         return {**c, f"{stem(header)}_host.c": host_unit(header)}, h, info
