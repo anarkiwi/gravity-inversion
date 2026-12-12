@@ -14,11 +14,19 @@ import sys
 from tqdm import tqdm
 
 from constructs import ROOT, load
-from gtruth import parallel
+import tablesources
+from gtruth import parallel, segments
+from tablesources import halves
 from vtools import sid_body
 
-#: The source reader of each tune's truth.
-SOURCES = {"commando": "acme"}
+#: The source reader of each tune's truth: ``acme`` here, the others ``tablesources``'.
+SOURCES = {
+    "commando": "acme",
+    "automatas": "pydefmon",
+    "incoherent": "pygoattracker",
+    "emomyst": "pysidwizard",
+    "ghouls": "follin",
+}
 
 
 def truth_path(tune):
@@ -156,17 +164,9 @@ def _scan(lines, labels, syms, pc):
 
 def _segments(els, views):
     """Elements split at labels and offset-0 views: ``[(labels, [elements])]``."""
-    at = {}
-    for n, (a, off) in views.items():
-        if off == 0:
-            at.setdefault(a, []).append(n)
-    segs = []
-    for el in els:
-        names = el[4] + at.get(el[0], [])
-        if not segs or names or sum(segs[-1][1][-1][:2]) != el[0]:
-            segs.append((sorted(names), []))
-        segs[-1][1].append(el)
-    return segs
+    sym = {n: (e[0], True) for e in els for n in e[4]}
+    sym |= {n: (a, True) for n, (a, off) in views.items() if off == 0}
+    return segments(els, sym)
 
 
 def _region(labels, els, views):
@@ -261,8 +261,10 @@ def acme_truth(asm, labels_file, sid, first):
 
 def build(tune):
     """The truth record of ``tune`` from its source."""
-    if SOURCES.get(tune) != "acme":
+    if tune not in SOURCES:
         raise SystemExit(f"{tune}: no source reader")
+    if SOURCES[tune] != "acme":
+        return tablesources.build(SOURCES[tune], ROOT / load(tune)["psid"])
     b = ROOT / "tunes" / tune / "build"
     asm = ROOT / "fixtures" / "Hubbard_Rob_Commando.asm"
     return acme_truth(asm, b / "ref.labels", b / "ref.sid", "freqsl")
@@ -270,19 +272,35 @@ def build(tune):
 
 def spans(truth):
     """``[(start, end, region)]`` of the truth's tables, an ``addr_table`` as its two halves."""
-    out = []
-    for r in truth["regions"]:
-        if r["kind"] == "addr_table":
-            out.append((r["addr"], r["addr"] + r["count"], r))
-            out.append((r["hi"], r["hi"] + r["count"], r))
-        elif r["kind"] != "parallel":
-            out.append((r["addr"], r["addr"] + r["size"], r))
+    out = [
+        (s, e, r)
+        for r in truth["regions"]
+        if r["kind"] != "parallel"
+        for s, e in halves(r)
+    ]
     return sorted(out, key=lambda s: s[0])
 
 
 def region_at(truth, addr):
     """``(start, end, region)`` of the truth table holding ``addr``, or None."""
     return next(((s, e, r) for s, e, r in spans(truth) if s <= addr < e), None)
+
+
+def home_at(truth, base, addrs=()):
+    """``(start, end, region)`` of the extent a site based at ``base`` that reads ``addrs``
+    indexes: the table holding its lowest access (else its base), or the narrowest view of it
+    holding the base (else that access)."""
+    low = min(addrs, default=base)
+    home = region_at(truth, low) or region_at(truth, base)
+    if home is None:
+        return None
+    at = base if home[0] <= base < home[1] else low
+    views = [
+        (v["addr"], v["addr"] + v["size"], v)
+        for v in home[2].get("views", [])
+        if isinstance(v, dict) and v["addr"] <= at < v["addr"] + v["size"]
+    ]
+    return min(views, key=lambda v: v[1] - v[0], default=home)
 
 
 def reach(lay, key):
@@ -308,11 +326,16 @@ def verdict(s, e, over):
 
 
 def verdicts(truth, lay):
-    """``{table start: verdict}`` of each truth table play's indexed sites reach: ``exact``
-    where one object spans exactly it, else ``missing``/``split``/``merged``/``early``/
-    ``late``/``short``/``long``."""
+    """``{table start: verdict}`` of each truth table play's indexed sites index (the table
+    holding a site's lowest access): ``exact`` where one object spans exactly it, else
+    ``missing``/``split``/``merged``/``early``/``late``/``short``/``long``."""
     objs = [(o["start"], o["end"]) for o in lay.objects]
-    reached = {a for k in lay.site for a in reach(lay, k)}
+    reached = set()
+    for k in lay.site:
+        addrs = reach(lay, k)
+        home = region_at(truth, min(addrs, default=lay.site[k]["base"]))
+        if home is not None:
+            reached.update(a for a in addrs if home[0] <= a < home[1])
     return {
         s: verdict(s, e, [(a, b) for a, b in objs if a < e and b > s])
         for s, e, _ in spans(truth)
@@ -322,7 +345,7 @@ def verdicts(truth, lay):
 
 def stride(region):
     """The record stride of a truth table: a record's, a word's, else one byte."""
-    return region.get("stride") or (2 if region["kind"] == "words" else 1)
+    return region.get("stride") or (2 if region.get("kind") == "words" else 1)
 
 
 def last_valid(home, base):
@@ -330,13 +353,15 @@ def last_valid(home, base):
     same field of its last record."""
     s, e, r = home
     k = stride(r)
-    return e - k + (base - s) % k
+    return s + (r.get("count", (e - s) // k) - 1) * k + (base - s) % k
 
 
 def overruns(truth, lay, label):
     """``(false, missed, wrong)`` ``[site, base, addresses]``: overruns of ``lay`` inside their
-    base's true table, reads past it ``lay`` reports none for, and overruns whose last valid
-    entry is not the true one (``[site, base, [reported, true]]``)."""
+    site's true table (``home_at``), reads past it ``lay`` reports none for, and reads past it
+    whose reported last valid entry is not the true one (``[site, base, [reported, true]]``);
+    a site inside one of the truth's ``blocks`` is a block access, not an indexed one.
+    """
     told, last = {}, {}
     for o in lay.objects:
         for r in o["overruns"]:
@@ -344,17 +369,20 @@ def overruns(truth, lay, label):
             last[(r.pc, r.store)] = r.last
     false, missed, wrong = [], [], []
     for key in sorted(lay.site):
-        base = lay.site[key]["base"]
-        home = region_at(truth, base)
-        if home is None:
+        base, addrs = lay.site[key]["base"], reach(lay, key)
+        home = home_at(truth, base, addrs)
+        if home is None or any(
+            all(b["addr"] <= a < b["addr"] + b["size"] for a in addrs)
+            for b in truth.get("blocks", [])
+        ):
             continue
-        out = {a for a in reach(lay, key) if not home[0] <= a < home[1]}
+        out = {a for a in addrs if not home[0] <= a < home[1]}
         past = told.get(key, set())
         if past - out:
             false.append([label(*key), base, sorted(past - out)])
         if out - past:
             missed.append([label(*key), base, sorted(out - past)])
-        if key in last and not key[1] and last[key] != last_valid(home, base):
+        if out and key in last and not key[1] and last[key] != last_valid(home, base):
             wrong.append([label(*key), base, [last[key], last_valid(home, base)]])
     return false, missed, wrong
 

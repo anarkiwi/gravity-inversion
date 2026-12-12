@@ -85,6 +85,53 @@ Every region has `kind`, `labels`, `addr`, `size`, `count`; a region some table 
 points at has `target_of` (the pointing regions' addresses). Code indexes arrays from bases that
 need not be their labels (`lda mt_insad-1,y`): those are the `refs` with a nonzero `offset`.
 
+## Table oracle of the curated tunes
+
+`tunes/<tune>/tables.json` holds the tune's true tables in the region schema above, the
+player's own (frequency and jump tables, per-voice variables, gosub stacks) as well as the
+song's. `python tools/tabletruth.py build TUNE... [--out DIR]` rebuilds it from the tune's
+source (`SOURCES`; the readers other than ACME's are in `tools/tablesources.py`):
+
+| Tune | Source |
+| --- | --- |
+| commando | the ACME source and the label file of its rebuild |
+| automatas | pydefmon: `spec.build_facts` for the tables, `Tune.from_replay` for the packed song's rows, patterns and arranger walk, `NOTE_PITCH_LO/HI` for the note count |
+| incoherent | pygoattracker: `decompile_sid().info.layout` for the song data, `gt2spec` labels for the player's |
+| emomyst | pysidwizard: its .sid reader's SWP layout, its playspec binder stages, and the SID-Wizard 1.7 player.asm access idioms and sizes |
+| ghouls | FXDRIVER version 6 and the shipped driver's differences (21 commands, 3-deep gosub stacks in RAM), declared in `tablesources.py` and checked against the image |
+
+Fields beyond the region schema:
+
+| Field | Meaning |
+| --- | --- |
+| `source` | what gives the region |
+| `size_from` | what gives its length, where the source gives only a base |
+| `role: state` | variables play writes; their bytes are not compared with the image |
+| `views` | other labelled bases into a table, each with its own `addr`, `size` and `count` (commando's are names) |
+| kind `stream` | data play reads through a zero-page pointer, with `target_of` |
+| `blocks` | (top level) a block play clears or copies across several tables |
+
+`mismatches` lists the addresses where the truth and the PSID image disagree: a table byte
+the library reads otherwise than the image holds, a value the library refutes (defMON pitches
+against `NOTE_PITCH_LO/HI`, GoatTracker jump entries against their handlers, SID-Wizard chord
+pointers against the chords' starts), or a failed ghouls check (a jump target that does not
+decode as code, jump-table halves that do not tile the bytes up to NOTES_LO, a GOSUB or RETURN
+handler without its stack accesses, a missing dispatch or pointer-load idiom, a note off the equal-tempered C0..C8 scale on the NTSC clock, an effect
+list naming no voice).
+
+emomyst's ADSR_EXPTB is one table with EXPTABH, FREQTBH and the slope bytes up to FREQTBL
+(player.asm: ADSR_EXPTB "must be right before EXPTABH", and its index adds up to 24), with
+views EXPTABH and FREQTBH.
+
+`python tools/tabletruth.py score TUNE...` prints deity-informant's verdicts against the truth:
+each table play indexes (the table holding a site's lowest access) is `exact` when one object
+spans it, else `missing`, `split`, `merged`, `early`, `late`, `short` or `long`; and the
+overruns that are inside the site's table (`false`), unreported reads past it (`missed`), and
+reads past it whose reported last valid entry is not the same field of the table's (or the
+view's) last record (`wrong`). `tests/test_tabletruth.py` checks every tune's truth against its
+image and its source, every table's verdict and every overrun kind; today's differences are
+strict expected failures (`KNOWN`, `KNOWN_OVERRUNS`).
+
 ## Scoring layout maps
 
 `tools/layoutscore.py` runs `tools/layout.py` (`--calls N`, default 1000, `--jobs J` processes,
