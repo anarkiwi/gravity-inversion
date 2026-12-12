@@ -390,7 +390,7 @@ def overruns(truth, lay, label):
 def tune_layout(tune):
     """deity-informant's table extents of ``tune``'s certified run facts."""
     # pylint: disable=import-outside-toplevel
-    from deity_informant import extents
+    from deity_informant import extents, runfacts
     from vagrant_moses.lift.devices import MODEL
 
     import transliterate
@@ -398,10 +398,10 @@ def tune_layout(tune):
 
     psid = (ROOT / load(tune)["psid"]).read_bytes()
     play = psid_parts(psid)[2]
-    states = transliterate.song_states(psid)
+    mems = [s.memory for s in transliterate.song_states(psid)]
     return extents.layout(
-        transliterate.play_facts(states, play),
-        [s.memory for s in states],
+        runfacts.certify(mems, play, transliterate.VOLATILE),
+        mems,
         [play],
         transliterate.VOLATILE,
         lambda a: MODEL.names(MODEL.canon(a)),
