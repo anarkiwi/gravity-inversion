@@ -1,6 +1,6 @@
 {
  "pins": {
-  "deity-informant": "0.69.0",
+  "deity-informant": "0.69.1",
   "vagrant-moses": "0.28.0",
   "jennings": "0.36.0",
   "pysidtracker": "0.65.0"
