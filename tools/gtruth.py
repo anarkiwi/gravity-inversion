@@ -275,6 +275,18 @@ def parallel(regions):
     return out
 
 
+def mark_targets(regions):
+    """Set ``target_of`` on each of ``regions`` another's ``targets`` names: the addresses
+    of the regions naming it."""
+    owner = {}
+    for r in regions:
+        for t in r.get("targets", []):
+            owner.setdefault(t, set()).add(r["addr"])
+    for r in regions:
+        if r["addr"] in owner:
+            r["target_of"] = sorted(owner[r["addr"]])
+
+
 def layout(atoms, sym, base):
     """``(regions, refs)`` of a listing whose first atom is at ``base``."""
     labels = {n for n, (_, lab) in sym.items() if lab}
@@ -286,13 +298,7 @@ def layout(atoms, sym, base):
         regions.append(rec[1] if rec else region(*segs[i]))
         i += rec[0] if rec else 1
     regions = pair(regions)
-    owner = {}
-    for r in regions:
-        for t in r.get("targets", []):
-            owner.setdefault(t, set()).add(r["addr"])
-    for r in regions:
-        if r["addr"] in owner:
-            r["target_of"] = sorted(owner[r["addr"]])
+    mark_targets(regions)
     return regions + parallel(regions), refs(atoms, base, sym, elems)
 
 

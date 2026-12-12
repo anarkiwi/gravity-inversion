@@ -15,7 +15,7 @@ from tqdm import tqdm
 
 from constructs import ROOT, load
 import tablesources
-from gtruth import parallel, segments
+from gtruth import mark_targets, parallel, segments
 from tablesources import halves
 from vtools import sid_body
 
@@ -236,13 +236,7 @@ def acme_truth(asm, labels_file, sid, first):
     labels = acme_labels(labels_file)
     els, views = acme_data(asm, labels, first)
     regions = _pair([_region(n, e, views) for n, e in _segments(els, views)])
-    owner = {}
-    for r in regions:
-        for t in r.get("targets", []):
-            owner.setdefault(t, set()).add(r["addr"])
-    for r in regions:
-        if r["addr"] in owner:
-            r["target_of"] = sorted(owner[r["addr"]])
+    mark_targets(regions)
     base, _, body = sid_body(pathlib.Path(sid).read_bytes())
     bad = [
         a + j
