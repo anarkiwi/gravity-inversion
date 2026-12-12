@@ -133,6 +133,35 @@ table (`wrong`). `tests/test_tabletruth.py` checks every tune's truth against it
 image and its source, every table's verdict and every overrun kind; today's differences are
 strict expected failures (`KNOWN`, `KNOWN_OVERRUNS`).
 
+## Table layouts
+
+`python tools/tabletruth.py export TUNE... [--out DIR]` writes a tune's truth as
+deity-informant's declared layout (its docs/extents.md, *Declared tables*) to
+`out/declared/<tune>.json`: each table (an `addr_table` as its two halves) with its record stride
+(a `words` table's 2), fields and addressed views, the truth's `blocks`, and as `overruns` each
+of play's sites (from its certified run facts) reading past its true table (`home_at`) but
+those inside a block. deity-informant reports a declared overrun its own placement contradicts,
+or an overrun not declared, as a diagnostic.
+
+The lift takes its table layout from `--tables` (`tools/transliterate.py`,
+`tools/liftcheck.py`) or `TABLES` (`make`, relative to the tune's directory):
+
+| Value | Layout |
+| --- | --- |
+| `detected` (default) | the tables deity-informant detects from play's run facts |
+| `none` | no table detection: no extent object, every indexed access reads the region |
+| a path | the declared layout in that JSON file |
+
+`python tools/tablecompare.py TUNE... [--modes detected,oracle,none] [--frames N] [--jobs J]
+[--json PATH]` lifts each tune once per layout (`oracle` the tune's export; a mode may also be a
+path) into `out/tablecompare/<tune>/<mode>` and prints per tune the layouts side by side:
+extent objects, overrun sites and declared diagnostics; liftcheck's unbounded accesses,
+overruns on the original, orbit, sidtrace and `-Werror` (`liftcheck.check`); the readability
+census of the one-file lift as `make readability` reads it (raw-memory, opaque-name, opacity,
+cognitive complexity, size, locals, gotos); then each layout's diagnostics and overrun sites,
+each with its extent, the addresses past it and the last valid entry a read takes. A difference
+between `detected` and `oracle` is detection's; one that remains under `oracle` is the lift's.
+
 ## Scoring layout maps
 
 `tools/layoutscore.py` runs `tools/layout.py` (`--calls N`, default 1000, `--jobs J` processes,

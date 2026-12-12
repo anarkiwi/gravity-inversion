@@ -2,7 +2,8 @@
 """Ground-truth tables of the curated tunes, and table extents scored against them.
 
 ``build TUNE...`` writes ``tunes/<tune>/tables.json`` from the tune's own source in
-``tools/gtruth.py``'s region schema; ``score TUNE...`` prints deity-informant's verdicts.
+``tools/gtruth.py``'s region schema; ``score TUNE...`` prints deity-informant's verdicts;
+``export TUNE...`` writes the truth as deity-informant's declared layout (``out/declared``).
 """
 
 import argparse
@@ -461,16 +462,93 @@ def score(tune):
             )
 
 
+def _name(labels):
+    """A region's or view's name of its ``labels``."""
+    return "/".join(str(x) for x in labels)
+
+
+def declared_table(start, end, r, name):
+    """deity-informant's declared table ``[start, end)`` of truth region ``r``: its record
+    stride and fields, and its views (those with an address)."""
+    out = {"start": start, "end": end, "stride": stride(r), "name": name}
+    if r.get("fields"):
+        out["fields"] = [
+            {"offset": f["offset"], "name": _name(f["labels"])} for f in r["fields"]
+        ]
+    views = [
+        v for v in r.get("views", ()) if isinstance(v, dict) and start == r["addr"]
+    ]
+    if views:
+        out["views"] = [
+            {
+                "start": v["addr"],
+                "end": v["addr"] + v["size"],
+                "stride": v["size"] // v["count"] if v.get("count") else stride(r),
+                "name": _name(v["labels"]),
+            }
+            for v in views
+        ]
+    return out
+
+
+def declared(truth, sites=None):
+    """deity-informant's declared layout (its docs/extents.md, *Declared tables*) of
+    ``truth``: each table (an ``addr_table`` its two halves) with its stride, fields and
+    views, and the truth's ``blocks``; with ``sites`` (``{(pc, store): addresses}``, base
+    first) the overruns of the sites reading past their true table (``home_at``) but those
+    inside a block."""
+    tables = []
+    for s, e, r in spans(truth):
+        half = ("_hi" if s != r["addr"] else "_lo") if r["kind"] == "addr_table" else ""
+        tables.append(declared_table(s, e, r, _name(r["labels"]) + half))
+    blocks = [
+        {"start": b["addr"], "end": b["addr"] + b["size"]}
+        for b in truth.get("blocks", [])
+    ]
+    out = {"tables": tables, "blocks": blocks}
+    if sites is None:
+        return out
+    out["overruns"] = []
+    for (pc, store), (base, *addrs) in sorted(sites.items()):
+        home = home_at(truth, base, addrs)
+        inside = any(b["start"] <= min(addrs) and max(addrs) < b["end"] for b in blocks)
+        if home is not None and not inside and max(addrs) >= home[1]:
+            out["overruns"].append({"pc": pc, "store": store, "table": home[0]})
+    return out
+
+
+def export(tune):
+    """The declared layout of ``tune``'s truth, its overruns those of play's sites."""
+    truth = json.loads(truth_path(tune).read_text(encoding="utf-8"))
+    lay = tune_layout(tune)
+    return declared(
+        truth, {k: (s["base"], *reach(lay, k)) for k, s in lay.site.items()}
+    )
+
+
+#: Where ``export`` writes a tune's declared layout by default.
+EXPORTS = ROOT / "out" / "declared"
+
+
 def main(argv=None):
-    """Build truth or score layouts."""
+    """Build truth, score layouts or export the truth as a declared layout."""
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("cmd", choices=("build", "score"))
+    ap.add_argument("cmd", choices=("build", "score", "export"))
     ap.add_argument("tunes", nargs="+")
     ap.add_argument("--out", type=pathlib.Path)
     args = ap.parse_args(argv)
     for tune in tqdm(args.tunes, unit="tune", file=sys.stderr):
         if args.cmd == "score":
             score(tune)
+            continue
+        if args.cmd == "export":
+            path = (args.out or EXPORTS) / f"{tune}.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            rec = export(tune)
+            path.write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
+            print(
+                f"{path}: {len(rec['tables'])} tables, {len(rec['overruns'])} overruns"
+            )
             continue
         rec = build(tune)
         path = args.out / f"{tune}.json" if args.out else truth_path(tune)

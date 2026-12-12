@@ -9,6 +9,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from deity_informant import extents
 
 import tablesources
 import tabletruth
@@ -316,3 +317,89 @@ def test_score_prints_verdicts_and_overruns(monkeypatch, capsys):
     lay.objects[0]["entries"] = [[0x6D97, 0x6DA1, "code"]]
     tabletruth.score("ghouls")
     assert "ghouls R$6398 base $6D35: $6DA1 code, true table" in capsys.readouterr().out
+
+
+DECLARED = {
+    "regions": [
+        *TABLES["regions"],
+        {
+            "kind": "records",
+            "labels": ["voice"],
+            "addr": 0x30,
+            "size": 6,
+            "count": 2,
+            "stride": 3,
+            "fields": [
+                {"labels": ["lo"], "offset": 0},
+                {"labels": ["ctl"], "offset": 2},
+            ],
+        },
+        {
+            "kind": "addr_table",
+            "labels": ["pat"],
+            "addr": 0x40,
+            "size": 2,
+            "count": 2,
+            "hi": 0x42,
+        },
+        {
+            "kind": "parallel",
+            "labels": [["a"], ["b"]],
+            "addrs": [0x10, 0x14],
+            "addr": 0x10,
+        },
+    ],
+    "blocks": [{"labels": ["clear"], "addr": 0x30, "size": 8}],
+}
+
+
+def test_declared_layout_of_the_truth():
+    """Each truth table is a declared table of its record stride, fields and addressed views,
+    an address table its two halves, a parallel group none; the blocks carry over."""
+    got = tabletruth.declared(DECLARED)
+    assert [(t["start"], t["end"], t["stride"], t["name"]) for t in got["tables"]] == [
+        (0x10, 0x14, 1, "a"),
+        (0x14, 0x20, 1, "b"),
+        (0x30, 0x36, 3, "voice"),
+        (0x40, 0x42, 1, "pat_lo"),
+        (0x42, 0x44, 1, "pat_hi"),
+    ]
+    assert got["tables"][2]["fields"] == [
+        {"offset": 0, "name": "lo"},
+        {"offset": 2, "name": "ctl"},
+    ]
+    assert [(v["start"], v["end"], v["name"]) for v in got["tables"][1]["views"]] == [
+        (0x16, 0x20, "wide"),
+        (0x18, 0x1C, "narrow"),
+    ]
+    assert got["blocks"] == [{"start": 0x30, "end": 0x38}] and "overruns" not in got
+
+
+def test_declared_overruns_are_the_reads_past_a_sites_true_table():
+    """A site reading past its true table (the narrowest view holding its base) is a declared
+    overrun of it; a site inside its table, in a block or in no table is none."""
+    sites = {
+        (1, False): (0x19, 0x19, 0x1C),
+        (2, False): (0x10, 0x10, 0x13),
+        (3, True): (0x30, 0x30, 0x37),
+        (4, False): (0x60, 0x60),
+    }
+    got = tabletruth.declared(DECLARED, sites)
+    assert got["overruns"] == [{"pc": 1, "store": False, "table": 0x18}]
+
+
+def test_export_declares_play_sites(monkeypatch, tmp_path, capsys):
+    """``export`` writes a tune's truth with the overruns of play's sites, a layout
+    deity-informant reads."""
+    lay = _layout_of({(0x6398, False): (0x6D35, [1, 2, 0x6C])})
+    monkeypatch.setattr(tabletruth, "tune_layout", lambda tune: lay)
+    assert tabletruth.main(["export", "ghouls", "--out", str(tmp_path)]) == 0
+    got = json.loads((tmp_path / "ghouls.json").read_text(encoding="utf-8"))
+    assert got == tabletruth.export("ghouls")
+    [over] = got["overruns"]
+    assert (over["pc"], over["table"]) == (0x6398, 0x6D35)
+    assert "1 overruns" in capsys.readouterr().out
+    decl = extents.Declaration.from_json(got)
+    assert len(decl.tables) == len(got["tables"]) and decl.overruns == {
+        (0x6398, False): 0x6D35
+    }

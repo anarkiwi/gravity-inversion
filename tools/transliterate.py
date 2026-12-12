@@ -93,12 +93,30 @@ def play_facts(states, play):
     return runfacts.certify([s.memory for s in states], play, VOLATILE)
 
 
-def transliterate(psid, header, lines=False, split=False):
+#: ``--tables``' value for no table detection (deity-informant's ``extents.NONE``).
+NO_TABLES = "none"
+
+
+def tables_arg(value):
+    """``--tables`` `value` as `transliterate`'s `tables`: ``detected`` (or None) the tables
+    deity-informant detects, ``none`` no table detection, else the path of a declared layout's
+    JSON (deity-informant docs/extents.md, *Declared tables*; ``tools/tabletruth.py
+    export``)."""
+    if value in (None, "detected"):
+        return None
+    if value == NO_TABLES:
+        return NO_TABLES
+    return json.loads(pathlib.Path(value).read_text(encoding="utf-8"))
+
+
+def transliterate(psid, header, lines=False, split=False, tables=None):
     """(c, h, info) of `psid` lifted once from every song's start state (`song_states`) on
-    its boot RAM, with play's certified run facts from them (`play_facts`); the C includes `header`, `h` the start song's (each song's in
-    ``info["headers"]`` by its 0-based number); `lines`: with deity-informant's `#line`
-    markers (docs/sizes.md, *Byte ownership*); `split`: `c` the translation units
-    `{file: text}` with the host's (:func:`host_unit`), else one text.
+    its boot RAM, with play's certified run facts from them (`play_facts`); the C includes
+    `header`, `h` the start song's (each song's in ``info["headers"]`` by its 0-based
+    number); `lines`: with deity-informant's `#line` markers (docs/sizes.md, *Byte
+    ownership*); `split`: `c` the translation units `{file: text}` with the host's
+    (:func:`host_unit`), else one text; `tables` the proof's table layout (`tables_arg`:
+    None detected, ``none`` or a declared layout).
     """
     load, _, play, image = psid_parts(psid)
     states = song_states(psid)
@@ -118,6 +136,7 @@ def transliterate(psid, header, lines=False, split=False):
         split=split,
         overrun=OVERRUN,
         proof=play_facts(states, play),
+        **({} if tables is None else {"tables": tables}),
     )
     if split:
         return {**c, f"{stem(header)}_host.c": host_unit(header)}, h, info
@@ -253,6 +272,11 @@ def main(argv=None):
         help="write info['song_data'] (null where the lifter has none) here",
     )
     ap.add_argument(
+        "--tables",
+        type=tables_arg,
+        help="the table layout: detected (default), none, or a declared layout's JSON path",
+    )
+    ap.add_argument(
         "--song-builds",
         help="the tune's build directory: each other song's units and header in its "
         "song_build/gen, those songs listed in its `songs`",
@@ -261,7 +285,7 @@ def main(argv=None):
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     psid = pathlib.Path(args.psid).read_bytes()
-    c, h, info = transliterate(psid, args.header, split=True)
+    c, h, info = transliterate(psid, args.header, split=True, tables=args.tables)
     paths = write(out, c, h, args.header)
     trap_source(out)
     if args.song_builds:

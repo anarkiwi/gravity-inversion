@@ -33,7 +33,9 @@ under the translation's overrun rule (`build/gen/overruns.json`: the sites the r
 fails where a site's rule replaces a read of song data (`build/gen/song_data.json`: bytes play
 reads, minus those it may write and its instructions') on the original played without it. The
 generated C depends on `build/lifter.stamp` (`tools/lifterstamp.py`: the installed lifter's
-versions and native modules), so a pin or wheel change regenerates it.
+versions and native modules), so a pin or wheel change regenerates it. `TABLES=none` (no table
+detection) or `TABLES=PATH` (a declared layout, `tools/tabletruth.py export`) lifts with other
+tables than deity-informant detects ([docs/validation.md](docs/validation.md#table-layouts)).
 
 ## Tools
 
@@ -83,6 +85,7 @@ versions and native modules), so a pin or wheel change regenerates it.
 | `tools/wpcorpus.py`, `tools/wpsong.py`, `tools/smclabel.py`, `tools/calldiff.py` | HVSC corpus run, one song in-process, the rows of self-modifying code labels, and the first differing call of a song ([docs/corpus.md](docs/corpus.md)) |
 | `tools/corpussum.py`, `tools/rowsdiff.py`, `tools/corpusequiv.py`, `tools/factsequiv.py`, `tools/decimal_scan.py`, `tools/sidcmp.py` | corpus summaries and run comparisons, decimal-mode songs, and the machine's SID register changes against sidplayfp's ([docs/corpus.md](docs/corpus.md)) |
 | `tools/layout.py`, `tools/ghidra_layout.py`, `tools/layoutscore.py` | a PSID's layout map, applied to Ghidra, scored against ground truth ([docs/layout.md](docs/layout.md), [docs/validation.md](docs/validation.md)) |
+| `tools/tabletruth.py`, `tools/tablecompare.py` | the curated tunes' true tables, deity-informant's extents scored against them and exported as a declared layout, and a tune's lifts compared by table layout ([docs/validation.md](docs/validation.md#table-oracle-of-the-curated-tunes)) |
 | `tools/vtools.py`, `tools/sidid.py`, `tools/sidreloc.py`, `tools/gtruth.py` | the `gi-vtools` image and its SIDId, sidreloc and GoatTracker 2 ground truth ([docs/validation.md](docs/validation.md)) |
 | `tools/cgenplay.py`, `tools/liftsweep.py`, `tools/wpsurvey.py` | a PSID's play translated and replayed against the reference (deity-informant's C harness); many PSIDs translated and replayed under time limits; play lifted across a tree, with what keeps its stack in memory and `--check` against the reference |
 | `tools/ptrloads.py`, `tools/cgengraph.py`, `tools/cgenref.py` | a PSID's pointer loads and what bounds each, its lift's call graph, and the generated C of every tune and fuzz player kept as a reference for a deity-informant wheel |

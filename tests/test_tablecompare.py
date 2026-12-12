@@ -1,0 +1,242 @@
+"""The table layout option of tools/transliterate.py, tools/liftcheck.py and common.mk, and
+tools/tablecompare.py's comparison of a tune's lifts by layout."""
+
+import json
+import pathlib
+import shutil
+import subprocess
+
+import pytest
+
+import constructs
+import liftcheck
+import tablecompare
+import transliterate
+
+#: An overrun site as deity-informant's ``Overrun.json`` gives it.
+SITE = {
+    "pc": 0x10E1,
+    "store": False,
+    "base": 0x139E,
+    "past": [0x146E, 0x1470, 2],
+    "last": 0x145C,
+    "extent": [0x139E, 0x145D],
+}
+EXTENTS = {
+    "objects": [{"start": 0x139E, "end": 0x145E, "overruns": [SITE]}, {"overruns": []}],
+    "diagnostics": [
+        {"kind": "undeclared", "site": "R$10E1", "detail": "accesses past"}
+    ],
+}
+
+
+def test_tables_arg_names_a_layout(tmp_path):
+    """``detected`` (or nothing) is deity-informant's detection, ``none`` none, any other value
+    the declared layout's JSON at that path."""
+    assert transliterate.tables_arg(None) is None
+    assert transliterate.tables_arg("detected") is None
+    assert transliterate.tables_arg("none") == transliterate.NO_TABLES == "none"
+    path = tmp_path / "t.json"
+    path.write_text('{"tables": [{"start": 1, "end": 2}]}', encoding="utf-8")
+    assert transliterate.tables_arg(str(path)) == {"tables": [{"start": 1, "end": 2}]}
+
+
+def _translate_spy(monkeypatch):
+    """The keyword arguments of each ``cgen.translate`` call `transliterate` makes, its song
+    states and facts stubbed."""
+    calls = []
+
+    def translate(*_, **kw):
+        calls.append(kw)
+        return {"t_play.c": ""}, "", {}
+
+    monkeypatch.setattr(transliterate, "song_states", lambda psid: [])
+    monkeypatch.setattr(transliterate, "play_facts", lambda states, play: "facts")
+    monkeypatch.setattr(transliterate.cgen, "translate", translate)
+    return calls
+
+
+def test_transliterate_passes_the_layout(monkeypatch, sample_psid):
+    """The lift takes the run facts, and the layout only where one is given, so detection
+    keeps the lifter's default."""
+    calls = _translate_spy(monkeypatch)
+    transliterate.transliterate(sample_psid, "t.h", split=True)
+    transliterate.transliterate(sample_psid, "t.h", split=True, tables="none")
+    assert [c.get("tables", "-") for c in calls] == ["-", "none"]
+    assert all(c["proof"] == "facts" for c in calls)
+
+
+def test_transliterate_cli_takes_tables(monkeypatch, tmp_path, sample_psid):
+    """``--tables`` reaches the lift as `tables_arg` reads it."""
+    got = []
+
+    def lift(*_, tables, **__):
+        got.append(tables)
+        return {"t_play.c": ""}, "", {"traps": [], "headers": {0: ""}, "times": {}}
+
+    monkeypatch.setattr(transliterate, "transliterate", lift)
+    psid = tmp_path / "t.sid"
+    psid.write_bytes(sample_psid)
+    for value in ("none", "detected"):
+        assert (
+            transliterate.main(
+                [str(psid), str(tmp_path / "o"), "--header", "t.h", "--tables", value]
+            )
+            == 0
+        )
+    assert got == ["none", None]
+
+
+def test_liftcheck_lift_writes_its_extents(monkeypatch, tmp_path):
+    """liftcheck's lift takes the layout and writes the lift's extents beside its units."""
+    got = []
+
+    def lift(*_, tables, **__):
+        got.append(tables)
+        info = {"overruns": [], "starts": [], "extents": EXTENTS}
+        return {"t_play.c": "void play(void) {}\n"}, "", info
+
+    monkeypatch.setattr(transliterate, "transliterate", lift)
+    assert liftcheck.lift(b"", tmp_path, "none") == (None, None)
+    assert got == ["none"]
+    assert json.loads((tmp_path / "extents.json").read_text("utf-8")) == EXTENTS
+
+
+def test_liftcheck_cli_takes_tables(monkeypatch, tmp_path, sample_psid):
+    """``liftcheck --tables`` lifts with that layout; the table and its verdict follow."""
+    got = []
+    ok = {
+        "sidtrace": "OK",
+        "orbit": "OK",
+        "effects": "OK",
+        "werror": "clean",
+        "noset": 0,
+    }
+
+    def check(*args, **kw):
+        got.append((args[2], kw["tables"], kw["orbit_calls"]))
+        return ok, {}
+
+    monkeypatch.setattr(liftcheck, "check", check)
+    psid = tmp_path / "t.sid"
+    psid.write_bytes(sample_psid)
+    args = [str(psid), str(tmp_path / "o"), "--frames", "5", "--tables", "none"]
+    assert liftcheck.main(args) == 0
+    assert got == [(5, "none", liftcheck.ORBIT_CALLS)]
+    assert not liftcheck.passed({**ok, "orbit": "VIOLATED"})
+
+
+def _fake_tune(tmp_path):
+    """A tune directory including a copy of common.mk, its PSID and lifter present."""
+    shutil.copy(constructs.ROOT / "common.mk", tmp_path)
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "transliterate.py").write_text("", encoding="ascii")
+    tune = tmp_path / "tunes" / "t"
+    tune.mkdir(parents=True)
+    (tune / "t.sid").write_bytes(b"")
+    (tune / "Makefile").write_text(
+        "PSID = t.sid\nGEN := 1\ninclude ../../common.mk\n", encoding="ascii"
+    )
+    return tune
+
+
+@pytest.mark.skipif(shutil.which("make") is None, reason="needs make")
+def test_make_passes_tables_to_the_lift(tmp_path):
+    """``make TABLES=...`` lifts with ``--tables``; without it the lift has no option."""
+    tune = _fake_tune(tmp_path)
+
+    def lift(*extra):
+        cmd = ["make", "-n", "build/gen/units", *extra]
+        out = subprocess.run(
+            cmd, cwd=tune, capture_output=True, text=True, check=True
+        ).stdout
+        lines = out.replace("\\\n", " ").splitlines()
+        return next(line for line in lines if "transliterate.py" in line).rstrip()
+
+    assert lift("TABLES=decl.json").endswith("--tables decl.json")
+    assert "--tables" not in lift()
+
+
+def test_extents_summary_counts_sites_and_diagnostics():
+    """A lift's extents give its objects, its overrun sites by instruction and its
+    diagnostics; a lift with no detection none."""
+    got = tablecompare.extents_summary(EXTENTS)
+    assert (got["objects"], got["overruns"], got["diagnostics"]) == (2, 1, 1)
+    assert got["sites"] == [SITE]
+    none = tablecompare.extents_summary(None)
+    assert none["objects"] == none["overruns"] == 0 and not none["sites"]
+
+
+def test_site_and_report_lines():
+    """An overrun site is its instruction, extent, the addresses past it and its last valid
+    entry; the report lays each measure out by mode, then each mode's sites."""
+    assert tablecompare.site(SITE) == (
+        "R$10E1 base $139E extent $139E..$145D past $146E..$1470 (2) last $145C"
+    )
+    assert tablecompare.site({**SITE, "store": True}).endswith("last -")
+    got = {
+        "detected": {"objects": 3, **tablecompare.extents_summary(EXTENTS)},
+        "none": {"objects": 0, "sites": [], "why": []},
+    }
+    text = tablecompare.report("t", got).splitlines()
+    assert text[:4] == ["### t", "", "| | detected | none |", "| --- | --- | --- |"]
+    assert "| extent objects | 2 | 0 |" in text and "| gotos | - | - |" in text
+    assert "- undeclared R$10E1: accesses past" in text
+    assert f"- {tablecompare.site(SITE)}" in text
+
+
+def test_tables_of_a_mode(monkeypatch):
+    """``oracle`` is the tune's exported truth, any other mode `tables_arg`'s."""
+    monkeypatch.setattr(tablecompare.tabletruth, "export", lambda tune: {"tune": tune})
+    assert tablecompare.tables_of("t", "oracle") == {"tune": "t"}
+    assert tablecompare.tables_of("t", "none") == "none"
+    assert tablecompare.tables_of("t", "detected") is None
+
+
+@pytest.mark.skipif(shutil.which("wayward-eagle") is None, reason="needs wayward-eagle")
+def test_readability_weighs_opacity(monkeypatch, tmp_path):
+    """The census of the one-file lift counts raw-memory and opaque names, opacity their sum
+    weighted as the ratchet weighs it."""
+    c = (
+        "#include <stdint.h>\n"
+        "uint8_t R0[4];\n"
+        "uint8_t play(void) { return *(volatile uint8_t *)0xD418 + R0[2]; }\n"
+    )
+    monkeypatch.setattr(
+        transliterate, "transliterate", lambda psid, header, tables: (c, "", {})
+    )
+    got = tablecompare.readability(b"", None, tmp_path, "t")
+    weights = tablecompare.READABILITY["combine"]["opacity"]
+    assert got["opacity"] == sum(w * got[k] for k, w in weights.items()) > 0
+    assert (tmp_path / "t.c").read_text("utf-8") == c
+
+
+def test_main_compares_each_mode(monkeypatch, tmp_path, capsys):
+    """Each tune is lifted once per mode, the report printed and every measure written."""
+    seen = []
+
+    def check(_, out, frames, tables):
+        seen.append(tables)
+        pathlib.Path(out).mkdir(parents=True)
+        ext = None if tables == "none" else EXTENTS
+        (pathlib.Path(out) / "extents.json").write_text(json.dumps(ext), "utf-8")
+        return {"sidtrace": f"OK {frames}"}, {}
+
+    monkeypatch.setattr(tablecompare.liftcheck, "check", check)
+    monkeypatch.setattr(tablecompare, "readability", lambda *_: {"raw-memory": 1})
+    out = tmp_path / "all.json"
+    args = [
+        "commando",
+        "--modes",
+        "detected,none",
+        "--frames",
+        "7",
+        "--out",
+        str(tmp_path),
+    ]
+    assert tablecompare.main([*args, "--json", str(out)]) == 0
+    assert seen == [None, "none"]
+    text = capsys.readouterr().out
+    assert "| sidtrace | OK 7 | OK 7 |" in text and "| raw-memory | 1 | 1 |" in text
+    got = json.loads(out.read_text("utf-8"))["commando"]
+    assert got["detected"]["overruns"] == 1 and got["none"]["overruns"] == 0

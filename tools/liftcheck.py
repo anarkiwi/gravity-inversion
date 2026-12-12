@@ -1,9 +1,10 @@
 """Judge a lift of a tune against its hand rewrite.
 
-liftcheck.py PSID OUT --hand DIR (--frames N | --hvsc ROOT [--times T]): unbounded accesses,
-unmirrored stores, gotos, -Werror, sidtrace under each one's overrun sites, fcomplex and census
-of the play units, and play's orbit from each song's state against the lift's bounds (each
-table read's object up to its last overrun entry) and deleted arms.
+liftcheck.py PSID OUT --hand DIR (--frames N | --hvsc ROOT [--times T]) [--tables T]:
+unbounded accesses, unmirrored stores, gotos, -Werror, sidtrace under each one's overrun sites,
+fcomplex and census of the play units, and play's orbit from each song's state against the lift's
+bounds (each table read's object up to its last overrun entry) and deleted arms; ``--tables`` the
+lift's table layout (tools/transliterate.py ``tables_arg``).
 """
 
 import argparse
@@ -239,20 +240,22 @@ def extent_bounds(extents):
     return out
 
 
-def lift(psid, out):
-    """Translate `psid` into directory `out` as tools/transliterate.py does; the counts of
-    unbounded accesses, all and those of no address set (the rest a memory-map check into
-    a block), and of the stores of a mirrored cell the lift makes no mirror for, each None
-    when the lifter does not report them."""
+def lift(psid, out, tables=None):
+    """Translate `psid` into directory `out` as tools/transliterate.py does with `tables`
+    (`transliterate.tables_arg`), its table layout in extents.json; the counts of unbounded
+    accesses, all and those of no address set (the rest a memory-map check into a block), and
+    of the stores of a mirrored cell the lift makes no mirror for, each None when the lifter
+    does not report them."""
     out.mkdir(parents=True, exist_ok=True)
     header = "tune.h"
-    c, h, info = transliterate.transliterate(psid, header, split=True)
+    c, h, info = transliterate.transliterate(psid, header, split=True, tables=tables)
     paths = transliterate.write(out, c, h, header)
     (out / "units").write_text("".join(f"{p}\n" for p in paths), "utf-8")
     (out / "overruns.json").write_text(json.dumps(info["overruns"]), "utf-8")
     (out / "song_data.json").write_text(json.dumps(info.get("song_data")), "utf-8")
     bounds = {"tables": extent_bounds(info.get("extents")), "starts": info["starts"]}
     (out / "bounds.json").write_text(json.dumps(bounds), "utf-8")
+    (out / "extents.json").write_text(json.dumps(info.get("extents")), "utf-8")
     found, bare = info.get("unbounded"), info.get("unmirrored")
     bare = None if bare is None else len(bare)
     if found is not None:
@@ -280,6 +283,38 @@ def table(got, hand):
     return "\n".join(rows)
 
 
+def check(psid, out, frames, *, hand=None, tables=None, orbit_calls=ORBIT_CALLS):
+    """``(lift, hand)`` measures: `psid` lifted with `tables` into `out` and measured with its
+    orbit and overrun effects, beside the hand rewrite in directory `hand` (``{}`` without),
+    in parallel."""
+    progress = tqdm(total=4 if hand else 3, desc="liftcheck", unit="step", leave=False)
+    with ProcessPoolExecutor(3) as pool:
+        ref = pool.submit(measure, hand, psid, frames) if hand else None
+        got = dict(zip(("unbounded", "noset", "unmirrored"), lift(psid, out, tables)))
+        progress.update()
+        orbit = pool.submit(check_orbit, out, psid, orbit_calls)
+        effects = pool.submit(overrun_effects, out, psid, frames)
+        got.update(measure(out, psid, frames))
+        progress.update()
+        got["orbit"] = orbit.result()
+        got["effects"] = effects.result()
+        progress.update()
+        ref = (
+            {"unbounded": 0, "noset": 0, "unmirrored": 0, **ref.result()} if ref else {}
+        )
+        progress.update(bool(hand))
+    progress.close()
+    return got, ref
+
+
+def passed(got):
+    """Whether lift measures `got` pass: sidtrace, orbit and overrun effects OK, -Werror
+    clean, no unbounded access of no address set and no unmirrored store."""
+    ok = all(got[k].startswith("OK") for k in ("sidtrace", "orbit", "effects"))
+    clean = got["werror"] == "clean" and not got["noset"] and not got["unmirrored"]
+    return ok and clean
+
+
 def main(argv=None):
     """CLI: lift, measure the lift and the hand rewrite in parallel, print the table."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -294,6 +329,11 @@ def main(argv=None):
     ap.add_argument(
         "--orbit-calls", type=int, default=ORBIT_CALLS, help="play calls per song state"
     )
+    ap.add_argument(
+        "--tables",
+        type=transliterate.tables_arg,
+        help="the table layout: detected (default), none, or a declared layout's JSON path",
+    )
     args = ap.parse_args(argv)
     if args.json:
         args.json.unlink(missing_ok=True)
@@ -301,31 +341,18 @@ def main(argv=None):
     song = sidtrace.default_song(psid)
     frames = args.frames or sidtrace.song_calls(psid, song, args.hvsc)
     frames *= args.times
-    progress = tqdm(total=4 if args.hand else 3, desc="liftcheck", unit="step")
-    with ProcessPoolExecutor(3) as pool:
-        hand = pool.submit(measure, args.hand, psid, frames) if args.hand else None
-        got = dict(zip(("unbounded", "noset", "unmirrored"), lift(psid, args.out)))
-        progress.update()
-        orbit = pool.submit(check_orbit, args.out, psid, args.orbit_calls)
-        effects = pool.submit(overrun_effects, args.out, psid, frames)
-        got.update(measure(args.out, psid, frames))
-        progress.update()
-        got["orbit"] = orbit.result()
-        got["effects"] = effects.result()
-        progress.update()
-        ref = (
-            {"unbounded": 0, "noset": 0, "unmirrored": 0, **hand.result()}
-            if hand
-            else {}
-        )
-        progress.update(bool(hand))
-    progress.close()
+    got, ref = check(
+        psid,
+        args.out,
+        frames,
+        hand=args.hand,
+        tables=args.tables,
+        orbit_calls=args.orbit_calls,
+    )
     print(table(got, ref))
     if args.json:
         args.json.write_text(json.dumps({"lift": got, "hand": ref}), "utf-8")
-    ok = all(got[k].startswith("OK") for k in ("sidtrace", "orbit", "effects"))
-    clean = got["werror"] == "clean" and not got["noset"] and not got["unmirrored"]
-    return 0 if ok and clean else 1
+    return 0 if passed(got) else 1
 
 
 if __name__ == "__main__":
