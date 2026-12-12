@@ -95,10 +95,11 @@ def play_facts(states, play):
 
 def transliterate(psid, header, lines=False, split=False):
     """(c, h, info) of `psid` lifted once from every song's start state (`song_states`) on
-    its boot RAM, with play's certified run facts from them (`play_facts`); the C includes `header`, `h` the start song's (each song's in
-    ``info["headers"]`` by its 0-based number); `lines`: with deity-informant's `#line`
-    markers (docs/sizes.md, *Byte ownership*); `split`: `c` the translation units
-    `{file: text}` with the host's (:func:`host_unit`), else one text.
+    its boot RAM, with play's certified run facts from them (`play_facts`); the C includes
+    `header`, `h` the start song's (each song's in ``info["headers"]`` by its 0-based
+    number); `lines`: with deity-informant's `#line` markers (docs/sizes.md, *Byte
+    ownership*); `split`: `c` the translation units `{file: text}` with the host's
+    (:func:`host_unit`), else one text.
     """
     load, _, play, image = psid_parts(psid)
     states = song_states(psid)

@@ -25,7 +25,7 @@ pysidtracker; a capability they lack is added there, not written in this reposit
 | A PSID's header, image and 64 KiB memory | `pysidtracker.header.parse_sid_header(data)`, `pysidtracker.image.SidImage.from_sid(data)` (`.load`, `.image`, `.mem`); `tools/sidtrace.py` `psid_parts(data)` gives `(load, init, play, image)` |
 | A PSID file from its fields | `pysidtracker.header.write_psid(load=, init=, play=, image=, ...)`; `SidHeader.replace(**fields).to_bytes()` |
 | An ACME symbol list | `jennings.acme.read_symbol_list(text)` |
-| Static facts of a lift: instruction starts, address sets per access, stores, computed jump targets, register value sets, reaching definitions | the deity-informant `Program` `cgen.lift` returns: `starts`, `addr_sets`, `stores`, `jumps`, `regs`, `pdefs` |
+| Facts of a lift: instruction starts, address sets per access, stores, computed jump targets, register value sets, reaching definitions | the deity-informant `Program` `cgen.lift` returns: `starts`, `addr_sets`, `stores`, `jumps`, `regs`, `pdefs`; `tools/transliterate.py` lifts with play's certified run facts (`play_facts`, deity-informant's `runfacts.certify`) as its proof |
 | Per-opcode roles in the lift | `tools/opclass.py` |
 | Repeated code, JSR targets, fall-through entries | `tools/copies.py` |
 | Procedure graphs and loop kinds | `tools/passes.py` ([passes.md](passes.md)) |
