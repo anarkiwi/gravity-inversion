@@ -298,9 +298,13 @@ def home_at(truth, base, addrs=()):
 
 
 def reach(lay, key):
-    """The addresses site ``key`` of layout ``lay`` accesses."""
-    st = lay.site[key]
-    return sorted(st["base"] + i for i in st["ix"])
+    """The addresses site ``key`` of layout ``lay`` accesses (deity-informant's own, which every
+    layout's sites share)."""
+    from deity_informant.extents import (
+        Declared,
+    )  # pylint: disable=import-outside-toplevel
+
+    return Declared.addresses(lay, key)
 
 
 def verdict(s, e, over):
