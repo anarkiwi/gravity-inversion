@@ -18,6 +18,7 @@ import sidtrace
 import sizes
 import survey
 import transliterate
+import tunetest
 import constructs
 
 
@@ -194,12 +195,7 @@ def test_lifter_stamp(tmp_path):
         "open('lifts', 'a').write('.')\n",
         encoding="ascii",
     )
-    tune = tmp_path / "tunes" / "t"
-    tune.mkdir(parents=True)
-    (tune / "t.sid").write_bytes(b"")
-    (tune / "Makefile").write_text(
-        "PSID = t.sid\nGEN := 1\ninclude ../../common.mk\n", encoding="ascii"
-    )
+    tune = tunetest.fake_tune(tmp_path)
     stamp = tune / "build" / "lifter.stamp"
     # The identity as make's PY (the tools, then the caller's PYTHONPATH) imports the packages.
     path = ":".join(filter(None, (str(tools), os.environ.get("PYTHONPATH"))))

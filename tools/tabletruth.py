@@ -467,6 +467,11 @@ def _name(labels):
     return "/".join(str(x) for x in labels)
 
 
+def stride(region):
+    """The record stride of a truth table: a record's, a word's, else one byte."""
+    return region.get("stride") or (2 if region.get("kind") == "words" else 1)
+
+
 def declared_table(start, end, r, name):
     """deity-informant's declared table ``[start, end)`` of truth region ``r``: its record
     stride and fields, and its views (those with an address)."""

@@ -30,17 +30,22 @@ READABILITY = next(
     for m in tomllib.loads((ROOT / "virtuous-cycles.toml").read_text("utf-8"))["metric"]
     if m["name"] == "readability"
 )
+#: liftcheck's measures the comparison shows.
+LIFTCHECK = (
+    "unbounded",
+    "noset",
+    "unmirrored",
+    "effects",
+    "orbit",
+    "werror",
+    "sidtrace",
+)
 #: The rows of the comparison: (key, label).
 ROWS = (
     ("objects", "extent objects"),
     ("overruns", "overrun sites"),
     ("diagnostics", "declared diagnostics"),
-    ("unbounded", "unbounded/checked"),
-    ("noset", "unbounded/no set"),
-    ("effects", "overruns on original"),
-    ("orbit", "orbit"),
-    ("sidtrace", "sidtrace"),
-    ("werror", "-Werror"),
+    *(m for m in liftcheck.MEASURES if m[0] in LIFTCHECK),
     ("raw-memory", "raw-memory"),
     ("opaque-name", "opaque-name"),
     ("opacity", "opacity"),
@@ -141,14 +146,13 @@ def compare(tune, mode, frames, out=OUT):
 
 def site(r):
     """An overrun site (``extents.Overrun.json``) as one line: instruction, extent, the
-    addresses past it and the last valid entry a read takes."""
+    addresses past it and the last byte its proven index reaches."""
     first, last, n = r["past"]
     kind = "W" if r["store"] else "R"
-    lv = "-" if r["store"] else f"${r['last']:04X}"
     lo, hi = r["extent"]
     return (
         f"{kind}${r['pc']:04X} base ${r['base']:04X} extent ${lo:04X}..${hi:04X} "
-        f"past ${first:04X}..${last:04X} ({n}) last {lv}"
+        f"past ${first:04X}..${last:04X} ({n}) reach ${r['reach']:04X}"
     )
 
 

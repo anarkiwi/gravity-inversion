@@ -156,12 +156,12 @@ The lift takes its table layout from `--tables` (`tools/transliterate.py`,
 [--json PATH]` lifts each tune once per layout (`oracle` the tune's export; a mode may also be a
 path) into `out/tablecompare/<tune>/<mode>` and prints per tune the layouts side by side:
 extent objects, overrun sites and declared diagnostics; liftcheck's unbounded accesses,
-overruns on the original, orbit, sidtrace and `-Werror` (`liftcheck.check`); the readability
+unmirrored stores, overruns on the original, orbit, sidtrace and `-Werror` (`liftcheck.check`); the readability
 census of the one-file lift as `make readability` reads it (raw-memory, opaque-name, opacity,
 cognitive complexity, size, locals, gotos, effect-in-condition, assignment-in-if, raw-hardware,
 status-call); the bytes of its PRG built as `make` builds `build/gen.prg`; then each layout's
-diagnostics and overrun sites, each with its extent, the addresses past it and the last valid
-entry a read takes. A difference
+diagnostics and overrun sites, each with its extent, the addresses past it and the last byte its
+proven index reaches. A difference
 between `detected` and `oracle` is detection's; one that remains under `oracle` is the lift's.
 
 ## Scoring layout maps

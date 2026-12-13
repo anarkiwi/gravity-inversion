@@ -55,3 +55,15 @@ def assert_same_c(psid, variant):
     """The patched song `variant` of `psid` generates `psid`'s .c: song data is only in the
     .h."""
     assert transliterate.transliterate(variant, "gen.h")[0] == _c(psid)
+
+
+def fake_tune(root):
+    """Tune directory ``root``/tunes/t of an empty PSID whose Makefile includes common.mk
+    from ``root`` with the generated translation (``GEN := 1``)."""
+    tune = root / "tunes" / "t"
+    tune.mkdir(parents=True)
+    (tune / "t.sid").write_bytes(b"")
+    (tune / "Makefile").write_text(
+        "PSID = t.sid\nGEN := 1\ninclude ../../common.mk\n", encoding="ascii"
+    )
+    return tune

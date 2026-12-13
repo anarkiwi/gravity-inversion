@@ -12,6 +12,7 @@ import constructs
 import liftcheck
 import tablecompare
 import transliterate
+import tunetest
 
 #: An overrun site as deity-informant's ``Overrun.json`` gives it.
 SITE = {
@@ -19,11 +20,14 @@ SITE = {
     "store": False,
     "base": 0x139E,
     "past": [0x146E, 0x1470, 2],
-    "last": 0x145C,
+    "reach": 0x1470,
     "extent": [0x139E, 0x145D],
 }
 EXTENTS = {
-    "objects": [{"start": 0x139E, "end": 0x145E, "overruns": [SITE]}, {"overruns": []}],
+    "objects": [
+        {"start": 0x139E, "end": 0x145E, "tables": [], "overruns": [SITE]},
+        {"start": 0x1500, "end": 0x1510, "tables": [], "overruns": []},
+    ],
     "diagnostics": [
         {"kind": "undeclared", "site": "R$10E1", "detail": "accesses past"}
     ],
@@ -97,7 +101,7 @@ def test_liftcheck_lift_writes_its_extents(monkeypatch, tmp_path):
         return {"t_play.c": "void play(void) {}\n"}, "", info
 
     monkeypatch.setattr(transliterate, "transliterate", lift)
-    assert liftcheck.lift(b"", tmp_path, "none") == (None, None)
+    assert liftcheck.lift(b"", tmp_path, "none") == (None, None, None)
     assert got == ["none"]
     assert json.loads((tmp_path / "extents.json").read_text("utf-8")) == EXTENTS
 
@@ -111,6 +115,7 @@ def test_liftcheck_cli_takes_tables(monkeypatch, tmp_path, sample_psid):
         "effects": "OK",
         "werror": "clean",
         "noset": 0,
+        "unmirrored": 0,
     }
 
     def check(*args, **kw):
@@ -131,12 +136,7 @@ def _fake_tune(tmp_path):
     shutil.copy(constructs.ROOT / "common.mk", tmp_path)
     (tmp_path / "tools").mkdir()
     (tmp_path / "tools" / "transliterate.py").write_text("", encoding="ascii")
-    tune = tmp_path / "tunes" / "t"
-    tune.mkdir(parents=True)
-    (tune / "t.sid").write_bytes(b"")
-    (tune / "Makefile").write_text(
-        "PSID = t.sid\nGEN := 1\ninclude ../../common.mk\n", encoding="ascii"
-    )
+    tune = tunetest.fake_tune(tmp_path)
     return tune
 
 
@@ -168,12 +168,12 @@ def test_extents_summary_counts_sites_and_diagnostics():
 
 
 def test_site_and_report_lines():
-    """An overrun site is its instruction, extent, the addresses past it and its last valid
-    entry; the report lays each measure out by mode, then each mode's sites."""
+    """An overrun site is its instruction, extent, the addresses past it and the last byte its
+    index reaches; the report lays each measure out by mode, then each mode's sites."""
     assert tablecompare.site(SITE) == (
-        "R$10E1 base $139E extent $139E..$145D past $146E..$1470 (2) last $145C"
+        "R$10E1 base $139E extent $139E..$145D past $146E..$1470 (2) reach $1470"
     )
-    assert tablecompare.site({**SITE, "store": True}).endswith("last -")
+    assert tablecompare.site({**SITE, "store": True}).startswith("W$10E1")
     got = {
         "detected": {"objects": 3, **tablecompare.extents_summary(EXTENTS)},
         "none": {"objects": 0, "sites": [], "why": []},
