@@ -7,6 +7,7 @@ import operator
 import re
 from collections import defaultdict
 
+from deity_informant.flow import Interval
 
 from costs import callee, walk
 
@@ -263,8 +264,7 @@ def interval(node):  # pylint: disable=too-many-return-statements
         got = _binary(op, interval(inner[0]), interval(inner[1]))
         return full(node) if got is None else fit(got, node)
     if kind == "ConditionalOperator":
-        a, b = interval(inner[1]), interval(inner[2])
-        return min(a[0], b[0]), max(a[1], b[1])
+        return Interval.join(interval(inner[1]), interval(inner[2]))
     if kind == "UnaryOperator" and op == "!":
         return 0, 1
     return full(node)
