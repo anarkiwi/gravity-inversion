@@ -45,6 +45,12 @@ REC = [("frame", "i4")] + [(n, t) for n, _, t in COLS]
 READS = np.dtype([("frame", "u4"), ("addr", "u2"), ("value", "u1")])
 ORG = re.compile(r"^#define (\w+)_ORG 0x([0-9A-F]+)$", re.M)
 KONST = re.compile(r"^#define (\w+)_K([0-9A-F]+) (0x[0-9A-F]+)$", re.M)
+#: A cgen .h array defined at a position of a data block (``#define X ((const uint8_t *)(B0 +
+#: 321))``), whose ``X_ORG`` is the address of its first byte.
+VIEW = re.compile(r"^#define (\w+) \(?(?:\([\w ]+\*\))?\((B\d+) \+ (\d+)\)\)?$", re.M)
+#: A packed data block's runs (``CGEN_B0_LO``: each run's address, ``CGEN_B0_POS``: its
+#: position in the block), a macro continued over lines.
+RUNS = re.compile(r"^#define CGEN_(B\d+)_(LO|POS)((?:[^\n]*\\\n)*[^\n]*)$", re.M)
 RECORD = re.compile(r"^struct (\w+) \{([^}]*)\};\s*(?:extern )?struct \1 (\w+)\[", re.M)
 
 
@@ -67,6 +73,24 @@ def origins(h_text):
         for m in ORG.finditer(h_text)
         if re.fullmatch(r"[BCR]\d+|CODE", m[1])
     }
+
+
+def block_views(h_text):
+    """``{block: {byte offset: origin}}`` of the arrays a cgen .h defines at positions of its
+    data blocks and of the runs of a block packed to the bytes a state needs (deity-informant's
+    ``cgen.packing``): it holds each array whole, so an array's position starts a run at its
+    origin, as does each run the .h lists."""
+    org = {m[1]: int(m[2], 16) for m in ORG.finditer(h_text)}
+    out = {}
+    for m in VIEW.finditer(h_text):
+        if m[1] in org:
+            out.setdefault(m[2], {})[int(m[3])] = org[m[1]]
+    runs = {}
+    for m in RUNS.finditer(h_text):
+        runs.setdefault(m[1], {})[m[2]] = [int(x, 0) for x in re.findall(r"\w+", m[3])]
+    for b, r in runs.items():
+        out.setdefault(b, {}).update(zip(r["POS"], r["LO"]))
+    return out
 
 
 def element_runs(addrs):
@@ -103,6 +127,8 @@ def regions_of(
     the parts of the tables of pointers ``tables`` (:func:`pointer_tables`) and the promoted
     ``cells`` (C ``text`` declaring their records)."""
     regions = {g: {0: org} for g, org in {**origins_, "cgen_k": 0}.items()}
+    for g, runs in block_views(text).items():
+        regions.setdefault(g, {}).update(runs)
     regions.update((g, element_runs(a)) for g, a in (arrays or {}).items())
     regions.update(
         (irmodule.shadow(g, j), element_runs(a))
