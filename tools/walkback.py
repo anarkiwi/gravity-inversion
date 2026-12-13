@@ -592,8 +592,9 @@ def _script(changes):
 
 
 def _named(key):
-    """A change's key as text: ``$addr`` or ``$reg#k``."""
-    return f"${key[0]:04X}#{key[1]}" if isinstance(key, tuple) else f"${key:04X}"
+    """A change's key as text: an address as jennings names a location (``$addr``), a
+    hardware input read ``(reg, k)`` as ``$reg#k``, its k-th read."""
+    return f"${key[0]:04X}#{key[1]}" if isinstance(key, tuple) else C.location(key)
 
 
 class Search:  # pylint: disable=too-many-instance-attributes
