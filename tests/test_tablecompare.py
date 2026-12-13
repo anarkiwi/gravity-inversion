@@ -224,6 +224,7 @@ def test_main_compares_each_mode(monkeypatch, tmp_path, capsys):
 
     monkeypatch.setattr(tablecompare.liftcheck, "check", check)
     monkeypatch.setattr(tablecompare, "readability", lambda *_: {"raw-memory": 1})
+    monkeypatch.setattr(tablecompare, "prg_bytes", lambda tune, lift: len(tune))
     out = tmp_path / "all.json"
     args = [
         "commando",
@@ -238,5 +239,35 @@ def test_main_compares_each_mode(monkeypatch, tmp_path, capsys):
     assert seen == [None, "none"]
     text = capsys.readouterr().out
     assert "| sidtrace | OK 7 | OK 7 |" in text and "| raw-memory | 1 | 1 |" in text
+    assert "| PRG bytes | 8 | 8 |" in text
     got = json.loads(out.read_text("utf-8"))["commando"]
     assert got["detected"]["overruns"] == 1 and got["none"]["overruns"] == 0
+
+
+def test_cflags_tune_reads_the_makefile():
+    """A tune's own C flags are its Makefile's ``CFLAGS_TUNE``, none where it sets none."""
+    makefile = (constructs.ROOT / "tunes" / "automatas" / "Makefile").read_text("utf-8")
+    assert "CFLAGS_TUNE" in makefile
+    assert tablecompare.cflags_tune("automatas") == ("-DFRAME_CIA",)
+    assert not tablecompare.cflags_tune("commando")
+
+
+def test_prg_bytes_builds_as_common_mk(monkeypatch, tmp_path):
+    """The PRG is built from the lift's units with common.mk's warnings and the tune's flags;
+    a failing build has no size."""
+    seen = []
+
+    def compile_prg(units, name, flags):
+        seen.append((units, name, flags))
+        if "-DFAIL" in flags:
+            raise subprocess.CalledProcessError(1, "cc")
+        prg = tmp_path / f"{name}.prg"
+        prg.write_bytes(b"\x01\x08abc")
+        return prg
+
+    (tmp_path / "units").write_text(f"{tmp_path}/t_play.c\n", "utf-8")
+    monkeypatch.setattr(tablecompare.transliterate, "compile_prg", compile_prg)
+    monkeypatch.setattr(tablecompare, "cflags_tune", lambda tune: (f"-D{tune}",))
+    assert tablecompare.prg_bytes("X", tmp_path) == 5
+    assert seen == [([tmp_path / "t_play.c"], "prg", (*tablecompare.WARNINGS, "-DX"))]
+    assert tablecompare.prg_bytes("FAIL", tmp_path) is None

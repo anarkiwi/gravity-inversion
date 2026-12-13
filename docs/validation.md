@@ -158,8 +158,10 @@ path) into `out/tablecompare/<tune>/<mode>` and prints per tune the layouts side
 extent objects, overrun sites and declared diagnostics; liftcheck's unbounded accesses,
 overruns on the original, orbit, sidtrace and `-Werror` (`liftcheck.check`); the readability
 census of the one-file lift as `make readability` reads it (raw-memory, opaque-name, opacity,
-cognitive complexity, size, locals, gotos); then each layout's diagnostics and overrun sites,
-each with its extent, the addresses past it and the last valid entry a read takes. A difference
+cognitive complexity, size, locals, gotos, effect-in-condition, assignment-in-if, raw-hardware,
+status-call); the bytes of its PRG built as `make` builds `build/gen.prg`; then each layout's
+diagnostics and overrun sites, each with its extent, the addresses past it and the last valid
+entry a read takes. A difference
 between `detected` and `oracle` is detection's; one that remains under `oracle` is the lift's.
 
 ## Scoring layout maps

@@ -9,6 +9,8 @@ import concurrent.futures
 import json
 import multiprocessing
 import pathlib
+import re
+import subprocess
 import sys
 import tomllib
 
@@ -46,7 +48,16 @@ ROWS = (
     ("size", "size"),
     ("locals", "locals"),
     ("goto", "gotos"),
+    ("effect-in-condition", "effect-in-condition"),
+    ("assignment-in-if", "assignment-in-if"),
+    ("raw-hardware", "raw-hardware"),
+    ("status-call", "status-call"),
+    ("prg", "PRG bytes"),
 )
+#: A tune Makefile's own C flags (common.mk ``CFLAGS_TUNE``).
+CFLAGS_TUNE = re.compile(r"^CFLAGS_TUNE\s*:?=(.*)$", re.M)
+#: common.mk's C flags beside ``-Os``, which `transliterate.compile_prg` passes itself.
+WARNINGS = ("-Wall", "-Wextra", "-Werror")
 
 
 def tables_of(tune, mode):
@@ -78,6 +89,24 @@ def readability(psid, tables, out, name):
     return got
 
 
+def cflags_tune(tune):
+    """The C flags `tune`'s Makefile adds to common.mk's (``CFLAGS_TUNE``)."""
+    m = CFLAGS_TUNE.search((ROOT / "tunes" / tune / "Makefile").read_text("utf-8"))
+    return tuple(m[1].split()) if m else ()
+
+
+def prg_bytes(tune, lift):
+    """Bytes of the PRG of the lift in directory `lift` built as common.mk builds a tune's
+    ``build/gen.prg`` (its flags and the tune's), the size `tools/prgsize.py` measures; None
+    where that build fails."""
+    units = liftcheck.units(pathlib.Path(lift))
+    flags = (*WARNINGS, *cflags_tune(tune))
+    try:
+        return transliterate.compile_prg(units, "prg", flags).stat().st_size
+    except subprocess.CalledProcessError:
+        return None
+
+
 def extents_summary(ext):
     """``{objects, overruns, diagnostics, sites, why}`` of a lift's ``info["extents"]`` (None
     with no table detection): its counts, overrun sites and diagnostics."""
@@ -105,6 +134,7 @@ def compare(tune, mode, frames, out=OUT):
     got, _ = liftcheck.check(psid, d / "lift", frames, tables=tables)
     ext = json.loads((d / "lift" / "extents.json").read_text("utf-8"))
     got.update(extents_summary(ext))
+    got["prg"] = prg_bytes(tune, d / "lift")
     got.update(readability(psid, tables, d / "readability", tune))
     return got
 
