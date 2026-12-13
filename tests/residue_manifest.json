@@ -1,8 +1,8 @@
 {
  "pins": {
-  "deity-informant": "0.64.0",
+  "deity-informant": "0.69.1",
   "vagrant-moses": "0.28.0",
-  "jennings": "0.35.0",
+  "jennings": "0.36.0",
   "pysidtracker": "0.65.0"
  },
  "causes": {
@@ -324,19 +324,7 @@
    "duplicate-code": [
     [
      "$1424",
-     "copy 2 of 5"
-    ],
-    [
-     "$1424",
-     "copy 3 of 5"
-    ],
-    [
-     "$1424",
-     "copy 4 of 5"
-    ],
-    [
-     "$1424",
-     "copy 5 of 5"
+     "copy 2 of 2"
     ],
     [
      "$1459",
@@ -352,15 +340,11 @@
     ],
     [
      "$1943",
-     "copy 2 of 4"
+     "copy 2 of 3"
     ],
     [
      "$1943",
-     "copy 3 of 4"
-    ],
-    [
-     "$1943",
-     "copy 4 of 4"
+     "copy 3 of 3"
     ],
     [
      "$1A23",

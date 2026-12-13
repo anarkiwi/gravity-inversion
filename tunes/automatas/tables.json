@@ -1,0 +1,443 @@
+{
+ "source": "pydefmon",
+ "load": 4048,
+ "size": 8160,
+ "regions": [
+  {
+   "labels": [
+    "voice"
+   ],
+   "addr": 4121,
+   "size": 135,
+   "kind": "records",
+   "count": 3,
+   "stride": 49,
+   "fields": [
+    {
+     "labels": [
+      "slide_lo"
+     ],
+     "offset": 0
+    },
+    {
+     "labels": [
+      "slide_hi"
+     ],
+     "offset": 1
+    },
+    {
+     "labels": [
+      "mode"
+     ],
+     "offset": 2
+    },
+    {
+     "labels": [
+      "depth"
+     ],
+     "offset": 5
+    },
+    {
+     "labels": [
+      "detune"
+     ],
+     "offset": 6
+    },
+    {
+     "labels": [
+      "vbit"
+     ],
+     "offset": 7
+    },
+    {
+     "labels": [
+      "vmask"
+     ],
+     "offset": 8
+    },
+    {
+     "labels": [
+      "pw_lo"
+     ],
+     "offset": 10
+    },
+    {
+     "labels": [
+      "pw_hi"
+     ],
+     "offset": 12
+    },
+    {
+     "labels": [
+      "freq_lo"
+     ],
+     "offset": 20
+    },
+    {
+     "labels": [
+      "freq_hi"
+     ],
+     "offset": 22
+    },
+    {
+     "labels": [
+      "sr"
+     ],
+     "offset": 30
+    },
+    {
+     "labels": [
+      "ad"
+     ],
+     "offset": 32
+    },
+    {
+     "labels": [
+      "wgh"
+     ],
+     "offset": 34
+    },
+    {
+     "labels": [
+      "wgl"
+     ],
+     "offset": 36
+    }
+   ],
+   "role": "state",
+   "source": "pydefmon spec.build_facts"
+  },
+  {
+   "labels": [
+    "note_base"
+   ],
+   "addr": 4812,
+   "size": 99,
+   "kind": "records",
+   "count": 3,
+   "stride": 49,
+   "fields": [
+    {
+     "labels": [
+      "note_base"
+     ],
+     "offset": 0
+    }
+   ],
+   "role": "state",
+   "source": "pydefmon spec.build_facts"
+  },
+  {
+   "labels": [
+    "note"
+   ],
+   "addr": 4958,
+   "size": 99,
+   "kind": "records",
+   "count": 3,
+   "stride": 49,
+   "fields": [
+    {
+     "labels": [
+      "note"
+     ],
+     "offset": 0
+    }
+   ],
+   "role": "state",
+   "source": "pydefmon spec.build_facts"
+  },
+  {
+   "labels": [
+    "rate_lo",
+    "pitch_lo"
+   ],
+   "addr": 5460,
+   "size": 156,
+   "kind": "bytes",
+   "count": 156,
+   "views": [
+    {
+     "labels": [
+      "pitch_lo"
+     ],
+     "addr": 5496,
+     "size": 120,
+     "count": 120
+    }
+   ],
+   "source": "pydefmon spec.build_facts tables rate_lo, pitch_lo",
+   "size_from": "pitch_lo + the rising run of NOTE_PITCH_LO/HI words"
+  },
+  {
+   "labels": [
+    "rate_hi",
+    "pitch_hi"
+   ],
+   "addr": 5616,
+   "size": 156,
+   "kind": "bytes",
+   "count": 156,
+   "views": [
+    {
+     "labels": [
+      "pitch_hi"
+     ],
+     "addr": 5652,
+     "size": 120,
+     "count": 120
+    }
+   ],
+   "source": "pydefmon spec.build_facts tables rate_hi, pitch_hi",
+   "size_from": "pitch_hi + the rising run of NOTE_PITCH_LO/HI words"
+  },
+  {
+   "labels": [
+    "rows_lo"
+   ],
+   "addr": 6144,
+   "size": 213,
+   "kind": "bytes",
+   "count": 213,
+   "source": "pydefmon spec.build_facts",
+   "size_from": "Tune.rows: the packed rows"
+  },
+  {
+   "labels": [
+    "rows_hi"
+   ],
+   "addr": 6400,
+   "size": 213,
+   "kind": "bytes",
+   "count": 213,
+   "source": "pydefmon spec.build_facts",
+   "size_from": "Tune.rows: the packed rows"
+  },
+  {
+   "labels": [
+    "pat"
+   ],
+   "addr": 6656,
+   "size": 118,
+   "kind": "addr_table",
+   "count": 118,
+   "hi": 6784,
+   "hi_labels": [
+    "pat"
+   ],
+   "targets": [
+    7936,
+    7943,
+    7971,
+    7983,
+    7994,
+    8007,
+    8019,
+    8040,
+    8059,
+    8088,
+    8100,
+    8127,
+    8151,
+    8178,
+    8213,
+    8225,
+    8252,
+    8279,
+    8295,
+    8337,
+    8389,
+    8399,
+    8418,
+    8426,
+    8433,
+    8449,
+    8493,
+    8538,
+    8585,
+    8624,
+    8634,
+    8681,
+    8709,
+    8747,
+    8776,
+    8788,
+    8826,
+    8870,
+    8902,
+    8943,
+    8982,
+    9020,
+    9060,
+    9103,
+    9119,
+    9144,
+    9162,
+    9174,
+    9188,
+    9203,
+    9227,
+    9250,
+    9295,
+    9318,
+    9363,
+    9380,
+    9431,
+    9476,
+    9522,
+    9569,
+    9601,
+    9633,
+    9665,
+    9697,
+    9723,
+    9762,
+    9796,
+    9831,
+    9874,
+    9891,
+    9900,
+    9918,
+    9962,
+    9996,
+    10037,
+    10087,
+    10122,
+    10163,
+    10200,
+    10249,
+    10302,
+    10313,
+    10323,
+    10332,
+    10348,
+    10362,
+    10390,
+    10441,
+    10454,
+    10490,
+    10526,
+    10562,
+    10603,
+    10631,
+    10655,
+    10667,
+    10697,
+    10729,
+    10762,
+    10805,
+    10838,
+    10883,
+    10928,
+    10968,
+    10989,
+    11010,
+    11037,
+    11067,
+    11103,
+    11148,
+    11176,
+    11197,
+    11237,
+    11271,
+    11278,
+    11321,
+    11355,
+    11374
+   ],
+   "source": "pydefmon spec.build_facts",
+   "size_from": "Tune.patterns: the packed patterns"
+  },
+  {
+   "labels": [
+    "v1"
+   ],
+   "addr": 6912,
+   "size": 169,
+   "kind": "bytes",
+   "count": 169,
+   "source": "pydefmon spec.build_facts",
+   "size_from": "Tune.chips: the rows the walk from the init cursor reads"
+  },
+  {
+   "labels": [
+    "v2"
+   ],
+   "addr": 7168,
+   "size": 169,
+   "kind": "bytes",
+   "count": 169,
+   "source": "pydefmon spec.build_facts",
+   "size_from": "Tune.chips: the rows the walk from the init cursor reads"
+  },
+  {
+   "labels": [
+    "v3"
+   ],
+   "addr": 7424,
+   "size": 168,
+   "kind": "bytes",
+   "count": 168,
+   "source": "pydefmon spec.build_facts",
+   "size_from": "Tune.chips: the rows the walk from the init cursor reads"
+  },
+  {
+   "labels": [
+    "dl"
+   ],
+   "addr": 7680,
+   "size": 213,
+   "kind": "bytes",
+   "count": 213,
+   "source": "pydefmon spec.build_facts",
+   "size_from": "Tune.rows: the packed rows"
+  },
+  {
+   "labels": [
+    "pattern bodies"
+   ],
+   "addr": 7936,
+   "size": 3471,
+   "kind": "stream",
+   "count": 118,
+   "target_of": [
+    6656
+   ],
+   "source": "STREAMS stream"
+  },
+  {
+   "labels": [
+    "sidTAB row bodies"
+   ],
+   "addr": 11407,
+   "size": 801,
+   "kind": "stream",
+   "count": 192,
+   "target_of": [
+    6144
+   ],
+   "source": "STREAMS row"
+  },
+  {
+   "kind": "parallel",
+   "labels": [
+    [
+     "rate_lo",
+     "pitch_lo"
+    ],
+    [
+     "rate_hi",
+     "pitch_hi"
+    ]
+   ],
+   "addrs": [
+    5460,
+    5616
+   ],
+   "addr": 5460,
+   "size": 312,
+   "count": 156
+  }
+ ],
+ "mismatches": []
+}

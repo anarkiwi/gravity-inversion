@@ -1,0 +1,958 @@
+{
+ "source": "Hubbard_Rob_Commando.asm",
+ "load": 4096,
+ "size": 2903,
+ "regions": [
+  {
+   "labels": [
+    "freqsl"
+   ],
+   "addr": 5022,
+   "size": 192,
+   "kind": "words",
+   "count": 96,
+   "views": [
+    "freqsh_2",
+    "freqsl_2"
+   ]
+  },
+  {
+   "labels": [
+    "posoff"
+   ],
+   "addr": 5214,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "patoff"
+   ],
+   "addr": 5217,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "notec"
+   ],
+   "addr": 5220,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "notelen"
+   ],
+   "addr": 5223,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "ctrl"
+   ],
+   "addr": 5226,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "note"
+   ],
+   "addr": 5229,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "instr"
+   ],
+   "addr": 5232,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "pbend"
+   ],
+   "addr": 5235,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "pdelay"
+   ],
+   "addr": 5238,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "pdir"
+   ],
+   "addr": 5241,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "nfqh"
+   ],
+   "addr": 5244,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "nfql"
+   ],
+   "addr": 5247,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "trackph"
+   ],
+   "addr": 5250,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "trackpl"
+   ],
+   "addr": 5253,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "gate"
+   ],
+   "addr": 5256,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "vib"
+   ],
+   "addr": 5257,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "pulse"
+   ],
+   "addr": 5258,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "status"
+   ],
+   "addr": 5259,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "fx"
+   ],
+   "addr": 5260,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "t1"
+   ],
+   "addr": 5261,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "t2"
+   ],
+   "addr": 5262,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "t3"
+   ],
+   "addr": 5263,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "tmpctrl"
+   ],
+   "addr": 5264,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "vdifl"
+   ],
+   "addr": 5265,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "vdifh"
+   ],
+   "addr": 5266,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "vfql"
+   ],
+   "addr": 5267,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "vfqh"
+   ],
+   "addr": 5268,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "vosc"
+   ],
+   "addr": 5269,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "tempoc"
+   ],
+   "addr": 5270,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "tempo"
+   ],
+   "addr": 5271,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "instroff"
+   ],
+   "addr": 5272,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "prate"
+   ],
+   "addr": 5273,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "frc"
+   ],
+   "addr": 5274,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "sidoff"
+   ],
+   "addr": 5275,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "sid"
+   ],
+   "addr": 5276,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3
+  },
+  {
+   "labels": [
+    "_songdata",
+    "songptrs"
+   ],
+   "addr": 5279,
+   "size": 3,
+   "kind": "addr_table",
+   "count": 3,
+   "hi": 5282,
+   "hi_labels": [
+    "_songdata",
+    "songptrs"
+   ],
+   "targets": [
+    5350,
+    5415,
+    5479
+   ]
+  },
+  {
+   "labels": [
+    "songtempos"
+   ],
+   "addr": 5285,
+   "size": 1,
+   "kind": "bytes",
+   "count": 1
+  },
+  {
+   "labels": [
+    "patpl"
+   ],
+   "addr": 5286,
+   "size": 32,
+   "kind": "addr_table",
+   "count": 32,
+   "targets": [
+    5603,
+    6697,
+    6719,
+    6741,
+    6763,
+    6785,
+    6807,
+    5605,
+    5718,
+    5860,
+    5789,
+    6829,
+    5934,
+    6851,
+    6873,
+    6018,
+    6073,
+    6095,
+    6125,
+    6185,
+    6221,
+    6257,
+    6293,
+    6329,
+    6361,
+    6393,
+    6422,
+    6566,
+    6612,
+    6637,
+    6662,
+    6687
+   ],
+   "hi": 5318,
+   "hi_labels": [
+    "patph"
+   ]
+  },
+  {
+   "labels": [
+    "song1t1"
+   ],
+   "addr": 5350,
+   "size": 65,
+   "kind": "bytes",
+   "count": 65,
+   "target_of": [
+    5279
+   ]
+  },
+  {
+   "labels": [
+    "song1t2"
+   ],
+   "addr": 5415,
+   "size": 64,
+   "kind": "bytes",
+   "count": 64,
+   "target_of": [
+    5279
+   ]
+  },
+  {
+   "labels": [
+    "song1t3"
+   ],
+   "addr": 5479,
+   "size": 124,
+   "kind": "bytes",
+   "count": 124,
+   "target_of": [
+    5279
+   ]
+  },
+  {
+   "labels": [
+    "p00"
+   ],
+   "addr": 5603,
+   "size": 2,
+   "kind": "bytes",
+   "count": 2,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p07"
+   ],
+   "addr": 5605,
+   "size": 113,
+   "kind": "bytes",
+   "count": 113,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p08"
+   ],
+   "addr": 5718,
+   "size": 71,
+   "kind": "bytes",
+   "count": 71,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p0a"
+   ],
+   "addr": 5789,
+   "size": 71,
+   "kind": "bytes",
+   "count": 71,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p09"
+   ],
+   "addr": 5860,
+   "size": 74,
+   "kind": "bytes",
+   "count": 74,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p0c"
+   ],
+   "addr": 5934,
+   "size": 84,
+   "kind": "bytes",
+   "count": 84,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p0f"
+   ],
+   "addr": 6018,
+   "size": 55,
+   "kind": "bytes",
+   "count": 55,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p10"
+   ],
+   "addr": 6073,
+   "size": 22,
+   "kind": "bytes",
+   "count": 22,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p11"
+   ],
+   "addr": 6095,
+   "size": 30,
+   "kind": "bytes",
+   "count": 30,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p12"
+   ],
+   "addr": 6125,
+   "size": 60,
+   "kind": "bytes",
+   "count": 60,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p13"
+   ],
+   "addr": 6185,
+   "size": 36,
+   "kind": "bytes",
+   "count": 36,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p14"
+   ],
+   "addr": 6221,
+   "size": 36,
+   "kind": "bytes",
+   "count": 36,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p15"
+   ],
+   "addr": 6257,
+   "size": 36,
+   "kind": "bytes",
+   "count": 36,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p16"
+   ],
+   "addr": 6293,
+   "size": 36,
+   "kind": "bytes",
+   "count": 36,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p17"
+   ],
+   "addr": 6329,
+   "size": 32,
+   "kind": "bytes",
+   "count": 32,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p18"
+   ],
+   "addr": 6361,
+   "size": 32,
+   "kind": "bytes",
+   "count": 32,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p19"
+   ],
+   "addr": 6393,
+   "size": 29,
+   "kind": "bytes",
+   "count": 29,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p1a"
+   ],
+   "addr": 6422,
+   "size": 144,
+   "kind": "bytes",
+   "count": 144,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p1b"
+   ],
+   "addr": 6566,
+   "size": 46,
+   "kind": "bytes",
+   "count": 46,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p1c"
+   ],
+   "addr": 6612,
+   "size": 25,
+   "kind": "bytes",
+   "count": 25,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p1d"
+   ],
+   "addr": 6637,
+   "size": 25,
+   "kind": "bytes",
+   "count": 25,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p1e"
+   ],
+   "addr": 6662,
+   "size": 25,
+   "kind": "bytes",
+   "count": 25,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p1f"
+   ],
+   "addr": 6687,
+   "size": 10,
+   "kind": "bytes",
+   "count": 10,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p01"
+   ],
+   "addr": 6697,
+   "size": 22,
+   "kind": "bytes",
+   "count": 22,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p02"
+   ],
+   "addr": 6719,
+   "size": 22,
+   "kind": "bytes",
+   "count": 22,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p03"
+   ],
+   "addr": 6741,
+   "size": 22,
+   "kind": "bytes",
+   "count": 22,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p04"
+   ],
+   "addr": 6763,
+   "size": 22,
+   "kind": "bytes",
+   "count": 22,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p05"
+   ],
+   "addr": 6785,
+   "size": 22,
+   "kind": "bytes",
+   "count": 22,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p06"
+   ],
+   "addr": 6807,
+   "size": 22,
+   "kind": "bytes",
+   "count": 22,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p0b"
+   ],
+   "addr": 6829,
+   "size": 22,
+   "kind": "bytes",
+   "count": 22,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p0d"
+   ],
+   "addr": 6851,
+   "size": 22,
+   "kind": "bytes",
+   "count": 22,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "p0e"
+   ],
+   "addr": 6873,
+   "size": 22,
+   "kind": "bytes",
+   "count": 22,
+   "target_of": [
+    5286
+   ]
+  },
+  {
+   "labels": [
+    "ins_pwl"
+   ],
+   "addr": 6895,
+   "size": 104,
+   "kind": "records",
+   "stride": 8,
+   "count": 13,
+   "fields": [
+    {
+     "labels": [
+      "ins_pwl"
+     ],
+     "offset": 0
+    },
+    {
+     "labels": [
+      "ins_pwh"
+     ],
+     "offset": 1
+    },
+    {
+     "labels": [
+      "ins_ctrl"
+     ],
+     "offset": 2
+    },
+    {
+     "labels": [
+      "ins_ad"
+     ],
+     "offset": 3
+    },
+    {
+     "labels": [
+      "ins_sr"
+     ],
+     "offset": 4
+    },
+    {
+     "labels": [
+      "ins_vib"
+     ],
+     "offset": 5
+    },
+    {
+     "labels": [
+      "ins_pulse"
+     ],
+     "offset": 6
+    },
+    {
+     "labels": [
+      "ins_fx"
+     ],
+     "offset": 7
+    }
+   ]
+  },
+  {
+   "kind": "parallel",
+   "labels": [
+    [
+     "posoff"
+    ],
+    [
+     "patoff"
+    ],
+    [
+     "notec"
+    ],
+    [
+     "notelen"
+    ],
+    [
+     "ctrl"
+    ],
+    [
+     "note"
+    ],
+    [
+     "instr"
+    ],
+    [
+     "pbend"
+    ],
+    [
+     "pdelay"
+    ],
+    [
+     "pdir"
+    ],
+    [
+     "nfqh"
+    ],
+    [
+     "nfql"
+    ],
+    [
+     "trackph"
+    ],
+    [
+     "trackpl"
+    ]
+   ],
+   "addrs": [
+    5214,
+    5217,
+    5220,
+    5223,
+    5226,
+    5229,
+    5232,
+    5235,
+    5238,
+    5241,
+    5244,
+    5247,
+    5250,
+    5253
+   ],
+   "addr": 5214,
+   "size": 42,
+   "count": 3
+  }
+ ],
+ "mismatches": []
+}

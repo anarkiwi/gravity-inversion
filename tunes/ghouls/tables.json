@@ -1,0 +1,350 @@
+{
+ "source": "follin: FXDRIVER version 6 (08/07/1988) and the shipped driver",
+ "load": 10624,
+ "size": 18879,
+ "regions": [
+  {
+   "labels": [
+    "FX_PATCH"
+   ],
+   "addr": 25134,
+   "size": 3,
+   "kind": "addr_table",
+   "count": 3,
+   "hi": 25137,
+   "hi_labels": [
+    "FX_PATCH"
+   ],
+   "targets": [
+    25615,
+    26110,
+    26605
+   ],
+   "source": "shipped init: the LDA #imm operand of each voice; init only"
+  },
+  {
+   "labels": [
+    "A_STACK_LO"
+   ],
+   "addr": 27423,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3,
+   "role": "state",
+   "source": "shipped GOSUB (STA ,X) and RETURN (LDA ,X); depth: low to high half"
+  },
+  {
+   "labels": [
+    "A_STACK_HI"
+   ],
+   "addr": 27426,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3,
+   "role": "state",
+   "source": "shipped GOSUB (STA ,X) and RETURN (LDA ,X); depth: low to high half"
+  },
+  {
+   "labels": [
+    "B_STACK_LO"
+   ],
+   "addr": 27429,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3,
+   "role": "state",
+   "source": "shipped GOSUB (STA ,X) and RETURN (LDA ,X); depth: low to high half"
+  },
+  {
+   "labels": [
+    "B_STACK_HI"
+   ],
+   "addr": 27432,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3,
+   "role": "state",
+   "source": "shipped GOSUB (STA ,X) and RETURN (LDA ,X); depth: low to high half"
+  },
+  {
+   "labels": [
+    "C_STACK_LO"
+   ],
+   "addr": 27435,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3,
+   "role": "state",
+   "source": "shipped GOSUB (STA ,X) and RETURN (LDA ,X); depth: low to high half"
+  },
+  {
+   "labels": [
+    "C_STACK_HI"
+   ],
+   "addr": 27438,
+   "size": 3,
+   "kind": "bytes",
+   "count": 3,
+   "role": "state",
+   "source": "shipped GOSUB (STA ,X) and RETURN (LDA ,X); depth: low to high half"
+  },
+  {
+   "labels": [
+    "A_JUMP"
+   ],
+   "addr": 27831,
+   "size": 21,
+   "kind": "addr_table",
+   "count": 21,
+   "hi": 27894,
+   "hi_labels": [
+    "A_JUMP"
+   ],
+   "targets": [
+    27033,
+    26787,
+    26712,
+    26832,
+    26862,
+    26889,
+    27018,
+    27344,
+    27147,
+    27303,
+    27324,
+    27441,
+    27492,
+    26943,
+    27516,
+    27585,
+    27666,
+    27690,
+    27744,
+    27768,
+    27786
+   ],
+   "source": "FXDRIVER version 6 (08/07/1988) A_JUMP_LO/HI, LDA A_JUMP_LO-128,X",
+   "size_from": "commands $80-$94 of the shipped driver"
+  },
+  {
+   "labels": [
+    "B_JUMP"
+   ],
+   "addr": 27852,
+   "size": 21,
+   "kind": "addr_table",
+   "count": 21,
+   "hi": 27915,
+   "hi_labels": [
+    "B_JUMP"
+   ],
+   "targets": [
+    27069,
+    26802,
+    26737,
+    26842,
+    26871,
+    26907,
+    27023,
+    27377,
+    27199,
+    27310,
+    27357,
+    27458,
+    27500,
+    26968,
+    27539,
+    27612,
+    27674,
+    27708,
+    27752,
+    27774,
+    27801
+   ],
+   "source": "FXDRIVER version 6 (08/07/1988) B_JUMP_LO/HI, LDA B_JUMP_LO-128,X",
+   "size_from": "commands $80-$94 of the shipped driver"
+  },
+  {
+   "labels": [
+    "C_JUMP"
+   ],
+   "addr": 27873,
+   "size": 21,
+   "kind": "addr_table",
+   "count": 21,
+   "hi": 27936,
+   "hi_labels": [
+    "C_JUMP"
+   ],
+   "targets": [
+    27105,
+    26817,
+    26762,
+    26852,
+    26880,
+    26925,
+    27028,
+    27410,
+    27251,
+    27317,
+    27390,
+    27475,
+    27508,
+    26993,
+    27562,
+    27639,
+    27682,
+    27726,
+    27760,
+    27780,
+    27816
+   ],
+   "source": "FXDRIVER version 6 (08/07/1988) C_JUMP_LO/HI, LDA C_JUMP_LO-128,X",
+   "size_from": "commands $80-$94 of the shipped driver"
+  },
+  {
+   "labels": [
+    "NOTES_LO"
+   ],
+   "addr": 27957,
+   "size": 97,
+   "kind": "bytes",
+   "count": 97,
+   "source": "FXDRIVER version 6 (08/07/1988) NOTES_LO/NOTES_HI, C0..C8 equal-tempered (NTSC), C8 clamped to $FFFF"
+  },
+  {
+   "labels": [
+    "NOTES_HI"
+   ],
+   "addr": 28054,
+   "size": 97,
+   "kind": "bytes",
+   "count": 97,
+   "source": "FXDRIVER version 6 (08/07/1988) NOTES_LO/NOTES_HI, C0..C8 equal-tempered (NTSC), C8 clamped to $FFFF"
+  },
+  {
+   "labels": [
+    "FX_TAB"
+   ],
+   "addr": 28151,
+   "size": 22,
+   "kind": "addr_table",
+   "count": 22,
+   "hi": 28173,
+   "hi_labels": [
+    "FX_TAB"
+   ],
+   "targets": [
+    28195,
+    28205,
+    28209,
+    28213,
+    28220,
+    28224,
+    28234,
+    28238,
+    28242,
+    28246,
+    28256,
+    28263,
+    28267,
+    28274,
+    28278,
+    28282,
+    28289,
+    28293,
+    28300,
+    28304,
+    28311,
+    28315
+   ],
+   "source": "FXDRIVER version 6 (08/07/1988) FX_TAB1/FX_TAB2, LDA FX_TAB1,X; init only"
+  },
+  {
+   "labels": [
+    "effect lists"
+   ],
+   "addr": 28195,
+   "size": 127,
+   "kind": "stream",
+   "count": 22,
+   "target_of": [
+    28151
+   ],
+   "source": "FXDRIVER version 6 (08/07/1988) FX: voice, DW pattern, ..., $FF"
+  },
+  {
+   "kind": "parallel",
+   "labels": [
+    [
+     "A_STACK_LO"
+    ],
+    [
+     "A_STACK_HI"
+    ]
+   ],
+   "addrs": [
+    27423,
+    27426
+   ],
+   "addr": 27423,
+   "size": 6,
+   "count": 3
+  },
+  {
+   "kind": "parallel",
+   "labels": [
+    [
+     "B_STACK_LO"
+    ],
+    [
+     "B_STACK_HI"
+    ]
+   ],
+   "addrs": [
+    27429,
+    27432
+   ],
+   "addr": 27429,
+   "size": 6,
+   "count": 3
+  },
+  {
+   "kind": "parallel",
+   "labels": [
+    [
+     "C_STACK_LO"
+    ],
+    [
+     "C_STACK_HI"
+    ]
+   ],
+   "addrs": [
+    27435,
+    27438
+   ],
+   "addr": 27435,
+   "size": 6,
+   "count": 3
+  },
+  {
+   "kind": "parallel",
+   "labels": [
+    [
+     "NOTES_LO"
+    ],
+    [
+     "NOTES_HI"
+    ]
+   ],
+   "addrs": [
+    27957,
+    28054
+   ],
+   "addr": 27957,
+   "size": 194,
+   "count": 97
+  }
+ ],
+ "mismatches": []
+}

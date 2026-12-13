@@ -1,0 +1,862 @@
+{
+ "source": "pygoattracker",
+ "load": 2048,
+ "size": 6929,
+ "regions": [
+  {
+   "labels": [
+    "mt_tick0jumptbl"
+   ],
+   "addr": 3151,
+   "size": 16,
+   "kind": "addr_lo",
+   "count": 16,
+   "targets": [
+    2057,
+    2063,
+    2063,
+    2070,
+    2070,
+    2080,
+    2084,
+    2088,
+    2092,
+    2101,
+    2110,
+    2119,
+    2119,
+    2123,
+    2123,
+    2140
+   ],
+   "source": "gt2spec label; player.s handler labels"
+  },
+  {
+   "labels": [
+    "mt_effectjumptbl"
+   ],
+   "addr": 3167,
+   "size": 5,
+   "kind": "addr_lo",
+   "count": 5,
+   "targets": [
+    2164,
+    2212,
+    2212,
+    2209,
+    2171
+   ],
+   "source": "gt2spec label; player.s handler labels"
+  },
+  {
+   "labels": [
+    "mt_funktempotbl"
+   ],
+   "addr": 3172,
+   "size": 2,
+   "kind": "bytes",
+   "count": 2,
+   "source": "gt2spec labels"
+  },
+  {
+   "labels": [
+    "mt_chnsongptr"
+   ],
+   "addr": 3174,
+   "size": 21,
+   "kind": "records",
+   "count": 3,
+   "stride": 7,
+   "fields": [
+    {
+     "labels": [
+      "mt_chnsongptr"
+     ],
+     "offset": 0
+    },
+    {
+     "labels": [
+      "mt_chntrans"
+     ],
+     "offset": 1
+    },
+    {
+     "labels": [
+      "mt_chnrepeat"
+     ],
+     "offset": 2
+    },
+    {
+     "labels": [
+      "mt_chnpattptr"
+     ],
+     "offset": 3
+    },
+    {
+     "labels": [
+      "mt_chnpackedrest"
+     ],
+     "offset": 4
+    },
+    {
+     "labels": [
+      "mt_chnnewfx"
+     ],
+     "offset": 5
+    },
+    {
+     "labels": [
+      "mt_chnnewparam"
+     ],
+     "offset": 6
+    }
+   ],
+   "role": "state",
+   "source": "gt2spec labels; seven variables per channel"
+  },
+  {
+   "labels": [
+    "mt_chnfx"
+   ],
+   "addr": 3195,
+   "size": 21,
+   "kind": "records",
+   "count": 3,
+   "stride": 7,
+   "fields": [
+    {
+     "labels": [
+      "mt_chnfx"
+     ],
+     "offset": 0
+    },
+    {
+     "labels": [
+      "mt_chnparam"
+     ],
+     "offset": 1
+    },
+    {
+     "labels": [
+      "mt_chnnewnote"
+     ],
+     "offset": 2
+    },
+    {
+     "labels": [
+      "mt_chnwaveptr"
+     ],
+     "offset": 3
+    },
+    {
+     "labels": [
+      "mt_chnwave"
+     ],
+     "offset": 4
+    },
+    {
+     "labels": [
+      "mt_chnpulseptr"
+     ],
+     "offset": 5
+    },
+    {
+     "labels": [
+      "mt_chnpulsetime"
+     ],
+     "offset": 6
+    }
+   ],
+   "role": "state",
+   "source": "gt2spec labels; seven variables per channel"
+  },
+  {
+   "labels": [
+    "mt_chnsongnum"
+   ],
+   "addr": 3216,
+   "size": 21,
+   "kind": "records",
+   "count": 3,
+   "stride": 7,
+   "fields": [
+    {
+     "labels": [
+      "mt_chnsongnum"
+     ],
+     "offset": 0
+    },
+    {
+     "labels": [
+      "mt_chnpattnum"
+     ],
+     "offset": 1
+    },
+    {
+     "labels": [
+      "mt_chntempo"
+     ],
+     "offset": 2
+    },
+    {
+     "labels": [
+      "mt_chncounter"
+     ],
+     "offset": 3
+    },
+    {
+     "labels": [
+      "mt_chnnote"
+     ],
+     "offset": 4
+    },
+    {
+     "labels": [
+      "mt_chninstr"
+     ],
+     "offset": 5
+    },
+    {
+     "labels": [
+      "mt_chngate"
+     ],
+     "offset": 6
+    }
+   ],
+   "role": "state",
+   "source": "gt2spec labels; seven variables per channel"
+  },
+  {
+   "labels": [
+    "mt_chnvibtime"
+   ],
+   "addr": 3237,
+   "size": 21,
+   "kind": "records",
+   "count": 3,
+   "stride": 7,
+   "fields": [
+    {
+     "labels": [
+      "mt_chnvibtime"
+     ],
+     "offset": 0
+    },
+    {
+     "labels": [
+      "mt_chnvibdelay"
+     ],
+     "offset": 1
+    },
+    {
+     "labels": [
+      "mt_chnwavetime"
+     ],
+     "offset": 2
+    },
+    {
+     "labels": [
+      "mt_chnfreqlo"
+     ],
+     "offset": 3
+    },
+    {
+     "labels": [
+      "mt_chnfreqhi"
+     ],
+     "offset": 4
+    },
+    {
+     "labels": [
+      "mt_chnpulselo"
+     ],
+     "offset": 5
+    },
+    {
+     "labels": [
+      "mt_chnpulsehi"
+     ],
+     "offset": 6
+    }
+   ],
+   "role": "state",
+   "source": "gt2spec labels; seven variables per channel"
+  },
+  {
+   "labels": [
+    "mt_chnad"
+   ],
+   "addr": 3258,
+   "size": 21,
+   "kind": "records",
+   "count": 3,
+   "stride": 7,
+   "fields": [
+    {
+     "labels": [
+      "mt_chnad"
+     ],
+     "offset": 0
+    },
+    {
+     "labels": [
+      "mt_chnsr"
+     ],
+     "offset": 1
+    },
+    {
+     "labels": [
+      "mt_chnsfx"
+     ],
+     "offset": 2
+    },
+    {
+     "labels": [
+      "mt_chnsfxlo"
+     ],
+     "offset": 3
+    },
+    {
+     "labels": [
+      "mt_chnsfxhi"
+     ],
+     "offset": 4
+    },
+    {
+     "labels": [
+      "mt_chngatetimer"
+     ],
+     "offset": 5
+    },
+    {
+     "labels": [
+      "mt_chnlastnote"
+     ],
+     "offset": 6
+    }
+   ],
+   "role": "state",
+   "source": "gt2spec labels; seven variables per channel"
+  },
+  {
+   "labels": [
+    "mt_freqtbllo"
+   ],
+   "addr": 3279,
+   "size": 96,
+   "kind": "bytes",
+   "count": 96,
+   "source": "pygoattracker PackedLayout"
+  },
+  {
+   "labels": [
+    "mt_freqtblhi"
+   ],
+   "addr": 3375,
+   "size": 96,
+   "kind": "bytes",
+   "count": 96,
+   "source": "pygoattracker PackedLayout"
+  },
+  {
+   "labels": [
+    "mt_songtbl"
+   ],
+   "addr": 3471,
+   "size": 3,
+   "kind": "addr_table",
+   "count": 3,
+   "hi": 3474,
+   "hi_labels": [
+    "mt_songtbl"
+   ],
+   "targets": [
+    4858,
+    5049,
+    5240
+   ],
+   "source": "pygoattracker PackedLayout"
+  },
+  {
+   "labels": [
+    "mt_patttbl"
+   ],
+   "addr": 3477,
+   "size": 122,
+   "kind": "addr_table",
+   "count": 122,
+   "hi": 3599,
+   "hi_labels": [
+    "mt_patttbl"
+   ],
+   "targets": [
+    5431,
+    5439,
+    5445,
+    5455,
+    5465,
+    5475,
+    5482,
+    5489,
+    5496,
+    5503,
+    5510,
+    5517,
+    5524,
+    5531,
+    5538,
+    5545,
+    5552,
+    5559,
+    5566,
+    5573,
+    5583,
+    5590,
+    5600,
+    5609,
+    5619,
+    5627,
+    5634,
+    5643,
+    5650,
+    5655,
+    5670,
+    5681,
+    5692,
+    5697,
+    5702,
+    5708,
+    5715,
+    5720,
+    5730,
+    5738,
+    5746,
+    5756,
+    5763,
+    5776,
+    5783,
+    5795,
+    5853,
+    5894,
+    5924,
+    5953,
+    5983,
+    6013,
+    6044,
+    6076,
+    6104,
+    6137,
+    6172,
+    6204,
+    6233,
+    6263,
+    6295,
+    6325,
+    6352,
+    6381,
+    6415,
+    6446,
+    6479,
+    6509,
+    6534,
+    6563,
+    6573,
+    6675,
+    6779,
+    6883,
+    6998,
+    7107,
+    7209,
+    7260,
+    7306,
+    7329,
+    7351,
+    7381,
+    7401,
+    7435,
+    7478,
+    7520,
+    7595,
+    7637,
+    7675,
+    7757,
+    7771,
+    7806,
+    7813,
+    7845,
+    7848,
+    7859,
+    7880,
+    7901,
+    7930,
+    7949,
+    7980,
+    7999,
+    8020,
+    8041,
+    8064,
+    8082,
+    8102,
+    8117,
+    8137,
+    8279,
+    8411,
+    8493,
+    8561,
+    8597,
+    8651,
+    8714,
+    8749,
+    8799,
+    8848,
+    8880,
+    8910,
+    8942
+   ],
+   "source": "pygoattracker PackedLayout"
+  },
+  {
+   "labels": [
+    "mt_insad"
+   ],
+   "addr": 3721,
+   "size": 43,
+   "kind": "bytes",
+   "count": 43,
+   "source": "pygoattracker PackedLayout"
+  },
+  {
+   "labels": [
+    "mt_inssr"
+   ],
+   "addr": 3764,
+   "size": 43,
+   "kind": "bytes",
+   "count": 43,
+   "source": "pygoattracker PackedLayout"
+  },
+  {
+   "labels": [
+    "mt_inswaveptr"
+   ],
+   "addr": 3807,
+   "size": 43,
+   "kind": "bytes",
+   "count": 43,
+   "source": "pygoattracker PackedLayout"
+  },
+  {
+   "labels": [
+    "mt_inspulseptr"
+   ],
+   "addr": 3850,
+   "size": 43,
+   "kind": "bytes",
+   "count": 43,
+   "source": "pygoattracker PackedLayout"
+  },
+  {
+   "labels": [
+    "mt_insfiltptr"
+   ],
+   "addr": 3893,
+   "size": 43,
+   "kind": "bytes",
+   "count": 43,
+   "source": "pygoattracker PackedLayout"
+  },
+  {
+   "labels": [
+    "mt_insvibparam"
+   ],
+   "addr": 3936,
+   "size": 43,
+   "kind": "bytes",
+   "count": 43,
+   "source": "pygoattracker PackedLayout"
+  },
+  {
+   "labels": [
+    "mt_insvibdelay"
+   ],
+   "addr": 3979,
+   "size": 43,
+   "kind": "bytes",
+   "count": 43,
+   "source": "pygoattracker PackedLayout"
+  },
+  {
+   "labels": [
+    "mt_insgatetimer"
+   ],
+   "addr": 4022,
+   "size": 43,
+   "kind": "bytes",
+   "count": 43,
+   "source": "pygoattracker PackedLayout"
+  },
+  {
+   "labels": [
+    "mt_insfirstwave"
+   ],
+   "addr": 4065,
+   "size": 43,
+   "kind": "bytes",
+   "count": 43,
+   "source": "pygoattracker PackedLayout"
+  },
+  {
+   "labels": [
+    "mt_wavetbl"
+   ],
+   "addr": 4108,
+   "size": 110,
+   "kind": "bytes",
+   "count": 110,
+   "source": "pygoattracker PackedLayout tstart, wlen"
+  },
+  {
+   "labels": [
+    "mt_notetbl"
+   ],
+   "addr": 4218,
+   "size": 110,
+   "kind": "bytes",
+   "count": 110,
+   "source": "pygoattracker PackedLayout tstart, wlen"
+  },
+  {
+   "labels": [
+    "mt_pulsetimetbl"
+   ],
+   "addr": 4328,
+   "size": 76,
+   "kind": "bytes",
+   "count": 76,
+   "source": "pygoattracker PackedLayout tstart, plen"
+  },
+  {
+   "labels": [
+    "mt_pulsespdtbl"
+   ],
+   "addr": 4404,
+   "size": 76,
+   "kind": "bytes",
+   "count": 76,
+   "source": "pygoattracker PackedLayout tstart, plen"
+  },
+  {
+   "labels": [
+    "mt_filttimetbl"
+   ],
+   "addr": 4480,
+   "size": 165,
+   "kind": "bytes",
+   "count": 165,
+   "source": "pygoattracker PackedLayout tstart, flen"
+  },
+  {
+   "labels": [
+    "mt_filtspdtbl"
+   ],
+   "addr": 4645,
+   "size": 165,
+   "kind": "bytes",
+   "count": 165,
+   "source": "pygoattracker PackedLayout tstart, flen"
+  },
+  {
+   "labels": [
+    "mt_speedlefttbl"
+   ],
+   "addr": 4810,
+   "size": 24,
+   "kind": "bytes",
+   "count": 24,
+   "source": "pygoattracker PackedLayout tstart, slen"
+  },
+  {
+   "labels": [
+    "mt_speedrighttbl"
+   ],
+   "addr": 4834,
+   "size": 24,
+   "kind": "bytes",
+   "count": 24,
+   "source": "pygoattracker PackedLayout tstart, slen"
+  },
+  {
+   "labels": [
+    "orderlists"
+   ],
+   "addr": 4858,
+   "size": 573,
+   "kind": "stream",
+   "count": 3,
+   "target_of": [
+    3471
+   ],
+   "source": "packed_orderlist"
+  },
+  {
+   "labels": [
+    "patterns"
+   ],
+   "addr": 5431,
+   "size": 3546,
+   "kind": "stream",
+   "count": 122,
+   "target_of": [
+    3477
+   ],
+   "source": "pattern_rows"
+  },
+  {
+   "kind": "parallel",
+   "labels": [
+    [
+     "mt_freqtbllo"
+    ],
+    [
+     "mt_freqtblhi"
+    ]
+   ],
+   "addrs": [
+    3279,
+    3375
+   ],
+   "addr": 3279,
+   "size": 192,
+   "count": 96
+  },
+  {
+   "kind": "parallel",
+   "labels": [
+    [
+     "mt_insad"
+    ],
+    [
+     "mt_inssr"
+    ],
+    [
+     "mt_inswaveptr"
+    ],
+    [
+     "mt_inspulseptr"
+    ],
+    [
+     "mt_insfiltptr"
+    ],
+    [
+     "mt_insvibparam"
+    ],
+    [
+     "mt_insvibdelay"
+    ],
+    [
+     "mt_insgatetimer"
+    ],
+    [
+     "mt_insfirstwave"
+    ]
+   ],
+   "addrs": [
+    3721,
+    3764,
+    3807,
+    3850,
+    3893,
+    3936,
+    3979,
+    4022,
+    4065
+   ],
+   "addr": 3721,
+   "size": 387,
+   "count": 43
+  },
+  {
+   "kind": "parallel",
+   "labels": [
+    [
+     "mt_wavetbl"
+    ],
+    [
+     "mt_notetbl"
+    ]
+   ],
+   "addrs": [
+    4108,
+    4218
+   ],
+   "addr": 4108,
+   "size": 220,
+   "count": 110
+  },
+  {
+   "kind": "parallel",
+   "labels": [
+    [
+     "mt_pulsetimetbl"
+    ],
+    [
+     "mt_pulsespdtbl"
+    ]
+   ],
+   "addrs": [
+    4328,
+    4404
+   ],
+   "addr": 4328,
+   "size": 152,
+   "count": 76
+  },
+  {
+   "kind": "parallel",
+   "labels": [
+    [
+     "mt_filttimetbl"
+    ],
+    [
+     "mt_filtspdtbl"
+    ]
+   ],
+   "addrs": [
+    4480,
+    4645
+   ],
+   "addr": 4480,
+   "size": 330,
+   "count": 165
+  },
+  {
+   "kind": "parallel",
+   "labels": [
+    [
+     "mt_speedlefttbl"
+    ],
+    [
+     "mt_speedrighttbl"
+    ]
+   ],
+   "addrs": [
+    4810,
+    4834
+   ],
+   "addr": 4810,
+   "size": 48,
+   "count": 24
+  }
+ ],
+ "mismatches": [],
+ "blocks": [
+  {
+   "labels": [
+    "mt_chnsongptr"
+   ],
+   "addr": 3174,
+   "size": 42,
+   "source": "gt2spec layout resetlen: play's clear of the channel variables"
+  }
+ ]
+}

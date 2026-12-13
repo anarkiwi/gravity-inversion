@@ -2,6 +2,7 @@
 name = "readability"
 adapter = "wayward-census"
 budget = "budgets/readability.json"
+accepted = "budgets/readability.accepted.json"
 [metric.options]
 files = ["out/readability/*.c"]
 include = ["out/readability", "c64"]

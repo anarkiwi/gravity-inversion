@@ -1,0 +1,7 @@
+{
+ "emomyst:cognitive-complexity": {
+  "from": 275,
+  "to": 286,
+  "reason": "deity-informant 0.69 lifter on main's lift: ins_ptn_fx joins two arms before one call"
+ }
+}

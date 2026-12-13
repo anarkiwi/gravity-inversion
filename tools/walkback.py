@@ -15,6 +15,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
+from deity_informant.extents import INDEXED
 from jennings.coverage import RETURN
 from jennings.coverage import components as C
 from jennings.coverage.cfg import JMP, JSR, instruction_bytes
@@ -53,8 +54,6 @@ THREADS = dict.fromkeys(
 RTS, JMP_IND = 0x60, 0x6C
 #: The opcodes that push and pull a register: PHA, PHP; PLA, PLP.
 PUSH, PULL = (0x48, 0x08), (0x68, 0x28)
-#: The addressing modes of a table at a constant base, indexed by a register.
-INDEXED = ("absx", "absy", "zpx", "zpy")
 CONSTANT = "value is a constant the player stores"
 NO_DATA = "no song data feeds it"
 TWO_BYTES = "needs two bytes at once"
