@@ -11,6 +11,7 @@ import pathlib
 import re
 import sys
 
+from deity_informant.extents import Declared
 from tqdm import tqdm
 
 from constructs import ROOT, load
@@ -300,10 +301,6 @@ def home_at(truth, base, addrs=()):
 def reach(lay, key):
     """The addresses site ``key`` of layout ``lay`` accesses (deity-informant's own, which every
     layout's sites share)."""
-    from deity_informant.extents import (
-        Declared,
-    )  # pylint: disable=import-outside-toplevel
-
     return Declared.addresses(lay, key)
 
 
