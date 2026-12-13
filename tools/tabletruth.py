@@ -11,6 +11,7 @@ import pathlib
 import re
 import sys
 
+from deity_informant.extents import Declared
 from tqdm import tqdm
 
 from constructs import ROOT, load
@@ -298,9 +299,9 @@ def home_at(truth, base, addrs=()):
 
 
 def reach(lay, key):
-    """The addresses site ``key`` of layout ``lay`` accesses."""
-    st = lay.site[key]
-    return sorted(st["base"] + i for i in st["ix"])
+    """The addresses site ``key`` of layout ``lay`` accesses (deity-informant's own, which every
+    layout's sites share)."""
+    return Declared.addresses(lay, key)
 
 
 def verdict(s, e, over):

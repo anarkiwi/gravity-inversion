@@ -19,51 +19,21 @@ TUNES = tuple(
     if tabletruth.truth_path(t).exists()
 )
 
-#: Tables whose extents differ from the truth today: ``(tune, start): verdict``.
+#: Tables whose extents differ from the truth today: ``(tune, start): verdict``. Each is
+#: data-bounded: its true end is where the song's data stops, which no code evidence reaches.
 KNOWN = {
-    ("commando", 0x1476): "short",
-    ("commando", 0x1479): "short",
-    ("commando", 0x14A6): "late",
-    ("commando", 0x14C6): "late",
-    ("incoherent", 0x0CCF): "late",
-    ("incoherent", 0x0D2F): "late",
-    ("emomyst", 0x1063): "short",
     ("emomyst", 0x11AB): "short",
-    ("emomyst", 0x1840): "short",
-    ("emomyst", 0x1850): "split",
-    ("emomyst", 0x18D1): "split",
-    ("emomyst", 0x1931): "split",
-    ("emomyst", 0x19F2): "early",
-    ("emomyst", 0x1A70): "early",
-    ("emomyst", 0x1C40): "late",
-    ("emomyst", 0x1C4E): "late",
-    ("emomyst", 0x1C5C): "late",
+    ("emomyst", 0x1C40): "long",
+    ("emomyst", 0x1C4E): "long",
+    ("emomyst", 0x1C5C): "long",
     ("emomyst", 0x2437): "short",
+    ("emomyst", 0x2448): "long",
     ("emomyst", 0x244E): "short",
     ("emomyst", 0x2463): "short",
-    ("ghouls", 0x6B1F): "short",
-    ("ghouls", 0x6B22): "short",
-    ("ghouls", 0x6B25): "short",
-    ("ghouls", 0x6B28): "short",
-    ("ghouls", 0x6B2B): "short",
-    ("ghouls", 0x6B2E): "short",
-    ("ghouls", 0x6CB7): "short",
-    ("ghouls", 0x6CCC): "short",
-    ("ghouls", 0x6CE1): "short",
-    ("ghouls", 0x6CF6): "short",
-    ("ghouls", 0x6D0B): "short",
-    ("ghouls", 0x6D20): "short",
-    ("ghouls", 0x6D35): "late",
-    ("ghouls", 0x6D96): "split",
 }
 
 #: Overrun checks that fail today: ``(tune, kind)`` of ``tabletruth.overruns``.
-KNOWN_OVERRUNS = {
-    ("emomyst", "false"),
-    ("emomyst", "wrong"),
-    ("ghouls", "missed"),
-    ("ghouls", "wrong"),
-}
+KNOWN_OVERRUNS = set()
 
 
 def _truth(tune):
