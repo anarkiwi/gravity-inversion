@@ -28,6 +28,7 @@ from jennings.opcodes import MEM_MODES, MODE_LEN, OPCODES  # noqa: E402
 from pebble import ProcessPool  # noqa: E402
 from tqdm import tqdm  # noqa: E402
 
+from deity_informant.flow.semantics import INDIRECT  # noqa: E402
 from deity_informant.layout import address_bytes, table_entries  # noqa: E402
 
 import vtools  # noqa: E402
@@ -35,7 +36,6 @@ import vtools  # noqa: E402
 KINDS = ("words", "pointers", "tables", "records", "arrays", "parallel", "targets")
 EXACT = ("targets", "bytes_lo", "bytes_hi")
 COUNTS = ("pred", "tp", "truth", "recalled", "reached", "recalled_reached")
-INDIRECT = ("indx", "indy", "ind")
 STRIDE = {"bytes": 1, "addr_lo": 1, "addr_hi": 1, "words": 2, "pointers": 2}
 ADDRESSED = MEM_MODES | {"ind"}
 
@@ -304,14 +304,10 @@ def _byte(img, a):
     return body[a - load] if 0 <= a - load < len(body) else None
 
 
-def _mode(img, pc):
-    op = _byte(img, pc)
-    return "impl" if op is None else OPCODES[op][1]
-
-
 def operand(img, pc):
     """The address operand of the instruction at ``pc`` in the image, else None."""
-    mode, lo, hi = _mode(img, pc), _byte(img, pc + 1), _byte(img, pc + 2)
+    op, lo, hi = _byte(img, pc), _byte(img, pc + 1), _byte(img, pc + 2)
+    mode = None if op is None else OPCODES[op][1]
     if mode not in ADDRESSED or lo is None:
         return None
     if MODE_LEN[mode] == 2:
