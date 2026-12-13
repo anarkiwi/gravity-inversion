@@ -383,24 +383,37 @@ def overruns(truth, lay, label):
 
 
 def tune_layout(tune):
-    """deity-informant's table extents of ``tune``'s certified run facts."""
+    """deity-informant's table extents of ``tune``'s lift from every song's start state, as
+    ``transliterate`` lifts it, proved by play's certified run facts: one code range per site,
+    the lift's, the facts only checking it."""
     # pylint: disable=import-outside-toplevel
-    from deity_informant import extents, runfacts
+    from deity_informant import cgen, runfacts
+    from vagrant_moses.cgen import ENTRIES, SENSITIVE
     from vagrant_moses.lift.devices import MODEL
 
     import transliterate
-    from sidtrace import psid_parts
+    from sidtrace import boot_ram, default_song, psid_parts
 
     psid = (ROOT / load(tune)["psid"]).read_bytes()
-    play = psid_parts(psid)[2]
-    mems = [s.memory for s in transliterate.song_states(psid)]
-    return extents.layout(
-        runfacts.certify(mems, play, transliterate.VOLATILE),
-        mems,
-        [play],
+    start, _, play, image = psid_parts(psid)
+    states = transliterate.song_states(psid)
+    first = default_song(psid)
+    states.sort(key=lambda s: s.label != first)
+    p, _ = cgen.lift(
+        boot_ram(psid),
+        [(play, ENTRIES[1])],
         transliterate.VOLATILE,
-        lambda a: MODEL.names(MODEL.canon(a)),
+        loaded=(start, start + len(image)),
+        sensitive=SENSITIVE,
+        states=states,
+        prologue=ENTRIES[0],
+        devices=MODEL,
+        overrun=transliterate.OVERRUN,
+        proof=runfacts.certify(
+            [s.memory for s in states], play, transliterate.VOLATILE
+        ),
     )
+    return p.extents
 
 
 def score(tune):
