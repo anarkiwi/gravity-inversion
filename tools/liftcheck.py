@@ -1,8 +1,9 @@
 """Judge a lift of a tune against its hand rewrite.
 
 liftcheck.py PSID OUT --hand DIR (--frames N | --hvsc ROOT [--times T]): unbounded accesses,
-gotos, -Werror, sidtrace under each one's overrun sites, fcomplex and census of the play units,
-and play's orbit from each song's state against the lift's bounds and deleted arms.
+unmirrored stores, gotos, -Werror, sidtrace under each one's overrun sites, fcomplex and census
+of the play units, and play's orbit from each song's state against the lift's bounds (each
+table read's object up to its last overrun entry) and deleted arms.
 """
 
 import argparse
@@ -36,6 +37,7 @@ COMBINE = next(
 MEASURES = (
     ("unbounded", "unbounded/checked"),
     ("noset", "unbounded/no set"),
+    ("unmirrored", "unmirrored stores"),
     ("effects", "overruns on original"),
     ("orbit", "orbit"),
     ("goto", "gotos"),
@@ -226,10 +228,22 @@ def _pcs(pcs):
     return ",".join(f"${x:04X}" for x in sorted(pcs)) or "-"
 
 
+def extent_bounds(extents):
+    """`[pc, lo, hi]` per table read of deity-informant's `info["extents"]`: the addresses its
+    object holds, from its start up to its last overrun entry, inclusive."""
+    out = []
+    for o in (extents or {}).get("objects", []):
+        hi = max([o["end"] - 1, *(e[1] for e in o.get("entries", []))])
+        for t in o["tables"]:
+            out += [[int(s[2:], 16), o["start"], hi] for s in t["sites"] if s[0] == "R"]
+    return out
+
+
 def lift(psid, out):
     """Translate `psid` into directory `out` as tools/transliterate.py does; the counts of
     unbounded accesses, all and those of no address set (the rest a memory-map check into
-    a block), each None when the lifter does not report them."""
+    a block), and of the stores of a mirrored cell the lift makes no mirror for, each None
+    when the lifter does not report them."""
     out.mkdir(parents=True, exist_ok=True)
     header = "tune.h"
     c, h, info = transliterate.transliterate(psid, header, split=True)
@@ -237,14 +251,15 @@ def lift(psid, out):
     (out / "units").write_text("".join(f"{p}\n" for p in paths), "utf-8")
     (out / "overruns.json").write_text(json.dumps(info["overruns"]), "utf-8")
     (out / "song_data.json").write_text(json.dumps(info.get("song_data")), "utf-8")
-    bounds = {"tables": info.get("tables", []), "starts": info["starts"]}
+    bounds = {"tables": extent_bounds(info.get("extents")), "starts": info["starts"]}
     (out / "bounds.json").write_text(json.dumps(bounds), "utf-8")
-    found = info.get("unbounded")
+    found, bare = info.get("unbounded"), info.get("unmirrored")
+    bare = None if bare is None else len(bare)
     if found is not None:
         (out / "unbounded.json").write_text(json.dumps(found), "utf-8")
     if found is None:
-        return None, None
-    return len(found), sum(why == "no set" for _, why, *_ in found)
+        return None, None, bare
+    return len(found), sum(why == "no set" for _, why, *_ in found), bare
 
 
 def cell(got, k):
@@ -289,7 +304,7 @@ def main(argv=None):
     progress = tqdm(total=4 if args.hand else 3, desc="liftcheck", unit="step")
     with ProcessPoolExecutor(3) as pool:
         hand = pool.submit(measure, args.hand, psid, frames) if args.hand else None
-        got = dict(zip(("unbounded", "noset"), lift(psid, args.out)))
+        got = dict(zip(("unbounded", "noset", "unmirrored"), lift(psid, args.out)))
         progress.update()
         orbit = pool.submit(check_orbit, args.out, psid, args.orbit_calls)
         effects = pool.submit(overrun_effects, args.out, psid, frames)
@@ -298,14 +313,19 @@ def main(argv=None):
         got["orbit"] = orbit.result()
         got["effects"] = effects.result()
         progress.update()
-        ref = {"unbounded": 0, "noset": 0, **hand.result()} if hand else {}
+        ref = (
+            {"unbounded": 0, "noset": 0, "unmirrored": 0, **hand.result()}
+            if hand
+            else {}
+        )
         progress.update(bool(hand))
     progress.close()
     print(table(got, ref))
     if args.json:
         args.json.write_text(json.dumps({"lift": got, "hand": ref}), "utf-8")
     ok = all(got[k].startswith("OK") for k in ("sidtrace", "orbit", "effects"))
-    return 0 if ok and got["werror"] == "clean" and not got["noset"] else 1
+    clean = got["werror"] == "clean" and not got["noset"] and not got["unmirrored"]
+    return 0 if ok and clean else 1
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 """Translate a PSID's play with deity-informant's cgen and replay the C against the reference.
 
 ``python tools/cgenplay.py FILE.sid [--calls NAME:A*N,...] [-n N] [--volatile LO-HI]
-[--overrun zero|last] [--proof] [-o DIR]``: init run on the machine and replayed, then play
+[--overrun zero] [--proof] [-o DIR]``: init run on the machine and replayed, then play
 (default init with the start song, then ``N`` plays), by ``harness.translate_and_replay``.
 """
 
@@ -47,7 +47,7 @@ def main(argv=None):
     ap.add_argument(
         "-o", "--out", default=".", help="directory for the .c, .h and library"
     )
-    ap.add_argument("--overrun", choices=("trap", "zero", "last"), default="trap")
+    ap.add_argument("--overrun", choices=("trap", "zero"), default="trap")
     ap.add_argument(
         "--proof", action="store_true", help="certify play's run facts first"
     )
