@@ -1,6 +1,7 @@
 """deity-informant's table extents against each curated tune's ground-truth tables
 (``tunes/<tune>/tables.json``, ``tools/tabletruth.py``): every table play's indexed accesses reach
-spans exactly one object, and every overrun is a read past its true table to its last entry.
+spans exactly one object, and every overrun is a read past its true table whose reported reach
+covers it and whose overrun entries' kinds the truth bears out.
 """
 
 import functools
@@ -90,8 +91,8 @@ def test_table_extent(tune, start):
 @pytest.mark.parametrize("kind", ["false", "missed", "wrong"])
 @pytest.mark.parametrize("tune", TUNES)
 def test_overruns(tune, kind, request):
-    """No overrun inside its true table, no unreported read past one, and every overrun's last
-    valid entry the same field of the true table's last record."""
+    """No overrun inside its true table, no unreported read past one, and every overrun's
+    reach covering the bytes it reads, their kinds the truth's."""
     if (tune, kind) in KNOWN_OVERRUNS:
         request.applymarker(pytest.mark.xfail(strict=True))
     from deity_informant.extents import label  # pylint: disable=import-outside-toplevel
@@ -124,11 +125,10 @@ def test_verdicts_name_how_objects_differ():
         )  # pylint: disable=protected-access
 
 
-def test_last_valid_is_the_same_field_of_the_last_record():
-    """Past a table of 8-byte records, a field's read takes that field of the last record."""
-    home = (0x1000, 0x1068, {"kind": "records", "stride": 8})
-    assert tabletruth.last_valid(home, 0x1003) == 0x1063
-    assert tabletruth.last_valid((0x2000, 0x20C0, {"kind": "words"}), 0x2001) == 0x20BF
+def test_true_kinds_are_tables():
+    """A byte of a table is a table's, outside them none."""
+    got = [tabletruth.true_kind(TABLES, a) for a in (0x10, 0x1F, 0x20, 0x0F)]
+    assert got == ["table", "table", None, None]
 
 
 def test_root_holds_the_tunes():
@@ -138,7 +138,8 @@ def test_root_holds_the_tunes():
 
 def _layout_of(sites, objects=()):
     """A layout of ``{(pc, store): (base, [indices])}`` sites and ``(start, end, overruns)``
-    objects, each overrun ``(pc, store, past, last)``."""
+    objects, each overrun ``(pc, store, past, reach)`` (exclusive), its object's entries
+    the bytes past its end to the reach, data."""
     return SimpleNamespace(
         site={k: {"base": b, "ix": ix} for k, (b, ix) in sites.items()},
         objects=[
@@ -146,9 +147,10 @@ def _layout_of(sites, objects=()):
                 "start": s,
                 "end": e,
                 "overruns": [
-                    SimpleNamespace(pc=pc, store=st, past=set(p), last=lv)
-                    for pc, st, p, lv in ovr
+                    SimpleNamespace(pc=pc, store=st, past=set(p), reach=r)
+                    for pc, st, p, r in ovr
                 ],
+                "entries": [[e, max(r for *_, r in ovr) - 1, "data"]] if ovr else [],
             }
             for s, e, ovr in objects
         ],
@@ -185,26 +187,36 @@ def test_home_is_the_table_a_site_reads():
 
 def test_overruns_name_false_missed_and_wrong():
     """A reported overrun inside the site's table is false, a read past it unreported is
-    missed, a reported read past it with another last entry is wrong, and a site inside a
-    block is none of them."""
+    missed, a reported read past it whose reach falls short of a byte it reads, or whose
+    entry there the truth's kind contradicts, is wrong, and a site inside a block is none of
+    them."""
     truth = {k: v for k, v in TABLES.items() if k != "blocks"}
     lay = _layout_of(
         {(1, False): (0x18, [0, 4, 5]), (2, False): (0x10, [0, 1])},
         [
-            (0x18, 0x1C, [(1, False, [0x1C], 0x1B)]),
-            (0x10, 0x12, [(2, False, [0x11], 0x10)]),
+            (0x18, 0x1C, [(1, False, [0x1C], 0x1E)]),
+            (0x10, 0x12, [(2, False, [0x11], 0x12)]),
         ],
     )
-    false, missed, wrong = tabletruth.overruns(truth, lay, lambda pc, st: f"R{pc}")
+
+    def name(pc, _store):
+        return f"R{pc}"
+
+    false, missed, wrong = tabletruth.overruns(truth, lay, name)
     assert false == [["R2", 0x10, [0x11]]]
     assert missed == [["R1", 0x18, [0x1D]]]
     assert not wrong
-    lay.objects[0]["overruns"][0].past = {0x1C, 0x1D}
-    lay.objects[0]["overruns"][0].last = 0x1A
-    assert tabletruth.overruns(truth, lay, lambda pc, st: f"R{pc}")[2] == [
-        ["R1", 0x18, [0x1A, 0x1B]]
+    over = lay.objects[0]["overruns"][0]
+    over.past, over.reach = {0x1C, 0x1D}, 0x1D
+    assert tabletruth.overruns(truth, lay, name)[2] == [
+        ["R1", 0x18, ["reach", 0x1C, 0x1D]]
     ]
-    assert tabletruth.overruns(TABLES, lay, lambda pc, st: f"R{pc}") == ([], [], [])
+    over.reach = 0x1E
+    lay.objects[0]["entries"] = [[0x1C, 0x1C, "data"], [0x1D, 0x1D, "code"]]
+    assert tabletruth.overruns(truth, lay, name)[2] == [
+        ["R1", 0x18, ["kind", 0x1D, "code", "table"]]
+    ]
+    assert tabletruth.overruns(TABLES, lay, name) == ([], [], [])
 
 
 def test_verdicts_count_only_the_table_a_site_indexes():
@@ -218,8 +230,6 @@ def test_records_end_at_their_last_field():
     r = tablesources.records("v", {"x": 0x100, "y": 0x102}, 7, 3)
     assert (r["addr"], r["size"], r["count"], r["stride"]) == (0x100, 17, 3, 7)
     assert [f["offset"] for f in r["fields"]] == [0, 2]
-    home = (0x100, 0x111, r)
-    assert tabletruth.last_valid(home, 0x102) == 0x110
 
 
 def test_rising_and_equal_tempered():
@@ -295,10 +305,14 @@ def test_score_prints_verdicts_and_overruns(monkeypatch, capsys):
     """``score`` names each table's verdict and each overrun disagreement."""
     lay = _layout_of(
         {(0x6398, False): (0x6D35, [1, 2, 0x6C])},
-        [(0x6D36, 0x6D97, [(0x6398, False, [0x6DA1], 0x6D96)])],
+        [(0x6D36, 0x6D97, [(0x6398, False, [0x6DA1], 0x6DA1)])],
     )
     monkeypatch.setattr(tabletruth, "tune_layout", lambda tune: lay)
     tabletruth.score("ghouls")
     out = capsys.readouterr().out.splitlines()
     assert "ghouls $6D35 bytes NOTES_LO: late" in out
-    assert "ghouls R$6398 base $6D35: last valid $6D96, true $6D95" in out
+    assert "ghouls R$6398 base $6D35: reach $6DA0, true $6DA1" in out
+    lay.objects[0]["overruns"][0].reach = 0x6DA2
+    lay.objects[0]["entries"] = [[0x6D97, 0x6DA1, "code"]]
+    tabletruth.score("ghouls")
+    assert "ghouls R$6398 base $6D35: $6DA1 code, true table" in capsys.readouterr().out

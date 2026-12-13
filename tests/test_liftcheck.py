@@ -26,20 +26,23 @@ done:
 
 @pytest.fixture(scope="module", name="lifted")
 def _lifted(sample_psid, tmp_path_factory):
-    """(directory, unbounded counts (all, no set), measures) of the sample PSID's lift."""
+    """(directory, unbounded counts (all, no set) and unmirrored stores, measures) of the
+    sample PSID's lift."""
     d = tmp_path_factory.mktemp("lift")
     n = liftcheck.lift(sample_psid, d)
     return d, n, liftcheck.measure(d, sample_psid, FRAMES)
 
 
 def test_lift_measures(lifted):
-    """The lift builds clean, replays exactly, and its gotos are the play units' own."""
+    """The lift builds clean, mirrors every store it must, replays exactly, and its gotos are
+    the play units' own."""
     d, n, got = lifted
     assert got["werror"] == "clean"
     assert got["sidtrace"].startswith(f"OK {FRAMES} frames")
     if n[0] is not None:
         found = json.loads((d / "unbounded.json").read_text("utf-8"))
-        assert n == (len(found), sum(why == "no set" for _, why, *_ in found))
+        assert n[:2] == (len(found), sum(why == "no set" for _, why, *_ in found))
+    assert n[2] in (None, 0)
     play = liftcheck.play_units(liftcheck.units(d))
     assert play and all(p.name.endswith(liftcheck.PLAY) for p in play)
     text = "".join(p.read_text("utf-8") for p in play)
@@ -191,13 +194,35 @@ def test_violations():
     assert got == ([0x1000, 0x1003], [0x1006])
 
 
+def test_extent_bounds():
+    """Each table read site's bounds are its object's addresses up to its last overrun entry;
+    a store's are none, and no extents give none."""
+    extents = {
+        "objects": [
+            {
+                "start": 0x2000,
+                "end": 0x2004,
+                "entries": [[0x2004, 0x2005, "data"], [0x2006, 0x2006, "variable"]],
+                "tables": [{"sites": ["R$1000", "W$1003"]}, {"sites": ["R$1006"]}],
+            },
+            {"start": 0x3000, "end": 0x3008, "tables": [{"sites": ["R$1009"]}]},
+        ]
+    }
+    assert liftcheck.extent_bounds(extents) == [
+        [0x1000, 0x2000, 0x2006],
+        [0x1006, 0x2000, 0x2006],
+        [0x1009, 0x3000, 0x3007],
+    ]
+    assert liftcheck.extent_bounds(None) == []
+
+
 def test_check_orbit(lifted, sample_psid, tmp_path):
     """The lift's bounds hold over play's calls; narrowing a table or deleting an executed
     instruction start violates them."""
     d, _, _ = lifted
     bounds = json.loads((d / "bounds.json").read_text("utf-8"))
     if not bounds["tables"]:
-        pytest.skip("the lifter reports no table bounds (info['tables'])")
+        pytest.skip("the lifter reports no table bounds (info['extents'])")
     got = liftcheck.check_orbit(d, sample_psid, 50)
     assert got.startswith("OK ") and "open" in got
     play, states = liftcheck.song_states(sample_psid)

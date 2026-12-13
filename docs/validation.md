@@ -127,8 +127,9 @@ views EXPTABH and FREQTBH.
 each table play indexes (the table holding a site's lowest access) is `exact` when one object
 spans it, else `missing`, `split`, `merged`, `early`, `late`, `short` or `long`; and the
 overruns that are inside the site's table (`false`), unreported reads past it (`missed`), and
-reads past it whose reported last valid entry is not the same field of the table's (or the
-view's) last record (`wrong`). `tests/test_tabletruth.py` checks every tune's truth against its
+reads past it whose reported reach falls short of the furthest byte they read, or whose
+overrun entry the truth contradicts, code or self-modified or volatile where the truth has a
+table (`wrong`). `tests/test_tabletruth.py` checks every tune's truth against its
 image and its source, every table's verdict and every overrun kind; today's differences are
 strict expected failures (`KNOWN`, `KNOWN_OVERRUNS`).
 

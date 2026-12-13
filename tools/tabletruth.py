@@ -338,30 +338,49 @@ def verdicts(truth, lay):
     }
 
 
-def stride(region):
-    """The record stride of a truth table: a record's, a word's, else one byte."""
-    return region.get("stride") or (2 if region.get("kind") == "words" else 1)
+#: The overrun entry kinds (deity-informant's ``extents.ENTRIES``) a byte of a truth table may
+#: have: song data, or a variable where play writes it (not every source marks its state).
+ALLOWED = {"table": {"data", "variable"}}
 
 
-def last_valid(home, base):
-    """The address a read past table ``home`` ``(start, end, region)`` from ``base`` takes: the
-    same field of its last record."""
-    s, e, r = home
-    k = stride(r)
-    return s + (r.get("count", (e - s) // k) - 1) * k + (base - s) % k
+def true_kind(truth, addr):
+    """The kind the truth gives the byte at ``addr``: ``table`` in a table, None outside every
+    table (code, or bytes the truth does not name)."""
+    return None if region_at(truth, addr) is None else "table"
+
+
+def reported(lay):
+    """``(past, reach, kinds)`` of layout ``lay``'s overruns: per site ``(pc, store)`` the
+    addresses past its object and its reach (exclusive), and per address its overrun entry's
+    kind."""
+    past, reaches, kinds = {}, {}, {}
+    for o in lay.objects:
+        for lo, hi, k in o.get("entries", []):
+            kinds.update(dict.fromkeys(range(lo, hi + 1), k))
+        for r in o["overruns"]:
+            past.setdefault((r.pc, r.store), set()).update(r.past)
+            reaches[(r.pc, r.store)] = r.reach
+    return past, reaches, kinds
+
+
+def misread(truth, out, reach_, kinds):
+    """How a read past its true table to ``out`` that reaches ``reach_`` (exclusive) differs
+    from the truth: ``["reach", reported last, true last]`` where it falls short, and
+    ``["kind", address, reported, true]`` per entry whose kind the truth contradicts."""
+    bad = [["reach", reach_ - 1, max(out)]] if reach_ <= max(out) else []
+    for a in sorted(out):
+        want, got = true_kind(truth, a), kinds.get(a)
+        if None not in (want, got) and got not in ALLOWED[want]:
+            bad.append(["kind", a, got, want])
+    return bad
 
 
 def overruns(truth, lay, label):
-    """``(false, missed, wrong)`` ``[site, base, addresses]``: overruns of ``lay`` inside their
-    site's true table (``home_at``), reads past it ``lay`` reports none for, and reads past it
-    whose reported last valid entry is not the true one (``[site, base, [reported, true]]``);
-    a site inside one of the truth's ``blocks`` is a block access, not an indexed one.
-    """
-    told, last = {}, {}
-    for o in lay.objects:
-        for r in o["overruns"]:
-            told.setdefault((r.pc, r.store), set()).update(r.past)
-            last[(r.pc, r.store)] = r.last
+    """``(false, missed, wrong)`` ``[site, base, ...]``: overruns of ``lay`` inside their site's
+    true table (``home_at``) and reads past it ``lay`` reports none for (each with its
+    addresses), and reads past it that :func:`misread` (each with how); a site inside one of
+    the truth's ``blocks`` is a block access, not an indexed one."""
+    told, reaches, kinds = reported(lay)
     false, missed, wrong = [], [], []
     for key in sorted(lay.site):
         base, addrs = lay.site[key]["base"], reach(lay, key)
@@ -377,8 +396,9 @@ def overruns(truth, lay, label):
             false.append([label(*key), base, sorted(past - out)])
         if out - past:
             missed.append([label(*key), base, sorted(out - past)])
-        if out and key in last and not key[1] and last[key] != last_valid(home, base):
-            wrong.append([label(*key), base, [last[key], last_valid(home, base)]])
+        if out and not key[1] and key in reaches:
+            how = misread(truth, out, reaches[key], kinds)
+            wrong += [[label(*key), base, w] for w in how]
     return false, missed, wrong
 
 
@@ -417,10 +437,15 @@ def score(tune):
         print(f"{tune} {site} base ${base:04X}: overrun inside its table {past}")
     for site, base, past in missed:
         print(f"{tune} {site} base ${base:04X}: unreported read past its table {past}")
-    for site, base, (got, want) in wrong:
-        print(
-            f"{tune} {site} base ${base:04X}: last valid ${got:04X}, true ${want:04X}"
-        )
+    for site, base, (what, *got) in wrong:
+        if what == "reach":
+            print(
+                f"{tune} {site} base ${base:04X}: reach ${got[0]:04X}, true ${got[1]:04X}"
+            )
+        else:
+            print(
+                f"{tune} {site} base ${base:04X}: ${got[0]:04X} {got[1]}, true {got[2]}"
+            )
 
 
 def main(argv=None):
