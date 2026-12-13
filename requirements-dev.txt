@@ -8,4 +8,4 @@ pytest-xdist==3.8.0
 pysayme==0.4.3
 pydefmon==0.17.0
 pysidwizard==0.7.0
-virtuous-cycles @ git+https://github.com/anarkiwi/virtuous-cycles@v0.7.0
+virtuous-cycles @ git+https://github.com/anarkiwi/virtuous-cycles@v0.8.0

@@ -51,9 +51,13 @@ Whether a PRG fits the C64 memory map is the link's ([diagnostics.md](diagnostic
 
 CI runs `make readability AGAINST=origin/main` and `make prg AGAINST=origin/main`
 (`virtuous-cycles check --against origin/main` of each metric): no value may exceed its
-budget beyond its tolerance, and no budget may loosen. Budget files merge by keeping the stricter value per key:
+budget beyond its tolerance, and no budget may loosen unless the loosening is accepted. An
+approved loosening is listed in `budgets/readability.accepted.json` (`{key: {"from", "to",
+"reason"}}`, `from` and `to` exactly main's and the PR's budgets) in the PR that makes it. After
+merge the entry is stale against the new main and fails the check, so a follow-up PR empties the
+file to `{}`. Budget files merge by keeping the stricter value per key:
 
     git config merge.virtuous-cycles.driver 'virtuous-cycles merge-driver %O %A %B %P'
     git config merge.virtuous-cycles.name 'keep the stricter budget per key'
 
-(`.gitattributes` assigns `budgets/*.json` to it.)
+(`.gitattributes` assigns `budgets/*.json` to it, except the accepted file, which merges as text.)

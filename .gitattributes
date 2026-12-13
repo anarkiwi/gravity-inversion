@@ -1,1 +1,2 @@
 budgets/*.json merge=virtuous-cycles
+budgets/*.accepted.json merge=text
