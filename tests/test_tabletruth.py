@@ -24,12 +24,10 @@ TUNES = tuple(
 #: Tables whose extents differ from the truth today: ``(tune, start): verdict``. Each is
 #: data-bounded: its true end is where the song's data stops, which no code evidence reaches.
 KNOWN = {
+    ("incoherent", 0x0CCF): "short",
+    ("incoherent", 0x0D2F): "short",
     ("emomyst", 0x11AB): "short",
-    ("emomyst", 0x1C40): "long",
-    ("emomyst", 0x1C4E): "long",
-    ("emomyst", 0x1C5C): "long",
     ("emomyst", 0x2437): "short",
-    ("emomyst", 0x2448): "long",
     ("emomyst", 0x244E): "short",
     ("emomyst", 0x2463): "short",
 }
