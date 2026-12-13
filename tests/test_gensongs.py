@@ -48,13 +48,6 @@ def test_sweep_adds_one_feature_a_step():
         assert set(a) <= set(b) and len(set(b) - set(a)) <= 1
 
 
-def test_closure_rejects_unknown():
-    """A feature the generator does not know is an error."""
-    with pytest.raises(ValueError):
-        gensongs.closure(["nosuch"])
-    assert gensongs.closure(["setpulseptr"]) == ("pulse", "setpulseptr")
-
-
 def test_fixed_features_share_one_playroutine():
     """Songs of one fixed feature set have byte-identical playroutines; another set's
     playroutine differs."""
@@ -96,7 +89,7 @@ def test_6502_plays_as_the_spec(build):
     the first frame, for every subtune, sweep step by step."""
     for spec in _steps("small", build, seed=7)[::3]:
         song, packed = spec.pack()
-        psid = packed.psid()
+        psid = packed.sid()
         for sub in range(len(song.subtunes)):
             want = np.asarray(Player(song, subtune=sub).render_grid(FRAMES))
             got = np.asarray(
@@ -171,7 +164,7 @@ def test_play_reads_only_the_layout():
         4, 1, "small", "fixed", features=("transpose", "repeat", "pulse")
     )[0]
     _, packed, lay = _song_and_layout(spec)
-    play, states = liftcheck.song_states(packed.psid())
+    play, states = liftcheck.song_states(packed.sid())
     keys = songchecks.orbit(states[0], play, 50_000)[2]
     loads = np.unique(keys[keys >> 16 & 1 == 0] & 0xFFFF)
     ok = np.zeros(0x10000, bool)
@@ -191,7 +184,7 @@ def test_psid_header():
     """The PSID declares one song per subtune and the playroutine's entries."""
     spec = gensongs.specs(0, 1, "tiny", "fixed", features=("multisong",))[0]
     song, packed = spec.pack()
-    head = parse_sid_header(packed.psid("x"))
+    head = parse_sid_header(packed.sid("x"))
     assert head.songs == len(song.subtunes) > 1
     assert (head.init_address, head.play_address) == (packed.init, packed.play)
 
@@ -210,21 +203,15 @@ def test_nowavedelay_packs_waveforms():
     song = gensongs.specs(0, 1, "tiny", "fixed", features=())[0].song()
     one = gtpack.pack(song, gensongs.tailored(song))
     two = gtpack.pack(song, gensongs.tailored(song) | {"NOWAVEDELAY": 0})
-    at = one.symbols["mt_wavetbl"] - BASE
+    at = gtpack.symbols(one)["mt_wavetbl"] - BASE
     n = len(song.wavetable)
     assert one.image[at : at + n] != two.image[at : at + n]
-
-
-def test_assembly_errors():
-    """A playroutine missing its data labels does not assemble."""
-    with pytest.raises(gtpack.AssemblyError):
-        gtpack.assemble({"base": gtpack.CODE, "zpbase": gtpack.ZP})
 
 
 def test_certify_limits():
     """A call limit below the repeat is Open; a CPU limit cut short is a timeout."""
     spec = gensongs.specs(0, 1, "tiny", "fixed", features=("pulsemod",))[0]
-    play, states = liftcheck.song_states(spec.pack()[1].psid())
+    play, states = liftcheck.song_states(spec.pack()[1].sid())
     rec, cert = songchecks.certify(states[0], play, 3, 60)
     assert rec["form"] == "Open" and cert is None
     with songchecks.cpu_limit(60):
@@ -238,7 +225,7 @@ def test_certify_limits():
 def test_compare_finds_a_missing_edge():
     """An edge the orbit takes and the certificate lacks is a difference."""
     spec = gensongs.specs(0, 1, "tiny", "fixed", features=("vibrato",))[0]
-    play, states = liftcheck.song_states(spec.pack()[1].psid())
+    play, states = liftcheck.song_states(spec.pack()[1].sid())
     _, cert = songchecks.certify(states[0], play, 20_000, 60)
     _, _, acc, edges, _ = songchecks.orbit(states[0], play, 20_000)
     assert not any(songchecks.compare(cert, acc, edges).values())

@@ -21,6 +21,7 @@ from jennings.coverage import components as C
 from tqdm import tqdm
 
 import forced
+import gtpack
 import liftcheck
 import sidtrace
 import transliterate
@@ -308,7 +309,7 @@ def labelled(addrs, symbols, code):
 def check_b(directory, songs, jobs, packed):
     """Check B over the full-build sweep `songs` in `directory`: the instructions all of
     them run against those certifying, forcing and walking back the first (plain) one
-    reach; `packed` the plain song's gtpack.Packed, for labels."""
+    reach; `packed` the plain song's pygoattracker pack.Packed, for labels."""
     runs = run(song_code, songs, directory, jobs)
     union = sorted({pc for pcs, _ in runs.values() for pc in pcs})
     plain = (directory / f"{songs[0]['name']}.sid").read_bytes()
@@ -319,8 +320,12 @@ def check_b(directory, songs, jobs, packed):
         "songs": len(songs),
         "closed": sum(c for _, c in runs.values()),
         "instructions": {k: len(v) for k, v in stages.items()} | {"union": len(union)},
-        "tools_only": labelled(sorted(found - ran), packed.symbols, packed.code),
-        "songs_only": labelled(sorted(ran - found), packed.symbols, packed.code),
+        "tools_only": labelled(
+            sorted(found - ran), gtpack.symbols(packed), packed.code
+        ),
+        "songs_only": labelled(
+            sorted(ran - found), gtpack.symbols(packed), packed.code
+        ),
         "unresolved": walked["unresolved"],
         "seconds": walked["seconds"],
     }

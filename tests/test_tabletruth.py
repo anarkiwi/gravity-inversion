@@ -294,12 +294,16 @@ def test_finish_compares_all_but_state():
     ]
 
 
+def _main_ghouls(cmd, out):
+    """What ``tabletruth`` command `cmd` of ghouls writes into directory `out`."""
+    assert tabletruth.main([cmd, "ghouls", "--out", str(out)]) == 0
+    return json.loads((out / "ghouls.json").read_text(encoding="utf-8"))
+
+
 def test_main_builds_into_a_directory(tmp_path):
     """``build --out`` writes the truth the committed one is."""
     _ghouls_psid()
-    assert tabletruth.main(["build", "ghouls", "--out", str(tmp_path)]) == 0
-    got = json.loads((tmp_path / "ghouls.json").read_text(encoding="utf-8"))
-    assert got == _truth("ghouls")
+    assert _main_ghouls("build", tmp_path) == _truth("ghouls")
 
 
 def test_score_prints_verdicts_and_overruns(monkeypatch, capsys):
@@ -393,8 +397,7 @@ def test_export_declares_play_sites(monkeypatch, tmp_path, capsys):
     deity-informant reads."""
     lay = _layout_of({(0x6398, False): (0x6D35, [1, 2, 0x6C])})
     monkeypatch.setattr(tabletruth, "tune_layout", lambda tune: lay)
-    assert tabletruth.main(["export", "ghouls", "--out", str(tmp_path)]) == 0
-    got = json.loads((tmp_path / "ghouls.json").read_text(encoding="utf-8"))
+    got = _main_ghouls("export", tmp_path)
     assert got == tabletruth.export("ghouls")
     [over] = got["overruns"]
     assert (over["pc"], over["table"]) == (0x6398, 0x6D35)
