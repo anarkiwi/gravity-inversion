@@ -47,14 +47,15 @@ def assert_clean(gen, runs, *labels, jobs=1):
 
 
 @functools.cache
-def _c(psid):
-    return transliterate.transliterate(psid, "gen.h")[0]
+def _c(psid, certified=True):
+    return transliterate.transliterate(psid, "gen.h", certified=certified)[0]
 
 
-def assert_same_c(psid, variant):
+def assert_same_c(psid, variant, certified=True):
     """The patched song `variant` of `psid` generates `psid`'s .c: song data is only in the
-    .h."""
-    assert transliterate.transliterate(variant, "gen.h")[0] == _c(psid)
+    .h; both lifted `certified` or not (`transliterate.transliterate`)."""
+    got = transliterate.transliterate(variant, "gen.h", certified=certified)[0]
+    assert got == _c(psid, certified)
 
 
 def fake_tune(root):

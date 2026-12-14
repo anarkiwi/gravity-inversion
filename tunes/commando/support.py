@@ -51,6 +51,7 @@ def build_prg(psid, labels, out_dir):
     return _cc(out_dir / "commando.prg", out_dir, ROOT / "src" / "commando.c")
 
 
-def gen_prg(psid, out_dir):
-    """(PRG path, units, .h) of the C generated from `psid`."""
-    return build(psid, out_dir, "commando")
+def gen_prg(psid, out_dir, certified=True):
+    """(PRG path, units, .h) of the C generated from `psid` (`certified` as
+    `transliterate.transliterate` takes it)."""
+    return build(psid, out_dir, "commando", certified=certified)

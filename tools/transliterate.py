@@ -109,14 +109,17 @@ def tables_arg(value):
     return json.loads(pathlib.Path(value).read_text(encoding="utf-8"))
 
 
-def transliterate(psid, header, lines=False, split=False, tables=None):
+def transliterate(  # pylint: disable=too-many-arguments
+    psid, header, lines=False, split=False, tables=None, *, certified=True
+):
     """(c, h, info) of `psid` lifted once from every song's start state (`song_states`) on
     its boot RAM, with play's certified run facts from them (`play_facts`); the C includes
     `header`, `h` the start song's (each song's in ``info["headers"]`` by its 0-based
     number); `lines`: with deity-informant's `#line` markers (docs/sizes.md, *Byte
     ownership*); `split`: `c` the translation units `{file: text}` with the host's
     (:func:`host_unit`), else one text; `tables` the proof's table layout (`tables_arg`:
-    None detected, ``none`` or a declared layout).
+    None detected, ``none`` or a declared layout); not `certified`: lifted from the code and
+    the read-only data alone, with no run facts (a song whose orbit has no certificate yet).
     """
     load, _, play, image = psid_parts(psid)
     states = song_states(psid)
@@ -135,7 +138,7 @@ def transliterate(psid, header, lines=False, split=False, tables=None):
         lines=lines,
         split=split,
         overrun=OVERRUN,
-        proof=play_facts(states, play),
+        proof=play_facts(states, play) if certified else None,
         **({} if tables is None else {"tables": tables}),
     )
     if split:
@@ -200,11 +203,14 @@ def code(c):
     return TABLE.sub(sub, text)
 
 
-def build(psid, out_dir, name="gen", flags=(), song=None):
+def build(  # pylint: disable=too-many-arguments
+    psid, out_dir, name="gen", flags=(), song=None, *, certified=True
+):
     """(PRG path, units, h) of the C generated from `psid` as translation units of out_dir/name.h,
-    0-based `song`'s header (default the start song's), built for the C64 by `compile_prg`.
+    0-based `song`'s header (default the start song's), built for the C64 by `compile_prg`;
+    `certified` as `transliterate` takes it.
     """
-    c, h, info = transliterate(psid, f"{name}.h", split=True)
+    c, h, info = transliterate(psid, f"{name}.h", split=True, certified=certified)
     if song is not None:
         h = info["headers"][song]
     return compile_prg(write(out_dir, c, h, f"{name}.h"), name, flags), c, h

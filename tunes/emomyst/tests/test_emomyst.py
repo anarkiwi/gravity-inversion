@@ -360,12 +360,20 @@ def test_data_footprint(psid, gen, swp, frames):
         assert not got["missing"] and not got["overlap"], got
 
 
+#: Song variants lifted without certification, each with why; the original is lifted the
+#: same way where their .c is compared.
+UNCERTIFIED = {
+    "tempo_fx": "its certificate covers play's whole orbit, not one segment per song, so its "
+    "run facts and with them its .c move with the song data until cloudchaymber segments it",
+}
+
+
 @pytest.mark.parametrize("name", sorted(VARIANTS))
 def test_variant_c_identical(name, psid, gen, swp):
     """A patched song generates the original's .c: song data is only in the .h."""
     m = swp.Music(psid, gen)
     VARIANTS[name][0](m)
-    tunetest.assert_same_c(psid, m.bytes())
+    tunetest.assert_same_c(psid, m.bytes(), name not in UNCERTIFIED)
 
 
 GEN_MISSED = {}
@@ -390,7 +398,7 @@ def test_variant_generated(  # pylint: disable=too-many-positional-arguments
     m = swp.Music(psid, gen)
     VARIANTS[name][0](m)
     data = m.bytes()
-    prg = transliterate.build(data, tmp_path)[0]
+    prg = transliterate.build(data, tmp_path, certified=name not in UNCERTIFIED)[0]
     ref = sidtrace.trace_psid(data, frames)
     assert first_divergence(ref, sidtrace.trace_prg(prg, frames)) is None
 
