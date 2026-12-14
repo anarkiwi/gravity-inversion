@@ -1,9 +1,11 @@
 {
  "pins": {
-  "deity-informant": "0.76.0",
-  "vagrant-moses": "0.28.0",
-  "jennings": "0.37.0",
-  "pysidtracker": "0.65.0"
+  "deity-informant": "0.79.0",
+  "vagrant-moses": "0.30.1",
+  "jennings": "0.38.1",
+  "cloudchaymber": "0.5.1",
+  "awhbitahl": "0.2.0",
+  "pysidtracker": "0.66.0"
  },
  "causes": {
   "automatas": {
@@ -16,6 +18,7 @@
    "replayed-init": "init runs on the host once per song and is not translated: the prologue cgen_init replays the I/O writes its run leaves (CGEN_IO), its RAM effect being the song's header"
   },
   "emomyst": {
+   "address-value": "$1952 and $19D0, the self-modified branch offsets play stores at $194A and $19C3, lie inside table7's code-only extent ($18D1, 256 bytes): each is mirrored, a variable assigned where play stores it, and the transfers at $1951 and $19CF read it",
    "code-as-data": "span C0 $1000-$24A1 holds the whole image: init's relocator reads and patches the operands its relocation table lists by subscripts of C0 with their 16-bit addresses, and init's voice pointers and its helper's patched operand are bounds-checked reads of C0, while play's song and pattern pointer reads, checked against the loaded object (B0, B0c1), meet it where that object's runs lie in the code, so init's and play's code ($1000-$1B54, one site per set of accesses reaching it) is held; the effect offset table at $1A03 inside the code is read at $1A00 by a byte index, whose interval reaches the code after it; init's relocation loop, cut into its own piece with an int counter (wayward-eagle's counted loop), reads the relocation table R62 by subscripts whose type-bounded intervals meet the code too",
    "duplicate-code": "Instructions held by more than one C function (code init's lift and play's lift both print, or a procedure's fall-through held per procedure) and instructions the structuring prints in more than one place in one function (a shared tail or tail call printed in place per edge into it).",
    "invalid-input-guard": "$1947 an effect byte past its table's extent (the code after it); $1255-$175A, $1A46 and $1B22-$1B4C the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it",
@@ -78,19 +81,19 @@
    "code-as-data": [
     [
      "$1022",
-     "C0 $1022-$1049, $1053-$107A (80 B): B0c2@$112A, table18@$12BE, table19@$12BE"
+     "C0 $1022-$1049, $1053-$107A (80 B): B0c2@$112A, table12@$112A, table12@$12BE, table19@$12BE, table20@$12BE"
     ],
     [
      "$14CB",
-     "C1 $14CB-$14E8 (30 B): B0c2@$112A, table2@$1022"
+     "C1 $14CB-$14E8 (30 B): B0c2@$112A, table12@$112A, table12@$12BE, table2@$1022"
     ],
     [
      "$14F2",
-     "C1 $14F2-$1553 (98 B): B0c2@$112A, table2@$1022, table3@$1022"
+     "C1 $14F2-$1553 (98 B): B0c2@$112A, table12@$112A, table12@$12BE, table2@$1022, table3@$1022"
     ],
     [
      "$168C",
-     "C1 $168C-$1713 (136 B): B0c2@$112A, table1@$1022, table4@$1022"
+     "C1 $168C-$1713 (136 B): B0c2@$112A, table12@$112A, table12@$12BE, table1@$1022, table4@$1022"
     ]
    ],
    "replayed-init": [
@@ -132,13 +135,23 @@
     ],
     [
      "$1939",
-     "C2 $1939-$19D0 (152 B): B0c2@$124D, O0_0@$124D, O0_10@$1400, O0_11@$1400, O0_12@$1400, O0_13@$1400, O0_14@$1400, O0_15@$1400, O0_16@$1400, O0_17@$1400, O0_18@$1400, O0_19@$1400, O0_1@$124D, O0_20@$1400, O0_21@$1400, O0_22@$1400, O0_23@$1400, O0_24@$1537, O0_25@$1537, O0_26@$1537, O0_27@$1537, O0_28@$1537, O0_29@$1537, O0_2@$124D, O0_30@$1537, O0_31@$1537, O0_32@$1537, O0_33@$1537, O0_34@$1537, O0_35@$1537, O0_36@$1537, O0_37@$1537, O0_38@$16D6, O0_39@$16D6, O0_3@$124D, O0_40@$16D6, O0_41@$16D6, O0_43@$19AB, O0_44@$19AB, O0_45@$19D3, O0_46@$19DB, O0_47@$1AC1, O0_4@$124D, O0_6@$124D, O0_7@$124D, O0_8@$124D, O0_9@$1400, R15@$124D, R15@$1400, R15@$16D6, R15@$19AB, R15@$1A00, R15@$1B2A"
+     "C2 $1939-$19D0 (152 B): B0c2@$124D, O0_0@$124D, O0_10@$1400, O0_11@$1400, O0_12@$1400, O0_13@$1400, O0_14@$1400, O0_15@$1400, O0_16@$1400, O0_17@$1400, O0_18@$1400, O0_19@$1400, O0_1@$124D, O0_20@$1400, O0_21@$1400, O0_22@$1400, O0_23@$1400, O0_24@$1537, O0_25@$1537, O0_26@$1537, O0_27@$1537, O0_28@$1537, O0_29@$1537, O0_2@$124D, O0_30@$1537, O0_31@$1537, O0_32@$1537, O0_33@$1537, O0_34@$1537, O0_35@$1537, O0_36@$1537, O0_37@$1537, O0_38@$16D6, O0_39@$16D6, O0_3@$124D, O0_40@$16D6, O0_41@$16D6, O0_42@$16D6, O0_43@$19AB, O0_44@$19AB, O0_45@$19D3, O0_46@$19DB, O0_47@$1AC1, O0_4@$124D, O0_6@$124D, O0_7@$124D, O0_8@$124D, O0_9@$1400, R15@$124D, R15@$1400, R15@$16D6, R15@$19AB, R15@$1A00, R15@$1B2A, table8@$19AB"
     ]
    ],
    "replayed-init": [
     [
      "$1000",
      "24 I/O writes"
+    ]
+   ],
+   "address-value": [
+    [
+     "$1951",
+     "transfer operand of $1951: S_94F"
+    ],
+    [
+     "$19CF",
+     "transfer operand of $19CF: S_9CD"
     ]
    ],
    "duplicate-code": [

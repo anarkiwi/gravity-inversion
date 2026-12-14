@@ -40,7 +40,6 @@ DISPATCH = {
 UNUSED = {"emomyst": [(0x21CC, 0x21CD), (0x223B, 0x223C)]}
 #: Dispatch tables ``[lo, hi)`` the hand C reads but the generated C does not: the branch
 #: offsets the original stores into its own code, which the lift's switch takes in their place.
-SWITCHED = {"emomyst": [(0x1931, 0x1939)]}
 HAND_CYCLES = 20_000_000
 
 
@@ -394,7 +393,7 @@ def test_hand(tune):  # pylint: disable=too-many-locals
     under the translation's overrun rule (:func:`eventlog.run_tune`); those in the -O0 hand C's
     arrays (its SID writes the original's) are the hand C's play reads, but for the DISPATCH
     (the original stores the value to a code cell) and UNUSED (the C to a cell) bytes it never
-    reads, the SWITCHED bytes only it reads, and for the reads the rule moves: those the
+    reads, and for the reads the rule moves: those the
     reference under it and the plain original differ in (a read past a table reads its last
     entry)."""
     prg = ROOT / "tunes" / tune / "build" / "hand-O0.prg"
@@ -431,11 +430,6 @@ def test_hand(tune):  # pylint: disable=too-many-locals
         held[list(addrs)] = True
     gen = gen[held[gen["addr"]] & ~table[gen["addr"]]]
     assert not table[hand["addr"]].any()
-    switched = np.zeros(0x10000, bool)
-    for lo, hi in SWITCHED.get(tune, ()):
-        switched[lo:hi] = True
-    assert not switched[gen["addr"]].any()
-    hand = hand[~switched[hand["addr"]]]
     plain = eventlog.reference(psid, frames, song, mask)[2]
     moved = [
         set(eventlog.keys(r[held[r["addr"]] & ~table[r["addr"]]], False).tolist())
