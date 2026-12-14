@@ -1,13 +1,13 @@
 jennings==0.38.1
 awhbitahl==0.1.0
-cloudchaymber==0.3.0
+cloudchaymber==0.4.0
 llvmlite==0.50.0
 pysidtracker[survey]==0.65.0
 pygoattracker==0.12.0
-deity-informant==0.76.0
-vagrant-moses[cpu,cgen,lift]==0.28.0
+deity-informant==0.78.0
+vagrant-moses[cpu,cgen,lift]==0.30.0
 tqdm==4.70.1
 pebble==5.2.3
 zstandard==0.26.0
-wayward-eagle==0.5.18
+wayward-eagle==0.7.0
 packaging==26.4
