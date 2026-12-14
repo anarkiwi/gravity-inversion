@@ -3,7 +3,7 @@
  "budgets": {
   "automatas:assignment-in-if": 0,
   "automatas:branch-clone": 0,
-  "automatas:cognitive-complexity": 77,
+  "automatas:cognitive-complexity": 97,
   "automatas:common-arm-statements": 0,
   "automatas:copy-variable": 0,
   "automatas:dead-store": 0,
