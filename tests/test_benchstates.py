@@ -1,3 +1,5 @@
+"""benchstates: start states as learn_bench reads them."""
+
 import pickle
 
 import benchstates
@@ -5,6 +7,7 @@ from sidtrace import parse_sid_header, psid_parts
 
 
 def test_states_per_song_and_the_play_address(tmp_path, sample_psid):
+    """One full RAM state per song, with play's address and the volatile spans."""
     psid = tmp_path / "commando.sid"
     psid.write_bytes(sample_psid)
     assert benchstates.main([str(psid), "--out", str(tmp_path / "out")]) == 0

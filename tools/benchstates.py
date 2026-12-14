@@ -25,6 +25,7 @@ def doc(psid):
 
 
 def main(argv=None):
+    """CLI entry point: write each PSID's states under ``--out``."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("psids", nargs="+", type=Path)
     ap.add_argument("--out", type=Path, required=True)
