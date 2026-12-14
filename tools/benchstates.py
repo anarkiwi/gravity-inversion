@@ -31,7 +31,9 @@ def main(argv=None):
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     for path in tqdm(args.psids, desc="tunes", unit="tune"):
-        (args.out / f"{path.stem}.pkl").write_bytes(pickle.dumps(doc(path.read_bytes())))
+        (args.out / f"{path.stem}.pkl").write_bytes(
+            pickle.dumps(doc(path.read_bytes()))
+        )
     return 0
 
 
