@@ -18,7 +18,7 @@ from awhbitahl.coverage.cfg import LEN
 from deity_informant.initruns import X, Run
 from jennings.acme import read_symbol_list
 from jennings.devices.mpu6502 import NativeMPU
-from jennings.opcodes import OPCODES
+from cloudchaymber.isa import OPCODES
 from pysidtracker.emu import wire_mpu
 from pysidtracker.header import parse_sid_header
 from pysidtracker.relocate import init_fixup, store_stub

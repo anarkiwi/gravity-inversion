@@ -16,7 +16,7 @@ from awhbitahl import certificate as V
 from awhbitahl import components as C
 from awhbitahl.coverage.cfg import LEN, instruction_bytes
 from awhbitahl.facts import LIMIT
-from jennings.opcodes import OPCODES
+from cloudchaymber.isa import OPCODES
 from tqdm import tqdm
 from vagrant_moses import memmap as mm
 

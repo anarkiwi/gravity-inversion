@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from deity_informant import cgen
-from jennings import isa
+from cloudchaymber import isa
 from pysidtracker import parse_sid_header
 from tqdm import tqdm
 from vagrant_moses.cgen import ENTRIES, VOLATILE

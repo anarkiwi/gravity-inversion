@@ -13,7 +13,7 @@ from collections import Counter
 
 from deity_informant.cgen import cost, marks
 from elftools.elf.elffile import ELFFile
-from jennings.opcodes import OPCODES
+from cloudchaymber.isa import OPCODES
 from tqdm import tqdm
 
 import sizes

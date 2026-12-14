@@ -7,8 +7,7 @@ from functools import lru_cache
 import numpy as np
 from awhbitahl.coverage.cfg import JSR
 from awhbitahl.dataflow import REGISTERS, flow
-from deity_informant import lift
-from cloudchaymber.isa import bus_only
+from cloudchaymber.isa import bus_only, lift
 
 #: The bits of P each flag is.
 FLAGS = {"C": 0, "Z": 1, "I": 2, "D": 3, "B": 4, "V": 6, "N": 7}

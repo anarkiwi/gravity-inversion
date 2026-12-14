@@ -9,7 +9,7 @@ from awhbitahl.components import MAX_CYCLES
 from awhbitahl.coverage.elf import load_elf
 from jennings.acme import read_symbol_list
 from jennings.devices.mpu6502 import Remap
-from jennings.opcodes import OPCODES
+from cloudchaymber.isa import OPCODES
 from pysidtracker.emu import SidWriteLog, wire_mpu
 from pysidtracker.errors import SidError
 from pysidtracker.gridcmp import verdict_lead

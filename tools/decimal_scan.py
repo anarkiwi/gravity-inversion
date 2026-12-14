@@ -33,8 +33,7 @@ from tqdm import tqdm
 
 from jennings.devices.mpu6502 import NativeMPU
 from jennings.memory import NativeMemory
-from jennings.opcodes import OPCODES
-from cloudchaymber.isa import pack_status
+from cloudchaymber.isa import OPCODES, pack_status
 from smclabel import sidfile
 from wpcorpus import _facts_lines
 
