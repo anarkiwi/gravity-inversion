@@ -11,7 +11,7 @@ import os
 import pathlib
 
 import numpy as np
-from jennings.coverage.cfg import JMP, JSR, instruction_bytes
+from awhbitahl.coverage.cfg import JMP, JSR, instruction_bytes
 from jennings.devices.mpu6502 import MPU
 from jennings.disassembler import Disassembler
 

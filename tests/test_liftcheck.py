@@ -5,7 +5,7 @@ import re
 import shutil
 
 import pytest
-from deity_informant import orbit
+from awhbitahl import orbit
 from jennings.opcodes import OPCODES
 
 import liftcheck

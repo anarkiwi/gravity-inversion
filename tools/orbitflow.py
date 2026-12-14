@@ -15,8 +15,8 @@ from dataclasses import dataclass
 
 import networkx as nx
 import numpy as np
+from awhbitahl import components as C
 from jennings import isa
-from jennings.coverage import components as C
 from tqdm import tqdm
 
 import flowgraph

@@ -1,7 +1,7 @@
 """Tests for tools/copies.py on a synthetic two-voice player."""
 
 import numpy as np
-from jennings.coverage.listing import Listing
+from awhbitahl.coverage.listing import Listing
 from pysidtracker.header import write_psid
 
 import copies

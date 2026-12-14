@@ -7,11 +7,11 @@ import os
 import tempfile
 
 import numpy as np
-from jennings import coverage as jcov
-from jennings.coverage import CoverageMPU, call
-from jennings.coverage._core import CoverageMap
-from jennings.coverage.cfg import instruction_bytes
-from jennings.coverage.listing import Listing
+from awhbitahl import coverage as jcov
+from awhbitahl.coverage import CoverageMPU, call
+from awhbitahl.coverage._core import CoverageMap
+from awhbitahl.coverage.cfg import instruction_bytes
+from awhbitahl.coverage.listing import Listing
 from pysidtracker.image import SidImage
 from tqdm import tqdm
 from vagrant_moses import memmap as mm

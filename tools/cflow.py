@@ -7,7 +7,7 @@ import operator
 import re
 from collections import defaultdict
 
-from deity_informant.flow import Interval
+from cloudchaymber.flow import Interval
 
 from costs import callee, walk
 

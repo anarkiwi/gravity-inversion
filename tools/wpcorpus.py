@@ -48,7 +48,8 @@ from vagrant_moses.lift.oracle import (
 )  # noqa: E402
 from vagrant_moses.smc import Scan  # noqa: E402
 
-from deity_informant import masks, trace, wholeprog  # noqa: E402
+from cloudchaymber import masks
+from deity_informant import trace, wholeprog  # noqa: E402
 from deity_informant.lifter import pack_status  # noqa: E402
 from deity_informant.smc.classify import (  # noqa: E402
     expected_reads,

@@ -23,12 +23,12 @@ from difflib import SequenceMatcher  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 import numpy as np  # noqa: E402
-from jennings.coverage.cfg import instruction_bytes  # noqa: E402
+from awhbitahl.coverage.cfg import instruction_bytes  # noqa: E402
 from jennings.opcodes import MEM_MODES, MODE_LEN, OPCODES  # noqa: E402
 from pebble import ProcessPool  # noqa: E402
 from tqdm import tqdm  # noqa: E402
 
-from deity_informant.flow.semantics import INDIRECT  # noqa: E402
+from cloudchaymber.flow.semantics import INDIRECT  # noqa: E402
 from deity_informant.layout import address_bytes, table_entries  # noqa: E402
 
 import vtools  # noqa: E402

@@ -20,8 +20,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
-from jennings.coverage import certificate as V
-from jennings.coverage import components as C
+from awhbitahl import certificate as V
+from awhbitahl import components as C
 from pysidtracker.errors import SidError
 from pysidtracker.header import parse_sid_header
 from pysidtracker.playspec.outproof import THREAD_VARS

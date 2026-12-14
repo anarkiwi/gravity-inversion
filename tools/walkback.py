@@ -15,11 +15,11 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
+from awhbitahl import components as C
+from awhbitahl.coverage import RETURN
+from awhbitahl.coverage.cfg import JMP, JSR, instruction_bytes
+from awhbitahl.dataflow import REGISTERS
 from deity_informant.extents import INDEXED
-from jennings.coverage import RETURN
-from jennings.coverage import components as C
-from jennings.coverage.cfg import JMP, JSR, instruction_bytes
-from jennings.dataflow import REGISTERS
 from jennings.opcodes import OPCODES
 from tqdm import tqdm
 

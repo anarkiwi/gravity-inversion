@@ -1,6 +1,6 @@
 """Generate emomyst_data.h from the original SID-Wizard PSID."""
 
-from jennings.coverage.cfg import JMP
+from awhbitahl.coverage.cfg import JMP
 
 from header import c_bytes, cli, defines
 from sidtrace import psid_parts

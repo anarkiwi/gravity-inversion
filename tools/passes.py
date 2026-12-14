@@ -8,7 +8,7 @@ depth-first search are loops; one whose target does not dominate its source is a
 import argparse
 
 import networkx as nx
-from jennings.coverage.cfg import JSR, successors
+from awhbitahl.coverage.cfg import JSR, successors
 
 from constructs import memory, run
 from sidtrace import psid_parts

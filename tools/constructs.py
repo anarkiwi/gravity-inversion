@@ -10,8 +10,8 @@ import pathlib
 import re
 
 import numpy as np
-from jennings.coverage import EXEC
-from jennings.coverage.cfg import JSR, LEN, successors
+from awhbitahl.coverage import EXEC
+from awhbitahl.coverage.cfg import JSR, LEN, successors
 from pysidtracker.image import SidImage
 
 from disasm import coverage, listing

@@ -1,4 +1,6 @@
-jennings[coverage]==0.37.0
+jennings==0.38.1
+awhbitahl==0.1.0
+cloudchaymber==0.3.0
 llvmlite==0.50.0
 pysidtracker[survey]==0.65.0
 pygoattracker==0.12.0

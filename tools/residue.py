@@ -18,10 +18,10 @@ from collections import Counter
 from typing import NamedTuple
 
 import numpy as np
-from deity_informant.masks import runs
+from awhbitahl.coverage import EXEC, WRITE
+from awhbitahl.coverage.cfg import JSR, LEN, instruction_bytes
+from cloudchaymber.masks import runs
 from jennings.acme import assemble
-from jennings.coverage import EXEC, WRITE
-from jennings.coverage.cfg import JSR, LEN, instruction_bytes
 from jennings.opcodes import OPCODES
 from wayward_eagle.census import COMPARE
 from pysidtracker.header import parse_sid_header
@@ -66,7 +66,14 @@ VOICE_REGS = {
 DRIVER = ROOT / "c64"
 OUT = ROOT / "out" / "residue"
 MANIFEST = ROOT / "tests" / "residue_manifest.json"
-PINS = ("deity-informant", "vagrant-moses", "jennings", "pysidtracker")
+PINS = (
+    "deity-informant",
+    "vagrant-moses",
+    "jennings",
+    "cloudchaymber",
+    "awhbitahl",
+    "pysidtracker",
+)
 DISPATCH = frozenset(("rd", "wr", "oob_rd", "oob_wr", "codechk", "cgen_rd"))
 MACHINE_ORGS = ("CODE_ORG", "IMG_ORG")
 IO = (0xD000, 0xE000)

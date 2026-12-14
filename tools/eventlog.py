@@ -19,7 +19,7 @@ import sys
 import tempfile
 
 import numpy as np
-from jennings.coverage.cfg import instruction_bytes
+from awhbitahl.coverage.cfg import instruction_bytes
 from pysidtracker.emu import observe_data_access
 from tqdm import tqdm
 

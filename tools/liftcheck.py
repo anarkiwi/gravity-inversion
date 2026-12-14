@@ -18,7 +18,7 @@ import tomllib
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import numpy as np
-from deity_informant import orbit as orbit_mod
+from awhbitahl import orbit as orbit_mod
 from jennings import isa
 from tqdm import tqdm
 

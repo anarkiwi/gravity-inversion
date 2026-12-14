@@ -12,8 +12,8 @@ import os
 import sys
 
 import numpy as np
+from awhbitahl.coverage import READ, WRITE
 from jennings.acme import read_symbol_list
-from jennings.coverage import READ, WRITE
 
 from constructs import ROOT, load
 from disasm import code_bytes, coverage

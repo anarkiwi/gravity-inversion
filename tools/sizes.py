@@ -9,9 +9,9 @@ import argparse
 import pathlib
 
 import numpy as np
+from awhbitahl.coverage import WRITE
+from awhbitahl.coverage.cfg import LEN
 from elftools.elf.elffile import ELFFile
-from jennings.coverage import WRITE
-from jennings.coverage.cfg import LEN
 
 from constructs import memory, run
 from sidtrace import psid_parts

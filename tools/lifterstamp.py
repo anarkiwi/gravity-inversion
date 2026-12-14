@@ -18,6 +18,8 @@ PACKAGES = (
     ("deity-informant", "deity_informant"),
     ("wayward-eagle", "wayward_eagle"),
     ("jennings", "jennings"),
+    ("cloudchaymber", "cloudchaymber"),
+    ("awhbitahl", "awhbitahl"),
     ("vagrant-moses", "vagrant_moses"),
     ("pysidtracker", "pysidtracker"),
 )

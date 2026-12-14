@@ -9,8 +9,8 @@ import itertools
 from dataclasses import dataclass, field
 
 import numpy as np
-from jennings.coverage import components as C
-from jennings.coverage.cfg import JMP, LEN, STOPS
+from awhbitahl import components as C
+from awhbitahl.coverage.cfg import JMP, LEN, STOPS
 from jennings.opcodes import ILLEGAL_OPCODES
 from tqdm import tqdm
 

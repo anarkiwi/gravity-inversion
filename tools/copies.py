@@ -8,8 +8,8 @@ import argparse
 import re
 from collections import Counter, defaultdict
 
+from awhbitahl.coverage import cfg
 from jennings import isa
-from jennings.coverage import cfg
 
 from disasm import listing
 

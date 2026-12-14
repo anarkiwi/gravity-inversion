@@ -14,9 +14,9 @@ import sys
 from collections import defaultdict
 
 import numpy as np
+from awhbitahl.coverage.cfg import LEN
 from deity_informant.initruns import X, Run
 from jennings.acme import read_symbol_list
-from jennings.coverage.cfg import LEN
 from jennings.devices.mpu6502 import NativeMPU
 from jennings.opcodes import OPCODES
 from pysidtracker.emu import wire_mpu

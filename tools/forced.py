@@ -12,10 +12,10 @@ import time
 from dataclasses import dataclass
 
 import numpy as np
-from jennings.coverage import certificate as V
-from jennings.coverage import components as C
-from jennings.coverage.cfg import LEN, instruction_bytes
-from jennings.coverage.facts import LIMIT
+from awhbitahl import certificate as V
+from awhbitahl import components as C
+from awhbitahl.coverage.cfg import LEN, instruction_bytes
+from awhbitahl.facts import LIMIT
 from jennings.opcodes import OPCODES
 from tqdm import tqdm
 from vagrant_moses import memmap as mm

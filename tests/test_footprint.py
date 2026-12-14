@@ -1,7 +1,7 @@
 """Tests for tools/footprint.py: the per-byte check of held data against coverage."""
 
 import numpy as np
-from jennings.coverage import EXEC, READ, WRITE
+from awhbitahl.coverage import EXEC, READ, WRITE
 
 import footprint
 import sidtrace

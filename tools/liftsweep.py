@@ -14,10 +14,10 @@ import time
 from concurrent.futures import TimeoutError as FutureTimeout
 from pathlib import Path
 
+from awhbitahl.facts import MAX_CYCLES
 from deity_informant import cgen, runfacts, wholeprog
 from deity_informant.cgen import harness
 from deity_informant.cgen.__main__ import addr_range
-from jennings.coverage.facts import MAX_CYCLES
 from pebble import ProcessPool
 from pysidtracker.image import SidImage
 from tqdm import tqdm

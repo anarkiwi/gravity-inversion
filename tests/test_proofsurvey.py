@@ -7,8 +7,8 @@ import json
 import os
 
 import pytest
+from awhbitahl import certificate as V
 from jennings.acme import assemble
-from jennings.coverage import certificate as V
 
 import forced
 import fuzzplayer

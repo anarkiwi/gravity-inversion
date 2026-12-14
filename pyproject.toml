@@ -22,7 +22,7 @@ roots = ["tools", "tunes", "tests"]
 requirements = "requirements.txt"
 
 [tool.pysayme.allow]
-"tools/sidtrace.py:overrun_sources -> deity_informant.orbit:sources" = "also takes `last` as one address and leaves the I/O range as it stands, which DI's per-run form does not"
+"tools/sidtrace.py:overrun_sources -> awhbitahl.orbit:sources" = "also takes `last` as one address and leaves the I/O range as it stands, which DI's per-run form does not"
 "tools/sidtrace.py:boot -> tools/relocate.py:_plan" = "coincidental loop shape: _plan's span scans share nothing with boot's poke and setup sequence"
 "tunes/ghouls/gen_ghouls.py:_merge -> jennings.image:Image.merged" = "unions a plain list of spans; Image.merged reads an image's own spans"
 "tools/flowgraph.py:reach -> deity_informant.cgen.structure:subtree" = "generic worklist walk over a different graph (call graph, not dominator tree)"

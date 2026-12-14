@@ -15,9 +15,9 @@ import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
-from jennings import memo
-from jennings.coverage import certificate as V
-from jennings.coverage import components as C
+from awhbitahl import memo
+from awhbitahl import certificate as V
+from awhbitahl import components as C
 from tqdm import tqdm
 
 import forced
