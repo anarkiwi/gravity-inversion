@@ -2,6 +2,7 @@ jennings==0.38.1
 awhbitahl==0.1.0
 cloudchaymber==0.4.0
 llvmlite==0.50.0
+pyelftools==0.33
 pysidtracker[survey]==0.65.0
 pygoattracker==0.12.0
 deity-informant==0.78.0
