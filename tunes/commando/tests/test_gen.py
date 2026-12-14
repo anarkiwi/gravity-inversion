@@ -27,12 +27,6 @@ import transliterate
 PERMUTATIONS = json.loads((ROOT / "permutations.json").read_text(encoding="utf-8"))
 PERMUTATIONS["all"] = sum(PERMUTATIONS.values(), [])
 RELOCATE = [["ADDR    = $1000", "ADDR    = $2345"]]
-#: Song variants lifted without certification, each with why: the original and the variant are
-#: both lifted from the code and the read-only data alone, so their .c is still compared.
-UNCERTIFIED = {
-    "skydive_vibrato_pwl": "play's orbit has no certificate until cloudchaymber segments it: "
-    "its per-voice state repeats at no entry within the certifier's call limit",
-}
 
 
 def cpu_seconds():
@@ -61,14 +55,13 @@ def _permuted(perm, extra=()):
     return assemble(mutate.apply(ASM.read_text(encoding="ascii"), edits))
 
 
-def _plain(perm, psid, generated, certified=True):
-    """(units, .h) generated from the unpatched `psid` of permutation `perm` (`certified`
-    as `transliterate.transliterate` takes it)."""
-    if perm is None and certified:
-        return generated[:2]
-    return transliterate.transliterate(
-        psid, "commando.h", split=True, certified=certified
-    )[:2]
+def _plain(perm, psid, generated):
+    """(units, .h) generated from the unpatched `psid` of permutation `perm`."""
+    return (
+        generated[:2]
+        if perm is None
+        else transliterate.transliterate(psid, "commando.h", split=True)[:2]
+    )
 
 
 def test_generated_shape(generated):
@@ -99,11 +92,9 @@ def test_main(tmp_path, capsys, generated):
 def test_generated_identical(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     perm, variant, ref_psid, labels, generated, wrap, tmp_path
 ):
-    """Song variants change only the .h; permuted and generated code keep every write. An
-    UNCERTIFIED variant is compared with the original lifted the same way."""
-    certified = variant not in UNCERTIFIED
+    """Song variants change only the .h; permuted and generated code keep every write."""
     psid, perm_labels = _permuted(perm) if perm else (ref_psid, labels)
-    plain = _plain(perm, psid, generated, certified)
+    plain = _plain(perm, psid, generated)
     frames = wrap
     if variant:
         ref_psid = patched(ref_psid, labels, VARIANTS[variant])
@@ -111,7 +102,7 @@ def test_generated_identical(  # pylint: disable=too-many-arguments,too-many-pos
         frames = STOP_FRAMES
     ref = sidtrace.trace_psid(ref_psid, frames)
     assert first_divergence(ref, sidtrace.trace_psid(psid, frames)) is None
-    prg, c, h = gen_prg(psid, tmp_path, certified)
+    prg, c, h = gen_prg(psid, tmp_path)
     assert c == plain[0]
     assert (h != plain[1]) == bool(variant)
     assert first_divergence(ref, sidtrace.trace_prg(prg, frames)) is None

@@ -1,5 +1,5 @@
 jennings==0.38.1
-awhbitahl==0.1.0
+awhbitahl==0.2.0
 cloudchaymber==0.5.1
 llvmlite==0.50.0
 pyelftools==0.33
