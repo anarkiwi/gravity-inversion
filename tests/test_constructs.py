@@ -102,6 +102,19 @@ def _ran(pc, prov):
     return pc in prov["executed"]
 
 
+def _short_circuit(c, prov):
+    """Whether the C keeps short circuit ``c`` as one condition of the branches the
+    certified facts run; with a branch cut off at a reported trap, those that ran, and one
+    branch left alone is no short circuit to keep."""
+    ran = {b for b in c["branches"] if _ran(b, prov)}
+    cut = ran != set(c["branches"]) and any(a in ran for a, _ in prov["unrun"])
+    if cut and len(ran) < 2:
+        return True
+    return any(ran <= set(ch) for ch in prov["conditions"]) and (
+        cut or not ran ^ set(c["branches"])
+    )
+
+
 def lifted(c, prov):  # pylint: disable=too-many-return-statements
     """True if the generated C has the construct in the form the hand C gives it."""
     k, gotos = c["kind"], {tuple(e) for e in prov["gotos"]}
@@ -142,13 +155,7 @@ def lifted(c, prov):  # pylint: disable=too-many-return-statements
     if k == "join":
         return not {tuple(e) for e in c["edges"]} & gotos
     if k == "short_circuit":
-        ran = {b for b in c["branches"] if _ran(b, prov)}
-        cut = ran != set(c["branches"]) and any(a in ran for a, _ in prov["unrun"])
-        if cut and len(ran) < 2:
-            return True
-        return any(ran <= set(ch) for ch in prov["conditions"]) and (
-            cut or not ran ^ set(c["branches"])
-        )
+        return _short_circuit(c, prov)
     if k == "switch":
         edges = {tuple(e) for e in c.get("edges", [])}
         return c["dispatch"] in prov["switches"] and not edges & gotos

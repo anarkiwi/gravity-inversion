@@ -7,8 +7,8 @@ from collections import defaultdict
 import numpy as np
 
 from awhbitahl.coverage.cfg import control_operands, instruction_bytes
-from deity_informant import cgen
 from awhbitahl.provenance import X
+from deity_informant import cgen
 from jennings.devices.mpu6502 import Remap
 from cloudchaymber.isa import OPCODES
 from pysidtracker.emu import wire_mpu
