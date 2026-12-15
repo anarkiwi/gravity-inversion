@@ -6,8 +6,7 @@ whose facts the opcode can produce."""
 
 import argparse
 
-from deity_informant import lift
-from jennings.opcodes import ILLEGAL_OPCODES, MODE_LEN, OPCODES
+from cloudchaymber.isa import ILLEGAL_OPCODES, MODE_LEN, OPCODES, lift
 
 REGS = {
     0: "A",

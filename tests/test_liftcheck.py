@@ -6,7 +6,7 @@ import shutil
 
 import pytest
 from awhbitahl import orbit
-from jennings.opcodes import OPCODES
+from cloudchaymber.isa import OPCODES
 
 import liftcheck
 import sidtrace

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from awhbitahl import components as C
 from awhbitahl.coverage.cfg import JMP, LEN, STOPS
-from jennings.opcodes import ILLEGAL_OPCODES
+from cloudchaymber.isa import ILLEGAL_OPCODES
 from tqdm import tqdm
 
 import forced

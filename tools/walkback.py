@@ -20,7 +20,7 @@ from awhbitahl.coverage import RETURN
 from awhbitahl.coverage.cfg import JMP, JSR, instruction_bytes
 from awhbitahl.dataflow import REGISTERS
 from deity_informant.extents import INDEXED
-from jennings.opcodes import OPCODES
+from cloudchaymber.isa import OPCODES
 from tqdm import tqdm
 
 import forced

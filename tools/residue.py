@@ -20,9 +20,9 @@ from typing import NamedTuple
 import numpy as np
 from awhbitahl.coverage import EXEC, WRITE
 from awhbitahl.coverage.cfg import JSR, LEN, instruction_bytes
+from cloudchaymber.isa import OPCODES
 from cloudchaymber.masks import runs
 from jennings.acme import assemble
-from jennings.opcodes import OPCODES
 from wayward_eagle.census import COMPARE
 from pysidtracker.header import parse_sid_header
 from tqdm import tqdm

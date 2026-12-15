@@ -2,8 +2,7 @@
 
 import functools
 
-from jennings.isa import RMW_MNEMONICS, STORE_MNEMONICS
-from jennings.opcodes import MEM_MODES, OPCODES
+from cloudchaymber.isa import MEM_MODES, OPCODES, RMW_MNEMONICS, STORE_MNEMONICS
 
 import opclass
 

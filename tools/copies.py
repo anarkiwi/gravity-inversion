@@ -9,7 +9,7 @@ import re
 from collections import Counter, defaultdict
 
 from awhbitahl.coverage import cfg
-from jennings import isa
+from cloudchaymber import isa
 
 from disasm import listing
 
