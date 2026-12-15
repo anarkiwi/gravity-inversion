@@ -209,11 +209,12 @@ def test_nowavedelay_packs_waveforms():
 
 
 def test_certify_limits():
-    """A call limit below the repeat is Open; a CPU limit cut short is a timeout."""
+    """A call limit below the repeat composes the orbit's segments, a certificate verified
+    independently; a CPU limit cut short is a timeout."""
     spec = gensongs.specs(0, 1, "tiny", "fixed", features=("pulsemod",))[0]
     play, states = liftcheck.song_states(spec.pack()[1].sid())
     rec, cert = songchecks.certify(states[0], play, 3, 60)
-    assert rec["form"] == "Open" and cert is None
+    assert rec["form"] == "Composed" and rec["verified"] and cert is not None
     with songchecks.cpu_limit(60):
         pass
     with pytest.raises(TimeoutError):
