@@ -275,6 +275,15 @@ def test_parse_header_records():
     assert inits == {"V0": b"\x01\x02\x03\x04", "K": b"\x05"}
 
 
+def test_parse_header_skips_statements():
+    """An _INIT define of statements, init's I/O replay, is no byte list."""
+    defs, inits = cflow.parse_header(
+        "#define CGEN_IO_INIT \\\n  io_write(0xD418, 0x0F); \\\n  (void)io_read(0xDC0D);\n"
+        "#define K_INIT 0x05, 6\n"
+    )
+    assert not defs and inits == {"K": b"\x05\x06"}
+
+
 def test_identity_returns(tiny):
     """A return global holding the caller's value and a function returning its argument use
     the argument."""

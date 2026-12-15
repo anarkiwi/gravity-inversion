@@ -189,7 +189,8 @@ def rewrite(text, edits):
 
 def parse_header(text):
     """({name: value} of numeric #defines, {name: bytes} of the _INIT lists) of a header; a
-    record array's list (``{f0, f1}, {f0, f1}``) is its records' bytes in order."""
+    record array's list (``{f0, f1}, {f0, f1}``) is its records' bytes in order. An _INIT
+    define of statements (``CGEN_IO_INIT``, init's I/O replay) is no list and is skipped."""
     text = text.replace("\\\n", " ")
     defs = {
         k: int(v, 0)
@@ -197,7 +198,7 @@ def parse_header(text):
     }
     inits = {
         k: bytes(int(x, 0) for x in re.split(r"[,{}]", v) if x.strip())
-        for k, v in re.findall(r"^#define (\w+)_INIT +(.*)$", text, re.M)
+        for k, v in re.findall(r"^#define (\w+)_INIT +([ \t{},0-9A-Fa-fxX]*)$", text, re.M)
     }
     return defs, inits
 
