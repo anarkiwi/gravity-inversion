@@ -92,19 +92,24 @@ def test_main(tmp_path, capsys, generated):
 def test_generated_identical(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     perm, variant, ref_psid, labels, generated, wrap, tmp_path
 ):
-    """Song variants change only the .h; permuted and generated code keep every write."""
+    """Permuted code generates the original's .c; a song variant, lifted in one song set
+    with the tune, plays from that set's one .c with its own .h; every write is kept."""
     psid, perm_labels = _permuted(perm) if perm else (ref_psid, labels)
     plain = _plain(perm, psid, generated)
-    frames = wrap
+    frames, tune = wrap, psid
     if variant:
         ref_psid = patched(ref_psid, labels, VARIANTS[variant])
         psid = patched(psid, perm_labels, VARIANTS[variant])
         frames = STOP_FRAMES
     ref = sidtrace.trace_psid(ref_psid, frames)
     assert first_divergence(ref, sidtrace.trace_psid(psid, frames)) is None
-    prg, c, h = gen_prg(psid, tmp_path)
-    assert c == plain[0]
-    assert (h != plain[1]) == bool(variant)
+    if variant:
+        song = (0, sidtrace.default_song(psid))
+        prg, _, h = transliterate.build(tune, tmp_path, "commando", song=song, variants=[psid])
+        assert h != plain[1]
+    else:
+        prg, c, h = gen_prg(psid, tmp_path)
+        assert (c, h) == plain
     assert first_divergence(ref, sidtrace.trace_prg(prg, frames)) is None
 
 

@@ -22,8 +22,15 @@ TUNES = tuple(
 )
 
 #: Tables whose extents differ from the truth today: ``(tune, start): verdict``. Each is
-#: data-bounded: its true end is where the song's data stops, which no code evidence reaches.
+#: data-bounded: its true end is where the song's data stops, which no code evidence reaches,
+#: and the song set's runs read short of it (a voice's stack only two deep).
 KNOWN = {
+    ("ghouls", 0x6B1F): "short",
+    ("ghouls", 0x6B22): "short",
+    ("ghouls", 0x6B25): "short",
+    ("ghouls", 0x6B28): "short",
+    ("ghouls", 0x6B2B): "short",
+    ("ghouls", 0x6B2E): "short",
     ("incoherent", 0x0CCF): "short",
     ("incoherent", 0x0D2F): "short",
     ("emomyst", 0x11AB): "short",

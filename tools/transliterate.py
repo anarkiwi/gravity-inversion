@@ -16,6 +16,7 @@ import pathlib
 import re
 import subprocess
 import sys
+from dataclasses import replace
 
 from deity_informant import cgen, runfacts
 from deity_informant.cgen.starts import State
@@ -110,7 +111,7 @@ def tables_arg(value):
 
 
 def transliterate(  # pylint: disable=too-many-arguments
-    psid, header, lines=False, split=False, tables=None, *, certified=True
+    psid, header, lines=False, split=False, tables=None, *, variants=(), uncut=True
 ):
     """(c, h, info) of `psid` lifted once from every song's start state (`song_states`) on
     its boot RAM, with play's certified run facts from them (`play_facts`); the C includes
@@ -118,19 +119,27 @@ def transliterate(  # pylint: disable=too-many-arguments
     number); `lines`: with deity-informant's `#line` markers (docs/sizes.md, *Byte
     ownership*); `split`: `c` the translation units `{file: text}` with the host's
     (:func:`host_unit`), else one text; `tables` the proof's table layout (`tables_arg`:
-    None detected, ``none`` or a declared layout); not `certified`: lifted from the code and
-    the read-only data alone, with no run facts (a song whose orbit has no certificate yet).
+    None detected, ``none`` or a declared layout); `variants` PSIDs of the same player with
+    other song data, their songs' start states in the song set too, each song's header by
+    ``(i, song)`` for the `i`-th variant; `uncut` takes the code that never ran and the
+    copies of a routine only some of which ran from deity-informant's discovery without the
+    run facts (`False`: from the run facts alone, which no run of a copy that never ran
+    reaches).
     """
     load, _, play, image = psid_parts(psid)
     states = song_states(psid)
     start = default_song(psid)
     states.sort(key=lambda s: s.label != start)
+    hi = load + len(image)
+    for i, v in enumerate(variants):
+        states += [replace(s, label=(i, s.label)) for s in song_states(v)]
+        hi = max(hi, load + len(psid_parts(v)[3]))
     c, h, info = cgen.translate(
         boot_ram(psid),
         [(play, ENTRIES[1])],
         VOLATILE,
         SENSITIVE,
-        loaded=(load, load + len(image)),
+        loaded=(load, hi),
         header=header,
         states=states,
         prologue=ENTRIES[0],
@@ -138,7 +147,8 @@ def transliterate(  # pylint: disable=too-many-arguments
         lines=lines,
         split=split,
         overrun=OVERRUN,
-        proof=play_facts(states, play) if certified else None,
+        proof=play_facts(states, play),
+        uncut=uncut,
         **({} if tables is None else {"tables": tables}),
     )
     if split:
@@ -204,13 +214,13 @@ def code(c):
 
 
 def build(  # pylint: disable=too-many-arguments
-    psid, out_dir, name="gen", flags=(), song=None, *, certified=True
+    psid, out_dir, name="gen", flags=(), song=None, *, variants=()
 ):
     """(PRG path, units, h) of the C generated from `psid` as translation units of out_dir/name.h,
-    0-based `song`'s header (default the start song's), built for the C64 by `compile_prg`;
-    `certified` as `transliterate` takes it.
+    `song`'s header (default the start song's; ``(i, song)`` a song of the `i`-th of
+    `variants`, as `transliterate` takes them), built for the C64 by `compile_prg`.
     """
-    c, h, info = transliterate(psid, f"{name}.h", split=True, certified=certified)
+    c, h, info = transliterate(psid, f"{name}.h", split=True, variants=variants)
     if song is not None:
         h = info["headers"][song]
     return compile_prg(write(out_dir, c, h, f"{name}.h"), name, flags), c, h

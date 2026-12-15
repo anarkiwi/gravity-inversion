@@ -7,7 +7,6 @@ import disasm
 import footprint
 import sidtrace
 import survey
-import transliterate
 import tunetest
 
 TRAP_CALLS = 1000
@@ -360,26 +359,10 @@ def test_data_footprint(psid, gen, swp, frames):
         assert not got["missing"] and not got["overlap"], got
 
 
-#: Song variants lifted without certification, each with why; the original is lifted the
-#: same way where their .c is compared.
-UNCERTIFIED = {
-    "tempo_fx": "its certificate covers play's whole orbit, not one segment per song, so its "
-    "run facts and with them its .c move with the song data until cloudchaymber segments it",
-}
-
-
-@pytest.mark.parametrize("name", sorted(VARIANTS))
-def test_variant_c_identical(name, psid, gen, swp):
-    """A patched song generates the original's .c: song data is only in the .h."""
-    m = swp.Music(psid, gen)
-    VARIANTS[name][0](m)
-    tunetest.assert_same_c(psid, m.bytes(), name not in UNCERTIFIED)
-
-
+#: Song variants outside the song set, each with why.
 GEN_MISSED = {}
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize(
     "name",
     [
@@ -394,13 +377,11 @@ GEN_MISSED = {}
 def test_variant_generated(  # pylint: disable=too-many-positional-arguments
     name, psid, gen, swp, frames, tmp_path
 ):
-    """The C generated from each patched variant matches it."""
+    """Each patched variant lifted in one song set with the original plays as it does from
+    the one .c with its own .h: song data is only in the .h."""
     m = swp.Music(psid, gen)
     VARIANTS[name][0](m)
-    data = m.bytes()
-    prg = transliterate.build(data, tmp_path, certified=name not in UNCERTIFIED)[0]
-    ref = sidtrace.trace_psid(data, frames)
-    assert first_divergence(ref, sidtrace.trace_prg(prg, frames)) is None
+    tunetest.assert_variant_in_set(psid, m.bytes(), tmp_path, frames)
 
 
 def test_mismatch_reported(psid_path, gen, swp, tmp_path, capsys):

@@ -405,8 +405,8 @@ def overruns(truth, lay, label):
 
 def tune_layout(tune):
     """deity-informant's table extents of ``tune``'s lift from every song's start state, as
-    ``transliterate`` lifts it, proved by play's certified run facts: one code range per site,
-    the lift's, the facts only checking it."""
+    ``transliterate`` lifts it, proved by play's certified run facts: each site's extent the
+    code's range where it bounds the index, the runs' reach where that is shorter."""
     # pylint: disable=import-outside-toplevel
     from deity_informant import cgen, runfacts
     from vagrant_moses.cgen import ENTRIES, SENSITIVE
@@ -433,6 +433,7 @@ def tune_layout(tune):
         proof=runfacts.certify(
             [s.memory for s in states], play, transliterate.VOLATILE
         ),
+        uncut=True,
     )
     return p.extents
 
