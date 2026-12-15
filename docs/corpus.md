@@ -26,7 +26,7 @@ video frames.
 PSID with a play routine:
 
 1. Init on the reference (`wholeprog.reference_call`, `init_halt`, `init_cycles`) and init
-   facts (`trace.collect`) over the power-on image.
+   facts (awhbitahl's `trace.collect`) over the power-on image.
 2. One vagrant-moses machine run (init and every call, sidplay's $01 per phase; natively
    where vagrant-moses has the trace, `c64.TRACE_NATIVE`) gives the play facts, the call
    records the lift is checked against and the scenario cells (`oracle` `calls`) over every

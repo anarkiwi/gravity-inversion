@@ -14,8 +14,9 @@ import time
 from concurrent.futures import TimeoutError as FutureTimeout
 from pathlib import Path
 
+from awhbitahl import provenance
 from awhbitahl.facts import MAX_CYCLES
-from deity_informant import cgen, runfacts, wholeprog
+from deity_informant import cgen, wholeprog
 from deity_informant.cgen import harness
 from deity_informant.cgen.__main__ import addr_range
 from pebble import ProcessPool
@@ -44,7 +45,7 @@ def translate(data, volatile, base=None):
     image, entries, loaded, start = program(data, base)
     a = max(start - 1, 0)
     t = time.perf_counter()
-    states = runfacts.starts(image, entries[0][0], volatile, range(a, a + 1))
+    states = provenance.starts(image, entries[0][0], volatile, range(a, a + 1))
     kw = {
         "loaded": loaded,
         "header": "t.h",

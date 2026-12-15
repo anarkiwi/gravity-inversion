@@ -10,7 +10,7 @@ python tools/layout.py SIDFILE [--song N] [--calls N] [--max-cycles C] [--json O
 ```
 
 runs a PSID's init on the reference (`wpcorpus.flat_init`), `N` play calls (default 1000)
-through `trace.collect(..., ea=True)` with progress bars, lifts the play routine flat with
+through awhbitahl's `trace.collect(..., ea=True)` with progress bars, lifts the play routine flat with
 the device window (and extra SIDs) volatile (`wpcorpus.volatile_of`), and prints one line per
 region, the conflicts and the region counts by kind (`*` and `(io)`: in a volatile range).
 `tools/layout.song_layout(data, song, calls)` returns the map.
