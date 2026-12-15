@@ -21,6 +21,8 @@ or, with `mos-c64-clang` and `requirements-dev.txt` installed:
     make test lint
     make readability          # readability defects of the generated C against budgets/
     make prg                  # generated PRG bytes against budgets/prg.json
+    make liftcheck            # each tune's lift: no unbounded access or unmirrored store, replay, orbit
+    make gate AGAINST=origin/main   # the merge gate: every step above, logs in out/gate-*.log
 
 Each tune Makefile sets `GEN := 1` (with `PSID` and `CHECK_ARGS`) before including
 `common.mk`, so `make` also builds `build/gen.prg` from the translation units in `build/gen`
