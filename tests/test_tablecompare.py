@@ -114,6 +114,7 @@ def test_liftcheck_cli_takes_tables(monkeypatch, tmp_path, sample_psid):
         "orbit": "OK",
         "effects": "OK",
         "werror": "clean",
+        "unbounded": 0,
         "noset": 0,
         "unmirrored": 0,
     }
