@@ -1,5 +1,6 @@
 # Shared rules for tunes/<name>/Makefile. A tune sets FIXTURE, URL and MD5; with
-# GEN set before the include, also PSID and CHECK_ARGS (its sidtrace comparison).
+# GEN set before the include, also PSID and CHECK_ARGS (its sidtrace comparison), and
+# LIFTCHECK_ARGS where liftcheck's play calls are not the song's HVSC length.
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 FIX := $(ROOT)/fixtures
 B := build
@@ -90,7 +91,13 @@ check-gen: $(B)/gen.prg gen-songs $(B)/gen/overruns.json $(B)/gen/song_data.json
 	  --song-data $(B)/gen/song_data.json \
 	  $$(sed 's,.*,--song-prg & $(B)/song&/gen.prg,' $(B)/songs 2>/dev/null)
 
-.PHONY: check-gen gen-songs
+# The lift judged by tools/liftcheck.py in $(B)/liftcheck: no unbounded access, no unmirrored
+# store, -Werror clean, and the replay, play's orbit and the overrun effects OK.
+LIFTCHECK_ARGS ?= --hvsc $(FIX)
+liftcheck: $(PSID) $(SONGLENGTHS)
+	$(PY) $(ROOT)/tools/liftcheck.py $(PSID) $(B)/liftcheck $(LIFTCHECK_ARGS) --json $(B)/liftcheck.json
+
+.PHONY: check-gen gen-songs liftcheck
 endif
 
 clean:

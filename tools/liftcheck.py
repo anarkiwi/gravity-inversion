@@ -309,9 +309,9 @@ def check(psid, out, frames, *, hand=None, tables=None, orbit_calls=ORBIT_CALLS)
 
 def passed(got):
     """Whether lift measures `got` pass: sidtrace, orbit and overrun effects OK, -Werror
-    clean, no unbounded access of no address set and no unmirrored store."""
+    clean, no unbounded access (a lifter that reports none fails) and no unmirrored store."""
     ok = all(got[k].startswith("OK") for k in ("sidtrace", "orbit", "effects"))
-    clean = got["werror"] == "clean" and not got["noset"] and not got["unmirrored"]
+    clean = got["werror"] == "clean" and got["unbounded"] == 0 and not got["unmirrored"]
     return ok and clean
 
 

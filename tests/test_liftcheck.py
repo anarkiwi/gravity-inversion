@@ -174,6 +174,18 @@ def test_main_crash_leaves_no_json(sample_psid, tmp_path, monkeypatch):
     assert not out.exists()
 
 
+def test_passed_needs_zero_unbounded():
+    """A lift passes only with every check OK, -Werror clean, no unmirrored store and no
+    unbounded access at all, checked or not; a lifter reporting none fails."""
+    good = {"sidtrace": "OK", "orbit": "OK", "effects": "OK", "werror": "clean"}
+    good.update(unbounded=0, noset=0, unmirrored=0)
+    assert liftcheck.passed(good)
+    assert not liftcheck.passed({**good, "unbounded": 1})
+    assert not liftcheck.passed({**good, "unbounded": None})
+    assert not liftcheck.passed({**good, "unmirrored": 2})
+    assert not liftcheck.passed({**good, "orbit": "FAIL 1"})
+
+
 def test_violations():
     """An access outside its instruction's site hull and tables, or a successor the lift has
     no instruction at, is reported; one inside any of them, or with no bounds, is not.
