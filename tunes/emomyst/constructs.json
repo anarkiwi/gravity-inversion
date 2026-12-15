@@ -498,7 +498,7 @@
     "form": "the switch selector"
    },
    "why": "The branch offset is the dispatch target, which $194A stores by the effect index.",
-   "lift": "variable",
+   "lift": "no variable: the $1951 switch selects its arm by the effect index the store's table read takes",
    "transform": "T1"
   },
   {
