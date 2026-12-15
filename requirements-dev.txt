@@ -4,7 +4,7 @@ matplotlib==3.11.2
 pylint==4.2.0
 pytest==9.2.0
 pytest-cov==7.1.0
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
 pysayme==0.4.3
 pydefmon==0.17.0
 pysidwizard==0.7.0
