@@ -6,7 +6,7 @@ import types
 
 import numpy as np
 import pytest
-from deity_informant.initruns import X
+from awhbitahl.provenance import X
 from pysidtracker.header import parse_sid_header, write_psid
 
 import playtables

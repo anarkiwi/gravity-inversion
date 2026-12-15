@@ -2,7 +2,7 @@
 
 import json
 
-from deity_informant import trace
+from awhbitahl import trace
 from pysidtracker.header import write_psid
 import zstandard
 

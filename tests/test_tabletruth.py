@@ -9,7 +9,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from deity_informant import extents
+from darc_cyty import extents
 
 import tablesources
 import tabletruth
@@ -101,7 +101,7 @@ def test_overruns(tune, kind, request):
     reach covering the bytes it reads, their kinds the truth's."""
     if (tune, kind) in KNOWN_OVERRUNS:
         request.applymarker(pytest.mark.xfail(strict=True))
-    from deity_informant.extents import label  # pylint: disable=import-outside-toplevel
+    from darc_cyty.extents import label  # pylint: disable=import-outside-toplevel
 
     got = dict(
         zip(

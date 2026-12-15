@@ -17,7 +17,8 @@ from tqdm import tqdm
 
 import corpusequiv
 import wpcorpus
-from deity_informant import trace, wholeprog
+from awhbitahl import trace
+from deity_informant import wholeprog
 
 
 def state(img, rec):

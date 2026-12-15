@@ -12,7 +12,7 @@ import pathlib
 import re
 import sys
 
-from deity_informant.extents import Declared
+from darc_cyty.extents import Declared
 from tqdm import tqdm
 
 from constructs import ROOT, load
@@ -440,7 +440,7 @@ def tune_layout(tune):
 
 def score(tune):
     """Print ``tune``'s table verdicts and overrun disagreements against its truth."""
-    from deity_informant.extents import label  # pylint: disable=import-outside-toplevel
+    from darc_cyty.extents import label  # pylint: disable=import-outside-toplevel
 
     truth = json.loads(truth_path(tune).read_text(encoding="utf-8"))
     lay = tune_layout(tune)

@@ -19,7 +19,7 @@ import sys
 from dataclasses import replace
 
 from deity_informant import cgen, runfacts
-from deity_informant.cgen.starts import State
+from awhbitahl.provenance import State
 import numpy as np
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
 from pysidtracker.header import parse_sid_header
@@ -65,7 +65,7 @@ def c64_init(mem, pc, a, sid_model="6581", trace=None):
 
 
 def song_states(psid, songs=None, trace=None):
-    """The :class:`~deity_informant.cgen.starts.State` init leaves on sidtrace's C64
+    """The :class:`~awhbitahl.provenance.State` init leaves on sidtrace's C64
     (`c64_init` on the header's SID model) for each of 0-based `songs` (default every song of
     `psid`) from its boot RAM, labelled by song; `trace` as `c64_init`'s, one entry per song.
     """

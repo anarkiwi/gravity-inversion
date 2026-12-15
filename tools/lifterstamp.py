@@ -20,6 +20,7 @@ PACKAGES = (
     ("jennings", "jennings"),
     ("cloudchaymber", "cloudchaymber"),
     ("awhbitahl", "awhbitahl"),
+    ("darc-cyty", "darc_cyty"),
     ("vagrant-moses", "vagrant_moses"),
     ("pysidtracker", "pysidtracker"),
 )

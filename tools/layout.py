@@ -16,7 +16,8 @@ import sys  # noqa: E402
 from collections import Counter  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from deity_informant import layout, trace, wholeprog  # noqa: E402
+from awhbitahl import trace  # noqa: E402
+from deity_informant import layout, wholeprog  # noqa: E402
 
 from smclabel import sidfile  # noqa: E402
 from wpcorpus import flat_init, header, volatile_of  # noqa: E402

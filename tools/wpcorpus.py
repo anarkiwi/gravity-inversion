@@ -25,6 +25,7 @@ from pathlib import Path  # noqa: E402
 
 import numpy as np  # noqa: E402
 import zstandard  # noqa: E402
+from awhbitahl import trace  # noqa: E402
 from cloudchaymber import masks  # noqa: E402
 from cloudchaymber.isa import MEM_MODES, OPCODES, pack_status  # noqa: E402
 from pebble import ProcessPool  # noqa: E402
@@ -49,7 +50,7 @@ from vagrant_moses.lift.oracle import (
 )  # noqa: E402
 from vagrant_moses.smc import Scan  # noqa: E402
 
-from deity_informant import trace, wholeprog  # noqa: E402
+from deity_informant import wholeprog  # noqa: E402
 from deity_informant.smc.classify import (  # noqa: E402
     expected_reads,
     expected_writes,
