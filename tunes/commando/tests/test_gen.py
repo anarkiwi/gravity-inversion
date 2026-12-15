@@ -105,7 +105,9 @@ def test_generated_identical(  # pylint: disable=too-many-arguments,too-many-pos
     assert first_divergence(ref, sidtrace.trace_psid(psid, frames)) is None
     if variant:
         song = (0, sidtrace.default_song(psid))
-        prg, _, h = transliterate.build(tune, tmp_path, "commando", song=song, variants=[psid])
+        prg, _, h = transliterate.build(
+            tune, tmp_path, "commando", song=song, variants=[psid]
+        )
         assert h != plain[1]
     else:
         prg, c, h = gen_prg(psid, tmp_path)

@@ -107,7 +107,11 @@ def lifted(c, prov):  # pylint: disable=too-many-return-statements
     k, gotos = c["kind"], {tuple(e) for e in prov["gotos"]}
     if k == "loop":
         back = (c["back"], c["head"])
-        return c["head"] in prov["loops"] or not _ran(back[0], prov) and _edge_kept(back, prov)
+        return (
+            c["head"] in prov["loops"]
+            or not _ran(back[0], prov)
+            and _edge_kept(back, prov)
+        )
     if k == "multi_entry_loop":
         return c["head"] in prov["loops"] and not {tuple(e) for e in c["edges"]} & gotos
     if k in ("call", "fall_call", "tail_call"):
@@ -142,7 +146,9 @@ def lifted(c, prov):  # pylint: disable=too-many-return-statements
         cut = ran != set(c["branches"]) and any(a in ran for a, _ in prov["unrun"])
         if cut and len(ran) < 2:
             return True
-        return any(ran <= set(ch) for ch in prov["conditions"]) and (cut or not ran ^ set(c["branches"]))
+        return any(ran <= set(ch) for ch in prov["conditions"]) and (
+            cut or not ran ^ set(c["branches"])
+        )
     if k == "switch":
         edges = {tuple(e) for e in c.get("edges", [])}
         return c["dispatch"] in prov["switches"] and not edges & gotos
