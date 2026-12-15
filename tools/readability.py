@@ -1,11 +1,15 @@
 """Generate the C the readability census ratchets (docs/readability.md): each tune's and fuzz
-player's translation written to out/readability/<name>.c and .h."""
+player's translation written to out/readability/<name>.c and .h; with ``--report`` the
+targets' values against their budgets (``virtuous-cycles -m readability report``), failing
+where one is worse."""
 
 import argparse
 import concurrent.futures
 import multiprocessing
 import os
 import pathlib
+import subprocess
+import sys
 
 from tqdm import tqdm
 
@@ -33,12 +37,41 @@ def generate(name, out=OUT):
     return lift(name, out)[0]
 
 
+def report_rows(text, names):
+    """The rows of a ``virtuous-cycles`` readability report ``text`` of targets ``names``
+    (``readability <name>:<class> <value> <budget> <verdict>``) and whether one is worse.
+    """
+    rows = [
+        line
+        for line in text.splitlines()
+        if len(line.split()) > 1 and line.split()[1].split(":")[0] in names
+    ]
+    return rows, any(line.split()[-1] == "worse" for line in rows)
+
+
+def report(names):
+    """Print targets ``names``' readability values against their budgets; whether all hold."""
+    got = subprocess.run(
+        ["virtuous-cycles", "-q", "-m", "readability", "report"],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=ROOT,
+    )
+    rows, worse = report_rows(got.stdout, set(names))
+    print("\n".join(rows))
+    return not worse
+
+
 def main(argv=None):
     """Generate every target (default: each tune and fuzz player)."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("targets", nargs="*", help="tune or fuzz-<style>-<seed>")
     ap.add_argument("--out", type=pathlib.Path, default=OUT)
     ap.add_argument("-j", "--jobs", type=int, default=len(os.sched_getaffinity(0)))
+    ap.add_argument(
+        "--report", action="store_true", help="print the targets' values against budget"
+    )
     args = ap.parse_args(argv)
     names = args.targets or list(TUNES + FUZZ)
     ctx = multiprocessing.get_context("forkserver")
@@ -49,7 +82,8 @@ def main(argv=None):
         done = concurrent.futures.as_completed(jobs)
         for job in tqdm(done, total=len(jobs), desc="readability C", unit="lift"):
             job.result()
+    return 0 if not args.report or report(names) else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

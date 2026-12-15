@@ -24,6 +24,9 @@ readability: psid
 	python3 tools/readability.py
 	virtuous-cycles -m readability check $(if $(AGAINST),--against $(AGAINST))
 
+gate:
+	sh tools/gate.sh $(AGAINST)
+
 prg: all
 	virtuous-cycles -m prg check $(if $(AGAINST),--against $(AGAINST))
 
@@ -32,4 +35,4 @@ lint:
 	black --check tools tests tunes
 	pylint tools tests tunes
 
-.PHONY: all check fixture clean psid test lint readability prg songs-smoke
+.PHONY: all check fixture clean psid test lint readability prg songs-smoke gate
