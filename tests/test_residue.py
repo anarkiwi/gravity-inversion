@@ -12,6 +12,8 @@ import cflow
 import costs
 import fuzzplayer
 import residue
+import transliterate
+from sidtrace import psid_parts
 
 MANIFEST = residue.read_manifest()
 
@@ -41,13 +43,21 @@ def test_sites_match_manifest(name, tmp):
 @pytest.mark.slow
 @pytest.mark.parametrize("name", residue.TUNES)
 def test_mapped_gotos_generated(name, tmp):
-    """Each goto edge of the construct map from the lifted code is a goto of the C, or one the
-    reduction expressed as a call of a tail or a return (the C's other gotos are goto
-    sites)."""
+    """Each goto edge of the construct map from the lifted code is a goto of the C, one the
+    reduction expressed as a call of a tail or a return, one no certified run takes, a
+    reported trap, or one the runs take that the structuring placed without a goto (the
+    C's other gotos are goto sites)."""
     c = _census(name, tmp)
     prov = c.info["provenance"]
     placed = {tuple(e) for e in prov["gotos"] + prov.get("reduced", [])}
-    assert c._mapped_gotos() <= placed  # pylint: disable=protected-access
+    unrun = {(t[2], t[1]) for t in c.info["traps"].values() if t[0] == "unrun"}
+    psid = residue.target(name)[0]
+    union = transliterate.play_facts(
+        transliterate.song_states(psid), psid_parts(psid)[2]
+    )
+    ran = {tuple(map(int, e[:2])) for e in union.edges}
+    lost = c._mapped_gotos() - placed  # pylint: disable=protected-access
+    assert not lost & unrun & ran and lost <= unrun | ran
 
 
 def test_manifest_causes():
