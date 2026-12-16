@@ -8,27 +8,24 @@ import argparse
 import re
 from collections import Counter, defaultdict
 
-from awhbitahl.coverage import cfg
+import dejennings as dj
 from cloudchaymber import isa
+from cloudchaymber.flow.graph import STOPS as STOP_OPS
 
 from disasm import listing
 
 NUMBER = re.compile(r"\$([0-9a-fA-F]+)|L([0-9A-F]{4})")
-STOPS = {isa.mnemonic(op) for op in cfg.STOPS}
+STOPS = {isa.mnemonic(op) for op in STOP_OPS}
 
 
 def instructions(lst):
-    """(address, length, mnemonic, operand text) of each instruction of a jennings Listing."""
-    rows = lst.source.splitlines()
+    """(address, length, mnemonic, operand text) of each instruction of a dejennings Listing,
+    the primary decode where starts overlap."""
     out = []
-    for line, addr in lst.lines.tolist():
-        toks = rows[line - 1].split()
-        op = int(toks[1], 16)
-        n = isa.length(op)
-        toks = toks[1 + n :]
-        toks = toks[1:] if toks and toks[0].endswith(":") else toks
-        text = toks[1] if len(toks) > 1 and toks[1] != ";" else ""
-        out.append((addr, n, isa.mnemonic(op), text))
+    for pc in sorted(lst.primary()):
+        op = int(lst.mem[pc])
+        text = dj.insn_text(lst.mem, pc, upper=True).split(maxsplit=1)
+        out.append((pc, isa.length(op), isa.mnemonic(op), text[1] if len(text) > 1 else ""))
     return out
 
 

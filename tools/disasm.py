@@ -1,4 +1,5 @@
-"""Disassemble a PSID with jennings: a coverage-driven Listing of init and its play calls."""
+"""Disassemble a PSID with dejennings: a recursive descent of init and play, the coverage of
+init and its play calls as its oracle."""
 
 import argparse
 import concurrent.futures
@@ -6,12 +7,11 @@ import multiprocessing
 import os
 import tempfile
 
+import dejennings as dj
 import numpy as np
 from awhbitahl import coverage as jcov
-from awhbitahl.coverage import CoverageMPU, call
+from awhbitahl.coverage import EXEC, CoverageMPU, call
 from awhbitahl.coverage._core import CoverageMap
-from awhbitahl.coverage.cfg import instruction_bytes
-from awhbitahl.coverage.listing import Listing
 from pysidtracker.image import SidImage
 from tqdm import tqdm
 from vagrant_moses import memmap as mm
@@ -68,7 +68,7 @@ def _cover(
 def coverage(
     data, frames, song=None, jobs=1, init=False
 ):  # pylint: disable=R0913,R0917
-    """jennings CoverageMap of `frames` play calls (and init, with `init`).
+    """awhbitahl CoverageMap of `frames` play calls (and init, with `init`).
 
     `song` may be a list of subtunes, each run from a fresh image in one of
     `jobs` processes, with coverage merged; `frames` may then be a list of
@@ -92,20 +92,27 @@ def coverage(
     return cov
 
 
+def oracle(cov):
+    """The dejennings Oracle of coverage `cov`: its executed starts and edges."""
+    return dj.Oracle(
+        executed=frozenset(np.flatnonzero(cov.flags & EXEC).tolist()),
+        edges=frozenset(cov.edges),
+        entries=frozenset(cov.entries),
+    )
+
+
 def listing(data, frames, song=None, jobs=1, cov=None):
-    """jennings Listing of the payload, from `cov` or coverage(data, frames, song, jobs), with
-    the targets of computed transfers through constant tables decoded."""
+    """dejennings Listing of the payload from init and play, with `cov` or coverage(data,
+    frames, song, jobs) as its oracle."""
     cov = coverage(data, frames, song, jobs) if cov is None else cov
-    mem, span, entries = _image(data)
-    return Listing.disassemble(mem, entries, cov=cov, ranges=[span], resolve=True)
+    mem, (lo, hi), entries = _image(data)
+    entries = {e: "entry" for e in entries if e}
+    return dj.descend(mem, entries, oracle=oracle(cov), inside=(lo, hi + 1))
 
 
 def code_bytes(data, cov):
     """Address-space mask of the bytes of the instructions of `data`'s listing over `cov`."""
-    lst = listing(data, 0, cov=cov)
-    starts = np.zeros(0x10000, bool)
-    starts[lst.lines[:, 1]] = True
-    return instruction_bytes(_image(data)[0], starts)
+    return listing(data, 0, cov=cov).code_bytes()
 
 
 def one_way(data, cov):
@@ -114,7 +121,7 @@ def one_way(data, cov):
 
 
 def main(argv=None):
-    """CLI entry point: write the listing and its .jcov coverage sidecar."""
+    """CLI entry point: write the listing."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("psid")
     ap.add_argument("out")
@@ -133,7 +140,8 @@ def main(argv=None):
     frames = args.frames
     if args.hvsc:
         frames = [song_calls(data, s, args.hvsc) for s in picked]
-    listing(data, frames, picked, args.jobs).write(args.out)
+    with open(args.out, "w", encoding="utf-8") as f:
+        f.write(dj.text(listing(data, frames, picked, args.jobs)))
 
 
 if __name__ == "__main__":

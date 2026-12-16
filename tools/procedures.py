@@ -1,7 +1,7 @@
 """Procedure boundaries of the original by its control edges: which functions of a lift are
 shared tails its procedures end in (docs/residue.md, `stray-function`)."""
 
-from awhbitahl.coverage.cfg import successors
+from cloudchaymber.flow.graph import successors
 
 JMP_IND, RTS = 0x6C, 0x60
 

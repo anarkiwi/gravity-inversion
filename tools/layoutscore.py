@@ -23,7 +23,7 @@ from difflib import SequenceMatcher  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 import numpy as np  # noqa: E402
-from awhbitahl.coverage.cfg import instruction_bytes  # noqa: E402
+from cloudchaymber.flow.graph import instruction_bytes  # noqa: E402
 from cloudchaymber.flow.semantics import INDIRECT  # noqa: E402
 from cloudchaymber.isa import MEM_MODES, MODE_LEN, OPCODES  # noqa: E402
 from pebble import ProcessPool  # noqa: E402

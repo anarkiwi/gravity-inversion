@@ -19,7 +19,7 @@ from typing import NamedTuple
 
 import numpy as np
 from awhbitahl.coverage import EXEC, WRITE
-from awhbitahl.coverage.cfg import JSR, LEN, instruction_bytes
+from cloudchaymber.flow.graph import LEN, instruction_bytes
 from cloudchaymber.isa import OPCODES
 from cloudchaymber.masks import runs
 from jennings.acme import assemble
@@ -37,6 +37,9 @@ from sidtrace import boot, psid_parts
 from procedures import shared_tails
 from trapclass import GUARD, trap_class
 from transliterate import transliterate
+
+#: The opcode of ``JSR abs``.
+JSR = 0x20
 
 KINDS = tuple(
     "code-as-data unwritten-held hull-gap replayed-init address-dispatch address-value "

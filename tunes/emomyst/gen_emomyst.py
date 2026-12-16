@@ -1,9 +1,11 @@
 """Generate emomyst_data.h from the original SID-Wizard PSID."""
 
-from awhbitahl.coverage.cfg import JMP
 
 from header import c_bytes, cli, defines
 from sidtrace import psid_parts
+
+#: The opcode of ``JMP abs``.
+JMP = 0x4C
 
 TABLES_ORG = 0x1830
 TABLES_END = 0x1939  # the player's code follows the frequency-low table

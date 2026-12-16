@@ -10,7 +10,7 @@ import pathlib
 
 import numpy as np
 from awhbitahl.coverage import WRITE
-from awhbitahl.coverage.cfg import LEN
+from cloudchaymber.flow.graph import LEN
 from elftools.elf.elffile import ELFFile
 
 from constructs import memory, run

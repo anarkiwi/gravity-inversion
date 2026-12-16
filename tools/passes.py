@@ -8,10 +8,13 @@ depth-first search are loops; one whose target does not dominate its source is a
 import argparse
 
 import networkx as nx
-from awhbitahl.coverage.cfg import JSR, successors
+from cloudchaymber.flow.graph import successors
 
 from constructs import memory, run
 from sidtrace import psid_parts
+
+#: The opcode of ``JSR abs``.
+JSR = 0x20
 
 EXIT = -1
 RTS, RTI = 0x60, 0x40

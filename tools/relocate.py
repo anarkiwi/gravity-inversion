@@ -14,11 +14,12 @@ import sys
 from collections import defaultdict
 
 import numpy as np
-from awhbitahl.coverage.cfg import LEN
+from cloudchaymber.flow.graph import LEN
 from awhbitahl.provenance import X, Run
 from jennings.acme import read_symbol_list
 from jennings.devices.mpu6502 import NativeMPU
 from cloudchaymber.isa import OPCODES
+from cloudchaymber.masks import mask
 from pysidtracker.emu import wire_mpu
 from pysidtracker.header import parse_sid_header
 from pysidtracker.relocate import init_fixup, store_stub
@@ -42,7 +43,6 @@ from sidtrace import (
     songs,
     trace_psid,
 )
-from footprint import mask
 from playtables import (
     LOW,
     groups,
