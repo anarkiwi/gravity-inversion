@@ -339,7 +339,7 @@ def verdicts(truth, lay):
     }
 
 
-#: The overrun entry kinds (deity-informant's ``extents.ENTRIES``) a byte of a truth table may
+#: The overrun entry kinds (darc-cyty's ``extents.ENTRIES``) a byte of a truth table may
 #: have: song data, or a variable where play writes it (not every source marks its state).
 ALLOWED = {"table": {"data", "variable"}}
 

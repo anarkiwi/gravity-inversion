@@ -94,14 +94,14 @@ def play_facts(states, play):
     return runfacts.certify([s.memory for s in states], play, VOLATILE)
 
 
-#: ``--tables``' value for no table detection (deity-informant's ``extents.NONE``).
+#: ``--tables``' value for no table detection (darc-cyty's ``extents.NONE``).
 NO_TABLES = "none"
 
 
 def tables_arg(value):
     """``--tables`` `value` as `transliterate`'s `tables`: ``detected`` (or None) the tables
-    deity-informant detects, ``none`` no table detection, else the path of a declared layout's
-    JSON (deity-informant docs/extents.md, *Declared tables*; ``tools/tabletruth.py
+    darc-cyty detects, ``none`` no table detection, else the path of a declared layout's
+    JSON (darc-cyty docs/extents.md, *Declared tables*; ``tools/tabletruth.py
     export``)."""
     if value in (None, "detected"):
         return None

@@ -19,7 +19,7 @@ from awhbitahl import components as C
 from awhbitahl.coverage import RETURN
 from awhbitahl.coverage.cfg import JMP, JSR, instruction_bytes
 from awhbitahl.dataflow import REGISTERS
-from darc_cyty.extents import INDEXED
+from cloudchaymber.flow.memory import INDEXED
 from cloudchaymber.isa import OPCODES
 from tqdm import tqdm
 

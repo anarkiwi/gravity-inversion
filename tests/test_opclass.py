@@ -1,4 +1,4 @@
-"""tools/opclass.py: opcode roles from P-code agree with jennings' mnemonic tables and the ISA."""
+"""tools/opclass.py: opcode roles from P-code agree with cloudchaymber.isa's mnemonic tables."""
 
 import functools
 
