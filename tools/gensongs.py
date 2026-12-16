@@ -480,7 +480,7 @@ def _print_b(res):
         n = v["instructions"]
         print(
             f"check B from {v['plain']} over {v['songs']} songs ({v['closed']} closed): "
-            f"certified {n['certified']}, forced {n['forced']}, walked {n['walked']}, "
+            f"certified {n['certified']}, synthetic {n['synthetic']}, "
             f"union of songs {n['union']}; load {res['load']}"
         )
         for key in ("tools_only", "songs_only"):

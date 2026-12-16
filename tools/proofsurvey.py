@@ -1,8 +1,8 @@
 """Survey HVSC tunes through GI's proof and coverage tools, each stage's outcome per tune.
 
-proofsurvey.py run|walk OUT, one PSID: a seeded sample stratified by header facts, each
-tune's init, play, certificate, forcing and ledger in a process of its own under call and CPU
-limits, one JSON line per tune (docs/proofsurvey.md).
+proofsurvey.py run OUT, one PSID: a seeded sample stratified by header facts, each tune's
+init, play, certificate and ledger in a process of its own under call and CPU limits, one JSON
+line per tune (docs/proofsurvey.md).
 """
 
 import argparse
@@ -26,14 +26,11 @@ from pysidtracker.errors import SidError
 from pysidtracker.header import parse_sid_header
 from pysidtracker.playspec.outproof import THREAD_VARS
 from tqdm import tqdm
+from vagrant_moses import memmap as mm
 
-import entries
-import forced
 import ledger
-import liftcheck
 import sidtrace
 import transliterate
-import walkback
 
 #: The header facts a tune's stratum is made of, in order.
 STRATA = ("format", "play", "songs", "timing", "size")
@@ -43,7 +40,7 @@ SIZE_LABELS = ("<2K", "2-4K", "4-8K", "8-16K", "16K+")
 #: The milestones of the funnel, in order.
 FUNNEL = ("init", "model", "play", "certified")
 #: The milestones after certification.
-AFTER = ("forced", "ledger", "walked")
+AFTER = ("ledger",)
 #: The play calls the play stage runs from each song state.
 PLAY_CALLS = 1000
 #: The CPU cycles of a PAL and an NTSC frame.
@@ -59,6 +56,88 @@ MODULE = "proofsurvey"
 EXAMPLES = 5
 #: The outcome of a tune whose certificate a hardware read steers.
 DEPENDENT = "dependent on input"
+#: The calls a certificate may take.
+LIMIT = 2_000_000
+#: The I/O range as jennings takes ranges: every load of it is an input.
+IO = ((sidtrace.IO.start, sidtrace.IO.stop),)
+#: The census access kinds that load (awhbitahl `components.ACCESSES`).
+LOADS = [i for i, k in enumerate(C.ACCESSES) if "load" in k or k == "read"]
+#: What a dependent read's value is shown to steer, by jennings' change.
+STEERS = {
+    "edge": "branch",
+    "access": "access",
+    "ends": "call end",
+    "read": "read",
+    "state": "state cell",
+    "reached": "reached",
+    "made again": "segment",
+}
+
+
+class Uncertified(RuntimeError):
+    """Play of a tune has no verified certificate."""
+
+
+class Dependent(Uncertified):
+    """Play's certificate is refused: a hardware read steers more than hardware writes;
+    `sites` holds jennings' ``Dependent`` of each read site."""
+
+    def __init__(self, play, sites):
+        self.sites = tuple(sites)
+        words = "; ".join(d.detail for d in self.sites)
+        super().__init__(f"play at ${play:04X} depends on input: {words}")
+
+    def json(self):
+        """The JSON-ready sites: the read, its register, the change and what it steers."""
+        return [
+            {
+                "pc": d.pc,
+                "address": d.address,
+                "register": mm.io_register(d.address),
+                "change": d.change,
+                "steers": STEERS.get(d.change, d.change),
+                "at": d.at,
+                "location": C.location(d.location),
+                "call": d.call,
+                "value": d.value,
+                "detail": d.detail,
+            }
+            for d in self.sites
+        ]
+
+
+def proven(image, play, limit=None):
+    """{calls, seconds, reads} of play's verified certificate from `image`, every load of I/O
+    an input; raises :class:`Uncertified` (:class:`Dependent`) where none is had."""
+    exclude = [(C.STACK.start, C.STACK.stop), *transliterate.VOLATILE]
+    start, limit = time.time(), LIMIT if limit is None else limit
+    cert = V.certify(
+        image, play, limit, max_cycles=sidtrace.MAX_CYCLES, exclude=exclude, inputs=IO
+    )
+    facts = {"calls": int(cert.calls), "seconds": round(time.time() - start, 2)}
+    if isinstance(cert, V.Open):
+        raise Uncertified(f"play at ${play:04X} has no cover point within {limit} calls")
+    verdict = V.verify(image, cert)
+    if verdict.dependent:
+        raise Dependent(play, verdict.dependent)
+    if not verdict.ok:
+        raise Uncertified(f"play at ${play:04X}: {verdict.failed}")
+    if verdict.assumed:
+        held = " ".join(C.location(a) for a in verdict.assumed)
+        raise Uncertified(f"play at ${play:04X} assumes {held} hold what flat RAM holds")
+    facts["reads"] = [list(r) for r in cert.reads]
+    return facts
+
+
+def hardware(facts):
+    """The hardware outcome of certificates whose `facts` (:func:`proven`) are given: ``none``
+    (no load of I/O) or ``independent`` (loads, the ``reads`` sites, reaching only hardware
+    writes)."""
+    reads = sorted({tuple(r) for f in facts for r in f.get("reads", ())})
+    return {
+        "hardware": "independent" if reads else "none",
+        "reads": [list(r) for r in reads],
+    }
 
 
 def bucket(value, edges, labels):
@@ -186,7 +265,7 @@ def sample(rows, n, seed):
 def spied(limit, seen):
     """Certification within `limit` calls, each certificate and verdict jennings gives
     recorded in `seen` (``cert``, ``verdict``), for the duration."""
-    certify, verify, was = V.certify, V.verify, forced.LIMIT
+    certify, verify = V.certify, V.verify
 
     def cert(*args, **kw):
         seen["cert"] = certify(*args, **kw)
@@ -196,11 +275,11 @@ def spied(limit, seen):
         seen["verdict"] = verify(*args, **kw)
         return seen["verdict"]
 
-    V.certify, V.verify, forced.LIMIT = cert, judge, limit
+    V.certify, V.verify = cert, judge
     try:
-        yield seen
+        yield limit
     finally:
-        V.certify, V.verify, forced.LIMIT = certify, verify, was
+        V.certify, V.verify = certify, verify
 
 
 class Stop(Exception):
@@ -285,87 +364,38 @@ class Survey:
         self.rec["reached"].append("play")
 
     def certify(self, info, play, states):
-        """(proofs, access keys, stored) of the states' certificates; raises :class:`Stop`
-        with the reason where one is refused."""
-        stored, logs, timing, seen = np.zeros(0x10000, bool), [], [], {}
+        """Certify play from each of `states`; raises :class:`Stop` with the reason where one
+        is refused. Records each certificate's calls, seconds and form."""
+        timing, seen = [], {}
         info["certify"] = timing
-        with spied(self.opts.get("calls", forced.LIMIT), seen):
+        with spied(self.opts.get("calls", LIMIT), seen) as limit:
             try:
-                proofs = []
                 for s in states:
-                    proofs.append(
-                        forced.proven(
-                            s,
-                            play,
-                            transliterate.VOLATILE,
-                            stored,
-                            log=logs,
-                            timing=timing,
-                        )
-                    )
+                    timing.append(proven(s, play, limit))
                     timing[-1]["form"] = type(seen["cert"]).__name__
-            except forced.Dependent as e:
+            except Dependent as e:
                 info["dependent"] = e.json()
                 self.rec["hardware"] = "dependent"
                 raise Stop(DEPENDENT, str(e)) from e
-            except forced.Uncertified as e:
+            except Uncertified as e:
                 raise refusal(seen, str(e)) from e
             except RuntimeError as e:
                 why = "a call does not return" if "not its RTS" in str(e) else str(e)
                 raise Stop(f"certify: {generic(why)}", str(e)) from e
-        hard = forced.hardware(timing)
+        hard = hardware(timing)
         info["reads"], self.rec["hardware"] = hard["reads"], hard["hardware"]
         self.rec["reached"].append("certified")
-        return proofs, logs, stored
 
-    def force(self, info, play, states, proven, span):
-        """The forced edge keys per state within the image `span`, the forcing facts in
-        `info`."""
-        proofs, _, stored = proven
-        rule = forced.Code(span & ~song_data(proofs), None, stored)
-        extra, runs, strays, steps = [], 0, set(), set()
-        for image, (edges, first, _) in zip(states, proofs):
-            got = forced.force(image, play, rule, (edges, first, steps))
-            extra.append(got[0])
-            runs, strays = runs + got[1], strays | got[2]
-        base = np.unique(np.concatenate([e for e, _, _ in proofs]))
-        both = np.union1d(base, np.concatenate(extra))
-        mem = np.frombuffer(states[0], np.uint8)
-        info["instructions"] = [len(forced.instructions(x)) for x in (base, both)]
-        info["one_way"] = [len(forced.gaps(x, mem)) for x in (base, both)]
-        info["runs"], info["strays"] = runs, len(strays)
-        self.rec["reached"].append("forced")
-        return extra
-
-    def walk(self, info, w):
-        """Walk `w`'s guards back to song data, the walk's facts in `info`."""
-        search = w.search
-        search.run()
-        info["instructions"] = {
-            "forced": len(forced.instructions(np.union1d(w.base, w.extra))),
-            "all": len(forced.instructions(np.union1d(search.edges, w.extra))),
-        }
-        info["patches"] = len(search.patches)
-        reasons = {}
-        for u in search.unresolved():
-            reasons[u["reason"]] = reasons.get(u["reason"], 0) + 1
-        info["reasons"] = reasons
-        self.rec["reached"].append("walked")
-
-    def account(self, info, w, init):
-        """The ledger's union class totals of `w`, with its entries, unrun code candidates
-        and unexplained runs, in `info`."""
-        mem = np.frombuffer(w.states[0], np.uint8)
-        _, union, ran = ledger.ledger(w, init)
-        _, start, _, _ = sidtrace.psid_parts(self.data)
-        idle = union == ledger.CLASSES.index("untouched")
-        found = entries.found(mem, w.span, (start, w.play), idle, ran)
-        called = entries.run(w, found)
-        _, union, ran = ledger.ledger(w, init, called.edges)
-        candidates, rest = ledger.left_over(union, mem, ran)
+    def account(self, info):
+        """The ledger's union class totals, with synth's side outcomes, the entries, unrun code
+        candidates and unexplained runs, in `info`."""
+        r = ledger.Runs(self.data)
+        union = r.classes()
+        candidates, rest = ledger.left_over(union, r.mem, r)
         info["union"] = ledger.counts(union)
-        info["image"] = int(w.span.sum())
-        info["entries"] = [s["kind"] for s in found]
+        info["sides"] = ledger.outcomes(r.sides)
+        info["image"] = int(r.span.sum())
+        info["entries"] = [s["kind"] for s in r.slots]
         info["candidates"] = sum(c["run"][1] - c["run"][0] + 1 for c in candidates)
         info["unexplained"] = sum(u["run"][1] - u["run"][0] + 1 for u in rest)
         info["unexplained_runs"] = len(rest)
@@ -379,9 +409,11 @@ class Survey:
             with self.stage("play") as info:
                 self.play(info, play, states)
             with self.stage("certificate") as info:
-                proven = self.certify(info, play, states)
+                self.certify(info, play, states)
             self.rec["outcome"] = "certified"
-            self.after(play, states, proven)
+            if self.opts.get("ledger", True):
+                with self.stage("ledger") as info:
+                    self.account(info)
         except Stop as e:
             self.rec["outcome"], self.rec["detail"] = e.outcome, e.detail
         except MemoryError:
@@ -397,35 +429,10 @@ class Survey:
         self.rec.pop("stage", None)
         return self.rec
 
-    def after(self, play, states, proven):
-        """Forcing, the optional walk and the ledger of a certified tune."""
-        if not self.opts.get("ledger", True):
-            return
-        proofs, logs, stored = proven
-        load, _, _, body = sidtrace.psid_parts(self.data)
-        span = np.zeros(0x10000, bool)
-        span[load : load + len(body)] = True
-        with self.stage("forcing") as info:
-            extra = self.force(info, play, states, proven, span)
-        search = walkback.Search(play, states, proofs, span)
-        search.stored |= stored
-        w = walkback.Walked(play, span, states, proofs, logs, stored, extra, search)
-        if self.opts.get("walk"):
-            with self.stage("walk") as info:
-                self.walk(info, w)
-        with self.stage("ledger") as info:
-            self.account(info, w, self.init_classes(states))
-
-    def init_classes(self, states):
-        """bool [state, 4, 65536]: :func:`ledger.init_runs` of each of `states`, of the
-        distinct states init leaves for every song."""
-        every = liftcheck.song_states(self.data)[1]
-        return ledger.init_runs(self.data, every)[[every.index(s) for s in states]]
-
 
 def survey(data, opts=None, emit=None):
     """The record of one tune `data` (PSID or RSID bytes) through each stage under `opts`
-    (``songs``, ``play``, ``calls``, ``ledger``, ``walk``); `emit(rec)` as each starts.
+    (``songs``, ``play``, ``calls``, ``ledger``); `emit(rec)` as each starts.
     """
     return Survey(data, opts or {}, emit).run()
 
@@ -465,7 +472,7 @@ def vectors(boot, state):
 def io_loads(ran, calls):
     """int64: the I/O addresses the first `calls` calls of jennings ``Calls`` `ran` load."""
     acc = ran.seen("accesses", calls)[0].astype(np.int64)
-    addr = acc[np.isin(acc >> 16 & 7, walkback.LOADS)] & 0xFFFF
+    addr = acc[np.isin(acc >> 16 & 7, LOADS)] & 0xFFFF
     return np.unique(addr[(addr >= sidtrace.IO.start) & (addr < sidtrace.IO.stop)])
 
 
@@ -475,7 +482,7 @@ def generic(text):
 
 
 def refusal(seen, message):
-    """The :class:`Stop` of a certificate `forced.proven` refused with `message`, from the
+    """The :class:`Stop` of a certificate :func:`proven` refused with `message`, from the
     jennings certificate and verdict `seen` last."""
     if isinstance(seen.get("cert"), V.Open):
         return Stop("no cover point", seen["cert"].segments or message)
@@ -483,11 +490,6 @@ def refusal(seen, message):
     if verdict is not None and not verdict.ok:
         return Stop(f"verify: {verdict.failed}", verdict.detail)
     return Stop("verify: assumed", message)
-
-
-def song_data(proofs):
-    """bool [65536]: the song data of any of `proofs`."""
-    return np.logical_or.reduce([data for _, _, data in proofs])
 
 
 def _limit(cpu):
@@ -515,15 +517,14 @@ def confine(limits, hard):
 def child(conn, path, opts, limits):
     """A contained tune's process: its CPUs and limits set, no core dumped, each stage's
     record sent on `conn`."""
-    confine(limits, limits["cpu"] + 2 * limits["after"] + limits.get("walk", 0) + 30)
+    confine(limits, limits["cpu"] + limits["after"] + 30)
     report(conn, path, opts, limits, _limit)
 
 
 def report(conn, path, opts, limits, limit):
     """Send the records of the tune at `path` on `conn` as each stage starts, then the
     last marked done; `limit(seconds)` grants each stage after certification its CPU."""
-    budget = {"forcing": limits["after"], "ledger": limits["after"]}
-    budget["walk"] = limits.get("walk", 0)
+    budget = {"ledger": limits["after"]}
 
     def emit(rec):
         if rec["stage"] in budget:
@@ -536,7 +537,7 @@ def report(conn, path, opts, limits, limit):
 
 def contained(path, opts, limits, ctx, module=MODULE):
     """The record of the tune at `path` surveyed by `module`'s ``child`` in a process of
-    `ctx` under `limits` (``cpu``, ``after``, ``walk`` seconds, ``memory`` GB, ``wall``
+    `ctx` under `limits` (``cpu``, ``after`` seconds, ``memory`` GB, ``wall``
     seconds); a process killed or ended marks the stage it was in."""
     recv, send = ctx.Pipe(duplex=False)
     target = importlib.import_module(module).child
@@ -647,8 +648,7 @@ def survey_all(  # pylint: disable=too-many-arguments
 def _limits(args):
     """The per-tune limits of the parsed `args`."""
     lim = {"cpu": args.cpu, "after": args.cpu_after, "memory": args.memory}
-    lim["walk"] = getattr(args, "cpu_walk", 0)
-    lim["wall"] = args.wall or 3 * (lim["cpu"] + 2 * lim["after"] + lim["walk"]) + 60
+    lim["wall"] = args.wall or 3 * (lim["cpu"] + lim["after"]) + 60
     return lim
 
 
@@ -681,30 +681,9 @@ def cmd_run(args):
     return 0
 
 
-def cmd_walk(args):
-    """The ``walk`` command: a seeded subsample of certified tunes walked back."""
-    out = args.out
-    certified = sorted(
-        p for p, r in done(out / "tunes.jsonl").items() if "certified" in r["reached"]
-    )
-    rng = np.random.default_rng(args.seed)
-    pick = rng.choice(len(certified), min(args.n, len(certified)), replace=False)
-    rows = {r["path"]: r for r in index(args.hvsc, out)}
-    walks = out / "walk.jsonl"
-    have = done(walks)
-    todo = [rows[certified[i]] for i in sorted(pick) if certified[i] not in have]
-    opts = {"songs": args.songs, "play": args.play, "calls": args.calls, "walk": True}
-    limits = _limits(args)
-    log_run(out, "walk start", {"seed": args.seed, "n": len(pick), "limits": limits})
-    survey_all(todo, args.hvsc, walks, opts, limits, jobs=args.jobs)
-    log_run(out, "walk end", {"seed": args.seed, "n": len(pick)})
-    return 0
-
-
 def cmd_one(args):
     """The ``one`` command: one tune's record, in this process with no limits."""
     opts = {"songs": args.songs, "play": args.play, "calls": args.calls}
-    opts["walk"] = args.walk
     print(json.dumps(survey(args.psid.read_bytes(), opts), indent=1))
     return 0
 
@@ -713,10 +692,10 @@ def _common(p):
     """Add the options every survey command shares to parser `p`."""
     p.add_argument("--songs", choices=("default", "all"), default="default")
     p.add_argument("--play", type=int, default=PLAY_CALLS, help="play calls run")
-    p.add_argument("--calls", type=int, default=forced.LIMIT, help="certificate calls")
+    p.add_argument("--calls", type=int, default=LIMIT, help="certificate calls")
 
 
-def _contained(p, walk=False):
+def _contained(p):
     """Add the options of the commands that contain tunes to parser `p`."""
     p.add_argument("out", type=pathlib.Path)
     p.add_argument("--hvsc", type=pathlib.Path, default=HVSC)
@@ -726,12 +705,10 @@ def _contained(p, walk=False):
     )
     p.add_argument("--cpu", type=float, default=300, help="CPU s: init to certificate")
     p.add_argument(
-        "--cpu-after", type=float, default=300, help="CPU s: forcing, ledger"
+        "--cpu-after", type=float, default=300, help="CPU s: ledger"
     )
     p.add_argument("--memory", type=int, default=8, help="address space GB per tune")
     p.add_argument("--wall", type=float, default=0, help="wall s per tune (0: derived)")
-    if walk:
-        p.add_argument("--cpu-walk", type=float, default=1800, help="CPU s: walk")
     _common(p)
 
 
@@ -749,13 +726,8 @@ def main(argv=None):
     p.add_argument("--all", action="store_true", help="every tune")
     p.add_argument("--only", type=pathlib.Path, help="file of the tune paths to survey")
     p.set_defaults(func=cmd_run)
-    p = sub.add_parser("walk", help="walk back a subsample of certified tunes")
-    _contained(p, walk=True)
-    p.add_argument("-n", type=int, default=100, help="certified tunes walked")
-    p.set_defaults(func=cmd_walk)
     p = sub.add_parser("one", help="one tune's record")
     p.add_argument("psid", type=pathlib.Path)
-    p.add_argument("--walk", action="store_true")
     _common(p)
     p.set_defaults(func=cmd_one)
     args = ap.parse_args(argv)

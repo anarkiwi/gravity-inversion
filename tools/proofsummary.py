@@ -188,29 +188,6 @@ def classes(records):
     return dict(total), image, each, dict(kinds)
 
 
-def forcing(records):
-    """``(added, one-way left, strays)`` per forced tune: instructions forcing adds, the
-    branches still one-way, the forced branches whose run was dropped."""
-    rows = [r["stages"]["forcing"] for r in records if "forced" in r["reached"]]
-    return (
-        [f["instructions"][1] - f["instructions"][0] for f in rows],
-        [f["one_way"][1] for f in rows],
-        [f["strays"] for f in rows],
-    )
-
-
-def walks(records):
-    """``(added, patches, {reason: guards})`` over the walked records: instructions the
-    patched runs add past forcing, kept patches per tune, unresolved guards by reason.
-    """
-    rows = [r["stages"]["walk"] for r in records if "walked" in r["reached"]]
-    why = collections.Counter()
-    for w in rows:
-        why.update(w["reasons"])
-    added = [w["instructions"]["all"] - w["instructions"]["forced"] for w in rows]
-    return added, [w["patches"] for w in rows], dict(why.most_common())
-
-
 def errors(records):
     """{(stage, type, message with numbers as #): (tunes, an example path)} of tool
     errors, and of the processes killed past certification by stage and why."""
@@ -278,18 +255,18 @@ def _certificates(records):
     """Lines of the certificate calls and seconds and the ledger distributions."""
     calls, seconds, forms = certificates(records)
     untouched, unexplained = ledger_fractions(records)
-    added, left, strays = forcing(records)
+    sides = collections.Counter()
+    for r in records:
+        sides.update(r["stages"].get("ledger", {}).get("sides", {}))
     out = ["", "## Certified tunes", ""]
     out.append("forms: " + ", ".join(f"{k} {n}" for k, n in sorted(forms.items())))
+    out.append("sides: " + ", ".join(f"{k} {n}" for k, n in sorted(sides.items())))
     out += table(
         SPREAD,
         _spread_rows(
             (
                 ("certificate calls", calls),
                 ("certificate seconds", seconds),
-                ("forcing: instructions added", added),
-                ("forcing: one-way left", left),
-                ("forcing: strays", strays),
                 ("ledger: untouched / image", untouched),
                 ("ledger: unexplained / image", unexplained),
             )
@@ -332,40 +309,13 @@ def _errors(records):
     return out
 
 
-def _walks(records):
-    """Lines of the walk subsample."""
-    added, patches, why = walks(records)
-    out = ["", "## Walkback subsample", ""]
-    out += funnel_line(records)
-    seconds = [
-        r["stages"]["walk"]["seconds"] for r in records if "walked" in r["reached"]
-    ]
-    untouched, unexplained = ledger_fractions(records)
-    rows = (("instructions added", added), ("patches kept", patches))
-    rows += (("walk seconds", seconds), ("ledger: untouched / image", untouched))
-    rows += (("ledger: unexplained / image", unexplained),)
-    out += table(SPREAD, _spread_rows(rows))
-    out += [f"{n:5}  unresolved: {k}" for k, n in why.items()]
-    return out
-
-
-def funnel_line(records):
-    """The one line of a walk subsample's tunes and how many were walked."""
-    k = sum("walked" in r["reached"] for r in records)
-    return [f"tunes {len(records)}, walked {k}"]
-
-
 def summary(out):
     """The printed summary of the survey in directory `out`."""
     records = list(done(out / "tunes.jsonl").values())
     runs = [json.loads(x) for x in (out / "runs.jsonl").read_text("utf-8").splitlines()]
     lines = ["# Proof survey", "", *_runs(runs), ""]
     lines += _funnels(records) + _certificates(records) + _reasons(records)
-    lines += _errors(records)
-    walked = list(done(out / "walk.jsonl").values())
-    if walked:
-        lines += _walks(walked) + _errors(walked)
-    return lines
+    return lines + _errors(records)
 
 
 def main(argv=None):

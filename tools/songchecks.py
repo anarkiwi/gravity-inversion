@@ -1,8 +1,8 @@
 """The checks of generated songs: certificates against brute force, coverage against songs.
 
 Check A certifies play from each song state and runs the plain orbit to closure; check B
-compares the code the real songs of one playroutine run with what forcing and walking back
-reach from one plain song; `certify` times certificates by size class (docs/gensongs.md).
+compares the code the real songs of one playroutine run with what play's certified and
+synthetic facts (awhbitahl ``synth``) reach from one plain song; `certify` times certificates by size class (docs/gensongs.md).
 """
 
 import contextlib
@@ -15,17 +15,15 @@ import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
-from awhbitahl import memo
+from awhbitahl import memo, runfacts, synth
 from awhbitahl import certificate as V
 from awhbitahl import components as C
 from tqdm import tqdm
 
-import forced
 import gtpack
 import liftcheck
 import sidtrace
 import transliterate
-import walkback
 
 #: The calls certify may take, by size class.
 CALLS = {"tiny": 20_000, "small": 100_000, "medium": 500_000, "large": 2_000_000}
@@ -55,7 +53,7 @@ def cpu_limit(seconds):
 
 def certify(state, play, calls, seconds):
     """(record, certificate or None) of certifying and verifying play from `state` within
-    `calls` calls and `seconds` CPU seconds, as `forced.proven` certifies it."""
+    `calls` calls and `seconds` CPU seconds, the stack and the volatile ranges excluded."""
     exclude = [(C.STACK.start, C.STACK.stop), *transliterate.VOLATILE]
     start, cpu = time.time(), time.process_time()
     try:
@@ -164,7 +162,9 @@ def certify_only(path, size):
 
 
 #: The thread count each numeric library gets in a pool worker.
-THREADS = walkback.THREADS
+THREADS = dict.fromkeys(
+    ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"), "2"
+)
 
 
 def _worker():
@@ -263,30 +263,21 @@ def song_code(path, size):
     pcs, closed = np.zeros(0, np.int64), True
     for state in states:
         end, _, _, edges, _ = orbit(state, play, ORBIT[size])
-        pcs = np.union1d(pcs, forced.instructions(edges))
+        pcs = np.union1d(pcs, np.concatenate([edges >> 16, edges & 0xFFFF]))
         closed &= end == "closed"
     return pcs.tolist(), bool(closed)
 
 
-def tools_code(psid, jobs):
-    """{stage: instruction addresses} play of `psid` runs: certified, with forcing, and
-    with walking back; walkback's report."""
+def tools_code(psid):
+    """({stage: instruction addresses} play of `psid` runs: certified, and with synthetic
+    facts; synth's report)."""
     play, states = liftcheck.song_states(psid)
-    base = np.unique(
-        np.concatenate(
-            [forced.proven(s, play, transliterate.VOLATILE)[0] for s in states]
-        )
-    )
-    rep = forced.report(psid)
-    extra = np.asarray([a << 16 | b for a, b in rep["forced_edges"]], np.int64)
-    walked = walkback.report(psid, jobs)
+    facts = runfacts.certify(states, play, transliterate.VOLATILE)
+    got = synth.synth(states, play, transliterate.VOLATILE, facts)
     return {
-        "certified": forced.instructions(base).tolist(),
-        "forced": forced.instructions(np.union1d(base, extra)).tolist(),
-        "walked": sorted(
-            set(walked["executed"]) | set(forced.instructions(base).tolist())
-        ),
-    }, walked
+        "certified": sorted(facts.executed),
+        "synthetic": sorted(set(facts.executed) | set(got.facts.executed)),
+    }, synth.report(got)
 
 
 def labelled(addrs, symbols, code):
@@ -308,13 +299,13 @@ def labelled(addrs, symbols, code):
 
 def check_b(directory, songs, jobs, packed):
     """Check B over the full-build sweep `songs` in `directory`: the instructions all of
-    them run against those certifying, forcing and walking back the first (plain) one
+    them run against those play's certified and synthetic facts from the first (plain) one
     reach; `packed` the plain song's pygoattracker pack.Packed, for labels."""
     runs = run(song_code, songs, directory, jobs)
     union = sorted({pc for pcs, _ in runs.values() for pc in pcs})
     plain = (directory / f"{songs[0]['name']}.sid").read_bytes()
-    stages, walked = tools_code(plain, jobs)
-    found, ran = set(stages["walked"]), set(union)
+    stages, synthetic = tools_code(plain)
+    found, ran = set(stages["synthetic"]), set(union)
     return {
         "plain": songs[0]["name"],
         "songs": len(songs),
@@ -326,8 +317,7 @@ def check_b(directory, songs, jobs, packed):
         "songs_only": labelled(
             sorted(ran - found), gtpack.symbols(packed), packed.code
         ),
-        "unresolved": walked["unresolved"],
-        "seconds": walked["seconds"],
+        "synth": synthetic,
     }
 
 
