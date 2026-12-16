@@ -5,7 +5,7 @@ provenance)."""
 import functools
 
 import pytest
-from deity_informant import runfacts
+from awhbitahl import runfacts
 from vagrant_moses.cgen import VOLATILE
 
 from sidtrace import default_song, psid_parts

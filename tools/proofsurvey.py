@@ -116,7 +116,9 @@ def proven(image, play, limit=None):
     )
     facts = {"calls": int(cert.calls), "seconds": round(time.time() - start, 2)}
     if isinstance(cert, V.Open):
-        raise Uncertified(f"play at ${play:04X} has no cover point within {limit} calls")
+        raise Uncertified(
+            f"play at ${play:04X} has no cover point within {limit} calls"
+        )
     verdict = V.verify(image, cert)
     if verdict.dependent:
         raise Dependent(play, verdict.dependent)
@@ -124,7 +126,9 @@ def proven(image, play, limit=None):
         raise Uncertified(f"play at ${play:04X}: {verdict.failed}")
     if verdict.assumed:
         held = " ".join(C.location(a) for a in verdict.assumed)
-        raise Uncertified(f"play at ${play:04X} assumes {held} hold what flat RAM holds")
+        raise Uncertified(
+            f"play at ${play:04X} assumes {held} hold what flat RAM holds"
+        )
     facts["reads"] = [list(r) for r in cert.reads]
     return facts
 
@@ -704,9 +708,7 @@ def _contained(p):
         "--jobs", type=int, default=max(1, len(os.sched_getaffinity(0)) // 2)
     )
     p.add_argument("--cpu", type=float, default=300, help="CPU s: init to certificate")
-    p.add_argument(
-        "--cpu-after", type=float, default=300, help="CPU s: ledger"
-    )
+    p.add_argument("--cpu-after", type=float, default=300, help="CPU s: ledger")
     p.add_argument("--memory", type=int, default=8, help="address space GB per tune")
     p.add_argument("--wall", type=float, default=0, help="wall s per tune (0: derived)")
     _common(p)

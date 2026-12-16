@@ -53,7 +53,8 @@ def cpu_limit(seconds):
 
 def certify(state, play, calls, seconds):
     """(record, certificate or None) of certifying and verifying play from `state` within
-    `calls` calls and `seconds` CPU seconds, the stack and the volatile ranges excluded."""
+    `calls` calls and `seconds` CPU seconds, the stack and the volatile ranges excluded.
+    """
     exclude = [(C.STACK.start, C.STACK.stop), *transliterate.VOLATILE]
     start, cpu = time.time(), time.process_time()
     try:

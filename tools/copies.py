@@ -25,7 +25,9 @@ def instructions(lst):
     for pc in sorted(lst.primary()):
         op = int(lst.mem[pc])
         text = dj.insn_text(lst.mem, pc, upper=True).split(maxsplit=1)
-        out.append((pc, isa.length(op), isa.mnemonic(op), text[1] if len(text) > 1 else ""))
+        out.append(
+            (pc, isa.length(op), isa.mnemonic(op), text[1] if len(text) > 1 else "")
+        )
     return out
 
 

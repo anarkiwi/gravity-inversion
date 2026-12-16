@@ -106,9 +106,9 @@ read back, and its playroutine's SHA-256, and the distinct playroutines.
 
 ## Check A: certificate against brute force
 
-For each song state (`liftcheck.song_states`), play is certified and verified as
-`forced.proven` does it (`jennings.coverage.certificate.certify` excluding the stack and
-`transliterate.VOLATILE`, then `verify`), within the size class's calls
+For each song state (`liftcheck.song_states`), play is certified and verified
+(`awhbitahl.certificate.certify` excluding the stack and `transliterate.VOLATILE`, then
+`verify`), within the size class's calls
 (`songchecks.CALLS`) and CPU seconds (`songchecks.SECONDS`, `setitimer(ITIMER_PROF)`). The
 plain orbit runs independently of it: `jennings.memo.orbit` with the registers, the stack page
 and the addresses calls store to as the state, those found by rerunning until no call stores to
@@ -124,11 +124,11 @@ each. An unequal state writes the song's seed and the differences to
 Over the songs of one playroutine (a full-build sweep holds it constant; otherwise songs are
 grouped by their playroutine's SHA-256 and checked per group), the union of the instructions
 the songs' plain orbits run is what that player does. From the group's first song, the plain
-one, play's instructions are counted certified (`forced.proven`), with forcing
-(`forced.report`) and with walking back (`walkback.report`). The result lists both differences
+one, play's instructions are counted certified (`awhbitahl.runfacts.certify`) and with the
+synthetic facts of its frontier (`awhbitahl.synth.synth`). The result lists both differences
 with addresses and their nearest `player.s` label: `tools_only`, code the tools reach that no
-song runs, and `songs_only`, code songs run that the tools miss, and walkback's unresolved
-guards.
+song runs, and `songs_only`, code songs run that the tools miss, and `synth`, the frontier
+sides by outcome (`synth.report`).
 
 ## Timing
 

@@ -1,7 +1,8 @@
 jennings==0.39.0
-awhbitahl==0.6.2
-cloudchaymber==0.11.1
-darc-cyty==0.3.0
+awhbitahl==0.7.1
+cloudchaymber==0.13.0
+darc-cyty==0.4.0
+dejennings==0.1.1
 llvmlite==0.50.0
 pyelftools==0.33
 pysidtracker[survey]==0.67.1

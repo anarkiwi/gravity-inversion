@@ -18,8 +18,9 @@ import subprocess
 import sys
 from dataclasses import replace
 
-from deity_informant import cgen, runfacts
+from awhbitahl import runfacts, synth
 from awhbitahl.provenance import State
+from deity_informant import cgen
 import numpy as np
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
 from pysidtracker.header import parse_sid_header
@@ -88,10 +89,16 @@ def song_states(psid, songs=None, trace=None):
 
 
 def play_facts(states, play):
-    """The certified run facts (:func:`deity_informant.runfacts.certify`) of `play` called
-    from each of `states`; :class:`deity_informant.runfacts.Unproven` where play's orbit has
-    no verified certificate."""
+    """The certified run facts (:func:`awhbitahl.runfacts.certify`) of `play` called from
+    each of `states`; :class:`awhbitahl.runfacts.Unproven` where play's orbit has no verified
+    certificate."""
     return runfacts.certify([s.memory for s in states], play, VOLATILE)
+
+
+def play_synthetic(states, play, facts):
+    """The synthetic facts (:func:`awhbitahl.synth.synth`) of `play`'s frontier over the song
+    set `states` with their certified `facts`."""
+    return synth.synth(states, play, VOLATILE, facts, quiet=True)
 
 
 #: ``--tables``' value for no table detection (darc-cyty's ``extents.NONE``).
@@ -111,7 +118,7 @@ def tables_arg(value):
 
 
 def transliterate(  # pylint: disable=too-many-arguments
-    psid, header, lines=False, split=False, tables=None, *, variants=(), uncut=True
+    psid, header, lines=False, split=False, tables=None, *, variants=(), synthetic=True
 ):
     """(c, h, info) of `psid` lifted once from every song's start state (`song_states`) on
     its boot RAM, with play's certified run facts from them (`play_facts`); the C includes
@@ -121,10 +128,9 @@ def transliterate(  # pylint: disable=too-many-arguments
     (:func:`host_unit`), else one text; `tables` the proof's table layout (`tables_arg`:
     None detected, ``none`` or a declared layout); `variants` PSIDs of the same player with
     other song data, their songs' start states in the song set too, each song's header by
-    ``(i, song)`` for the `i`-th variant; `uncut` takes the code that never ran and the
-    copies of a routine only some of which ran from deity-informant's discovery without the
-    run facts (`False`: from the run facts alone, which no run of a copy that never ran
-    reaches).
+    ``(i, song)`` for the `i`-th variant; `synthetic` joins play's synthetic facts
+    (`play_synthetic`) for the code's paths, folding the sides they find unreachable
+    (`False`: the song set's facts alone).
     """
     load, _, play, image = psid_parts(psid)
     states = song_states(psid)
@@ -134,6 +140,7 @@ def transliterate(  # pylint: disable=too-many-arguments
     for i, v in enumerate(variants):
         states += [replace(s, label=(i, s.label)) for s in song_states(v)]
         hi = max(hi, load + len(psid_parts(v)[3]))
+    facts = play_facts(states, play)
     c, h, info = cgen.translate(
         boot_ram(psid),
         [(play, ENTRIES[1])],
@@ -147,8 +154,8 @@ def transliterate(  # pylint: disable=too-many-arguments
         lines=lines,
         split=split,
         overrun=OVERRUN,
-        proof=play_facts(states, play),
-        uncut=uncut,
+        proof=facts,
+        synthetic=play_synthetic(states, play, facts) if synthetic else None,
         **({} if tables is None else {"tables": tables}),
     )
     if split:

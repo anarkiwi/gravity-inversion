@@ -408,7 +408,8 @@ def tune_layout(tune):
     ``transliterate`` lifts it, proved by play's certified run facts: each site's extent the
     code's range where it bounds the index, the runs' reach where that is shorter."""
     # pylint: disable=import-outside-toplevel
-    from deity_informant import cgen, runfacts
+    from awhbitahl import runfacts
+    from deity_informant import cgen
     from vagrant_moses.cgen import ENTRIES, SENSITIVE
     from vagrant_moses.lift.devices import MODEL
 
@@ -433,7 +434,6 @@ def tune_layout(tune):
         proof=runfacts.certify(
             [s.memory for s in states], play, transliterate.VOLATILE
         ),
-        uncut=True,
     )
     return p.extents
 

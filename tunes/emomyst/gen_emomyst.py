@@ -1,6 +1,5 @@
 """Generate emomyst_data.h from the original SID-Wizard PSID."""
 
-
 from header import c_bytes, cli, defines
 from sidtrace import psid_parts
 

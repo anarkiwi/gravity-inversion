@@ -62,7 +62,8 @@ def init_runs(psid, states):
 
 def classify(span, masks, mem):
     """uint8 [65536]: each byte of `span`'s :data:`CLASSES` index, :data:`OUTSIDE` beyond it;
-    `masks` one bool [65536] per class before ``fill``, `mem` the image the fills are of."""
+    `masks` one bool [65536] per class before ``fill``, `mem` the image the fills are of.
+    """
     out = np.full(0x10000, OUTSIDE, np.uint8)
     left = span.copy()
     for k, mask in enumerate(masks):
@@ -149,9 +150,12 @@ class Runs:  # pylint: disable=too-few-public-methods
 def left_over(classes, mem, runs_):
     """(unrun code candidates, unexplained runs) of the never-touched bytes of `classes`: the
     instructions dejennings decodes there from init, play and the entry slots with every run's
-    executed code as its oracle, by run, then the maximal runs of the rest, with a hex preview."""
+    executed code as its oracle, by run, then the maximal runs of the rest, with a hex preview.
+    """
     left = classes == CLASSES.index("untouched")
-    starts = {a: "entry" for a in (runs_.entry, runs_.play, *(s["slot"] for s in runs_.slots))}
+    starts = {
+        a: "entry" for a in (runs_.entry, runs_.play, *(s["slot"] for s in runs_.slots))
+    }
     oracle = dj.Oracle(executed=frozenset(runs_.executed()))
     lst = dj.descend(mem, starts, oracle=oracle, inside=_hull(runs_.span))
     code = lst.code_bytes() & left
@@ -223,7 +227,10 @@ def report(psid, layout=None, synthesize=True):
         }
         for s in r.slots
     ]
-    out["fill"] = [[lo, hi, int(r.mem[lo])] for lo, hi in runs(union == CLASSES.index("fill")).tolist()]
+    out["fill"] = [
+        [lo, hi, int(r.mem[lo])]
+        for lo, hi in runs(union == CLASSES.index("fill")).tolist()
+    ]
     out["candidates"], out["unexplained"] = left_over(union, r.mem, r)
     if layout is not None:
         out["layout"] = layout_check(union, layout)
