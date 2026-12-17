@@ -11,7 +11,6 @@ from jennings.acme import assemble
 import ablate
 import cflow
 import fuzzplayer
-from copies import instructions
 from costs import refs
 from disasm import coverage, listing
 from transliterate import transliterate
@@ -394,11 +393,11 @@ def test_accounting(player):
     it; its bytes split into instruction, accessed and untouched."""
     psid, report = player
     cov = coverage(psid, [FRAMES], [0], init=True)
-    insns = instructions(listing(psid, 0, cov=cov))
+    insns = [(i.pc, i.size) for i in listing(psid, 0, cov=cov).primary().values()]
     for d in report["data"]:
         lo, hi = d["origin"], d["origin"] + d["bytes"]
         assert d["instruction"] == sum(
-            min(a + n, hi) - max(a, lo) for a, n, *_ in insns if a < hi and a + n > lo
+            min(a + n, hi) - max(a, lo) for a, n in insns if a < hi and a + n > lo
         )
         assert d["instruction"] + d["accessed"] + d["untouched"] == d["bytes"]
     assert any(d["instruction"] for d in report["data"])
