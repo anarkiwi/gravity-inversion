@@ -125,9 +125,9 @@ def report(tune, jobs=4):
     return out
 
 
-def fmt(spans):
+def fmt(intervals):
     """Runs as `$lo-$hi` text."""
-    return " ".join(f"${lo:04X}-${hi - 1:04X}" for lo, hi in spans) or "none"
+    return " ".join(f"${lo:04X}-${hi - 1:04X}" for lo, hi in intervals) or "none"
 
 
 def main(argv=None):

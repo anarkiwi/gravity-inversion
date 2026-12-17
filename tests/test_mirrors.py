@@ -4,21 +4,23 @@ import mirrors
 
 
 def test_report_lines():
-    """Clamped sites, each span's view or its absence, and the unmirrored stores."""
+    """Clamped sites, each mirror's span, store and view or its absence, and the unmirrored
+    stores."""
+    mirror = {"span": [0x139F, 0x1487], "bytes": [0x1473, 0x1473], "store": 0x1010}
     info = {
         "extents": {
             "clamps": [
                 {"site": "R$10E1", "clamped": True},
                 {"site": "R$1097", "clamped": False},
-            ]
+            ],
+            "mirrors": [mirror | {"view": "table6"}, mirror | {"view": None}],
         },
         "unmirrored": [0x1017],
     }
-    seen = [(0x139F, 0x1487, 0x1473, "table6"), (0x13A2, 0x1472, 0x1460, None)]
-    assert mirrors.lines(info, seen + seen[:1]) == [
+    assert mirrors.lines(info) == [
         "clamped: R$10E1",
-        "span $139F-$1487 to $1473: table6",
-        "span $13A2-$1472 to $1460: no view",
+        "span $139F-$1487 store $1010 of $1473-$1473: table6",
+        "span $139F-$1487 store $1010 of $1473-$1473: no view",
         "unmirrored: $1017",
     ]
 

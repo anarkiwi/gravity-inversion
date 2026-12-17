@@ -1,7 +1,7 @@
 """Tests for tools/copies.py on a synthetic two-voice player."""
 
 import numpy as np
-from awhbitahl.coverage.listing import Listing
+import dejennings as dj
 from pysidtracker.header import write_psid
 
 import copies
@@ -31,13 +31,12 @@ def test_copies_and_fall_through(tmp_path, capsys):
 
 
 def test_instructions_skip_data():
-    """Data lines are not instructions; operands parse as numbers or labels."""
+    """Data bytes are not instructions; operands parse as numbers."""
     mem = np.zeros(0x10000, np.uint8)
     mem[0x1000:0x1006] = [0x4C, 0x05, 0x10, 0, 1, 0x60]
-    lst = Listing.disassemble(mem, [0x1000], ranges=[(0x1000, 0x1005)])
-    assert ".byte $00,$01" in lst.source
+    lst = dj.descend(mem, [0x1000], inside=[(0x1000, 0x1006)])
     insns = copies.instructions(lst)
-    assert insns == [(0x1000, 3, "JMP", "L1005"), (0x1005, 1, "RTS", "")]
+    assert insns == [(0x1000, 3, "JMP", "$1005"), (0x1005, 1, "RTS", "")]
     assert copies.operand(insns[0]) == 0x1005 and copies.shape(insns[0]) == (
         "JMP",
         3,

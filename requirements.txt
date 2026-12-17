@@ -8,7 +8,7 @@ pyelftools==0.33
 pysidtracker[survey]==0.67.1
 pygoattracker==0.12.0
 deity-informant==0.82.0
-vagrant-moses[cpu,cgen,lift]==0.32.0
+vagrant-moses[cpu,cgen,lift]==0.33.0
 tqdm==4.70.1
 pebble==5.2.3
 zstandard==0.26.0

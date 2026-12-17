@@ -2,7 +2,8 @@
 
 Check A certifies play from each song state and runs the plain orbit to closure; check B
 compares the code the real songs of one playroutine run with what play's certified and
-synthetic facts (awhbitahl ``synth``) reach from one plain song; `certify` times certificates by size class (docs/gensongs.md).
+synthetic facts (awhbitahl ``synth``) reach from one plain song; `certify` times certificates
+by size class (docs/gensongs.md).
 """
 
 import contextlib

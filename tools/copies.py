@@ -23,11 +23,9 @@ def instructions(lst):
     the primary decode where starts overlap."""
     out = []
     for pc in sorted(lst.primary()):
-        op = int(lst.mem[pc])
-        text = dj.insn_text(lst.mem, pc, upper=True).split(maxsplit=1)
-        out.append(
-            (pc, isa.length(op), isa.mnemonic(op), text[1] if len(text) > 1 else "")
-        )
+        size, text = dj.insn_text(lst.mem, pc, upper=True)
+        parts = text.split(maxsplit=1)
+        out.append((pc, size, parts[0], parts[1] if len(parts) > 1 else ""))
     return out
 
 

@@ -6,7 +6,7 @@ import functools
 
 import pytest
 from awhbitahl import runfacts
-from vagrant_moses.cgen import VOLATILE
+from vagrant_moses.memmap import VOLATILE
 
 from sidtrace import default_song, psid_parts
 from transliterate import play_facts, song_states, transliterate

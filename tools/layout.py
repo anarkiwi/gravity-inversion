@@ -1,7 +1,8 @@
-"""Recover the memory layout of a PSID tune's play routine (see ``docs/layout.md``).
+"""The memory layout of a PSID tune's play routine, from darc-cyty (see ``docs/layout.md``).
 
-``python tools/layout.py SIDFILE [--song N] [--calls N] [--json OUT]``: init on the reference,
-``N`` play calls traced with effective-address evidence, the lift, and the layout map.
+``python tools/layout.py SIDFILE [--song N] [--max-cycles C] [--json OUT]``: init on the
+reference, play's run facts certified from the state it leaves (awhbitahl), darc-cyty's
+layout of them, and the map of its regions.
 """
 
 import os
@@ -16,60 +17,207 @@ import sys  # noqa: E402
 from collections import Counter  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from awhbitahl import trace  # noqa: E402
-from deity_informant import layout, wholeprog  # noqa: E402
+from awhbitahl import facts as F  # noqa: E402
+from awhbitahl import runfacts  # noqa: E402
+from cloudchaymber.masks import mask, within  # noqa: E402
+from darc_cyty import extents  # noqa: E402
 
 from smclabel import sidfile  # noqa: E402
 from wpcorpus import flat_init, header, volatile_of  # noqa: E402
 
 
-def song_layout(data, song=1, calls=1000, max_cycles=2_000_000, progress=True):
-    """The layout map (``layout.build``) of a PSID file's play routine for ``song``, with the
-    ``tune`` header fields, the init's ``init_halt``, and the play calls' executed ``starts`` and
-    ``accessed`` data addresses."""
+def _site_pc(label):
+    """The instruction address of a darc-cyty site label (``R$100C``, ``W$101A``)."""
+    return int(label.split("$")[1], 16)
+
+
+def _evidence(pcs, kind="ea"):
+    return sorted({f"{kind}@{pc:04X}" for pc in pcs})
+
+
+def _sites(dc):
+    """``{base: {pc}}``: the instructions of the sites of darc-cyty's tables, by base."""
+    out = {}
+    for o in dc["objects"]:
+        for t in o["tables"]:
+            out.setdefault(t["base"], set()).update(map(_site_pc, t["sites"]))
+    return out
+
+
+def pointers(dc):
+    """``pointer`` regions of darc-cyty's ``pointers``: one per pointer pair, the targets its
+    certified runs take over every access through it and the index range they add."""
+    by = {}
+    for p in dc["pointers"]:
+        if len(p["pointer"]) != 2:
+            continue
+        r = by.setdefault(
+            p["pointer"][0],
+            {"targets": set(), "index": list(p["index"]), "pcs": set()},
+        )
+        r["targets"].update(p["targets"])
+        r["index"] = [
+            min(r["index"][0], p["index"][0]),
+            max(r["index"][1], p["index"][1]),
+        ]
+        r["pcs"].add(p["pc"])
+    return [
+        {
+            "kind": "pointer",
+            "base": b,
+            "size": 2,
+            "fields": [{"offset": 0, "width": 2}],
+            "evidence": _evidence(r["pcs"], "ops"),
+            "targets": sorted(r["targets"]),
+            "index": r["index"],
+        }
+        for b, r in sorted(by.items())
+    ]
+
+
+def address_tables(dc, image, stored):
+    """``address_table`` regions of darc-cyty's ``address_tables``: the entries at the index
+    values the certified runs take at the low half, the image's ``targets`` where play stores
+    no entry byte."""
+    out, sites = [], _sites(dc)
+    for t in dc["address_tables"]:
+        lo, hi, ix = t["lo"], t["hi"], t["entries"]
+        b, d = min(lo, hi), abs(hi - lo)
+        r = {
+            "kind": "address_table",
+            "base": b,
+            "fields": [{"offset": 0, "width": 1}, {"offset": d, "width": 1}],
+            "words": [[lo - b, hi - b]],
+            "pointers": [t["pointer"]],
+            "evidence": _evidence(sites.get(lo, set()) | sites.get(hi, set())),
+        }
+        if ix:
+            r |= {"stride": 1, "count": ix[-1] - ix[0] + 1}
+            r["extent"] = [b + ix[0], b + d + ix[-1]]
+            ent = table_entries(r)
+            if not any(stored[a] for e in ent for a in e):
+                r["targets"] = [image[a] | image[c] << 8 for a, c in ent]
+            else:
+                r["written"] = True
+        out.append(r)
+    return out
+
+
+def tables(dc):
+    """``record`` (several fields) or ``array`` regions of darc-cyty's tables."""
+    out = []
+    for o in dc["objects"]:
+        for t in o["tables"]:
+            fields = [{"offset": f, "width": 1} for f in t["fields"]]
+            out.append(
+                {
+                    "kind": "record" if len(fields) > 1 else "array",
+                    "base": t["base"],
+                    "stride": t["stride"],
+                    "count": (t["end"] - t["start"]) // t["stride"],
+                    "extent": [t["start"], t["end"] - 1],
+                    "size": t["end"] - t["start"],
+                    "fields": fields,
+                    "index": "",
+                    "evidence": _evidence(map(_site_pc, t["sites"])),
+                }
+            )
+    return out
+
+
+def parallel(dc):
+    """``parallel_array`` regions of darc-cyty's ``types`` of several fields: arrays one index
+    reaches together (a struct of arrays), with the word pairs among them."""
+    out, sites = [], _sites(dc)
+    for t in dc["types"]:
+        if len(t["fields"]) < 2:
+            continue
+        m = t["fields"][0][0]
+        pcs = set().union(*(sites.get(f[0], set()) for f in t["fields"]))
+        out.append(
+            {
+                "kind": "parallel_array",
+                "base": m,
+                "stride": 1,
+                "count": t["records"],
+                "extent": [m, max(f[1] for f in t["fields"])],
+                "fields": [{"offset": f[0] - m, "width": 1} for f in t["fields"]],
+                "words": [[a - m, b - m] for a, b in t["words"]] or None,
+                "index": "",
+                "evidence": _evidence(pcs),
+            }
+        )
+    return [{k: v for k, v in r.items() if v is not None} for r in out]
+
+
+def regions(dc, image, stored, volatile):
+    """The map's regions of darc-cyty layout JSON ``dc``, those in a ``volatile`` range
+    marked ``io``."""
+    out = address_tables(dc, image, stored) + pointers(dc) + parallel(dc) + tables(dc)
+    for r in out:
+        if within(r.get("extent", [r["base"]])[0], volatile):
+            r["io"] = True
+    return out
+
+
+def song_layout(data, song=1, max_cycles=2_000_000):
+    """The layout map of a PSID file's play routine for ``song``: darc-cyty's layout of play's
+    certified run facts from the state init leaves, as ``regions``, with the ``tune`` header
+    fields, the init's ``init_halt``, and play's executed ``starts`` and ``accessed`` data
+    addresses."""
     hdr, tune = header(data), sidfile(data)
     if hdr is None or tune is None or hdr["kind"] != "PSID" or not hdr["play"]:
         raise ValueError("not a PSID tune with a play routine")
     row = hdr | {"song": song, "init": tune[2]}
     state, r = flat_init(tune[1], row, max_cycles)
-    vol, play = volatile_of(row), hdr["play"]
-    facts = trace.collect(
-        state,
-        lambda s: [s.call(play) for _ in range(calls)],
-        max_cycles,
-        progress=progress,
-        total=calls,
-        ea=True,
-    )
-    prog = wholeprog.lift(state, [play], volatile=vol, facts=facts)
-    tune = {k: hdr[k] for k in ("init", "play", "songs")} | {
-        "song": song,
-        "calls": calls,
-    }
-    m = layout.build(prog, facts, state, vol)
-    return m | {
+    vol, play, mem = volatile_of(row), hdr["play"], bytes(state)
+    facts = runfacts.certify([mem], play, vol)
+    dc = extents.layout(facts, [mem], [play], vol, None, {}).json()
+    stored = mask(at=[a for (_, st), at in facts.accesses.items() if st for a in at])
+    tune = {k: hdr[k] for k in ("init", "play", "songs")} | {"song": song}
+    return {
+        "regions": regions(dc, mem, stored, vol),
+        "conflicts": [],
         "tune": tune,
         "init_halt": r["halt"],
-        "starts": sorted(facts.starts),
-        "accessed": accessed(facts.ea),
+        "starts": sorted(facts.executed),
+        "accessed": accessed(facts),
     }
 
 
-def accessed(ea):
-    """Maximal ``[lo, hi]`` runs of the data addresses in effective-address evidence (an
-    interval whose members were dropped counts whole)."""
-    pts = set()
-    for ops in ea.values():
-        for rec in ops.values():
-            a = trace.EA.strided(rec, "addr")
-            pts.update(a.values() or range(a.lo, a.hi + 1))
-    runs = []
-    for v in sorted(pts):
-        if runs and runs[-1][1] == v - 1:
-            runs[-1][1] = v
-        else:
-            runs.append([v, v])
-    return runs
+def accessed(facts):
+    """Maximal ``[lo, hi]`` runs of the addresses play's certified accesses reach."""
+    at = mask(at=[a for at in facts.accesses.values() for a in at])
+    return [list(r) for r in F.runs(at)]
+
+
+def table_entries(r):
+    """``[(lo, hi)]`` byte addresses of an address table's entries at the index values its
+    extent spans; empty without index evidence."""
+    if "extent" not in r:
+        return []
+    (lo, hi), a, s = r["words"][0], r["extent"][0], r["stride"]
+    return [(a + lo + k * s, a + hi + k * s) for k in range(r["count"])]
+
+
+def elements(r):
+    """Start addresses of a record's or array's elements (``count`` of them, ``stride`` apart,
+    aligned to ``base``)."""
+    b, s = r["base"], r["stride"]
+    a = b + (r["extent"][0] - b) // s * s
+    return [a + k * s for k in range(r["count"])]
+
+
+def address_bytes(regs):
+    """``{address: "lo"|"hi"}`` of the address bytes a map implies: table entries and the
+    bytes of pointers."""
+    out = {}
+    for r in regs:
+        pairs = table_entries(r) if r["kind"] == "address_table" else []
+        pairs += [(r["base"], r["base"] + 1)] if r["kind"] == "pointer" else []
+        for lo, hi in pairs:
+            out[lo], out[hi] = "lo", "hi"
+    return out
 
 
 def summary(m):
@@ -102,13 +250,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("sidfile")
     ap.add_argument("--song", type=int, default=1)
-    ap.add_argument("--calls", type=int, default=1000)
     ap.add_argument("--max-cycles", type=int, default=2_000_000)
     ap.add_argument("--json", help="write the layout map here")
     args = ap.parse_args(argv)
-    m = song_layout(
-        Path(args.sidfile).read_bytes(), args.song, args.calls, args.max_cycles
-    )
+    m = song_layout(Path(args.sidfile).read_bytes(), args.song, args.max_cycles)
     for r in m["regions"]:
         print(describe(r))
     for c in m["conflicts"]:

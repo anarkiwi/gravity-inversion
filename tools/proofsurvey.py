@@ -114,7 +114,7 @@ def proven(image, play, limit=None):
     cert = V.certify(
         image, play, limit, max_cycles=sidtrace.MAX_CYCLES, exclude=exclude, inputs=IO
     )
-    facts = {"calls": int(cert.calls), "seconds": round(time.time() - start, 2)}
+    got = {"calls": int(cert.calls), "seconds": round(time.time() - start, 2)}
     if isinstance(cert, V.Open):
         raise Uncertified(
             f"play at ${play:04X} has no cover point within {limit} calls"
@@ -129,15 +129,15 @@ def proven(image, play, limit=None):
         raise Uncertified(
             f"play at ${play:04X} assumes {held} hold what flat RAM holds"
         )
-    facts["reads"] = [list(r) for r in cert.reads]
-    return facts
+    got["reads"] = [list(r) for r in cert.reads]
+    return got
 
 
-def hardware(facts):
-    """The hardware outcome of certificates whose `facts` (:func:`proven`) are given: ``none``
+def hardware(proofs):
+    """The hardware outcome of certificates whose `proofs` (:func:`proven`) are given: ``none``
     (no load of I/O) or ``independent`` (loads, the ``reads`` sites, reaching only hardware
     writes)."""
-    reads = sorted({tuple(r) for f in facts for r in f.get("reads", ())})
+    reads = sorted({tuple(r) for f in proofs for r in f.get("reads", ())})
     return {
         "hardware": "independent" if reads else "none",
         "reads": [list(r) for r in reads],

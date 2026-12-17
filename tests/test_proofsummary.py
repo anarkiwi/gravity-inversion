@@ -24,10 +24,9 @@ CERT = ["init", "model", "play", "certified"]
 
 
 def certified(path, calls, seconds, untouched, unexplained, **kw):
-    """A certified, forced and ledgered record."""
+    """A certified and ledgered record."""
     stages = {
         "certificate": {"certify": [{"calls": calls, "form": "Certificate"}]},
-        "forcing": {"instructions": [10, 15], "one_way": [3, 1], "strays": 1},
         "ledger": {
             "union": {"untouched": untouched, "song": 100 - untouched},
             "image": 100,
@@ -36,7 +35,7 @@ def certified(path, calls, seconds, untouched, unexplained, **kw):
         },
     }
     stages["certificate"]["seconds"] = seconds
-    return rec(path, [*CERT, "forced", "ledger"], "certified", stages=stages, **kw)
+    return rec(path, [*CERT, "ledger"], "certified", stages=stages, **kw)
 
 
 #: The dependent sites of a tune: a timer read steering a branch twice, a raster read a
@@ -96,7 +95,6 @@ def test_spread_and_certificates():
     calls, seconds, forms = P.certificates(RECORDS)
     assert calls == [10, 30] and seconds == [1.0, 3.0] and forms == {"Certificate": 2}
     assert P.ledger_fractions(RECORDS) == ([0.2, 0.4], [0.1, 0.3])
-    assert P.forcing(RECORDS) == ([5, 5], [1, 1], [1, 1])
     total, image, each, kinds = P.classes(RECORDS)
     assert total == {"untouched": 60, "song": 140} and image == 200
     assert each == [2, 2] and kinds == {"code": 2, "data": 2}
@@ -125,10 +123,9 @@ def test_reasons_and_io():
     ]
 
 
-def test_errors_and_walks():
-    """Tool errors grouped by stage, type and generic message; kills past certification;
-    walk totals."""
-    err = {"stage": "forcing", "type": "KeyError", "message": "at $1000"}
+def test_errors():
+    """Tool errors grouped by stage, type and generic message; kills past certification."""
+    err = {"stage": "ledger", "type": "KeyError", "message": "at $1000"}
     recs = [
         rec("p", [], "tool error", error=err),
         rec("q", [], "tool error", error={**err, "message": "at $2000"}),
@@ -137,41 +134,21 @@ def test_errors_and_walks():
     ]
     got = P.errors(recs)
     assert got == {
-        ("forcing", "KeyError", "at #"): (2, "p"),
+        ("ledger", "KeyError", "at #"): (2, "p"),
         ("ledger", "killed", "cpu"): (1, "r"),
     }
-    walk = {"instructions": {"forced": 10, "all": 14}, "patches": 2}
-    w = [
-        rec(
-            "t", ["walked"], "certified", stages={"walk": {**walk, "reasons": {"x": 2}}}
-        ),
-        rec(
-            "u", ["walked"], "certified", stages={"walk": {**walk, "reasons": {"x": 1}}}
-        ),
-    ]
-    assert P.walks(w) == ([4, 4], [2, 2], {"x": 3})
 
 
 def test_summary(tmp_path):
     """The printed summary of a run directory has each section."""
     lines = [json.dumps(r) for r in RECORDS]
     (tmp_path / "tunes.jsonl").write_text("\n".join(lines) + "\n")
-    walked = rec("a", ["walked"], "certified")
-    walked["stages"]["walk"] = {
-        "instructions": {"forced": 1, "all": 2},
-        "patches": 0,
-        "reasons": {},
-        "seconds": 2.5,
-    }
-    (tmp_path / "walk.jsonl").write_text(json.dumps(walked) + "\n")
     run = {"kind": "run start", "time": 0, "load": [1.0, 2.0, 3.0], "seed": 1}
     (tmp_path / "runs.jsonl").write_text(json.dumps(run) + "\n")
     text = "\n".join(P.summary(tmp_path))
     assert "run start 1970-01-01 00:00 UTC load 1.0 2.0 3.0" in text
     assert "certified  2      16.7       20.0" in text
-    assert "$D012    8" in text and "Walkback subsample" in text
-    assert "tunes 1, walked 1" in text
-    assert any(x.split()[:3] == ["walk", "seconds", "1"] for x in text.splitlines())
+    assert "$D012    8" in text
     assert "untouched  60     30.0" in text and "entry kinds: code 2, data 2" in text
     assert "certified, input-independent: 1 (8.3% sampled)" in text
     assert "$DC04     branch  1      2      c        the read at $1000" in text

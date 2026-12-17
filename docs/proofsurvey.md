@@ -45,7 +45,7 @@ start song first.
 |---|---|---|
 | `init` | init of each song on sidtrace's PSID machine within its cycle limit, its start state as `transliterate.song_states` gives the lift | `init: C64 BASIC` (an RSID flagged so), `init does not return`, `play address zero` (out of the once-per-call model; the vectors init set are recorded) |
 | `play` | the first `--play` calls of play from each song state, recording the I/O addresses they load | `play does not return` |
-| `certificate` | `proofsurvey.proven` per state within `--calls` calls, every I/O load an input, the jennings certificate's form, calls, seconds and I/O read sites recorded | `no cover point` (`Open`), `dependent on input` (`forced.Dependent`: its sites kept as `dependent`), `verify: <failed>` (the verdict's `failed`, its `detail` kept), `verify: assumed`, `certify: <reason>` (jennings raised: a call does not return, the feed does not settle) |
+| `certificate` | `proofsurvey.proven` per state within `--calls` calls, every I/O load an input, the jennings certificate's form, calls, seconds and I/O read sites recorded | `no cover point` (`Open`), `dependent on input` (`proofsurvey.Dependent`: its sites kept as `dependent`), `verify: <failed>` (the verdict's `failed`, its `detail` kept), `verify: assumed`, `certify: <reason>` (jennings raised: a call does not return, the feed does not settle) |
 | `ledger` | `ledger.Runs` over every song state, certified and synthetic, with its entries: union class totals, image bytes, entry kinds, synth's sides by outcome, candidate and unexplained bytes ([ledger](ledger.md)) | |
 
 ## Records

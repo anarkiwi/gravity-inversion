@@ -1,6 +1,6 @@
-"""Tests for tools/ledger.py on synthetic PSIDs with a byte of each class: code the song runs,
-code only forcing runs, code only a patched run runs, a jump table, song data, state, init's
-code, state and data, fill, unrun code and an unread table."""
+"""Tests for tools/ledger.py on synthetic PSIDs with a byte of each class: code play's
+certified runs run, a side the code never takes, a jump table, song data, state, init's code,
+state and data, fill, unrun code and an unread table."""
 
 import json
 
@@ -83,29 +83,35 @@ def fixture_tune():
 
 
 def test_classes(tune):
-    """Each byte is the class of the first run that shows it: the forced instruction, the
-    patched target's code, both jump table entries, the song bytes and the state."""
+    """Each byte is the class of the first run that shows it: play's certified code, the
+    jump table entry and song bytes it reads, the state it stores and init's code; the side
+    no run takes and the code only its other entry reaches are not certified."""
     _, syms, r = tune
     got = r["union"]
-    assert r["states"] == [got] and "uncertified" not in r
-    assert got["forced"] == 3 and got["patched"] == 4
-    assert got["target"] == 2 and got["song"] == 4
-    assert got["state"] == 5
+    assert "unproven" not in r and r["sides"] == {"closed": 1, "unreachable": 1}
+    assert got["song"] == 5 and got["state"] == 4 and got["init"] == 1
+    assert got["certified"] == syms["song"] - syms["play"] - 4 - 3
+    assert got["synthetic"] == got["entry"] == 0
     assert sum(got.values()) == syms["extra"] + 1 - syms["init"]
 
 
 def test_untouched(tune):
-    """Init's code is init's; the unread table and the cell only a forced run stores are
-    never touched and no transfer enters them; inside the layout only the table is."""
+    """The jump target no song selects is unrun code; the other jump entry, the unread table,
+    the instruction of the side no run takes and the cells only it and that target store
+    are unexplained; inside the layout, those of its code range and the table."""
     _, syms, r = tune
-    lo, at = syms["unused"], syms["extra"]
-    assert r["union"]["init"] == 1 and not r["fill"] and not r["candidates"]
+    lo, forced, t1 = syms["unused"], syms["forced"], syms["t1"]
+    assert not r["fill"] and r["candidates"] == [{"run": [t1, t1 + 3]}]
     assert r["unexplained"] == [
-        {"run": [lo, lo + 2], "bytes": "090909"},
-        {"run": [at, at], "bytes": "00"},
+        {"run": [syms["jumps"] + 1, lo + 2], "bytes": "40090909"},
+        {"run": [forced, forced + 2], "bytes": "ee4d10"},
+        {"run": [syms["c1"], syms["extra"]], "bytes": "0000"},
     ]
     assert r["layout"] == {
-        "untouched": {"unused": [[lo, lo + 2]]},
+        "untouched": {
+            "code": [[forced, forced + 2], [t1, t1 + 3]],
+            "unused": [[lo, lo + 2]],
+        },
         "init": {},
         "play": {},
     }
@@ -128,37 +134,17 @@ def test_runs_and_counts():
     }
 
 
-#: The PSID of the player copying voice 3 to the SID.
-VOICE3_PSID = assemble(fuzzplayer.HEADER + VOICE3 + "\n}\n")[0]
-
-
-def test_hardware():
-    """A tune copying voice 3 to the SID is accounted for; one reading a timer it copies is
-    certified input-independent; one branching on a timer is accounted for from its plain
-    run, and says why."""
-    r = ledger.report(VOICE3_PSID)
-    assert r["union"]["certified"] == 7 and r["union"]["init"] == 1
-    assert not r["candidates"] and not r["unexplained"]
-    psid, syms = assemble(fuzzplayer.hardware("timer_reset"))
-    r = ledger.report(psid)
-    assert "uncertified" not in r and r["hardware"] == "independent"
-    assert r["reads"] == [[syms["play"], 0xDC04]]
-    psid, _ = assemble(fuzzplayer.hardware("branch"))
-    r = ledger.report(psid)
-    assert r["hardware"] == "dependent" and "depends on input" in r["uncertified"]
-    assert r["union"]["certified"] > 0 and r["dependent"][0]["steers"] == "branch"
-
-
-def test_voice3_independent():
-    """A tune copying voice 3 to the SID, its flags left at play's return, is certified
-    input-independent."""
-    r = ledger.report(VOICE3_PSID)
-    assert "uncertified" not in r and [a for _, a in r["reads"]] == [0xD41C]
+def test_unproven():
+    """A play whose runs lean on a device it reads has no certified facts: the ledger says
+    why and classes nothing."""
+    for src, regs in ((VOICE3, "54300"), (NOPLAIN, "53266, 54299")):
+        r = ledger.report(assemble(fuzzplayer.HEADER + src + "\n}\n")[0])
+        assert set(r) == {"unproven"} and f"excluded locations ({regs}" in r["unproven"]
 
 
 def test_cli(tune, tmp_path, capsys):
     """The command line prints each tune's table and runs, taking the layout beside the
-    PSID, and writes the report as JSON."""
+    PSID, and writes the report as JSON; a tune without certified facts prints why."""
     psid, syms, r = tune
     path, out = tmp_path / "synthetic.sid", tmp_path / "l.json"
     path.write_bytes(psid)
@@ -171,18 +157,18 @@ def test_cli(tune, tmp_path, capsys):
         ),
         "utf-8",
     )
-    assert ledger.main([str(path), "--json", str(out), "--jobs", "1"]) == 0
+    assert ledger.main([str(path), "--json", str(out)]) == 0
     assert json.loads(out.read_text("utf-8"))[str(path)] == r
     text = capsys.readouterr().out
     assert "synthetic: certified" in text and "layout untouched in unused" in text
+    assert "sides: 1 closed, 1 unreachable" in text
     path.with_suffix(".json").write_text("{}", "utf-8")
     bare = tmp_path / "noplain.sid"
     bare.write_bytes(assemble(fuzzplayer.HEADER + NOPLAIN + "\n}\n")[0])
-    assert ledger.main([str(path), str(bare), "--jobs", "1"]) == 0
+    assert ledger.main([str(path), str(bare)]) == 0
     text = capsys.readouterr().out
     assert "layout untouched" not in text
-    r = ledger.report(bare.read_bytes())
-    assert f"noplain: {r.get('uncertified', 'certified')}" in text and "union" in r
+    assert f"noplain: {ledger.report(bare.read_bytes())['unproven']}" in text
 
 
 INIT = """
@@ -252,30 +238,17 @@ def test_init_classes(init_tune):
 
 
 def test_candidates(init_tune):
-    """Unrun code an init branch enters is a candidate naming the branch, ending at an exit
-    or where it joins run code; a target decoding into BRK or illegal opcodes or into data
-    leaves its run unexplained."""
+    """Unrun code init's untaken branches enter is a candidate, as dejennings decodes it from
+    the runs: up to an exit, into a byte init also loads, or through a JAM; the rest of the
+    bytes it never decodes stay unexplained."""
     syms, r = init_tune
-    rare, lone = syms["rare"], syms["lone"]
+    rare, half, lone, junk = (syms[k] for k in ("rare", "half", "lone", "junk"))
     assert r["candidates"] == [
-        {
-            "run": [rare, rare + 2],
-            "from": [f"${syms['b1']:04X} BEQ ${rare:04X}"],
-            "decoded": 1,
-            "end": "joins",
-        },
-        {
-            "run": [lone, lone + 3],
-            "from": [f"${syms['b4']:04X} BEQ ${lone:04X}"],
-            "decoded": 2,
-            "end": "stop",
-        },
+        {"run": [rare, rare + 2]},
+        {"run": [half, half]},
+        {"run": [lone, junk]},
     ]
-    junk, half = syms["junk"], syms["half"]
-    assert r["unexplained"] == [
-        {"run": [half, half], "bytes": "ea"},
-        {"run": [junk, junk + 6], "bytes": "021233ffffffff"},
-    ]
+    assert r["unexplained"] == [{"run": [junk + 1, junk + 6], "bytes": "1233ffffffff"}]
 
 
 def test_init_layout(init_tune):
@@ -301,16 +274,9 @@ def test_init_runs_per_state():
     assert {s[syms["which"]] for s in states} == {0, 1}
 
 
-def test_transfers_and_fill():
-    """Direct transfers are both sides of branches and JMP and JSR operands only; a fill run is the
-    part of a left run of one value at least FILL long."""
+def test_fill():
+    """A fill run is the part of a left run of one value at least FILL long."""
     mem = np.zeros(0x10000, np.uint8)
-    mem[0x10:0x19] = [0x20, 0x00, 0x30, 0x4C, 0x34, 0x12, 0xD0, 0xFE, 0xEA]
-    starts = np.zeros(0x10000, bool)
-    starts[[0x10, 0x13, 0x16, 0x18]] = True
-    src, dst = ledger.transfers(mem, starts)
-    assert src.tolist() == [0x10, 0x13, 0x16, 0x16]
-    assert dst.tolist() == [0x3000, 0x1234, 0x16, 0x18]
     left = np.zeros(0x10000, bool)
     left[0x100:0x110] = True
     mem[0x100:0x110] = [1, 2] + [5] * ledger.FILL + [6] * (14 - ledger.FILL)

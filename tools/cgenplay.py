@@ -12,7 +12,7 @@ from pathlib import Path
 from deity_informant.cgen import harness
 from deity_informant.cgen.__main__ import addr_range
 from pysidtracker.image import SidImage
-from vagrant_moses.cgen import VOLATILE
+from vagrant_moses.memmap import VOLATILE
 from vagrant_moses.lift.devices import MODEL
 
 

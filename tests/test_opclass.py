@@ -42,11 +42,12 @@ def test_control():
 
 
 def test_stack():
-    """Pushes, pulls, stack pointer writes and reads."""
+    """Pushes, pulls, stack pointer writes and reads: TAS ($9B) sets SP from A and X, its
+    store taking the value it sets, so it reads no SP of its own."""
     assert _with("T1 pushed data") == {0x08, 0x48}
     assert _with("T2 pulled data") == {0x28, 0x68}
     assert _with("T2 stack switch") == {0x9A, 0x9B, 0xBB}
-    assert _with("T2 stack read") == {0x9B, 0xBA, 0xBB}
+    assert _with("T2 stack read") == {0xBA, 0xBB}
 
 
 def test_flags():

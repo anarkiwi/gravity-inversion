@@ -14,7 +14,7 @@ import numpy as np
 from awhbitahl import facts as F
 from awhbitahl import runfacts, synth
 from cloudchaymber.flow.graph import instruction_bytes
-from vagrant_moses.cgen import VOLATILE
+from vagrant_moses.memmap import VOLATILE
 
 import entries
 import liftcheck
@@ -95,7 +95,7 @@ def counts(classes):
     return dict(zip(CLASSES, n.tolist()))
 
 
-class Runs:  # pylint: disable=too-few-public-methods
+class Runs:  # pylint: disable=too-few-public-methods,too-many-instance-attributes
     """A tune's runs: play's certified `song` facts and its `synthetic` ones (awhbitahl
     ``synth``), its entries' `slots` (:func:`entries.found`) and `called` (:func:`entries.run`),
     the image `mem` and `span`, init's :func:`init_runs` `init` united over the states,
@@ -157,7 +157,7 @@ def left_over(classes, mem, runs_):
         a: "entry" for a in (runs_.entry, runs_.play, *(s["slot"] for s in runs_.slots))
     }
     oracle = dj.Oracle(executed=frozenset(runs_.executed()))
-    lst = dj.descend(mem, starts, oracle=oracle, inside=_hull(runs_.span))
+    lst = dj.descend(mem, starts, oracle=oracle, inside=[_hull(runs_.span)])
     code = lst.code_bytes() & left
     cands = [{"run": [lo, hi]} for lo, hi in runs(code).tolist()]
     rest = [

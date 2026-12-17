@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from tqdm import tqdm
-from vagrant_moses.cgen import VOLATILE
+from vagrant_moses.memmap import VOLATILE
 
 from sidtrace import psid_parts
 from transliterate import song_states

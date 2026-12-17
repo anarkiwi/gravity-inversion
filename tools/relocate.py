@@ -14,12 +14,12 @@ import sys
 from collections import defaultdict
 
 import numpy as np
-from cloudchaymber.flow.graph import LEN
 from awhbitahl.provenance import X, Run
-from jennings.acme import read_symbol_list
-from jennings.devices.mpu6502 import NativeMPU
+from cloudchaymber.flow.graph import LEN
 from cloudchaymber.isa import OPCODES
 from cloudchaymber.masks import mask
+from jennings.acme import read_symbol_list
+from jennings.devices.mpu6502 import NativeMPU
 from pysidtracker.emu import wire_mpu
 from pysidtracker.header import parse_sid_header
 from pysidtracker.relocate import init_fixup, store_stub
@@ -27,7 +27,7 @@ from pysidtracker.reglog import first_divergence
 from pysidtracker.survey import hvsc_capture
 from tqdm import tqdm
 from vagrant_moses import memmap as mm
-from vagrant_moses.cgen import VOLATILE
+from vagrant_moses.memmap import VOLATILE
 from vagrant_moses.psid import PAGE
 
 from sidtrace import (

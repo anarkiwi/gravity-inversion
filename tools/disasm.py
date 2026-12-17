@@ -102,12 +102,10 @@ def oracle(cov):
 
 
 def listing(data, frames, song=None, jobs=1, cov=None):
-    """dejennings Listing of the payload from init and play, with `cov` or coverage(data,
-    frames, song, jobs) as its oracle."""
+    """dejennings Listing of the PSID payload from its entries (init, play and the slots
+    beside them), with `cov` or coverage(data, frames, song, jobs) as its oracle."""
     cov = coverage(data, frames, song, jobs) if cov is None else cov
-    mem, (lo, hi), entries = _image(data)
-    entries = {e: "entry" for e in entries if e}
-    return dj.descend(mem, entries, oracle=oracle(cov), inside=(lo, hi + 1))
+    return dj.descend(dj.load_bytes(data, kind="sid"), oracle=oracle(cov))
 
 
 def code_bytes(data, cov):

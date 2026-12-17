@@ -9,7 +9,7 @@ import dejennings as dj
 import numpy as np
 from awhbitahl import runfacts
 from tqdm import tqdm
-from vagrant_moses.cgen import VOLATILE
+from vagrant_moses.memmap import VOLATILE
 
 
 def found(psid, executed=frozenset()):

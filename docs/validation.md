@@ -166,7 +166,7 @@ between `detected` and `oracle` is detection's; one that remains under `oracle` 
 
 ## Scoring layout maps
 
-`tools/layoutscore.py` runs `tools/layout.py` (`--calls N`, default 1000, `--jobs J` processes,
+`tools/layoutscore.py` runs `tools/layout.py` (`--jobs J` processes,
 maps cached by file md5 under `out/layoutscore`) and validates the maps three ways:
 
 ```bash
@@ -225,7 +225,8 @@ high bytes sidreloc decided; recall is `both` over sidreloc's.
 
 ### Results
 
-1000 play calls of each tune's start song; 14 GoatTracker 2.77 example songs in each variant,
+These are of deity-informant's former recovery from 1000 observed play calls, not yet re-scored
+on darc-cyty's certified layout. Each tune's start song; 14 GoatTracker 2.77 example songs in each variant,
 and the HVSC tunes SIDId names `GoatTracker_V2*` or `JCH_NewPlayer*` (PSID with a play routine;
 every one mapped). The `base` and `w2000` scores are identical, count for count:
 
@@ -283,7 +284,7 @@ sidreloc (high bytes; precision over the bytes sidreloc decided):
 
 537 HVSC tunes did not relocate (`bad header` 231, `invalid range` 225, `verification failed`
 66, `no solution` 13, `cycles exhausted` 2). sidreloc emulates every subtune, while the map
-covers one song's first calls, which bounds recall.
+covers one song, which bounds recall.
 
 ## Tests
 
