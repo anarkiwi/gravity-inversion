@@ -1,5 +1,5 @@
 jennings==0.40.0
-awhbitahl==0.7.2
+awhbitahl==0.7.3
 cloudchaymber==0.13.3
 darc-cyty==0.4.0
 dejennings==0.1.1
@@ -12,5 +12,5 @@ vagrant-moses[cpu,cgen,lift]==0.33.0
 tqdm==4.70.1
 pebble==5.2.3
 zstandard==0.26.0
-wayward-eagle==0.7.0
+wayward-eagle==0.7.2
 packaging==26.4
