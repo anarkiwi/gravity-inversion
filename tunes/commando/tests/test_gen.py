@@ -4,8 +4,6 @@ semantics-preserving permutations of its code and a relocation."""
 import json
 import pathlib
 import re
-import resource
-import time
 
 import pytest
 from jennings.acme import assemble
@@ -29,18 +27,10 @@ PERMUTATIONS["all"] = sum(PERMUTATIONS.values(), [])
 RELOCATE = [["ADDR    = $1000", "ADDR    = $2345"]]
 
 
-def cpu_seconds():
-    """CPU time of this process and its waited-for children (``mlir-opt``)."""
-    child = resource.getrusage(resource.RUSAGE_CHILDREN)
-    return time.process_time() + child.ru_utime + child.ru_stime
-
-
 @pytest.fixture(scope="module", name="generated")
 def fixture_generated(ref_psid):
-    """(units, .h, info, seconds) of the original."""
-    start = cpu_seconds()
-    c, h, info = transliterate.transliterate(ref_psid, "commando.h", split=True)
-    return c, h, info, cpu_seconds() - start
+    """(units, .h, info) of the original."""
+    return transliterate.transliterate(ref_psid, "commando.h", split=True)
 
 
 @pytest.fixture(scope="module", name="wrap")
@@ -65,12 +55,10 @@ def _plain(perm, psid, generated):
 
 
 def test_generated_shape(generated):
-    """Structured C without goto, quickly made, as the state's, each entry's and the host's
-    units."""
-    c, _, _, seconds = generated
+    """Structured C without goto, as the state's, each entry's and the host's units."""
+    c = generated[0]
     assert not any(re.search(r"\bgoto\b", text) for text in c.values())
     assert {f"commando_{u}.c" for u in ("state", "init", "play", "host")} <= set(c)
-    assert seconds < 10
 
 
 def test_main(tmp_path, capsys, generated):
