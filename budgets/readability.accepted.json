@@ -1,1 +1,12 @@
-{}
+{
+ "emomyst:status-call": {
+  "from": 0,
+  "to": 1,
+  "reason": "the reducer outlines over a path synth lifted, in place of a trap"
+ },
+ "fuzz-unrolled-0:opacity": {
+  "from": 9,
+  "to": 10,
+  "reason": "rebaseline: the budget of 9 predates the migration"
+ }
+}
