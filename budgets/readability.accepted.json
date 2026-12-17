@@ -1,4 +1,14 @@
 {
+ "commando:edge-copy": {
+  "from": 0,
+  "to": 1,
+  "reason": "v20 = 0xFF/0xFE of the same unsplit write_io_2"
+ },
+ "commando:size": {
+  "from": 52,
+  "to": 54,
+  "reason": "mirror statements are gone, so write_io_2 has 54 statements, under wayward-eagle's split threshold of 60; every threshold that splits it regresses incoherent and emomyst"
+ },
  "emomyst:status-call": {
   "from": 0,
   "to": 1,
