@@ -47,7 +47,7 @@ def test_tables_arg_names_a_layout(tmp_path):
 
 def _translate_spy(monkeypatch):
     """The keyword arguments of each ``cgen.translate`` call `transliterate` makes, its song
-    states and facts stubbed."""
+    states, facts and synthetic facts stubbed."""
     calls = []
 
     def translate(*_, **kw):
@@ -56,6 +56,9 @@ def _translate_spy(monkeypatch):
 
     monkeypatch.setattr(transliterate, "song_states", lambda psid: [])
     monkeypatch.setattr(transliterate, "play_facts", lambda states, play: "facts")
+    monkeypatch.setattr(
+        transliterate, "play_synthetic", lambda states, play, facts: "synthetic"
+    )
     monkeypatch.setattr(transliterate.cgen, "translate", translate)
     return calls
 
@@ -67,7 +70,7 @@ def test_transliterate_passes_the_layout(monkeypatch, sample_psid):
     transliterate.transliterate(sample_psid, "t.h", split=True)
     transliterate.transliterate(sample_psid, "t.h", split=True, tables="none")
     assert [c.get("tables", "-") for c in calls] == ["-", "none"]
-    assert all(c["proof"] == "facts" for c in calls)
+    assert all(c["proof"] == "facts" and c["synthetic"] == "synthetic" for c in calls)
 
 
 def test_transliterate_cli_takes_tables(monkeypatch, tmp_path, sample_psid):
