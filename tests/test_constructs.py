@@ -5,11 +5,11 @@ provenance)."""
 import functools
 
 import pytest
-from awhbitahl import runfacts
+from awhbitahl import runfacts, synth
 from vagrant_moses.memmap import VOLATILE
 
 from sidtrace import default_song, psid_parts
-from transliterate import play_facts, song_states, transliterate
+from transliterate import play_facts, play_synthetic, song_states, transliterate
 import constructs
 
 TUNES = ("commando", "incoherent", "automatas", "ghouls", "emomyst")
@@ -28,16 +28,18 @@ def provenance(tune):
     """cgen's provenance of the tune's generated C, with the instructions the C translates
     (`starts`), the addresses of its promoted variables (`vars`), those its reads and
     pointer sets reach (`reads`, from play's certified facts from the start song's state),
-    the transfers play's certified facts over every song take (`ran`) and the instructions
-    they execute (`executed`), and the transfers the C traps at as never run (`unrun`,
-    ``(from, to)``).
+    the transfers play's certified facts over every song, joined with its synthetic facts as
+    the lift joins them, take (`ran`) and the instructions they execute (`executed`), and the
+    transfers the C traps at as never run (`unrun`, ``(from, to)``).
     """
     m = constructs.load(tune)
     psid = (constructs.ROOT / m["psid"]).read_bytes()
     _, _, info = transliterate(psid, "t.h")
     state = song_states(psid, [default_song(psid)])[0]
     facts = runfacts.certify([state.memory], psid_parts(psid)[2], VOLATILE)
-    union = play_facts(song_states(psid), psid_parts(psid)[2])
+    states, play = song_states(psid), psid_parts(psid)[2]
+    union = play_facts(states, play)
+    union = synth.join(union, play_synthetic(states, play, union))
     reads = {
         int(a)
         for (pc, store), addrs in facts.accesses.items()

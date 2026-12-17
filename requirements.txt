@@ -1,6 +1,6 @@
 jennings==0.39.0
 awhbitahl==0.7.1
-cloudchaymber==0.13.0
+cloudchaymber==0.13.1
 darc-cyty==0.4.0
 dejennings==0.1.1
 llvmlite==0.50.0
