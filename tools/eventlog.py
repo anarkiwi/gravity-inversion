@@ -44,6 +44,7 @@ REC = [("frame", "i4")] + [(n, t) for n, _, t in COLS]
 #: A read: its call, original address and value.
 READS = np.dtype([("frame", "u4"), ("addr", "u2"), ("value", "u1")])
 ORG = re.compile(r"^#define (\w+)_ORG 0x([0-9A-F]+)$", re.M)
+LEN = re.compile(r"^#define (\w+)_LEN (\d+)$", re.M)
 KONST = re.compile(r"^#define (\w+)_K([0-9A-F]+) (0x[0-9A-F]+)$", re.M)
 #: A cgen .h array defined at a position of a data block (``#define X ((const uint8_t *)(B0 +
 #: 321))``), whose ``X_ORG`` is the address of its first byte.
@@ -79,11 +80,13 @@ def block_views(h_text):
     """``{block: {byte offset: origin}}`` of the arrays a cgen .h defines at positions of its
     data blocks and of the runs of a block packed to the bytes a state needs (deity-informant's
     ``cgen.packing``): it holds each array whole, so an array's position starts a run at its
-    origin, as does each run the .h lists."""
+    origin, as does each run the .h lists. An object of no bytes (``X_LEN 0``: one no run of
+    the state reads) holds no position."""
     org = {m[1]: int(m[2], 16) for m in ORG.finditer(h_text)}
+    empty = {m[1] for m in LEN.finditer(h_text) if m[2] == "0"}
     out = {}
     for m in VIEW.finditer(h_text):
-        if m[1] in org:
+        if m[1] in org and m[1] not in empty:
             out.setdefault(m[2], {})[int(m[3])] = org[m[1]]
     runs = {}
     for m in RUNS.finditer(h_text):

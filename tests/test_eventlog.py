@@ -89,6 +89,15 @@ def test_block_views():
     assert regions["B0"] == {0: 0x1368, 58: 0x13A2, 321: 0x14E6}
 
 
+def test_block_views_empty_object():
+    """An object of no bytes at an array's position leaves the array's origin there."""
+    h = "#define B0_ORG 0x1000\n#define array8_ORG 0x1024\n#define array8_LEN 15\n"
+    h += "#define array8 ((uint8_t *)(B0 + 0))\n"
+    h += "#define O0_10_ORG 0x1000\n#define O0_10_LEN 0\n"
+    h += "#define O0_10 ((const uint8_t *)(B0 + 0))\n"
+    assert eventlog.block_views(h) == {"B0": {0: 0x1024}}
+
+
 def test_unfold():
     """Constant bytes the .c reads by name become loads of their original addresses; a
     header without them is unchanged."""

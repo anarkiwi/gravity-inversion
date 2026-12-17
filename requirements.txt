@@ -1,12 +1,12 @@
-jennings==0.39.0
+jennings==0.40.0
 awhbitahl==0.7.1
-cloudchaymber==0.13.1
+cloudchaymber==0.13.2
 darc-cyty==0.4.0
 dejennings==0.1.1
 llvmlite==0.50.0
 pyelftools==0.33
 pysidtracker[survey]==0.67.1
-pygoattracker==0.12.0
+pygoattracker==0.13.0
 deity-informant==0.82.0
 vagrant-moses[cpu,cgen,lift]==0.33.0
 tqdm==4.70.1
