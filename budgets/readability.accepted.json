@@ -18,5 +18,15 @@
   "from": 9,
   "to": 10,
   "reason": "rebaseline: the budget of 9 predates the migration"
+ },
+ "fuzz-unrolled-1:opacity": {
+  "from": 8,
+  "to": 9,
+  "reason": "darc-cyty field naming (V0_f00 ...); the fold is identical to the reference"
+ },
+ "fuzz-unrolled-2:opacity": {
+  "from": 8,
+  "to": 9,
+  "reason": "darc-cyty field naming (V0_f00 ...); the fold is identical to the reference"
  }
 }
