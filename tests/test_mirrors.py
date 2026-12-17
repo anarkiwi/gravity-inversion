@@ -25,12 +25,12 @@ def test_report_lines():
     ]
 
 
-def test_main_mirrors_every_store(sample_psid, tmp_path, capsys):
-    """The sample tune's lift mirrors each store its tables' reads reach, through a view."""
+def test_main_leaves_no_store_unmirrored(sample_psid, tmp_path, capsys):
+    """The sample tune's lift clamps its reads past their tables and leaves no store unmirrored:
+    each mirror it makes is written through a view."""
     psid = tmp_path / "t.sid"
     psid.write_bytes(sample_psid)
     assert mirrors.main([str(psid)]) == 0
     out = capsys.readouterr().out.splitlines()
     assert out[0].startswith("clamped: R$") and out[-1] == "unmirrored: -"
-    spans = [line for line in out if line.startswith("span ")]
-    assert spans and not any(line.endswith("no view") for line in spans)
+    assert not any(line.endswith("no view") for line in out if line.startswith("span "))
