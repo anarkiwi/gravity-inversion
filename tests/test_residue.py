@@ -6,15 +6,12 @@ import functools
 import json
 
 import pytest
-from awhbitahl import synth
 from jennings.acme import assemble
 
 import cflow
 import costs
 import fuzzplayer
 import residue
-import transliterate
-from sidtrace import psid_parts
 
 MANIFEST = residue.read_manifest()
 
@@ -53,11 +50,7 @@ def test_mapped_gotos_generated(name, tmp):
     prov = c.info["provenance"]
     placed = {tuple(e) for e in prov["gotos"] + prov.get("reduced", [])}
     unrun = {(t[2], t[1]) for t in c.info["traps"].values() if t[0] == "unrun"}
-    psid = residue.target(name)[0]
-    states, play = transliterate.song_states(psid), psid_parts(psid)[2]
-    union = transliterate.play_facts(states, play)
-    union = synth.join(union, transliterate.play_synthetic(states, play, union))
-    ran = {tuple(map(int, e[:2])) for e in union.edges}
+    ran = {tuple(e) for e in c.info["paths"]["edges"]}
     lost = c._mapped_gotos() - placed  # pylint: disable=protected-access
     assert not lost & unrun & ran and lost <= unrun | ran
 

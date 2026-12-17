@@ -20,6 +20,7 @@ from dataclasses import replace
 
 from awhbitahl import runfacts, synth
 from awhbitahl.provenance import State
+from darc_cyty import cells
 from deity_informant import cgen
 import numpy as np
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
@@ -98,8 +99,15 @@ def play_facts(states, play):
 
 def play_synthetic(states, play, facts):
     """The synthetic facts (:func:`awhbitahl.synth.synth`) of `play`'s frontier over the song
-    set `states` with their certified `facts`."""
-    return synth.synth(states, play, VOLATILE, facts, quiet=True)
+    set `states` with their certified `facts`, as a function of the song set's table layout
+    (a :class:`darc_cyty.extents.Layout`, or None): its objects, dispatch tables and tables
+    bound the synthesized states (:func:`darc_cyty.cells.synth_bounds`)."""
+
+    def run(layout):
+        bounds = {} if layout is None else cells.synth_bounds(layout)
+        return synth.synth(states, play, VOLATILE, facts, quiet=True, **bounds)
+
+    return run
 
 
 #: ``--tables``' value for no table detection (darc-cyty's ``extents.NONE``).

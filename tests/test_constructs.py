@@ -5,11 +5,11 @@ provenance)."""
 import functools
 
 import pytest
-from awhbitahl import runfacts, synth
+from awhbitahl import runfacts
 from vagrant_moses.memmap import VOLATILE
 
 from sidtrace import default_song, psid_parts
-from transliterate import play_facts, play_synthetic, song_states, transliterate
+from transliterate import song_states, transliterate
 import constructs
 
 TUNES = ("commando", "incoherent", "automatas", "ghouls", "emomyst")
@@ -37,9 +37,7 @@ def provenance(tune):
     _, _, info = transliterate(psid, "t.h")
     state = song_states(psid, [default_song(psid)])[0]
     facts = runfacts.certify([state.memory], psid_parts(psid)[2], VOLATILE)
-    states, play = song_states(psid), psid_parts(psid)[2]
-    union = play_facts(states, play)
-    union = synth.join(union, play_synthetic(states, play, union))
+    paths = info["paths"]
     reads = {
         int(a)
         for (pc, store), addrs in facts.accesses.items()
@@ -51,8 +49,8 @@ def provenance(tune):
         "starts": set(info["starts"]),
         "vars": set(info["state"]["vars"].values()),
         "reads": reads | {int(a) for w in info["ptr_sets"].values() for a in w},
-        "ran": {tuple(map(int, e[:2])) for e in union.edges},
-        "executed": {int(pc) for pc in union.executed},
+        "ran": {tuple(e) for e in paths["edges"]},
+        "executed": set(paths["executed"]),
         "unrun": {(t[2], t[1]) for t in info["traps"].values() if t[0] == "unrun"},
     }
 
