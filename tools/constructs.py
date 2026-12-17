@@ -12,12 +12,17 @@ import re
 import numpy as np
 from awhbitahl.coverage import EXEC
 from cloudchaymber.flow.graph import LEN, successors
+from cloudchaymber.isa import OPCODES
 from pysidtracker.image import SidImage
 
 from disasm import coverage, listing
 
+#: The opcode of each ``(mnemonic, mode)``: the lowest of cloudchaymber's that has it.
+OPCODE = {}
+for _op, _form in sorted(OPCODES.items()):
+    OPCODE.setdefault(_form, _op)
 #: The opcode of ``JSR abs``.
-JSR = 0x20
+JSR = OPCODE["JSR", "abs"]
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ADDRESS = re.compile(r"\$[0-9A-Fa-f]{4}")

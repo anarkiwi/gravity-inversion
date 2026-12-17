@@ -61,3 +61,16 @@ file to `{}`. Budget files merge by keeping the stricter value per key:
     git config merge.virtuous-cycles.name 'keep the stricter budget per key'
 
 (`.gitattributes` assigns `budgets/*.json` to it, except the accepted file, which merges as text.)
+
+## Measuring a reducer change
+
+The wayward-eagle harness measures a wayward-eagle checkout (`WE=DIR`, required) against a
+gravity-inversion checkout in its deps image: `tools/gi_measure.sh GI_DIR OUT [TUNE...]` builds,
+checks and ratchets each tune; `tools/gi_keys.py GI_DIR BASE NEW...` compares runs by the ratchet
+keys and `tools/gi_table.py GI_DIR LABEL=OUT...` tabulates them. `tools/gi_lift.sh`,
+`tools/gi_lift_path.sh` and `tools/gi_regen.sh` write the readability C with it,
+`tools/gi_check.sh` runs the per-tune SID-write checks, `tools/gi_combos.sh` lifts once per
+combination of its optional rewrites and `tools/gi_census.sh` takes the census of an output.
+`tools/sid_gate.sh` checks a tune built from given C, `tools/reduce_bench.sh` times the reducer
+on captured calls (wayward-eagle's `tools/reduce_bench.py`), and `tools/translate.py` reruns one
+`cgen.translate` from a saved-inputs pickle.

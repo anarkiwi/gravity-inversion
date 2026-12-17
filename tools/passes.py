@@ -10,14 +10,11 @@ import argparse
 import networkx as nx
 from cloudchaymber.flow.graph import successors
 
-from constructs import memory, run
+from constructs import JSR, OPCODE, memory, run
 from sidtrace import psid_parts
 
-#: The opcode of ``JSR abs``.
-JSR = 0x20
-
 EXIT = -1
-RTS, RTI = 0x60, 0x40
+RTS, RTI = OPCODE["RTS", "impl"], OPCODE["RTI", "impl"]
 
 
 def procedures(mem, cov, starts, entries):

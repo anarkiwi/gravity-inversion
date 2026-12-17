@@ -22,6 +22,7 @@ import numpy as np
 from cloudchaymber.flow.graph import instruction_bytes
 from pysidtracker.emu import observe_data_access
 from tqdm import tqdm
+from vagrant_moses import memmap
 
 import irflow
 import irmodule
@@ -30,7 +31,7 @@ import sidtrace
 HARNESS = pathlib.Path(__file__).with_suffix(".c")
 DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
 READ, CELL, SIDW = 0, 1, 2
-IO = range(0xD000, 0xE000)
+IO = range(memmap.IO_BASE, memmap.IO_LAST + 1)
 MAXE, MAXIO = 1 << 18, 1 << 16
 COLS = (
     ("kind", "ek", "u1"),

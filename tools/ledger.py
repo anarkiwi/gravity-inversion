@@ -13,6 +13,7 @@ import dejennings as dj
 import numpy as np
 from awhbitahl import facts as F
 from awhbitahl import runfacts, synth
+from cloudchaymber.masks import runs as mask_runs
 from cloudchaymber.flow.graph import instruction_bytes
 from vagrant_moses.memmap import VOLATILE
 
@@ -86,7 +87,8 @@ def fill(mem, left):
 
 def runs(mask):
     """``[first, last]`` of each maximal run of set bytes of `mask`, ascending."""
-    return np.asarray(F.runs(mask), np.int64).reshape(-1, 2)
+    got = [(lo, lo + n - 1) for lo, n in mask_runs(mask)]
+    return np.asarray(got, np.int64).reshape(-1, 2)
 
 
 def counts(classes):

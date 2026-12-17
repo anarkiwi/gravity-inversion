@@ -8,10 +8,9 @@ import os
 import pathlib
 import sys
 
-from pysidtracker.registers import STA_ABS, STA_ABSX
 from tqdm import tqdm
 
-from constructs import ROOT
+from constructs import OPCODE, ROOT
 from gtruth import parallel
 from vtools import sid_body
 
@@ -607,8 +606,9 @@ FOLLIN_FX_PATCH = (0x622E, 0x6231, 3)
 FOLLIN_VOICES = (0, 2, 4)
 NTSC_CLOCK = 1022727
 STOPS = ("JMP", "RTS", "RTI")
-LDA_IMM, LDA_ABSX = 0xA9, 0xBD
-STORES = ((0x85, 5), (STA_ABS, 6))
+LDA_IMM, LDA_ABSX = OPCODE["LDA", "imm"], OPCODE["LDA", "absx"]
+STA_ABSX = OPCODE["STA", "absx"]
+STORES = ((OPCODE["STA", "zp"], 5), (OPCODE["STA", "abs"], 6))
 
 
 def _decodes(mem, start, limit=64):

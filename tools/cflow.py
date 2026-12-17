@@ -8,10 +8,11 @@ import re
 from collections import defaultdict
 
 from cloudchaymber.flow import Interval
+from vagrant_moses import memmap
 
 from costs import callee, walk
 
-IO = range(0xD000, 0xE000)
+IO = range(memmap.IO_BASE, memmap.IO_LAST + 1)
 LOOPS = ("ForStmt", "WhileStmt", "DoStmt")
 CASTS = ("ImplicitCastExpr", "CStyleCastExpr")
 ASSIGNS = ("=", "++", "--")
