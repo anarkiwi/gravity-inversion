@@ -17,9 +17,8 @@ import sys  # noqa: E402
 from collections import Counter  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from awhbitahl import facts as F  # noqa: E402
 from awhbitahl import runfacts  # noqa: E402
-from cloudchaymber.masks import mask, within  # noqa: E402
+from cloudchaymber.masks import mask, runs, within  # noqa: E402
 from darc_cyty import extents  # noqa: E402
 
 from smclabel import sidfile  # noqa: E402
@@ -188,7 +187,7 @@ def song_layout(data, song=1, max_cycles=2_000_000):
 def accessed(facts):
     """Maximal ``[lo, hi]`` runs of the addresses play's certified accesses reach."""
     at = mask(at=[a for at in facts.accesses.values() for a in at])
-    return [list(r) for r in F.runs(at)]
+    return [[lo, lo + n - 1] for lo, n in runs(at)]
 
 
 def table_entries(r):
