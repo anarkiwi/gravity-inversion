@@ -10,10 +10,10 @@ from awhbitahl.coverage.elf import load_elf
 from jennings.acme import read_symbol_list
 from jennings.devices.mpu6502 import Remap
 from cloudchaymber.isa import OPCODES
+from pypsid import parse_sid_header
 from pysidtracker.emu import SidWriteLog, wire_mpu
 from pysidtracker.errors import SidError
 from pysidtracker.gridcmp import verdict_lead
-from pysidtracker.header import parse_sid_header
 from pysidtracker.image import SidImage
 from pysidtracker.oracle import aligned_match, boot_flat
 from pysidtracker.poweron import place_tune, power_on_ram

@@ -1,7 +1,7 @@
 """tools/cgenplay.py: a PSID's play translated and replayed against the reference."""
 
 import pytest
-from pysidtracker.header import write_psid
+from pypsid import write_psid
 
 import cgenplay
 

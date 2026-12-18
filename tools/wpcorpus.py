@@ -29,8 +29,8 @@ from awhbitahl import trace  # noqa: E402
 from cloudchaymber import masks  # noqa: E402
 from cloudchaymber.isa import MEM_MODES, OPCODES, pack_status  # noqa: E402
 from pebble import ProcessPool  # noqa: E402
+from pypsid import parse_sid_header  # noqa: E402
 from pysidtracker.errors import SidError  # noqa: E402
-from pysidtracker.header import parse_sid_header  # noqa: E402
 from pysidtracker.loader import psid_image  # noqa: E402
 from pysidtracker.registers import sid_model_for_flags  # noqa: E402
 from pysidtracker.survey import songlengths  # noqa: E402

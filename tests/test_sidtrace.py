@@ -5,7 +5,7 @@ import pathlib
 
 import numpy as np
 import pytest
-from pysidtracker.header import write_psid
+from pypsid import write_psid
 from pysidtracker.survey import hvsc_capture
 from vagrant_moses.memmap import PAL
 

@@ -3,7 +3,7 @@
 import functools
 
 import pytest
-from pysidtracker.header import parse_sid_header
+from pypsid import parse_sid_header
 from pysidtracker.reglog import first_divergence
 
 from automatas_support import BUILD, FIX, SID, build_prg, gen_prg

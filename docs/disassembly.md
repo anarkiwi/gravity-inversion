@@ -32,8 +32,8 @@ they lack is added there, not written in this repository (deity-informant `docs/
 | Synthetic facts for the code no song runs | `awhbitahl.synth.synth(states, pc, volatile, facts, **darc_cyty.cells.synth_bounds(layout))` (`tools/transliterate.py` `play_synthetic`) |
 | Table extents, overruns, song data and mirrors | `darc_cyty.extents.Layout` (the lift's `Program.extents`) |
 | The ROMs a CPU port value maps; I/O, volatile and vector addresses | `vagrant_moses.memmap` (`rom_ranges(port)`, `VOLATILE`, `IO_BASE`, `IO_LAST`) |
-| A PSID's header, image and 64 KiB memory | `pysidtracker.header.parse_sid_header(data)`, `pysidtracker.image.SidImage.from_sid(data)` (`.load`, `.image`, `.mem`); `tools/sidtrace.py` `psid_parts(data)` gives `(load, init, play, image)` |
-| A PSID file from its fields | `pysidtracker.header.write_psid(load=, init=, play=, image=, ...)`; `SidHeader.replace(**fields).to_bytes()` |
+| A PSID's header, image and 64 KiB memory | `pypsid.parse_sid_header(data)`, `pysidtracker.image.SidImage.from_sid(data)` (`.load`, `.image`, `.mem`); `tools/sidtrace.py` `psid_parts(data)` gives `(load, init, play, image)` |
+| A PSID file from its fields | `pypsid.write_psid(load=, init=, play=, image=, ...)`; `SidHeader.replace(**fields).to_bytes()` |
 | An ACME symbol list | `jennings.acme.read_symbol_list(text)` |
 | Facts of a lift: instruction starts, address sets per access, stores, computed jump targets, register value sets, reaching definitions | the deity-informant `Program` `cgen.lift` returns: `starts`, `addr_sets`, `stores`, `jumps`, `regs`, `pdefs`; `tools/transliterate.py` lifts with play's certified run facts as its proof |
 | Per-opcode roles in the lift | `tools/opclass.py` |

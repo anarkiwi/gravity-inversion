@@ -24,7 +24,7 @@ from darc_cyty import cells
 from deity_informant import cgen
 import numpy as np
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
-from pysidtracker.header import parse_sid_header
+from pypsid import parse_sid_header
 from vagrant_moses.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP
 from vagrant_moses.memmap import VOLATILE
 from vagrant_moses.lift.devices import MODEL

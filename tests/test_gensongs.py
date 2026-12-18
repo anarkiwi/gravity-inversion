@@ -9,7 +9,7 @@ from pygoattracker import typed as T
 from pygoattracker.model import Repeat, Transpose, entry_from_byte
 from pygoattracker.packed import pattern_rows
 from pygoattracker.songimage import BASE
-from pysidtracker.header import parse_sid_header
+from pypsid import parse_sid_header
 from pysidtracker.oracle import grid_from_calls
 
 import gensongs

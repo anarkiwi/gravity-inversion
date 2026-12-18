@@ -3,7 +3,7 @@
 import json
 
 from awhbitahl import trace
-from pysidtracker.header import write_psid
+from pypsid import write_psid
 import zstandard
 
 import corpusequiv

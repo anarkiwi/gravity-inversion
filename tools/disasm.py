@@ -16,6 +16,7 @@ from pysidtracker.image import SidImage
 from tqdm import tqdm
 from vagrant_moses import memmap as mm
 
+import entries
 from sidtrace import (
     MAX_CYCLES,
     boot,
@@ -32,8 +33,8 @@ RASTER_STEPS = 64
 def _image(data):
     """(zeroed C64 memory holding the payload, inclusive payload span, [init, play])."""
     s = SidImage.from_sid(data)
-    entries = [s.header.init_address or s.load, s.header.play_address]
-    return np.frombuffer(s.mem, np.uint8), (s.load, s.end - 1), entries
+    starts = [s.header.init_address or s.load, s.header.play_address]
+    return np.frombuffer(s.mem, np.uint8), (s.load, s.end - 1), starts
 
 
 def _cover(
@@ -105,7 +106,7 @@ def listing(data, frames, song=None, jobs=1, cov=None):
     """dejennings Listing of the PSID payload from its entries (init, play and the slots
     beside them), with `cov` or coverage(data, frames, song, jobs) as its oracle."""
     cov = coverage(data, frames, song, jobs) if cov is None else cov
-    return dj.descend(dj.load_bytes(data, kind="sid"), oracle=oracle(cov))
+    return dj.descend(entries.image(data), oracle=oracle(cov))
 
 
 def code_bytes(data, cov):

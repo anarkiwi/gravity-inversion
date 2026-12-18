@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 import pytest
-from pysidtracker.header import write_psid
+from pypsid import write_psid
 
 from deity_informant import NATIVE
 from vagrant_moses.lift import oracle as machine

@@ -22,8 +22,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np
 from awhbitahl import certificate as V
 from awhbitahl import components as C
+from pypsid import parse_sid_header
 from pysidtracker.errors import SidError
-from pysidtracker.header import parse_sid_header
 from pysidtracker.playspec.outproof import THREAD_VARS
 from tqdm import tqdm
 from vagrant_moses import memmap as mm

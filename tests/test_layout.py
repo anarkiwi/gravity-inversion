@@ -4,7 +4,7 @@ import json
 
 import pytest
 from deity_informant.smc.asm import assemble
-from pysidtracker.header import write_psid
+from pypsid import write_psid
 
 import layout as layout_tool
 

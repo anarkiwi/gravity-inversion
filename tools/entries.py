@@ -1,22 +1,43 @@
 """Entry points of a player beyond init and play, certified as a host calls them.
 
-The ``JMP abs`` slots at the image's load address (dejennings' PSID load) name the player's
+The ``JMP abs`` slots at the image's load address (:func:`image`) name the player's
 other entries (stop, sound effect, volume, tempo); each is certified from every song state with
 ``A = 0`` (awhbitahl's ``runfacts.certify``), what it runs beyond play its own code.
 """
 
-import dejennings as dj
 import numpy as np
 from awhbitahl import runfacts
+from jennings_handler.load import sid_image
 from tqdm import tqdm
+from vagrant_moses.c64 import psid_iomap
 from vagrant_moses.memmap import VOLATILE
+
+#: The most ``JMP abs`` slots read at the load address.
+MOST_SLOTS = 16
+
+
+def image(psid):
+    """The dejennings ``Image`` of `psid` (jennings-handler's ``sid_image``: init and play), with
+    an entry ``slot`` for each ``JMP abs`` of the run at the load address whose target is
+    loaded."""
+    img = sid_image(psid)
+    loaded = img.loaded()
+    at = img.header["load"]
+    for _ in range(MOST_SLOTS):
+        if img.mem[at] != 0x4C or not loaded[at : at + 3].all():
+            break
+        if not loaded[int(img.mem[at + 1]) | int(img.mem[at + 2]) << 8]:
+            break
+        img.entry(at, "slot", img.ports.get(at, psid_iomap(at)))
+        at += 3
+    return img
 
 
 def found(psid, executed=frozenset()):
-    """``[{slot, target, kind}]`` of the ``JMP abs`` slots dejennings finds at the load address
-    of `psid`, ascending: `kind` ``init`` or ``play`` (the header's), ``code`` (a start of
+    """``[{slot, target, kind}]`` of the ``JMP abs`` slots at the load address of `psid`
+    (:func:`image`), ascending: `kind` ``init`` or ``play`` (the header's), ``code`` (a start of
     `executed`) or ``unrun``."""
-    img = dj.load_bytes(psid)
+    img = image(psid)
     named = {}
     for addr, why in img.entries.items():
         for w in ("init", "play"):

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from deity_informant import NATIVE
-from pysidtracker.header import write_psid
+from pypsid import write_psid
 
 import wpsurvey
 

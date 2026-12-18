@@ -24,7 +24,7 @@ from cloudchaymber.isa import OPCODES
 from cloudchaymber.masks import runs
 from jennings.acme import assemble
 from wayward_eagle.census import COMPARE
-from pysidtracker.header import parse_sid_header
+from pypsid import parse_sid_header
 from tqdm import tqdm
 from vagrant_moses import memmap
 

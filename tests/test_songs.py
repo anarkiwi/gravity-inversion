@@ -2,7 +2,7 @@
 and the state it leaves goes in that song's .h, one .c lifted from them all."""
 
 import pytest
-from pysidtracker.header import parse_sid_header
+from pypsid import parse_sid_header
 
 from constructs import ROOT, load
 from transliterate import transliterate
