@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np
 from awhbitahl import certificate as V
 from awhbitahl import components as C
-from pypsid import parse_sid_header
+from pypsid import SidFormatError, parse_sid_header
 from pysidtracker.errors import SidError
 from pysidtracker.playspec.outproof import THREAD_VARS
 from tqdm import tqdm
@@ -204,7 +204,7 @@ def _indexed(hvsc, item):
             head = f.read(HEAD)
             size = os.fstat(f.fileno()).st_size
         return {"path": path, "lengths": lengths, **facts(head, size)}
-    except (OSError, SidError) as e:
+    except (OSError, SidError, SidFormatError) as e:
         return {"path": path, "error": f"{type(e).__name__}: {e}"}
 
 
