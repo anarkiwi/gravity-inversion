@@ -22,7 +22,7 @@ from deity_informant.cgen.__main__ import addr_range
 from pebble import ProcessPool
 from pysidtracker.image import SidImage
 from tqdm import tqdm
-from vagrant_moses.lift.devices import MODEL
+from levytayshun.devices import MODEL
 
 NAMES = ("init", "run")
 #: The harness flags less ``-Werror``: a program that never returns compiles to C that warns.

@@ -1,11 +1,12 @@
 {
  "pins": {
   "deity-informant": "0.82.0",
-  "vagrant-moses": "0.34.0",
-  "jennings": "0.40.0",
+  "vagrant-moses": "0.37.5",
+  "levytayshun": "0.1.0",
+  "jennings": "0.49.0",
   "cloudchaymber": "0.14.0",
   "awhbitahl": "0.7.5",
-  "pysidtracker": "0.69.0"
+  "pysidtracker": "0.70.0"
  },
  "causes": {
   "automatas": {

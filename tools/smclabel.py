@@ -1,9 +1,9 @@
-"""Label real HVSC tunes with vagrant-moses' SMC machine oracle to prioritise which gaps to fix.
+"""Label real HVSC tunes with levytayshun's SMC machine oracle to prioritise which gaps to fix.
 
 ``python tools/smclabel.py ROOT [--sample N --seed S --jobs J --frames F --timeout T]`` runs
 each PSID/RSID tune's init then its play (PSID: called per frame; RSID: driven by the tune's own
 IRQ) on the vagrant-moses machine and records the feature cells it exercises. The summary counts,
-per cell and per lift-gap reason (deity-informant's, on vagrant-moses' C64 description), how many
+per cell and per lift-gap reason (deity-informant's, on levytayshun's C64 description), how many
 tunes need it. The rows (``--out``) are what vagrant-moses' ``wpbank`` and ``traceequiv`` read.
 """
 
@@ -31,8 +31,8 @@ from pysidtracker.oracle import PAL_FLAG
 from pysidtracker.poweron import ram_pattern
 from tqdm import tqdm
 from vagrant_moses.c64 import psid_iomap
-from vagrant_moses.lift.machine import C64
-from vagrant_moses.lift.oracle import MachineOracle, core
+from levytayshun.machine import C64
+from levytayshun.oracle import MachineOracle, core
 
 
 def sid_image(data):

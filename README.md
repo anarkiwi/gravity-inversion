@@ -81,7 +81,7 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/ghidra_ref.py`, `tools/ghidra/` | Ghidra headless reference decompilation of each target, seeded at the PSID's and the lifter's entries; image `docker/ghidra.Dockerfile` ([docs/ghidra_ref.md](docs/ghidra_ref.md)) |
 | `tools/copies.py` | repeated playroutine code: unrolled copies with operand strides, JSR targets, fall-through entries |
 | `tools/mutate.py` | mutation check: run a test command against source edits |
-| `tools/transliterate.py` | PSID → translation units (or one `.c`) + `.h` with vagrant-moses' `cgen` (needs `mlir-opt` 22, `clang-format`) |
+| `tools/transliterate.py` | PSID → translation units (or one `.c`) + `.h` with levytayshun's `cgen` (needs `mlir-opt` 22, `clang-format`) |
 | `tools/wpcorpus.py`, `tools/wpsong.py`, `tools/smclabel.py`, `tools/calldiff.py` | HVSC corpus run, one song in-process, the rows of self-modifying code labels, and the first differing call of a song ([docs/corpus.md](docs/corpus.md)) |
 | `tools/corpussum.py`, `tools/rowsdiff.py`, `tools/corpusequiv.py`, `tools/factsequiv.py`, `tools/decimal_scan.py`, `tools/sidcmp.py` | corpus summaries and run comparisons, decimal-mode songs, and the machine's SID register changes against sidplayfp's ([docs/corpus.md](docs/corpus.md)) |
 | `tools/layout.py`, `tools/ghidra_layout.py`, `tools/layoutscore.py` | a PSID's layout map from darc-cyty's certified layout, applied to Ghidra, scored against ground truth ([docs/layout.md](docs/layout.md), [docs/validation.md](docs/validation.md)) |

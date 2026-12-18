@@ -27,7 +27,17 @@ import numpy as np  # noqa: E402
 import zstandard  # noqa: E402
 from awhbitahl import trace  # noqa: E402
 from cloudchaymber import masks  # noqa: E402
-from cloudchaymber.isa import MEM_MODES, OPCODES, pack_status  # noqa: E402
+from cloudchaymber.isa import pack_status  # noqa: E402
+from levytayshun import frames  # noqa: E402
+from levytayshun import host as c64  # noqa: E402
+from levytayshun.machine import C64, view  # noqa: E402
+from levytayshun.oracle import (  # noqa: E402
+    ENTRY_KIND,
+    MachineOracle,
+    Mem,
+    Queue,
+    entry_frames,
+)
 from pebble import ProcessPool  # noqa: E402
 from pypsid import SidFormatError, parse_sid_header  # noqa: E402
 from pysidtracker.errors import SidError  # noqa: E402
@@ -38,17 +48,7 @@ from tqdm import tqdm  # noqa: E402
 from vagrant_moses import memmap as mm  # noqa: E402
 from vagrant_moses.bus import banking  # noqa: E402
 from vagrant_moses.c64 import psid_iomap  # noqa: E402
-from vagrant_moses.lift import frames  # noqa: E402
-from vagrant_moses.lift import host as c64  # noqa: E402
-from vagrant_moses.lift.machine import C64, view  # noqa: E402
-from vagrant_moses.lift.oracle import (
-    _ENTRY,
-    MachineOracle,
-    Queue,
-    _Mem,
-    _frames,
-)  # noqa: E402
-from vagrant_moses.smc import Scan  # noqa: E402
+from vagrant_moses.smc import Scan, trace_table  # noqa: E402
 
 from deity_informant import wholeprog  # noqa: E402
 from deity_informant.smc.classify import (  # noqa: E402
@@ -443,19 +443,6 @@ def _label_row(oracle, run, n, t0):
     }
 
 
-@lru_cache(maxsize=None)
-def _scan_table():
-    """``vagrant_moses.smc.Scan``'s opcode table: the address form, a read and a CPU store of
-    it, as :meth:`_IrqScan._decode` derives them."""
-    t = np.zeros(256, "<u2")
-    for op in range(256):
-        (mn, mode), w = OPCODES[op], writer_of(op)
-        store = w is not None and w[0] == "cpu"
-        read = mode in MEM_MODES and mn not in ("JSR", "JMP") and not store
-        t[op] = c64.FORMS.get(mode, 0) | read << 4 | store << 5
-    return t.tobytes()
-
-
 # pylint: disable-next=too-many-instance-attributes
 class _IrqScan(MachineOracle):
     """An interrupt-driven run recording, after init, the IRQ path and interrupts taken, and
@@ -470,14 +457,14 @@ class _IrqScan(MachineOracle):
         self.counting = False
         self.main = Counter()
         self.cpf, self.t0 = mm.video(ntsc).cycles_per_frame, None
-        self.sc = Scan(self.rec, _scan_table(), self.sentinel) if self.native else None
+        self.sc = Scan(self.rec, trace_table(), self.sentinel) if self.native else None
 
-    def _frames_phase(self, index_frames):
+    def frames_phase(self, index_frames):
         if self.native:
             self.m.clear_events()  # pylint: disable=no-member
             self.sc.start(self.cpf)
             self.counting = True
-        super()._frames_phase(index_frames)
+        super().frames_phase(index_frames)
 
     def _window(self):
         if self.native:
@@ -501,7 +488,7 @@ class _IrqScan(MachineOracle):
         return super()._native_run()
 
     def _entries(self, events):
-        return sum(_ENTRY.get(n) in ("irq", "nmi") for _, n in events)
+        return sum(ENTRY_KIND.get(n) in ("irq", "nmi") for _, n in events)
 
     def _decode(self, mc):
         r, ram, events = mc.mpu, self.ram, mc.events
@@ -510,7 +497,7 @@ class _IrqScan(MachineOracle):
         ctx = self.ctx
         while ctx and r.sp > ctx[-1][1]:
             ctx.pop()
-        for kind, fsp in _frames([n for _, n in events], r.sp):
+        for kind, fsp in entry_frames([n for _, n in events], r.sp):
             ctx.append(
                 (kind if kind in ("irq", "nmi") else ctx[-1][0] if ctx else "main", fsp)
             )
@@ -531,7 +518,7 @@ class _IrqScan(MachineOracle):
             return
         pc, bits = r.pc, mc.bits
         fetched = [self._read(bits, (pc + k) & 0xFFFF)[0] for k in range(3)]
-        mem = _Mem(pc, fetched, ram)
+        mem = Mem(pc, fetched, ram)
         w = writer_of(fetched[0])
         store = w is not None and w[0] == "cpu"
         writes = expected_writes(mem, pc, r.x, r.y, r.sp, r.a) if store else set()

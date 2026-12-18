@@ -410,8 +410,8 @@ def tune_layout(tune):
     # pylint: disable=import-outside-toplevel
     from awhbitahl import runfacts
     from deity_informant import cgen
-    from vagrant_moses.cgen import ENTRIES, SENSITIVE
-    from vagrant_moses.lift.devices import MODEL
+    from levytayshun.cgen import ENTRIES, SENSITIVE
+    from levytayshun.devices import MODEL
 
     import transliterate
     from sidtrace import boot_ram, default_song, psid_parts
