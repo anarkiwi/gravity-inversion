@@ -7,6 +7,7 @@ import shutil
 import pytest
 
 import fcomplex
+import tunetest
 
 pytestmark = pytest.mark.skipif(
     not shutil.which("clang-tidy"), reason="needs clang-tidy"
@@ -32,9 +33,7 @@ out:
 @pytest.fixture(name="src")
 def fixture_src(tmp_path):
     """A C file with a flat and a nested function."""
-    path = tmp_path / "gen.c"
-    path.write_text(C, encoding="ascii")
-    return path
+    return tunetest.write_c(tmp_path, C)
 
 
 def test_increments_follow_sonar_rules(src):

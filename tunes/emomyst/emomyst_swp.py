@@ -5,7 +5,7 @@ import pathlib
 import subprocess
 from typing import NamedTuple
 
-from pysidtracker.header import parse_sid_header
+from pypsid import parse_sid_header
 
 from sidtrace import psid_parts
 

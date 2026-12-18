@@ -23,15 +23,14 @@ from difflib import SequenceMatcher  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 import numpy as np  # noqa: E402
-from jennings.coverage.cfg import instruction_bytes  # noqa: E402
-from jennings.opcodes import MEM_MODES, MODE_LEN, OPCODES  # noqa: E402
+from cloudchaymber.flow.graph import instruction_bytes  # noqa: E402
+from cloudchaymber.flow.semantics import INDIRECT  # noqa: E402
+from cloudchaymber.isa import MEM_MODES, MODE_LEN, OPCODES  # noqa: E402
 from pebble import ProcessPool  # noqa: E402
 from tqdm import tqdm  # noqa: E402
 
-from deity_informant.flow.semantics import INDIRECT  # noqa: E402
-from deity_informant.layout import address_bytes, table_entries  # noqa: E402
-
 import vtools  # noqa: E402
+from layout import address_bytes, table_entries  # noqa: E402
 
 KINDS = ("words", "pointers", "tables", "records", "arrays", "parallel", "targets")
 EXACT = ("targets", "bytes_lo", "bytes_hi")
@@ -40,10 +39,10 @@ STRIDE = {"bytes": 1, "addr_lo": 1, "addr_hi": 1, "words": 2, "pointers": 2}
 ADDRESSED = MEM_MODES | {"ind"}
 
 
-def _run_layout(path, song, calls):
+def _run_layout(path, song):
     from layout import song_layout  # pylint: disable=import-outside-toplevel
 
-    return song_layout(Path(path).read_bytes(), song, calls, progress=False)
+    return song_layout(Path(path).read_bytes(), song)
 
 
 def _pool(fn, jobs, workers, timeout, desc):
@@ -60,17 +59,17 @@ def _pool(fn, jobs, workers, timeout, desc):
     return out
 
 
-def maps(jobs, cache, calls=1000, workers=64, timeout=600):
+def maps(jobs, cache, workers=64, timeout=600):
     """``{(path, song): map}`` of ``tools/layout.py`` for ``jobs`` ``[(path, song)]``, cached
     under ``cache`` by the file's md5; a failed job maps to ``{"error": ...}``."""
     cache.mkdir(parents=True, exist_ok=True)
     files = {
         (p, s): cache
-        / f"{hashlib.md5(Path(p).read_bytes()).hexdigest()}.{s}.{calls}.json"
+        / f"{hashlib.md5(Path(p).read_bytes()).hexdigest()}.{s}.certified.json"
         for p, s in jobs
     }
-    todo = [(str(p), s, calls) for (p, s), f in files.items() if not f.exists()]
-    for (p, s, _), m in _pool(_run_layout, todo, workers, timeout, "layout").items():
+    todo = [(str(p), s) for (p, s), f in files.items() if not f.exists()]
+    for (p, s), m in _pool(_run_layout, todo, workers, timeout, "layout").items():
         files[Path(p), s].write_text(json.dumps(m), encoding="utf-8")
     return {k: json.loads(f.read_text(encoding="utf-8")) for k, f in files.items()}
 
@@ -276,10 +275,10 @@ def _sid(truth_path):
     return truth_path.with_name(truth_path.name.replace(".truth.json", ".sid"))
 
 
-def score_truth(root, cache, calls, workers):
+def score_truth(root, cache, workers):
     """``{variant: {"total", "tunes", "errors"}}`` of :func:`score` over the fixtures."""
     fx = fixtures(root)
-    ms = maps([(_sid(p), 1) for _, p in fx], cache, calls, workers)
+    ms = maps([(_sid(p), 1) for _, p in fx], cache, workers)
     res = defaultdict(lambda: {"tunes": {}, "errors": {}})
     for v, p in fx:
         m, name = ms[_sid(p), 1], _sid(p).name
@@ -386,12 +385,10 @@ def correspond(a, b):
     }
 
 
-def consistency(groups, cache, calls, workers):
+def consistency(groups, cache, workers):
     """``{group: counts}`` of :func:`correspond` summed over each group's tune pairs
     ``{name: [((path, song), (path, song))]}``."""
-    ms = maps(
-        {j for g in groups.values() for pr in g for j in pr}, cache, calls, workers
-    )
+    ms = maps({j for g in groups.values() for pr in g for j in pr}, cache, workers)
     out = {}
     for name, pairs in groups.items():
         ok = [pr for pr in pairs if not any("error" in ms[j] for j in pr)]
@@ -441,11 +438,11 @@ def _reloc(path, frames):
     return sidreloc.relocate(path, frames=frames)
 
 
-def sidreloc_agreement(jobs, cache, calls, workers, frames=None):
+def sidreloc_agreement(jobs, cache, workers, frames=None):
     """``{"total", "tunes", "failed"}`` of :func:`agree` over ``jobs`` ``[(path, song)]``;
     ``precision`` is over the layout high bytes sidreloc decided, ``recall`` over its own.
     """
-    ms = maps(jobs, cache, calls, workers)
+    ms = maps(jobs, cache, workers)
     ok = sorted((str(p), frames) for p, s in jobs if "error" not in ms[p, s])
     song = dict((str(p), s) for p, s in jobs)
     res, failed = {}, {}
@@ -496,12 +493,11 @@ def main(argv=None):
         "--sidid", type=Path, help="tools/sidid.py --json output to group tunes by"
     )
     ap.add_argument("--players", nargs="*", default=["GoatTracker_V2", "JCH_NewPlayer"])
-    ap.add_argument("--calls", type=int, default=1000)
     ap.add_argument("--jobs", type=int, default=64)
     ap.add_argument("--cache", type=Path, default=vtools.ROOT / "out" / "layoutscore")
     ap.add_argument("--json", type=Path, help="write the full result here")
     args = ap.parse_args(argv)
-    common = (args.cache, args.calls, args.jobs)
+    common = (args.cache, args.jobs)
     tunes = player_groups(args.sidid, args.players) if args.sidid else {}
     if args.command == "truth":
         res = score_truth(args.gtruth, *common)

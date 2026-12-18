@@ -10,11 +10,19 @@ import pathlib
 import re
 
 import numpy as np
-from jennings.coverage import EXEC
-from jennings.coverage.cfg import JSR, LEN, successors
+from awhbitahl.coverage import EXEC
+from cloudchaymber.flow.graph import LEN, successors
+from cloudchaymber.isa import OPCODES
 from pysidtracker.image import SidImage
 
 from disasm import coverage, listing
+
+#: The opcode of each ``(mnemonic, mode)``: the lowest of cloudchaymber's that has it.
+OPCODE = {}
+for _op, _form in sorted(OPCODES.items()):
+    OPCODE.setdefault(_form, _op)
+#: The opcode of ``JSR abs``.
+JSR = OPCODE["JSR", "abs"]
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ADDRESS = re.compile(r"\$[0-9A-Fa-f]{4}")
@@ -139,7 +147,7 @@ def run(tune, jobs=1):
     data = (ROOT / m["psid"]).read_bytes()
     songs = m.get("songs", [0])
     cov = coverage(data, [m["frames"]] * len(songs), songs, jobs, init=True)
-    return m, data, cov, set(listing(data, 0, cov=cov).lines[:, 1].tolist())
+    return m, data, cov, set(listing(data, 0, cov=cov).primary())
 
 
 def check(tune, jobs=1):

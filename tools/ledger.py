@@ -1,34 +1,33 @@
-"""Every byte of a tune's image accounted for, by what play's and init's runs do with it.
+"""Every byte of a tune's image accounted for, by what play's, its entries' and init's runs do.
 
-ledger.py PSID... [--json PATH] [--layout JSON] [--jobs N]: per song state and in union, each
-byte by the first run class, init class or fill that holds; the never-touched rest split into
-unrun code candidates and the unexplained (docs/forced.md#ledger).
+ledger.py PSID... [--json PATH] [--layout JSON]: in union over the song states, each byte by the
+first class that holds, from awhbitahl's certified and synthetic facts and their footprint; the
+never-touched rest split into dejennings' unrun code and the unexplained (docs/ledger.md).
 """
 
 import argparse
 import json
-import os
 import pathlib
 
+import dejennings as dj
 import numpy as np
-from jennings.coverage.cfg import JMP, JSR, instruction_bytes
-from jennings.devices.mpu6502 import MPU
-from jennings.disassembler import Disassembler
+from awhbitahl import facts as F
+from awhbitahl import runfacts, synth
+from cloudchaymber.masks import hull, runs as mask_runs
+from cloudchaymber.flow.graph import instruction_bytes
+from vagrant_moses.memmap import VOLATILE
 
 import entries
-import forced
+import liftcheck
 import sidtrace
 import transliterate
-import walkback
 
 #: The byte classes, in the order a byte takes the first that holds.
 CLASSES = (
     "certified",
-    "forced",
-    "patched",
+    "synthetic",
     "entry",
     "state",
-    "target",
     "song",
     "init",
     "init_state",
@@ -62,21 +61,12 @@ def init_runs(psid, states):
     return out
 
 
-def classify(mem, span, edges, log, targets, *, init):
-    """uint8 [65536]: each byte of `span`'s :data:`CLASSES` index, :data:`OUTSIDE` beyond
-    it; `edges` the certified, forced, patched and entry edge keys over `mem`, `log` the access keys
-    of the certified and patched runs, `targets` the load sites of transfer targets, `init`
-    one state's :func:`init_runs`."""
+def classify(span, masks, mem):
+    """uint8 [65536]: each byte of `span`'s :data:`CLASSES` index, :data:`OUTSIDE` beyond it;
+    `masks` one bool [65536] per class before ``fill``, `mem` the image the fills are of.
+    """
     out = np.full(0x10000, OUTSIDE, np.uint8)
     left = span.copy()
-    stored = np.zeros(0x10000, bool)
-    stored[log[log >> 16 & 1 == 1] & 0xFFFF] = True
-    loads = log[log >> 16 & 1 == 0]
-    loaded, target = np.zeros((2, 0x10000), bool)
-    loaded[loads & 0xFFFF] = True
-    target[loads[np.isin(loads >> 17, list(targets))] & 0xFFFF] = True
-    masks = [instruction_bytes(mem, forced.starts(e)) for e in edges]
-    masks += [stored, target, loaded, init[1], init[3], init[2]]
     for k, mask in enumerate(masks):
         out[left & mask] = k
         left &= ~mask
@@ -97,8 +87,8 @@ def fill(mem, left):
 
 def runs(mask):
     """``[first, last]`` of each maximal run of set bytes of `mask`, ascending."""
-    edge = np.diff(np.concatenate([[0], mask.astype(np.int8), [0]]))
-    return np.stack([np.flatnonzero(edge == 1), np.flatnonzero(edge == -1) - 1], 1)
+    got = [(lo, lo + n - 1) for lo, n in mask_runs(mask)]
+    return np.asarray(got, np.int64).reshape(-1, 2)
 
 
 def counts(classes):
@@ -107,62 +97,71 @@ def counts(classes):
     return dict(zip(CLASSES, n.tolist()))
 
 
-def ledger(w, init, entry=None):
-    """(per-state classes, union classes, union instruction starts run) of
-    :class:`walkback.Walked` `w`, its :func:`init_runs` `init` and per state the edge keys
-    of its entry runs `entry` (:class:`entries.Runs`), none where None."""
-    mem = np.frombuffer(w.states[0], np.uint8)
-    empty = np.zeros(0, np.int64)
-    per = []
-    for s, (edges, _, _) in enumerate(w.proofs):
-        mine = [r for r in w.search.runs if r[0] == s]
-        patched = np.unique(np.concatenate([empty, *(r[1] for r in mine)]))
-        extra = w.forced[s] if s < len(w.forced) else empty
-        log = np.concatenate([w.logs[s], *(r[2] for r in mine)])
-        per.append((edges, extra, patched, empty if entry is None else entry[s], log))
-    union = [np.unique(np.concatenate([p[k] for p in per])) for k in range(5)]
-    targets = w.search.targets
-    each = [
-        classify(mem, w.span, p[:4], p[4], targets, init=i) for p, i in zip(per, init)
-    ]
-    both = init.any(axis=0)
-    ran = forced.starts(np.concatenate(union[:4])) | both[0]
-    return each, classify(mem, w.span, union[:4], union[4], targets, init=both), ran
+class Runs:  # pylint: disable=too-few-public-methods,too-many-instance-attributes
+    """A tune's runs: play's certified `song` facts and its `synthetic` ones (awhbitahl
+    ``synth``), its entries' `slots` (:func:`entries.found`) and `called` (:func:`entries.run`),
+    the image `mem` and `span`, init's :func:`init_runs` `init` united over the states,
+    `entry` init's address."""
+
+    def __init__(self, psid, synthesize=True):
+        play, states = liftcheck.song_states(psid)
+        self.mem = np.frombuffer(states[0], np.uint8)
+        load, self.entry, _, body = sidtrace.psid_parts(psid)
+        self.span = np.zeros(0x10000, bool)
+        self.span[load : load + len(body)] = True
+        self.song = runfacts.certify(states, play, VOLATILE)
+        got = synth.synth(states, play, VOLATILE, self.song) if synthesize else None
+        self.synthetic = None if got is None else got.facts
+        self.sides = () if got is None else got.sides
+        executed = set(self.song.executed)
+        self.slots = entries.found(psid, executed)
+        self.called = entries.run(states, self.slots, executed)
+        self.init = init_runs(psid, states).any(axis=0)
+        self.play = play
+
+    def code(self):
+        """bool [65536] of the instruction bytes of the song facts, the synthetic ones and the
+        entries' runs."""
+        out = [F.footprint(self.song, self.mem)[2]]
+        out.append(np.zeros(0x10000, bool))
+        if self.synthetic is not None:
+            out[1] = F.footprint(self.synthetic, self.mem)[2]
+        out.append(np.zeros(0x10000, bool))
+        for r in self.called.values():
+            if "facts" in r:
+                out[2] |= F.footprint(r["facts"], self.mem)[2]
+        return out
+
+    def classes(self):
+        """uint8 [65536] of each image byte's class."""
+        _, stored, _ = F.footprint(self.song, self.mem)
+        data = F.song_data(self.song, self.mem)
+        masks = [*self.code(), stored, data, self.init[1], self.init[3], self.init[2]]
+        return classify(self.span, masks, self.mem)
+
+    def executed(self):
+        """The instruction starts every run executes."""
+        out = set(self.song.executed)
+        if self.synthetic is not None:
+            out |= set(self.synthetic.executed)
+        for r in self.called.values():
+            out |= set(r.get("ran", ()))
+        return out | set(np.flatnonzero(self.init[0]).tolist())
 
 
-def transfers(mem, starts):
-    """(sources, targets) int64 of the direct transfers of the instructions starting where
-    `starts` is set: both sides of each branch, ``JMP`` and ``JSR`` operands."""
-    pcs = np.flatnonzero(starts)
-    op = mem[pcs]
-    lo = mem[(pcs + 1) & 0xFFFF].astype(np.int64)
-    word = lo | mem[(pcs + 2) & 0xFFFF].astype(np.int64) << 8
-    branch = np.isin(op, forced.BRANCH)
-    rel = (pcs + 2 + lo - (lo >= 0x80) * 0x100) & 0xFFFF
-    sel = branch | (op == JMP) | (op == JSR)
-    src = np.concatenate([pcs[sel], pcs[branch]])
-    return src, np.concatenate([np.where(branch, rel, word)[sel], pcs[branch] + 2])
-
-
-def left_over(classes, mem, starts):
+def left_over(classes, mem, runs_):
     """(unrun code candidates, unexplained runs) of the never-touched bytes of `classes`: the
-    code from each target of a direct transfer of `starts` that decodes plausibly, with its
-    sources, then the maximal runs of the rest, each with a hex preview."""
+    instructions dejennings decodes there from init, play and the entry slots with every run's
+    executed code as its oracle, by run, then the maximal runs of the rest, with a hex preview.
+    """
     left = classes == CLASSES.index("untouched")
-    src, dst = transfers(mem, starts)
-    into = left[dst]
-    src, dst = src[into], dst[into]
-    code = np.zeros(0x10000, bool)
-    cands, dis = [], Disassembler(MPU(memory=mem.tolist()))
-    for t in np.unique(dst).tolist():
-        n, end, last = entries.decode(mem, t, left, starts)
-        if end in entries.PLAUSIBLE:
-            code[t : last + 1] = True
-            names = [
-                f"${s:04X} {dis.instruction_at(s)[1].upper()}"
-                for s in np.unique(src[dst == t])
-            ]
-            cands.append({"run": [t, last], "from": names, "decoded": n, "end": end})
+    starts = {
+        a: "entry" for a in (runs_.entry, runs_.play, *(s["slot"] for s in runs_.slots))
+    }
+    oracle = dj.Oracle(executed=frozenset(runs_.executed()))
+    lst = dj.descend(mem, starts, oracle=oracle, inside=[hull(runs_.span)])
+    code = lst.code_bytes() & left
+    cands = [{"run": [lo, hi]} for lo, hi in runs(code).tolist()]
     rest = [
         {"run": [lo, hi], "bytes": mem[lo : min(hi + 1, lo + PREVIEW)].tobytes().hex()}
         for lo, hi in runs(left & ~code).tolist()
@@ -185,7 +184,7 @@ def _within(mask, spans):
 def layout_check(classes, layout):
     """The layout's spans against `classes`: never-touched runs in its `code` range and each
     table, orderlist and pattern (`untouched`), init's instruction and data bytes in those
-    (`init`), and play's song data and targets in `code` outside every one (`play`)."""
+    (`init`), and play's song data in `code` outside every one (`play`)."""
     tables = [
         (t["name"], t["address"], t["address"] + t["length"])
         for key in ("tables", "orderlists", "patterns")
@@ -195,42 +194,56 @@ def layout_check(classes, layout):
     named = np.zeros(0x10000, bool)
     for _, lo, hi in tables:
         named[lo:hi] = True
-    k = [CLASSES.index(c) for c in ("init", "init_data", "target", "song", "untouched")]
+    k = [CLASSES.index(c) for c in ("init", "init_data", "song", "untouched")]
     return {
-        "untouched": _within(classes == k[4], [code, *tables]),
+        "untouched": _within(classes == k[3], [code, *tables]),
         "init": _within(np.isin(classes, k[:2]), tables),
-        "play": _within(np.isin(classes, k[2:4]) & ~named, [code]),
+        "play": _within((classes == k[2]) & ~named, [code]),
     }
 
 
-def report(psid, jobs=1, layout=None):
-    """The JSON-ready ledger of `psid`: byte counts per class per song state and in union,
-    its :func:`entries.found` entries and their runs, the union's fill runs, unrun code
-    candidates and unexplained runs, with `layout` (gtpack's) :func:`layout_check`; only
-    `uncertified` where play has no run."""
+def report(psid, layout=None, synthesize=True):
+    """The JSON-ready ledger of `psid`: byte counts per class in union over its song states,
+    its :func:`entries.found` entries and their runs, the fill runs, unrun code candidates
+    and unexplained runs, with `layout` (gtpack's) :func:`layout_check`; only `unproven`
+    where play's facts are not certified."""
     try:
-        w = walkback.walked(psid, jobs)
-    except forced.Uncertified as e:
-        return {"uncertified": str(e)}
-    init = init_runs(psid, w.states)
-    mem = np.frombuffer(w.states[0], np.uint8)
-    _, union, ran = ledger(w, init)
-    _, start, _, _ = sidtrace.psid_parts(psid)
-    untouched = union == CLASSES.index("untouched")
-    slots = entries.found(mem, w.span, (start, w.play), untouched, ran)
-    called = entries.run(w, slots)
-    each, union, ran = ledger(w, init, called.edges)
-    out = {"states": [counts(c) for c in each], "union": counts(union), **w.hardware}
-    if w.uncertified is not None:
-        out["uncertified"] = w.uncertified
-    stats = {s["slot"]: s for s in called.slots}
-    out["entries"] = [s | stats.get(s["slot"], {}) for s in slots]
-    filled = runs(union == CLASSES.index("fill")).tolist()
-    out["fill"] = [[lo, hi, int(mem[lo])] for lo, hi in filled]
-    out["candidates"], out["unexplained"] = left_over(union, mem, ran)
+        r = Runs(psid, synthesize)
+    except runfacts.Unproven as e:
+        return {"unproven": str(e)}
+    union = r.classes()
+    out = {"union": counts(union)}
+    out["sides"] = outcomes(r.sides)
+    out["entries"] = [
+        s
+        | {
+            k: (len(v) if k == "ran" else v)
+            for k, v in r.called.get(s["slot"], {}).items()
+            if k != "facts"
+        }
+        for s in r.slots
+    ]
+    out["fill"] = [
+        [lo, hi, int(r.mem[lo])]
+        for lo, hi in runs(union == CLASSES.index("fill")).tolist()
+    ]
+    out["candidates"], out["unexplained"] = left_over(union, r.mem, r)
     if layout is not None:
         out["layout"] = layout_check(union, layout)
     return out
+
+
+def tally(items):
+    """{item: times} of `items`, sorted by item."""
+    out = {}
+    for x in items:
+        out[x] = out.get(x, 0) + 1
+    return dict(sorted(out.items()))
+
+
+def outcomes(sides):
+    """{outcome: sides} of synth's frontier `sides`."""
+    return tally(s.outcome for s in sides)
 
 
 def _layout(path, given):
@@ -250,11 +263,11 @@ def _span(lo, hi):
 def lines(r):
     """The printed lines of report `r` of a tune with a ledger."""
     heads = [c.replace("init_", "i_") for c in CLASSES]
-    out = ["  state " + " ".join(f"{c:>10}" for c in heads)]
-    rows = [*enumerate(r["states"]), ("union", r["union"])]
-    out += [
-        f"  {k:>5} " + " ".join(f"{row[c]:>10}" for c in CLASSES) for k, row in rows
-    ]
+    out = ["  " + " ".join(f"{c:>10}" for c in heads)]
+    out.append("  " + " ".join(f"{r['union'][c]:>10}" for c in CLASSES))
+    out.append(
+        "  sides: " + (", ".join(f"{n} {k}" for k, n in r["sides"].items()) or "none")
+    )
     out.append(
         f"  fill {len(r['fill'])}: "
         + " ".join(f"{_span(lo, hi)}=${v:02X}" for lo, hi, v in r["fill"])
@@ -262,21 +275,12 @@ def lines(r):
     out.append(f"  entries {len(r['entries'])}:")
     out += [
         f"    ${e['slot']:04X} JMP ${e['target']:04X} {e['kind']}"
-        + (
-            f": {e['calls']} calls kept, {len(e['ran'])} instructions, "
-            f"{len(e['after'])} by play after; rejected "
-            + (", ".join(f"{n} {why}" for why, n in e["rejected"].items()) or "none")
-            if "calls" in e
-            else ""
-        )
+        + (f": {e['ran']} instructions" if "ran" in e else "")
+        + (f": unproven, {e['unproven']}" if "unproven" in e else "")
         for e in r["entries"]
     ]
     out.append(f"  candidates {len(r['candidates'])}:")
-    out += [
-        f"    {_span(*c['run'])} from {', '.join(c['from'])}: "
-        f"{c['decoded']} instructions, {c['end']}"
-        for c in r["candidates"]
-    ]
+    out += [f"    {_span(*c['run'])}" for c in r["candidates"]]
     out.append(f"  unexplained {len(r['unexplained'])}:")
     out += [f"    {_span(*u['run'])} {u['bytes']}" for u in r["unexplained"]]
     out += [
@@ -293,17 +297,16 @@ def main(argv=None):
     ap.add_argument("psid", type=pathlib.Path, nargs="+")
     ap.add_argument("--json", type=pathlib.Path)
     ap.add_argument("--layout", type=pathlib.Path, help="gtpack layout JSON")
-    ap.add_argument("--jobs", type=int, default=len(os.sched_getaffinity(0)))
+    ap.add_argument("--no-synth", action="store_true", help="song facts only")
     args = ap.parse_args(argv)
     out = {}
     for p in args.psid:
         lay = _layout(p, args.layout if len(args.psid) == 1 else None)
-        out[str(p)] = report(p.read_bytes(), max(1, args.jobs), lay)
+        out[str(p)] = report(p.read_bytes(), lay, not args.no_synth)
     if args.json:
         args.json.write_text(json.dumps(out, indent=1), "utf-8")
     for name, r in out.items():
-        what = r.get("uncertified", f"certified, {forced.says_hardware(r)}")
-        print(f"{pathlib.Path(name).stem}: {what}")
+        print(f"{pathlib.Path(name).stem}: {r.get('unproven', 'certified')}")
         if "union" in r:
             print("\n".join(lines(r)))
     return 0

@@ -15,7 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from pysidtracker.header import parse_sid_header
+from pypsid import parse_sid_header
 
 ROOT = Path(__file__).resolve().parent.parent
 IMAGE = "gi-vtools"

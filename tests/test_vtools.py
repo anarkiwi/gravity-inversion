@@ -5,8 +5,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from pysidtracker.errors import SidFormatError
-from pysidtracker.header import write_psid
+from pypsid import SidFormatError
+from pypsid import write_psid
 
 
 import gtruth

@@ -12,29 +12,23 @@ import os
 import sys
 
 import numpy as np
+from awhbitahl.coverage import READ, WRITE
+from cloudchaymber.masks import mask
+from cloudchaymber.masks import runs as spans
+from vagrant_moses import memmap
 from jennings.acme import read_symbol_list
-from jennings.coverage import READ, WRITE
 
 from constructs import ROOT, load
 from disasm import code_bytes, coverage
 from sidtrace import psid_parts, songs
 
-IO, STACK, ZP = (0xD000, 0xE000), (0x100, 0x200), (0, 0x100)
+IO, STACK, ZP = (memmap.IO_BASE, memmap.IO_LAST + 1), (0x100, 0x200), (0, 0x100)
 CLEAN = {"extra": [], "missing": [], "overlap": []}
-
-
-def mask(spans):
-    """Boolean address-space mask of the half-open address spans."""
-    out = np.zeros(0x10000, bool)
-    for lo, hi in spans:
-        out[lo:hi] = True
-    return out
 
 
 def runs(m):
     """Half-open (lo, hi) runs of True in a boolean array."""
-    d = np.diff(np.r_[0, m.astype(np.int8), 0])
-    return list(zip(np.flatnonzero(d == 1).tolist(), np.flatnonzero(d == -1).tolist()))
+    return [(lo, lo + n) for lo, n in spans(m)]
 
 
 def instruction_bytes(data, cov):
@@ -132,9 +126,9 @@ def report(tune, jobs=4):
     return out
 
 
-def fmt(spans):
+def fmt(intervals):
     """Runs as `$lo-$hi` text."""
-    return " ".join(f"${lo:04X}-${hi - 1:04X}" for lo, hi in spans) or "none"
+    return " ".join(f"${lo:04X}-${hi - 1:04X}" for lo, hi in intervals) or "none"
 
 
 def main(argv=None):

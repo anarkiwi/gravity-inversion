@@ -1,5 +1,6 @@
 # Shared rules for tunes/<name>/Makefile. A tune sets FIXTURE, URL and MD5; with
-# GEN set before the include, also PSID and CHECK_ARGS (its sidtrace comparison).
+# GEN set before the include, also PSID and CHECK_ARGS (its sidtrace comparison), and
+# LIFTCHECK_ARGS where liftcheck's play calls are not the song's HVSC length.
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 FIX := $(ROOT)/fixtures
 B := build
@@ -56,10 +57,11 @@ $(B)/lifter.stamp: FORCE
 
 # The translation units of one lift from every song's start state, their paths listed in
 # $(B)/gen/units beside the start song's header; every other song's units and header in its
-# own build directory's gen, those songs listed in $(B)/songs.
+# own build directory's gen, those songs listed in $(B)/songs. TABLES (detected, none or a
+# declared layout's JSON path, relative to the tune's directory) chooses the lift's tables.
 $(B)/gen/units $(B)/gen/$(TUNE).h $(B)/gen/cgen_trap.c $(B)/gen/overruns.json $(B)/gen/song_data.json &: $(PSID) $(ROOT)/tools/transliterate.py $(B)/lifter.stamp
 	$(PY) $(ROOT)/tools/transliterate.py $< $(B)/gen --header $(TUNE).h --list $(B)/gen/units --overruns $(B)/gen/overruns.json \
-	  --song-data $(B)/gen/song_data.json --song-builds $(B)
+	  --song-data $(B)/gen/song_data.json --song-builds $(B) $(if $(TABLES),--tables $(TABLES))
 
 # Each unit's bitcode with one song's header, left for the whole program's optimization, linked
 # into one module (tools/transliterate.py UNIT and MERGE): the PRG is optimized as one file is.
@@ -89,7 +91,13 @@ check-gen: $(B)/gen.prg gen-songs $(B)/gen/overruns.json $(B)/gen/song_data.json
 	  --song-data $(B)/gen/song_data.json \
 	  $$(sed 's,.*,--song-prg & $(B)/song&/gen.prg,' $(B)/songs 2>/dev/null)
 
-.PHONY: check-gen gen-songs
+# The lift judged by tools/liftcheck.py in $(B)/liftcheck: no unbounded access, no unmirrored
+# store, -Werror clean, and the replay, play's orbit and the overrun effects OK.
+LIFTCHECK_ARGS ?= --hvsc $(FIX)
+liftcheck: $(PSID) $(SONGLENGTHS)
+	$(PY) $(ROOT)/tools/liftcheck.py $(PSID) $(B)/liftcheck $(LIFTCHECK_ARGS) --json $(B)/liftcheck.json
+
+.PHONY: check-gen gen-songs liftcheck
 endif
 
 clean:

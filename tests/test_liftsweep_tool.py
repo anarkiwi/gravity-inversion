@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from deity_informant import NATIVE
 from deity_informant.cgen import mlir
-from pysidtracker.header import write_psid
+from pypsid import write_psid
 
 import _corpus as H
 import liftsweep

@@ -4,7 +4,7 @@ import json
 
 import pytest
 from deity_informant.smc.asm import assemble
-from pysidtracker.header import write_psid
+from pypsid import write_psid
 
 import layout as layout_tool
 
@@ -46,14 +46,13 @@ def test_tool(tmp_path, capsys):
     path = tmp_path / "t.sid"
     path.write_bytes(_psid(code, lab["play"]))
     out = tmp_path / "m.json"
-    assert layout_tool.main([str(path), "--calls", "20", "--json", str(out)]) == 0
+    assert layout_tool.main([str(path), "--json", str(out)]) == 0
     m = json.loads(out.read_text())
     assert m["tune"] == {
         "init": 0x1000,
         "play": lab["play"],
         "songs": 1,
         "song": 1,
-        "calls": 20,
     }
     assert layout_tool.summary(m) == {
         "address_table": 1,

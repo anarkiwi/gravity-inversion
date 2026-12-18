@@ -1,6 +1,6 @@
 """Tests for tools/gen_data.py."""
 
-from pysidtracker.header import write_psid
+from pypsid import write_psid
 
 import gen_data
 import sidtrace

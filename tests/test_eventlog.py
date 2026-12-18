@@ -38,6 +38,9 @@ DISPATCH = {
 #: Song bytes the original reads into a cell its build never reads ``[lo, hi)``: Emomyst's
 #: chord rows' detune column, which the hand C skips.
 UNUSED = {"emomyst": [(0x21CC, 0x21CD), (0x223B, 0x223C)]}
+#: Dispatch tables ``[lo, hi)`` the hand C reads but the generated C does not: the branch
+#: offsets the original stores into its own code, which the lift's switch takes in their place.
+SWITCHED = {"emomyst": [(0x1931, 0x1939)]}
 HAND_CYCLES = 20_000_000
 
 
@@ -68,6 +71,31 @@ def test_origins():
     h = "#define R0_ORG 0x00F0\n#define C0_ORG 0x139E\n#define CODE_ORG 0x1000\n"
     h += "#define IMG_ORG 0x0800\n"
     assert eventlog.origins(h) == {"R0": 0xF0, "C0": 0x139E, "CODE": 0x1000}
+
+
+def test_block_views():
+    """A packed block's positions map to their addresses at each array it holds and each run
+    it lists; an array with no origin or at an address expression maps nothing."""
+    h = "#define B0_ORG 0x1368\n#define table0_ORG 0x13A2\n#define O0_0_ORG 0x14E6\n"
+    h += "#define table0 ((const uint8_t *)(B0 + 58))\n#define O0_0 ((const uint8_t *)(B0 + 321))\n"
+    h += "#define C0 (B0 + 0)\n#define R0 (B0 + (R0_ORG - B0_ORG))\n"
+    h += "#define CGEN_B1_LO                                                    \\\n"
+    h += "  0x0FE4, 0x1019\n#define CGEN_B1_POS 0, 1\n"
+    assert eventlog.block_views(h) == {
+        "B0": {58: 0x13A2, 321: 0x14E6},
+        "B1": {0: 0x0FE4, 1: 0x1019},
+    }
+    regions = eventlog.regions_of({"B0": 0x1368}, h)
+    assert regions["B0"] == {0: 0x1368, 58: 0x13A2, 321: 0x14E6}
+
+
+def test_block_views_empty_object():
+    """An object of no bytes at an array's position leaves the array's origin there."""
+    h = "#define B0_ORG 0x1000\n#define array8_ORG 0x1024\n#define array8_LEN 15\n"
+    h += "#define array8 ((uint8_t *)(B0 + 0))\n"
+    h += "#define O0_10_ORG 0x1000\n#define O0_10_LEN 0\n"
+    h += "#define O0_10 ((const uint8_t *)(B0 + 0))\n"
+    assert eventlog.block_views(h) == {"B0": {0: 0x1024}}
 
 
 def test_unfold():
@@ -375,8 +403,9 @@ def test_hand(tune):  # pylint: disable=too-many-locals
     under the translation's overrun rule (:func:`eventlog.run_tune`); those in the -O0 hand C's
     arrays (its SID writes the original's) are the hand C's play reads, but for the DISPATCH
     (the original stores the value to a code cell) and UNUSED (the C to a cell) bytes it never
-    reads, and for the reads the rule moves: those the reference under it and the plain
-    original differ in (a read past a table reads its last entry)."""
+    reads, the SWITCHED bytes only it reads, and for the reads the rule moves: those the
+    reference under it and the plain original differ in (a read past a table reads its last
+    entry)."""
     prg = ROOT / "tunes" / tune / "build" / "hand-O0.prg"
     if not (PSIDS[tune].exists() and prg.exists()):
         pytest.skip("needs `make` builds")
@@ -411,6 +440,11 @@ def test_hand(tune):  # pylint: disable=too-many-locals
         held[list(addrs)] = True
     gen = gen[held[gen["addr"]] & ~table[gen["addr"]]]
     assert not table[hand["addr"]].any()
+    switched = np.zeros(0x10000, bool)
+    for lo, hi in SWITCHED.get(tune, ()):
+        switched[lo:hi] = True
+    assert not switched[gen["addr"]].any()
+    hand = hand[~switched[hand["addr"]]]
     plain = eventlog.reference(psid, frames, song, mask)[2]
     moved = [
         set(eventlog.keys(r[held[r["addr"]] & ~table[r["addr"]]], False).tolist())

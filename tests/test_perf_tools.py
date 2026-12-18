@@ -2,8 +2,8 @@
 
 import json
 
-from deity_informant import trace
-from pysidtracker.header import write_psid
+from awhbitahl import trace
+from pypsid import write_psid
 import zstandard
 
 import corpusequiv

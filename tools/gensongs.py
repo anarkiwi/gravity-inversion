@@ -15,67 +15,14 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 from pygoattracker import typed as T
+from pygoattracker import gt2defines
+from pygoattracker.gt2defines import COMMANDS, FEATURES, SWITCHES, closure, uses
 from pygoattracker.model import Orderlist, PlayPattern, Repeat, Subtune, Transpose
 from tqdm import tqdm
 
 import gtpack
 import songchecks
 
-#: {feature: (the defines it clears, the features it needs)}, in sweep order.
-FEATURES = {
-    "gate": (("NOGATE",), ()),
-    "transpose": (("NOTRANS",), ()),
-    "repeat": (("NOREPEAT",), ()),
-    "nohr": ((), ()),
-    "legato": ((), ()),
-    "firstwavecmd": (("NOFIRSTWAVECMD",), ()),
-    "wavedelay": (("NOWAVEDELAY",), ()),
-    "wavecmd": (("NOWAVECMD",), ()),
-    "pulse": (("NOPULSE",), ()),
-    "pulsemod": (("NOPULSEMOD",), ("pulse",)),
-    "filter": (("NOFILTER",), ()),
-    "filtermod": (("NOFILTERMOD",), ("filter",)),
-    "instrvib": (("NOINSTRVIB", "NOVIB"), ()),
-    "portamento": (("NOPORTAMENTO",), ()),
-    "calcspeed": (("NOCALCULATEDSPEED",), ("portamento",)),
-    "toneporta": (("NOTONEPORTA",), ()),
-    "zerospeed": (("NOZEROSPEED",), ("toneporta",)),
-    "vibrato": (("NOVIB",), ()),
-    "setad": (("NOSETAD",), ()),
-    "setsr": (("NOSETSR",), ()),
-    "setwave": (("NOSETWAVE",), ()),
-    "setwaveptr": (("NOSETWAVEPTR",), ()),
-    "setpulseptr": (("NOSETPULSEPTR", "NOPULSE"), ("pulse",)),
-    "setfiltptr": (("NOSETFILTPTR", "NOFILTER"), ("filter",)),
-    "setfiltctrl": (("NOSETFILTCTRL", "NOFILTER"), ("filter",)),
-    "setcutoff": (("NOSETFILTCUTOFF", "NOFILTER"), ("filter",)),
-    "setvolume": (("NOSETMASTERVOL",), ()),
-    "timingmark": (("NOSETMASTERVOL",), ()),
-    "tempo": (("NOGLOBALTEMPO",), ()),
-    "chantempo": (("NOCHANNELTEMPO",), ()),
-    "funktempo": (("NOFUNKTEMPO", "NOGLOBALTEMPO"), ()),
-    "multisong": ((), ()),
-}
-#: The defines a song's features clear, and NONORMALSPEED its speed rows decide.
-SWITCHES = sorted({d for ds, _ in FEATURES.values() for d in ds} | {"NONORMALSPEED"})
-#: The command feature of each command class.
-COMMANDS = {
-    T.PortamentoUp: "portamento",
-    T.PortamentoDown: "portamento",
-    T.TonePortamento: "toneporta",
-    T.Vibrato: "vibrato",
-    T.SetAD: "setad",
-    T.SetSR: "setsr",
-    T.SetWave: "setwave",
-    T.SetWavePtr: "setwaveptr",
-    T.SetPulsePtr: "setpulseptr",
-    T.SetFilterPtr: "setfiltptr",
-    T.SetFilterCtrl: "setfiltctrl",
-    T.SetCutoff: "setcutoff",
-    T.SetMasterVolume: "setvolume",
-    T.TimingMark: "timingmark",
-    T.FunkTempo: "funktempo",
-}
 #: The command features a wavetable row may run.
 WAVE_COMMANDS = ("portamento", "vibrato", "setad", "setsr", "setwave", "setcutoff")
 #: Per size class: the ranges of patterns, pattern rows, orderlist entries and table rows.
@@ -93,19 +40,6 @@ SIZES = {
 WAVES = (0x41, 0x21, 0x11, 0x81, 0x51)
 #: The instrument classes: hard restart, none, legato.
 HR, NOHR, LEGATO = "hr", "nohr", "legato"
-
-
-def closure(features):
-    """`features` with the features each needs, in sweep order."""
-    out, todo = set(), list(features)
-    while todo:
-        f = todo.pop()
-        if f not in FEATURES:
-            raise ValueError(f"unknown feature {f}")
-        if f not in out:
-            out.add(f)
-            todo += FEATURES[f][1]
-    return tuple(f for f in FEATURES if f in out)
 
 
 def sweep():
@@ -386,80 +320,11 @@ def _starts(table):
     return [1, *(e + 1 for e in ends[:-1])]
 
 
-def _commands(song):
-    """Every command the song's patterns and wavetable run."""
-    out = [r.command for p in song.patterns for r in p if r.command is not None]
-    return out + [r.command for r in song.wavetable if isinstance(r, T.WaveCommand)]
-
-
-def _speeds(song):
-    """The speed rows (0 for none) the song's slides, vibratos and instruments name."""
-    slides = (T.PortamentoUp, T.PortamentoDown, T.TonePortamento, T.Vibrato)
-    refs = [c.speed for c in _commands(song) if isinstance(c, slides)]
-    return refs + [i.vibrato_speed for i in song.instruments if i.vibrato_delay]
-
-
-def _instrument_uses(song):
-    """The features the instruments `song` plays use (the first is always played)."""
-    out = set()
-    played = {1} | {r.instrument for p in song.patterns for r in p if r.instrument}
-    for i in (song.instrument(k) for k in sorted(played)):
-        out |= {"legato"} if i.legato else {"nohr"} if not i.hard_restart else set()
-        out |= set() if isinstance(i.first_wave, T.SetWave) else {"firstwavecmd"}
-        out |= {"pulse"} if i.pulse_ptr else set()
-        out |= {"filter"} if i.filter_ptr else set()
-        out |= {"instrvib"} if i.vibrato_delay else set()
-    return out
-
-
-def _table_uses(song):
-    """The features `song`'s wave, pulse, filter and speed tables use."""
-    rows = {
-        type(r) for t in (song.wavetable, song.pulsetable, song.filtertable) for r in t
-    }
-    rows |= {type(r.wave) for r in song.wavetable if isinstance(r, T.WaveStep)}
-    kinds = {
-        T.WaveCommand: "wavecmd",
-        T.Delay: "wavedelay",
-        T.PulseMod: "pulsemod",
-        T.FilterMod: "filtermod",
-    }
-    out = {f for k, f in kinds.items() if k in rows}
-    for ref in _speeds(song):
-        if ref == 0:
-            out.add("zerospeed")
-        elif isinstance(song.speedtable[ref - 1], T.CalculatedSpeed):
-            out.add("calcspeed")
-    return out
-
-
-def uses(song):
-    """The features `song` (a TypedSong) uses, read off its data as greloc reads it."""
-    out = {COMMANDS[type(c)] for c in _commands(song) if type(c) in COMMANDS}
-    out |= {
-        "chantempo" if c.channel else "tempo"
-        for c in _commands(song)
-        if isinstance(c, T.SetTempo)
-    }
-    notes = {type(r.note) for p in song.patterns for r in p}
-    out |= {"gate"} if notes & {T.KeyOff, T.KeyOn} else set()
-    entries = {type(e) for s in song.subtunes for o in s.channels for e in o.entries}
-    out |= {"transpose"} if Transpose in entries else set()
-    out |= {"repeat"} if Repeat in entries else set()
-    out |= {"multisong"} if len(song.subtunes) > 1 else set()
-    return closure(out | _instrument_uses(song) | _table_uses(song))
-
-
 def tailored(song):
-    """The defines greloc builds `song`'s playroutine with, each feature it does not use
-    removed, but for NOEFFECTS, left 0 (docs/gensongs.md)."""
-    out = dict.fromkeys(SWITCHES, 1)
-    for f in uses(song):
-        out.update(dict.fromkeys(FEATURES[f][0], 0))
-    table = song.speedtable
-    normal = any(r and isinstance(table[r - 1], T.FixedSpeed) for r in _speeds(song))
-    out["NONORMALSPEED"] = int(not normal)
-    out["NUMSONGS"] = len(song.subtunes)
+    """The defines greloc builds `song`'s playroutine with (pygoattracker's
+    ``gt2defines.tailored``), but for NOEFFECTS, left 0 (docs/gensongs.md)."""
+    out = gt2defines.tailored(song)
+    del out["NOEFFECTS"]
     return out
 
 
@@ -489,7 +354,7 @@ class Spec:
         return _Gen(rng, self.size, self.features, self.build == "full").song()
 
     def pack(self):
-        """(TypedSong, gtpack.Packed)."""
+        """(TypedSong, pygoattracker's pack.Packed)."""
         song = self.song()
         defines = FULL if self.build == "full" else tailored(song)
         return song, gtpack.pack(song, defines)
@@ -513,7 +378,7 @@ def specs(seed, count, size, mode, *, features=None, build="tailored"):
 def write(spec, out):
     """Write `spec`'s PSID and layout to directory `out`; its manifest record."""
     song, packed = spec.pack()
-    (out / f"{spec.name}.sid").write_bytes(packed.psid(spec.name))
+    (out / f"{spec.name}.sid").write_bytes(packed.sid(spec.name))
     lay = gtpack.layout(packed)
     (out / f"{spec.name}.json").write_text(json.dumps(lay, indent=1), "utf-8")
     return {
@@ -615,7 +480,7 @@ def _print_b(res):
         n = v["instructions"]
         print(
             f"check B from {v['plain']} over {v['songs']} songs ({v['closed']} closed): "
-            f"certified {n['certified']}, forced {n['forced']}, walked {n['walked']}, "
+            f"certified {n['certified']}, synthetic {n['synthetic']}, "
             f"union of songs {n['union']}; load {res['load']}"
         )
         for key in ("tools_only", "songs_only"):

@@ -1,82 +1,40 @@
-"""Roles of every 6502/6510 opcode in the lift procedure, derived from deity-informant's P-code.
+"""Roles of every 6502/6510 opcode in the lift procedure, from cloudchaymber's opcode roles.
 
-Each opcode is lifted alone and its P-code read for memory and stack accesses, registers and flags
-written and read, and control; `facts` maps those roles to the T1-T7 steps (docs/constructs.md)
-whose facts the opcode can produce."""
+`roles` reads each opcode's :func:`cloudchaymber.flow.semantics.role` for memory and stack
+accesses, registers and flags written and read, and control; `facts` maps those roles to the
+T1-T7 steps (docs/constructs.md) whose facts the opcode can produce."""
 
 import argparse
 
-from deity_informant import lift
-from jennings.opcodes import ILLEGAL_OPCODES, MODE_LEN, OPCODES
+from cloudchaymber.flow.semantics import role
+from cloudchaymber.isa import ILLEGAL_OPCODES, MODE_LEN
 
-REGS = {
-    0: "A",
-    1: "X",
-    2: "Y",
-    3: "SP",
-    8: "C",
-    9: "Z",
-    10: "I",
-    11: "D",
-    13: "V",
-    14: "N",
-}
 FLAGS = frozenset("CZIDVN")
 UNSTABLE = frozenset(("ANE", "LXA", "SHA", "SHX", "SHY", "TAS"))
-ORIGIN = 0x1000
-
-
-def _derived(ops, var):
-    """The registers a temporary's value derives from."""
-    found, todo, seen = set(), [var], set()
-    while todo:
-        v = todo.pop()
-        if v[0] == "r":
-            found.add(v[1])
-            continue
-        if v[0] != "u" or tuple(v) in seen:
-            continue
-        seen.add(tuple(v))
-        for op in ops:
-            if op[1] is not None and list(op[1]) == list(v):
-                todo += [i for i in op[2] if i is not None]
-    return found
+#: The controls that push or pull the stack themselves.
+STACKED = frozenset(("jsr", "rts", "rti", "brk"))
 
 
 def roles(op):
     """{"mnemonic", "mode", "illegal", "unstable", "ctrl", "reads", "writes", "stack", "push",
     "pull", "regs_out", "flags_out", "flags_in", "sp_in"} of opcode `op`."""
-    mem = bytearray(0x10000)
-    mem[ORIGIN : ORIGIN + 3] = bytes([op, 0x10, 0x20])
-    r = lift(mem, ORIGIN)
-    ops = r["ops"]
-    loads = [o for o in ops if o[0] == "LOAD" and o[1] is not None]
-    stores = [o for o in ops if o[0] == "STORE"]
-    via_sp = [o for o in loads + stores if _derived(ops, o[2][0]) == {3}]
-    out = {
-        REGS[o[1][1]]
-        for o in ops
-        if o[1] is not None and o[1][0] == "r" and o[1][1] in REGS
-    }
-    used = {REGS[i[1]] for o in ops for i in o[2] if i and i[0] == "r" and i[1] in REGS}
-    if r["ctrl"][0] == "br":
-        used.add(REGS[r["ctrl"][1][1]])
-    name, mode = OPCODES[op]
+    r = role(op)
+    ctrl = r.ctrl[0]
     return {
-        "mnemonic": name,
-        "mode": mode,
+        "mnemonic": r.mn,
+        "mode": r.mode,
         "illegal": op in ILLEGAL_OPCODES,
-        "unstable": name in UNSTABLE,
-        "ctrl": r["ctrl"][0],
-        "reads": len(loads) > len([o for o in via_sp if o[0] == "LOAD"]),
-        "writes": len(stores) > len([o for o in via_sp if o[0] == "STORE"]),
-        "stack": bool(via_sp) or r["stk"] is not None,
-        "push": any(o[0] == "STORE" for o in via_sp),
-        "pull": any(o[0] == "LOAD" for o in via_sp),
-        "regs_out": sorted(out - FLAGS),
-        "flags_out": sorted(out & FLAGS),
-        "flags_in": sorted(used & FLAGS),
-        "sp_in": "SP" in used and r["stk"] is None and not via_sp,
+        "unstable": r.mn in UNSTABLE,
+        "ctrl": ctrl,
+        "reads": r.loads > 0,
+        "writes": r.stores > 0,
+        "stack": r.stack is not None or ctrl in STACKED,
+        "push": r.stack == "push",
+        "pull": r.stack == "pull",
+        "regs_out": sorted(r.writes - FLAGS),
+        "flags_out": sorted(r.writes & FLAGS),
+        "flags_in": sorted(r.reads & FLAGS),
+        "sp_in": "SP" in r.reads and r.stack is None and ctrl not in STACKED,
     }
 
 

@@ -133,9 +133,40 @@ table (`wrong`). `tests/test_tabletruth.py` checks every tune's truth against it
 image and its source, every table's verdict and every overrun kind; today's differences are
 strict expected failures (`KNOWN`, `KNOWN_OVERRUNS`).
 
+## Table layouts
+
+`python tools/tabletruth.py export TUNE... [--out DIR]` writes a tune's truth as
+deity-informant's declared layout (its docs/extents.md, *Declared tables*) to
+`out/declared/<tune>.json`: each table (an `addr_table` as its two halves) with its record stride
+(a `words` table's 2), fields and addressed views, the truth's `blocks`, and as `overruns` each
+of play's sites (from its certified run facts) reading past its true table (`home_at`) but
+those inside a block. deity-informant reports a declared overrun its own placement contradicts,
+or an overrun not declared, as a diagnostic.
+
+The lift takes its table layout from `--tables` (`tools/transliterate.py`,
+`tools/liftcheck.py`) or `TABLES` (`make`, relative to the tune's directory):
+
+| Value | Layout |
+| --- | --- |
+| `detected` (default) | the tables deity-informant detects from play's run facts |
+| `none` | no table detection: no extent object, every indexed access reads the region |
+| a path | the declared layout in that JSON file |
+
+`python tools/tablecompare.py TUNE... [--modes detected,oracle,none] [--frames N] [--jobs J]
+[--json PATH]` lifts each tune once per layout (`oracle` the tune's export; a mode may also be a
+path) into `out/tablecompare/<tune>/<mode>` and prints per tune the layouts side by side:
+extent objects, overrun sites and declared diagnostics; liftcheck's unbounded accesses,
+unmirrored stores, overruns on the original, orbit, sidtrace and `-Werror` (`liftcheck.check`); the readability
+census of the one-file lift as `make readability` reads it (raw-memory, opaque-name, opacity,
+cognitive complexity, size, locals, gotos, effect-in-condition, assignment-in-if, raw-hardware,
+status-call); the bytes of its PRG built as `make` builds `build/gen.prg`; then each layout's
+diagnostics and overrun sites, each with its extent, the addresses past it and the last byte its
+proven index reaches. A difference
+between `detected` and `oracle` is detection's; one that remains under `oracle` is the lift's.
+
 ## Scoring layout maps
 
-`tools/layoutscore.py` runs `tools/layout.py` (`--calls N`, default 1000, `--jobs J` processes,
+`tools/layoutscore.py` runs `tools/layout.py` (`--jobs J` processes,
 maps cached by file md5 under `out/layoutscore`) and validates the maps three ways:
 
 ```bash
@@ -194,7 +225,8 @@ high bytes sidreloc decided; recall is `both` over sidreloc's.
 
 ### Results
 
-1000 play calls of each tune's start song; 14 GoatTracker 2.77 example songs in each variant,
+These are of deity-informant's former recovery from 1000 observed play calls, not yet re-scored
+on darc-cyty's certified layout. Each tune's start song; 14 GoatTracker 2.77 example songs in each variant,
 and the HVSC tunes SIDId names `GoatTracker_V2*` or `JCH_NewPlayer*` (PSID with a play routine;
 every one mapped). The `base` and `w2000` scores are identical, count for count:
 
@@ -252,7 +284,7 @@ sidreloc (high bytes; precision over the bytes sidreloc decided):
 
 537 HVSC tunes did not relocate (`bad header` 231, `invalid range` 225, `verification failed`
 66, `no solution` 13, `cycles exhausted` 2). sidreloc emulates every subtune, while the map
-covers one song's first calls, which bounds recall.
+covers one song, which bounds recall.
 
 ## Tests
 

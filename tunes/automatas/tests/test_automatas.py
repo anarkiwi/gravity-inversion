@@ -3,7 +3,7 @@
 import functools
 
 import pytest
-from pysidtracker.header import parse_sid_header
+from pypsid import parse_sid_header
 from pysidtracker.reglog import first_divergence
 
 from automatas_support import BUILD, FIX, SID, build_prg, gen_prg
@@ -115,9 +115,10 @@ def test_generated_model_probe(model, psid, tmp_path):
 
 
 @pytest.mark.parametrize("name", sorted(VARIANTS))
-def test_variant_c_identical(name, psid):
-    """A patched song generates the original's .c: song data is only in the .h."""
-    tunetest.assert_same_c(psid, sidtrace.patched(psid, VARIANTS[name][0]))
+def test_variant_in_song_set(name, psid, tmp_path):
+    """A patched song lifted in one song set with the original plays as it does from the one
+    .c with its own .h: song data is only in the .h."""
+    tunetest.assert_patched_in_set(psid, VARIANTS[name][0], tmp_path, VARIANT_CALLS)
 
 
 @pytest.mark.parametrize("where", ["code", "end"])
@@ -140,10 +141,8 @@ def test_data_footprint(psid):
     but its operand state and the voice state it names, over the song and the patched
     variants."""
     calls = sidtrace.song_calls(psid, 0, FIX)
-    variants = [sidtrace.patched(psid, p) for p, _ in VARIANTS.values() if p]
-    tunetest.assert_clean(
-        gen_automatas, tunetest.song_runs(psid, calls, variants, VARIANT_CALLS)
-    )
+    patches = [p for p, _ in VARIANTS.values() if p]
+    tunetest.assert_footprint(gen_automatas, psid, calls, patches, VARIANT_CALLS)
 
 
 def test_mismatch_reported(psid, capsys):

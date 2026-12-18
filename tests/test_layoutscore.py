@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from deity_informant import NATIVE
 from deity_informant.smc.asm import assemble
-from pysidtracker.header import write_psid
+from pypsid import write_psid
 
 import layoutscore as ls
 from test_layout import SPLIT
@@ -194,15 +194,13 @@ def test_truth_consistency_sidreloc(tmp_path, monkeypatch, capsys):
     _fixture(gt, "base", 0x1000)
     _fixture(gt, "w2000", 0x2000)
     (tmp_path / "bad.sid").write_bytes(b"nope")
-    bad = ls.maps([(tmp_path / "bad.sid", 1)], cache, 20)
+    bad = ls.maps([(tmp_path / "bad.sid", 1)], cache, 2)
     assert "error" in bad[tmp_path / "bad.sid", 1]
     common = [
         "--gtruth",
         str(gt),
         "--cache",
         str(cache),
-        "--calls",
-        "20",
         "--jobs",
         "2",
     ]

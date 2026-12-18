@@ -7,11 +7,11 @@ import json
 import os
 
 import pytest
+from awhbitahl import certificate as V
 from jennings.acme import assemble
-from jennings.coverage import certificate as V
 
-import forced
 import fuzzplayer
+import ledger
 import proofsummary
 import proofsurvey as S
 
@@ -88,7 +88,7 @@ def test_voice3_io():
     recorded."""
     rec = S.survey(psid("voice3"), {"play": 4, "ledger": False})
     assert rec["io"] == [0xD41B] and rec["outcome"] == "certified"
-    assert rec["hardware"] == "independent" and "forcing" not in rec["stages"]
+    assert rec["hardware"] == "independent" and "ledger" not in rec["stages"]
     assert rec["stages"]["certificate"]["reads"] == [[0x1001, 0xD41B]]
 
 
@@ -120,22 +120,21 @@ def test_hardware(name, hardware):
 def test_no_cover_point():
     """A counter whose top byte decides a branch has no cover point within few calls."""
     rec = S.survey(psid("counter"), {"play": 4, "calls": 1000})
-    assert rec["outcome"] == "no cover point"
-    assert rec["stages"]["certificate"]["certify"][0]["calls"] > 1000
+    assert rec["outcome"] == "no cover point" and "within 1000 calls" in rec["detail"]
+    assert rec["stages"]["certificate"]["certify"] == []
 
 
 def test_certified(ok):
-    """The certified player has a certificate, forcing runs its other side, and the ledger
-    holds each byte of its image."""
+    """The certified player has a certificate, and the ledger holds each byte of its image:
+    the side no song takes is synth's, its instruction unrun code."""
     assert ok["outcome"] == "certified"
-    assert ok["reached"] == ["init", "model", "play", "certified", "forced", "ledger"]
+    assert ok["reached"] == ["init", "model", "play", "certified", "ledger"]
     cert = ok["stages"]["certificate"]["certify"]
     assert cert[0]["form"] == "Certificate" and cert[0]["calls"] == 4
-    f = ok["stages"]["forcing"]
-    assert f["one_way"] == [1, 0] and f["instructions"][1] > f["instructions"][0]
     led = ok["stages"]["ledger"]
     assert sum(led["union"].values()) == led["image"]
-    assert led["union"]["song"] == 4 and led["union"]["forced"] > 0
+    assert led["union"]["song"] == 4 and sum(led["sides"].values()) == 1
+    assert led["candidates"] == 3
     assert ok["io"] == [] and ok["multispeed"] is False and ok["hardware"] == "none"
 
 
@@ -148,14 +147,6 @@ def test_all_songs():
     assert rec["outcome"] == "certified"
 
 
-def test_walk():
-    """The walk stage records instructions added and unresolved reasons."""
-    rec = S.survey(psid("ok"), {"walk": True})
-    walk = rec["stages"]["walk"]
-    assert "walked" in rec["reached"] and walk["instructions"]["all"] >= 1
-    assert isinstance(walk["reasons"], dict)
-
-
 def test_basic_rsid():
     """An RSID with the C64 BASIC flag is out of the model."""
     data = bytearray(psid("ok"))
@@ -166,10 +157,10 @@ def test_basic_rsid():
 def test_tool_error(monkeypatch):
     """An exception in a stage is a tool error naming it; past certification the outcome
     stands."""
-    monkeypatch.setattr(forced, "force", lambda *a: (_ for _ in ()).throw(KeyError(7)))
+    monkeypatch.setattr(ledger, "Runs", lambda *a: (_ for _ in ()).throw(KeyError(7)))
     rec = S.survey(psid("ok"))
     assert rec["outcome"] == "certified"
-    assert rec["error"] == {"stage": "forcing", "type": "KeyError", "message": "7"}
+    assert rec["error"] == {"stage": "ledger", "type": "KeyError", "message": "7"}
     rec = S.survey(b"PSID")
     assert rec["outcome"] == "tool error" and rec["error"]["stage"] == "init"
 
@@ -198,11 +189,11 @@ def test_refusal():
 
 
 def test_spied_restores():
-    """The spy restores jennings and the call limit after use."""
-    certify, limit = V.certify, forced.LIMIT
-    with S.spied(5, {}):
-        assert forced.LIMIT == 5 and V.certify is not certify
-    assert V.certify is certify and forced.LIMIT == limit
+    """The spy gives the call limit and restores awhbitahl's certificate after use."""
+    certify, verify = V.certify, V.verify
+    with S.spied(5, {}) as limit:
+        assert limit == 5 and V.certify is not certify and V.verify is not verify
+    assert V.certify is certify and V.verify is verify
 
 
 def test_helpers():
@@ -279,11 +270,6 @@ def test_run_resume_summary(tmp_path, capsys):
     text = capsys.readouterr().out
     assert "certified  1      33.3" in text and "$D012" in text
     assert "certified, no hardware load: 1 (33.3% sampled)" in text
-    walk = ["walk", str(out), "--hvsc", str(tmp_path), "-n", "1", "--jobs", "1"]
-    assert S.main(walk + ["--cpu", "60", "--cpu-after", "60"]) == 0
-    assert len((out / "walk.jsonl").read_text().splitlines()) == 1
-    assert proofsummary.main([str(out)]) == 0
-    assert "Walkback subsample" in capsys.readouterr().out
 
 
 def test_contained_limits(tmp_path):
@@ -329,8 +315,8 @@ def test_report(tmp_path):
     path = tmp_path / "ok.sid"
     path.write_bytes(psid("ok"))
     S.report(Conn(), path, {}, {"after": 3}, granted.append)
-    assert sent == ["init", "play", "certificate", "forcing", "ledger", "done"]
-    assert granted == [3, 3]
+    assert sent == ["init", "play", "certificate", "ledger", "done"]
+    assert granted == [3]
 
 
 def test_ended():

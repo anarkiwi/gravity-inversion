@@ -8,6 +8,7 @@ import subprocess
 import re
 import shutil
 
+import dejennings as dj
 import pytest
 
 import disasm
@@ -18,11 +19,12 @@ import sidtrace
 import sizes
 import survey
 import transliterate
+import tunetest
 import constructs
 
 
 def _listing_bytes(text):
-    """Address -> byte from the hex columns of a jennings listing."""
+    """Address -> byte from the hex columns of a dejennings listing."""
     out = {}
     for line in text.splitlines():
         m = re.match(r"([0-9A-F]{4})  ((?:[0-9A-F]{2} )*)", line)
@@ -44,10 +46,9 @@ def test_disasm_covers_image(sample_psid, tmp_path):
     disasm.main([str(sid), str(out), "--frames", "200"])
     shown = _listing_bytes(out.read_text(encoding="ascii"))
     assert all(shown[load + k] == b for k, b in enumerate(image))
-    assert (tmp_path / "t.s.jcov").exists()
     lst = disasm.listing(sample_psid, 200)
-    assert lst.line(play) is not None
-    assert all(lst.line(pc) is not None for pc in survey.executed(sample_psid, 200))
+    assert lst.line_of(play) is not None
+    assert all(lst.line_of(pc) is not None for pc in survey.executed(sample_psid, 200))
 
 
 def test_survey(sample_psid, tmp_path, capsys, monkeypatch):
@@ -90,8 +91,8 @@ def test_disasm_songs(sample_psid, tmp_path):
         return set(re.findall(r"^([0-9A-F]{4})  (?!.*\.byte)", text, re.M))
 
     merged = code(out.read_text(encoding="ascii"))
-    assert code(disasm.listing(sample_psid, 50, 0).source) <= merged
-    assert merged == code(disasm.listing(sample_psid, [50, 100], [0, 0]).source)
+    assert code(dj.text(disasm.listing(sample_psid, 50, 0))) <= merged
+    assert merged == code(dj.text(disasm.listing(sample_psid, [50, 100], [0, 0])))
 
 
 def test_one_way(sample_psid):
@@ -194,12 +195,7 @@ def test_lifter_stamp(tmp_path):
         "open('lifts', 'a').write('.')\n",
         encoding="ascii",
     )
-    tune = tmp_path / "tunes" / "t"
-    tune.mkdir(parents=True)
-    (tune / "t.sid").write_bytes(b"")
-    (tune / "Makefile").write_text(
-        "PSID = t.sid\nGEN := 1\ninclude ../../common.mk\n", encoding="ascii"
-    )
+    tune = tunetest.fake_tune(tmp_path)
     stamp = tune / "build" / "lifter.stamp"
     # The identity as make's PY (the tools, then the caller's PYTHONPATH) imports the packages.
     path = ":".join(filter(None, (str(tools), os.environ.get("PYTHONPATH"))))

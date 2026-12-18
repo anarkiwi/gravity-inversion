@@ -12,7 +12,7 @@ import pathlib
 import time
 from collections import Counter
 
-from pysidtracker.header import parse_sid_header
+from pypsid import parse_sid_header
 
 import orbitflow
 import proofsurvey

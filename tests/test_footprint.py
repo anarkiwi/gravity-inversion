@@ -1,7 +1,8 @@
 """Tests for tools/footprint.py: the per-byte check of held data against coverage."""
 
 import numpy as np
-from jennings.coverage import EXEC, READ, WRITE
+from awhbitahl.coverage import EXEC, READ, WRITE
+from cloudchaymber.masks import mask
 
 import footprint
 import sidtrace
@@ -10,18 +11,18 @@ import sidtrace
 def _original(code=(), image=(), flags=None):
     """An Original from masks: `code` and `image` address spans, `flags` {address: flags}."""
     orig = footprint.Original.__new__(footprint.Original)
-    orig.code, orig.image = footprint.mask(code), footprint.mask(image)
+    orig.code, orig.image = mask(code), mask(image)
     orig.flags = np.zeros(0x10000, np.uint8)
     for a, f in (flags or {}).items():
         orig.flags[a] = f
     orig.used = (orig.flags & (READ | WRITE)) != 0
-    orig.used &= ~footprint.mask([footprint.IO, footprint.STACK])
+    orig.used &= ~mask([footprint.IO, footprint.STACK])
     return orig
 
 
 def test_runs_and_fmt():
     """Runs are half-open and print inclusive."""
-    m = footprint.mask([(0x10, 0x12), (0x20, 0x21)])
+    m = mask([(0x10, 0x12), (0x20, 0x21)])
     assert footprint.runs(m) == [(0x10, 0x12), (0x20, 0x21)]
     assert footprint.fmt(footprint.runs(m)) == "$0010-$0011 $0020-$0020"
     assert footprint.fmt([]) == "none"

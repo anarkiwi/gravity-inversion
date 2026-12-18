@@ -18,20 +18,21 @@ from collections import Counter
 from typing import NamedTuple
 
 import numpy as np
-from deity_informant.masks import runs
+from awhbitahl.coverage import EXEC, WRITE
+from cloudchaymber.flow.graph import LEN, instruction_bytes
+from cloudchaymber.isa import OPCODES
+from cloudchaymber.masks import runs
 from jennings.acme import assemble
-from jennings.coverage import EXEC, WRITE
-from jennings.coverage.cfg import JSR, LEN, instruction_bytes
-from jennings.opcodes import OPCODES
 from wayward_eagle.census import COMPARE
-from pysidtracker.header import parse_sid_header
+from pypsid import parse_sid_header
 from tqdm import tqdm
+from vagrant_moses import memmap
 
 import cflow
 import costs
 import emission
 import fuzzplayer
-from constructs import ROOT, load, memory
+from constructs import JSR, OPCODE, ROOT, load, memory
 from disasm import coverage
 from sidtrace import boot, psid_parts
 from procedures import shared_tails
@@ -66,17 +67,24 @@ VOICE_REGS = {
 DRIVER = ROOT / "c64"
 OUT = ROOT / "out" / "residue"
 MANIFEST = ROOT / "tests" / "residue_manifest.json"
-PINS = ("deity-informant", "vagrant-moses", "jennings", "pysidtracker")
+PINS = (
+    "deity-informant",
+    "vagrant-moses",
+    "jennings",
+    "cloudchaymber",
+    "awhbitahl",
+    "pysidtracker",
+)
 DISPATCH = frozenset(("rd", "wr", "oob_rd", "oob_wr", "codechk", "cgen_rd"))
 MACHINE_ORGS = ("CODE_ORG", "IMG_ORG")
-IO = (0xD000, 0xE000)
+IO = (memmap.IO_BASE, memmap.IO_LAST + 1)
 INIT_TABLES = {
     "CGEN_IO_N": "I/O writes",
     "CGEN_LIT_N": "literal bytes",
     "CGEN_CP_N": "block copies",
 }
 BRANCHES = frozenset(op for op, (_, mode) in OPCODES.items() if mode == "rel")
-RTS = 0x60
+RTS = OPCODE["RTS", "impl"]
 ADDRESS_OPS = frozenset(("+", "-", "|", "&", ">>", "<<"))
 WRAPS = cflow.WRAPS
 LOCAL = re.compile(r"\bv\d+\b")

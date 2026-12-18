@@ -11,7 +11,6 @@ from jennings.acme import assemble
 import ablate
 import cflow
 import fuzzplayer
-from copies import instructions
 from costs import refs
 from disasm import coverage, listing
 from transliterate import transliterate
@@ -275,6 +274,15 @@ def test_parse_header_records():
     assert inits == {"V0": b"\x01\x02\x03\x04", "K": b"\x05"}
 
 
+def test_parse_header_skips_statements():
+    """An _INIT define of statements, init's I/O replay, is no byte list."""
+    defs, inits = cflow.parse_header(
+        "#define CGEN_IO_INIT \\\n  io_write(0xD418, 0x0F); \\\n  (void)io_read(0xDC0D);\n"
+        "#define K_INIT 0x05, 6\n"
+    )
+    assert not defs and inits == {"K": b"\x05\x06"}
+
+
 def test_identity_returns(tiny):
     """A return global holding the caller's value and a function returning its argument use
     the argument."""
@@ -385,11 +393,11 @@ def test_accounting(player):
     it; its bytes split into instruction, accessed and untouched."""
     psid, report = player
     cov = coverage(psid, [FRAMES], [0], init=True)
-    insns = instructions(listing(psid, 0, cov=cov))
+    insns = [(i.pc, i.size) for i in listing(psid, 0, cov=cov).primary().values()]
     for d in report["data"]:
         lo, hi = d["origin"], d["origin"] + d["bytes"]
         assert d["instruction"] == sum(
-            min(a + n, hi) - max(a, lo) for a, n, *_ in insns if a < hi and a + n > lo
+            min(a + n, hi) - max(a, lo) for a, n in insns if a < hi and a + n > lo
         )
         assert d["instruction"] + d["accessed"] + d["untouched"] == d["bytes"]
     assert any(d["instruction"] for d in report["data"])

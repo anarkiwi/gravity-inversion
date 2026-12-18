@@ -24,13 +24,12 @@ pygoattracker's `songimage.song_image` lays a `TypedSong` out as GoatTracker's r
 (greloc) orders it, every table in a fixed slot from `$1000`: the nine instrument columns
 (64 bytes each), the wave, pulse, filter and speed tables (256 each, row 1 at the slot's
 second byte), the frequency table, the orderlist and pattern pointer tables, then the
-orderlists and the packed patterns. `tools/gtpack.py` assembles `src/player.s` from the pinned
-GoatTracker 2.76 release archive (`make fixture` fetches it into `fixtures/`, SHA-256 checked)
-at `$8000` with those data labels and the relocator defines, over pygoattracker's parse of the
-source (`gt2sources.parse`), passes repeated until the labels settle and an operand known
-below `$100` taking zero page. The bytes before the first table, which `song_image` fills for
-pygoattracker's playspec, are zeroed. Init is `mt_init` (A the subtune), play `mt_play`; the
-PSID declares one song per subtune.
+orderlists and the packed patterns. `tools/gtpack.py` packs it with pygoattracker's
+`pack.pack_song`, which assembles `src/player.s` from the pinned GoatTracker 2.76 release
+archive (`make fixture` fetches it into `fixtures/`, SHA-256 checked; `gt2sources.parse`) at
+`$8000` with those data labels and the relocator defines. The bytes before the first table,
+which `song_image` fills for pygoattracker's playspec, are zeroed. Init is `mt_init` (A the
+subtune), play `mt_play`; the PSID declares one song per subtune.
 
 A build's defines are the full-featured build's (every `NO...` define 0) with the given ones
 over them. `NOWAVEDELAY` packs the waveforms as greloc does (no `+$10`), and `NOEFFECTS` packs
@@ -44,7 +43,7 @@ no pattern commands.
 |---|---|
 | `load`, `init`, `play` | the PSID's load address and entries |
 | `code` | the playroutine's `[start, end)` (its variables are inside it) |
-| `defines` | the relocator defines the playroutine was assembled with |
+| `defines` | the relocator defines the playroutine was assembled with (`pack.Packed.defines`) |
 | `tables` | `{name, address, length}` per table play reads, by its `player.s` label: `mt_ins*` (one byte per instrument), `mt_wavetbl`/`mt_notetbl`, `mt_pulsetimetbl`/`mt_pulsespdtbl`, `mt_filttimetbl`/`mt_filtspdtbl`, `mt_speedlefttbl`/`mt_speedrighttbl` (one byte per row), `mt_songtbllo/hi` (one per orderlist), `mt_patttbllo/hi` (one per pattern), `mt_freqtbllo/hi` |
 | `orderlists` | `{name, address, length, subtune, channel}`, each with its `$FF` and restart byte |
 | `patterns` | `{name, address, length}`, each with its end mark |
@@ -107,9 +106,9 @@ read back, and its playroutine's SHA-256, and the distinct playroutines.
 
 ## Check A: certificate against brute force
 
-For each song state (`liftcheck.song_states`), play is certified and verified as
-`forced.proven` does it (`jennings.coverage.certificate.certify` excluding the stack and
-`transliterate.VOLATILE`, then `verify`), within the size class's calls
+For each song state (`liftcheck.song_states`), play is certified and verified
+(`awhbitahl.certificate.certify` excluding the stack and `transliterate.VOLATILE`, then
+`verify`), within the size class's calls
 (`songchecks.CALLS`) and CPU seconds (`songchecks.SECONDS`, `setitimer(ITIMER_PROF)`). The
 plain orbit runs independently of it: `jennings.memo.orbit` with the registers, the stack page
 and the addresses calls store to as the state, those found by rerunning until no call stores to
@@ -125,11 +124,11 @@ each. An unequal state writes the song's seed and the differences to
 Over the songs of one playroutine (a full-build sweep holds it constant; otherwise songs are
 grouped by their playroutine's SHA-256 and checked per group), the union of the instructions
 the songs' plain orbits run is what that player does. From the group's first song, the plain
-one, play's instructions are counted certified (`forced.proven`), with forcing
-(`forced.report`) and with walking back (`walkback.report`). The result lists both differences
+one, play's instructions are counted certified (`awhbitahl.runfacts.certify`) and with the
+synthetic facts of its frontier (`awhbitahl.synth.synth`). The result lists both differences
 with addresses and their nearest `player.s` label: `tools_only`, code the tools reach that no
-song runs, and `songs_only`, code songs run that the tools miss, and walkback's unresolved
-guards.
+song runs, and `songs_only`, code songs run that the tools miss, and `synth`, the frontier
+sides by outcome (`synth.report`).
 
 ## Timing
 

@@ -1,26 +1,37 @@
 # Memory layout recovery of a PSID
 
-deity-informant's `layout.build` recovers a program's data layout (words, pointers, address
-tables, record and parallel arrays) from its lift and the effective-address evidence of a run
-([its docs](https://github.com/anarkiwi/deity-informant/blob/main/docs/layout.md)). The tools
-here apply it to a PSID and export the map to Ghidra.
+darc-cyty's `Layout` recovers a program's data layout (tables, records, struct-of-arrays types,
+pointers and split address tables) from certified run facts
+([its docs](https://github.com/anarkiwi/darc-cyty/blob/main/docs/extents.md)). The tools here
+apply it to a PSID, score it and export the map to Ghidra.
 
 ```bash
-python tools/layout.py SIDFILE [--song N] [--calls N] [--max-cycles C] [--json OUT]
+python tools/layout.py SIDFILE [--song N] [--max-cycles C] [--json OUT]
 ```
 
-runs a PSID's init on the reference (`wpcorpus.flat_init`), `N` play calls (default 1000)
-through `trace.collect(..., ea=True)` with progress bars, lifts the play routine flat with
-the device window (and extra SIDs) volatile (`wpcorpus.volatile_of`), and prints one line per
+runs a PSID's init on the reference (`wpcorpus.flat_init`), certifies play's run facts from
+the state it leaves (awhbitahl's `runfacts.certify`) with the device window (and extra SIDs)
+volatile (`wpcorpus.volatile_of`), takes darc-cyty's layout of them, and prints one line per
 region, the conflicts and the region counts by kind (`*` and `(io)`: in a volatile range).
-`tools/layout.song_layout(data, song, calls)` returns the map.
+`tools/layout.song_layout(data, song)` returns the map.
 
 ## Map
 
-`build` returns `{"regions": [...], "conflicts": [...]}` (JSON); `tools/layout.py` adds
-`tune` (`init`, `play`, `songs`, `song`, `calls`), `init_halt`, `starts` (the instruction
-addresses the play calls executed) and `accessed` (`[lo, hi]` runs of the data addresses they
-accessed). Addresses and offsets are integers. The region fields are deity-informant's ([Map](https://github.com/anarkiwi/deity-informant/blob/main/docs/layout.md#map)).
+`{"regions": [...], "conflicts": []}` (JSON) with `tune` (`init`, `play`, `songs`, `song`),
+`init_halt`, `starts` (the instructions play's certified runs execute) and `accessed` (`[lo, hi]`
+runs of the addresses their accesses reach). Addresses and offsets are integers. Each region
+is darc-cyty's:
+
+| `kind` | From darc-cyty | Fields |
+|---|---|---|
+| `pointer` | `pointers`, one per pair | `base`, `size` 2, `targets` (every value its runs take), `index` (`[least, greatest]` index added) |
+| `address_table` | `address_tables` | `base`, `words` (`[[lo, hi]]` offsets of the halves), `pointers`, `stride`, `count`, `extent` and `targets` (the image's entries, where play stores none; else `written`) |
+| `parallel_array` | `types` of several fields | `base` (first field), `fields` (each array's offset), `count` (records), `extent`, `words` |
+| `record` / `array` | each table of `objects` | `base`, `stride`, `count`, `extent`, `size`, `fields` (offsets in a record) |
+
+Each region's `evidence` (`ea@PC`, `ops@PC`) names the instructions of its sites.
+`table_entries`, `elements` and `address_bytes` read a map's address-table entries, element
+starts and implied address bytes. Scalar 16-bit words outside tables are not recovered.
 
 ## Ghidra export
 
@@ -47,7 +58,7 @@ both the plan and a hand-written expectation.
 | Key | Entries | Region source |
 |---|---|---|
 | `types` | `{name, size, fields: [{offset, type, count, name}]}` structs | `rec_XXXX_t` (fields `f<offset>`), array or table elements narrower than their stride (`arr_XXXX_t`, `tab_XXXX[_lo\|_hi]_t`) |
-| `data` | `{addr, type, count, name}`, `type` `byte`, `word`, `pointer` (16-bit) or a struct; `count > 1` an array | word and pointer atoms (a pointer's 2-byte atom at its base a `pointer`), table halves or pointer entries over `layout.table_entries`, records and arrays from `layout.elements(r)[0]` |
+| `data` | `{addr, type, count, name}`, `type` `byte`, `word`, `pointer` (16-bit) or a struct; `count > 1` an array | word and pointer atoms (a pointer's 2-byte atom at its base a `pointer`), table halves or pointer entries over `table_entries`, records and arrays from `elements(r)[0]` |
 | `labels` | `{addr, name}` | `word_`, `ptr_`, `tab_` (split: `_lo`/`_hi`), `rec_`, `arr_`, `par_` + the base in hex |
 | `refs` | `{from, to}` data references | a pointer's `targets` (none for a `target_range`); each entry byte of a table to the address the image holds there, when the run wrote none and both bytes are in the image |
 | `comments` | `{addr, text}` plate comments | a parallel array's member addresses |

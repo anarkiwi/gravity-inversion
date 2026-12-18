@@ -4,9 +4,9 @@ Writes the player as deity-informant's translation units (the state's, each entr
 shared functions') and the C64 host (`tune_init`/`tune_play` for c64/driver.c) as its own unit
 into OUT_DIR, with the song data in the header. Init runs once per song on sidtrace's C64
 (`c64_init`, `song_states`) and is not translated: play is lifted once from every state it
-leaves, its bounds and branch decisions from the code and the read-only data alone (play's orbit
-is `tools/liftcheck.py`'s check), into one set of units, a header per song and a prologue
-(`cgen_init`) replaying init's I/O; each song builds with its own header (`song_build`).
+leaves, with play's run facts from those states certified (`play_facts`: a verified jennings
+certificate of play's orbit) as the lift's proof, into one set of units, a header per song and a
+prologue (`cgen_init`) replaying init's I/O; each song builds with its own header (`song_build`).
 """
 
 import argparse
@@ -16,13 +16,17 @@ import pathlib
 import re
 import subprocess
 import sys
+from dataclasses import replace
 
+from awhbitahl import runfacts, synth
+from awhbitahl.provenance import State
+from darc_cyty import cells
 from deity_informant import cgen
-from deity_informant.cgen.starts import State
 import numpy as np
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
-from pysidtracker.header import parse_sid_header
-from vagrant_moses.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP, VOLATILE
+from pypsid import parse_sid_header
+from vagrant_moses.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP
+from vagrant_moses.memmap import VOLATILE
 from vagrant_moses.lift.devices import MODEL
 
 from sidtrace import MAX_CYCLES, boot_ram, default_song, header_model, psid_parts
@@ -64,7 +68,7 @@ def c64_init(mem, pc, a, sid_model="6581", trace=None):
 
 
 def song_states(psid, songs=None, trace=None):
-    """The :class:`~deity_informant.cgen.starts.State` init leaves on sidtrace's C64
+    """The :class:`~awhbitahl.provenance.State` init leaves on sidtrace's C64
     (`c64_init` on the header's SID model) for each of 0-based `songs` (default every song of
     `psid`) from its boot RAM, labelled by song; `trace` as `c64_init`'s, one entry per song.
     """
@@ -86,23 +90,72 @@ def song_states(psid, songs=None, trace=None):
     return out
 
 
-def transliterate(psid, header, lines=False, split=False):
+def play_facts(states, play):
+    """The certified run facts (:func:`awhbitahl.runfacts.certify`) of `play` called from
+    each of `states`; :class:`awhbitahl.runfacts.Unproven` where play's orbit has no verified
+    certificate."""
+    return runfacts.certify([s.memory for s in states], play, VOLATILE)
+
+
+def play_synthetic(states, play, facts):
+    """The synthetic facts (:func:`awhbitahl.synth.synth`) of `play`'s frontier over the song
+    set `states` with their certified `facts`, as a function of the song set's table layout
+    (a :class:`darc_cyty.extents.Layout`, or None): its objects, dispatch tables and tables
+    bound the synthesized states (:func:`darc_cyty.cells.synth_bounds`)."""
+
+    def run(layout):
+        bounds = {} if layout is None else cells.synth_bounds(layout)
+        return synth.synth(states, play, VOLATILE, facts, quiet=True, **bounds)
+
+    return run
+
+
+#: ``--tables``' value for no table detection (darc-cyty's ``extents.NONE``).
+NO_TABLES = "none"
+
+
+def tables_arg(value):
+    """``--tables`` `value` as `transliterate`'s `tables`: ``detected`` (or None) the tables
+    darc-cyty detects, ``none`` no table detection, else the path of a declared layout's
+    JSON (darc-cyty docs/extents.md, *Declared tables*; ``tools/tabletruth.py
+    export``)."""
+    if value in (None, "detected"):
+        return None
+    if value == NO_TABLES:
+        return NO_TABLES
+    return json.loads(pathlib.Path(value).read_text(encoding="utf-8"))
+
+
+def transliterate(  # pylint: disable=too-many-arguments
+    psid, header, lines=False, split=False, tables=None, *, variants=(), synthetic=True
+):
     """(c, h, info) of `psid` lifted once from every song's start state (`song_states`) on
-    its boot RAM; the C includes `header`, `h` the start song's (each song's in
-    ``info["headers"]`` by its 0-based number); `lines`: with deity-informant's `#line`
-    markers (docs/sizes.md, *Byte ownership*); `split`: `c` the translation units
-    `{file: text}` with the host's (:func:`host_unit`), else one text.
+    its boot RAM, with play's certified run facts from them (`play_facts`); the C includes
+    `header`, `h` the start song's (each song's in ``info["headers"]`` by its 0-based
+    number); `lines`: with deity-informant's `#line` markers (docs/sizes.md, *Byte
+    ownership*); `split`: `c` the translation units `{file: text}` with the host's
+    (:func:`host_unit`), else one text; `tables` the proof's table layout (`tables_arg`:
+    None detected, ``none`` or a declared layout); `variants` PSIDs of the same player with
+    other song data, their songs' start states in the song set too, each song's header by
+    ``(i, song)`` for the `i`-th variant; `synthetic` joins play's synthetic facts
+    (`play_synthetic`) for the code's paths, folding the sides they find unreachable
+    (`False`: the song set's facts alone).
     """
     load, _, play, image = psid_parts(psid)
     states = song_states(psid)
     start = default_song(psid)
     states.sort(key=lambda s: s.label != start)
+    hi = load + len(image)
+    for i, v in enumerate(variants):
+        states += [replace(s, label=(i, s.label)) for s in song_states(v)]
+        hi = max(hi, load + len(psid_parts(v)[3]))
+    facts = play_facts(states, play)
     c, h, info = cgen.translate(
         boot_ram(psid),
         [(play, ENTRIES[1])],
         VOLATILE,
         SENSITIVE,
-        loaded=(load, load + len(image)),
+        loaded=(load, hi),
         header=header,
         states=states,
         prologue=ENTRIES[0],
@@ -110,6 +163,9 @@ def transliterate(psid, header, lines=False, split=False):
         lines=lines,
         split=split,
         overrun=OVERRUN,
+        proof=facts,
+        synthetic=play_synthetic(states, play, facts) if synthetic else None,
+        **({} if tables is None else {"tables": tables}),
     )
     if split:
         return {**c, f"{stem(header)}_host.c": host_unit(header)}, h, info
@@ -173,11 +229,14 @@ def code(c):
     return TABLE.sub(sub, text)
 
 
-def build(psid, out_dir, name="gen", flags=(), song=None):
+def build(  # pylint: disable=too-many-arguments
+    psid, out_dir, name="gen", flags=(), song=None, *, variants=()
+):
     """(PRG path, units, h) of the C generated from `psid` as translation units of out_dir/name.h,
-    0-based `song`'s header (default the start song's), built for the C64 by `compile_prg`.
+    `song`'s header (default the start song's; ``(i, song)`` a song of the `i`-th of
+    `variants`, as `transliterate` takes them), built for the C64 by `compile_prg`.
     """
-    c, h, info = transliterate(psid, f"{name}.h", split=True)
+    c, h, info = transliterate(psid, f"{name}.h", split=True, variants=variants)
     if song is not None:
         h = info["headers"][song]
     return compile_prg(write(out_dir, c, h, f"{name}.h"), name, flags), c, h
@@ -245,6 +304,11 @@ def main(argv=None):
         help="write info['song_data'] (null where the lifter has none) here",
     )
     ap.add_argument(
+        "--tables",
+        type=tables_arg,
+        help="the table layout: detected (default), none, or a declared layout's JSON path",
+    )
+    ap.add_argument(
         "--song-builds",
         help="the tune's build directory: each other song's units and header in its "
         "song_build/gen, those songs listed in its `songs`",
@@ -253,7 +317,7 @@ def main(argv=None):
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     psid = pathlib.Path(args.psid).read_bytes()
-    c, h, info = transliterate(psid, args.header, split=True)
+    c, h, info = transliterate(psid, args.header, split=True, tables=args.tables)
     paths = write(out, c, h, args.header)
     trap_source(out)
     if args.song_builds:

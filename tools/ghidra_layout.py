@@ -15,9 +15,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from deity_informant import layout
 
 import ghidra_ref
+import layout
 import vtools
 
 IMAGE = ghidra_ref.image_tag()

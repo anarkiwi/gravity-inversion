@@ -78,7 +78,7 @@ The number of passes the facts need is proved in [passes.md](passes.md).
 ## Opcodes
 
 `tools/opclass.py` lifts each of the 256 opcodes alone and reads its P-code for the facts the
-steps consume; `tests/test_opclass.py` checks the result against jennings' mnemonic tables. The
+steps consume; `tests/test_opclass.py` checks the result against cloudchaymber.isa's mnemonic tables. The
 rules cover every opcode by role, not by name:
 
 | Role | Opcodes | Step |

@@ -24,8 +24,8 @@ from pathlib import Path
 from deity_informant.smc.expect import lift_reason
 from deity_informant.smc.outcomes import parse_cell
 from pebble import ProcessPool
+from pypsid import parse_sid_header
 from pysidtracker.errors import SidError
-from pysidtracker.header import parse_sid_header
 from pysidtracker.image import SidImage
 from pysidtracker.oracle import PAL_FLAG
 from pysidtracker.poweron import ram_pattern

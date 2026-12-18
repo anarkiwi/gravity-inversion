@@ -1,9 +1,8 @@
-"""tools/opclass.py: opcode roles from P-code agree with jennings' mnemonic tables and the ISA."""
+"""tools/opclass.py: opcode roles from P-code agree with cloudchaymber.isa's mnemonic tables."""
 
 import functools
 
-from jennings.isa import RMW_MNEMONICS, STORE_MNEMONICS
-from jennings.opcodes import MEM_MODES, OPCODES
+from cloudchaymber.isa import MEM_MODES, OPCODES, RMW_MNEMONICS, STORE_MNEMONICS
 
 import opclass
 
@@ -43,11 +42,12 @@ def test_control():
 
 
 def test_stack():
-    """Pushes, pulls, stack pointer writes and reads."""
+    """Pushes, pulls, stack pointer writes and reads: TAS ($9B) sets SP from A and X, its
+    store taking the value it sets, so it reads no SP of its own."""
     assert _with("T1 pushed data") == {0x08, 0x48}
     assert _with("T2 pulled data") == {0x28, 0x68}
     assert _with("T2 stack switch") == {0x9A, 0x9B, 0xBB}
-    assert _with("T2 stack read") == {0x9B, 0xBA, 0xBB}
+    assert _with("T2 stack read") == {0xBA, 0xBB}
 
 
 def test_flags():

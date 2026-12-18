@@ -16,8 +16,8 @@ from collections import Counter, defaultdict
 from typing import NamedTuple
 
 import numpy as np
+from awhbitahl.coverage import READ, WRITE
 from elftools.elf.elffile import ELFFile
-from jennings.coverage import READ, WRITE
 from pysidtracker.emu import observe_data_access, run_to_rts
 from tqdm import tqdm
 

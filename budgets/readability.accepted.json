@@ -1,1 +1,32 @@
-{}
+{
+ "commando:edge-copy": {
+  "from": 0,
+  "to": 1,
+  "reason": "v20 = 0xFF/0xFE of the same unsplit write_io_2"
+ },
+ "commando:size": {
+  "from": 52,
+  "to": 54,
+  "reason": "mirror statements are gone, so write_io_2 has 54 statements, under wayward-eagle's split threshold of 60; every threshold that splits it regresses incoherent and emomyst"
+ },
+ "emomyst:status-call": {
+  "from": 0,
+  "to": 1,
+  "reason": "the reducer outlines over a path synth lifted, in place of a trap"
+ },
+ "fuzz-unrolled-0:opacity": {
+  "from": 9,
+  "to": 10,
+  "reason": "rebaseline: the budget of 9 predates the migration"
+ },
+ "fuzz-unrolled-1:opacity": {
+  "from": 8,
+  "to": 9,
+  "reason": "darc-cyty field naming (V0_f00 ...); the fold is identical to the reference"
+ },
+ "fuzz-unrolled-2:opacity": {
+  "from": 8,
+  "to": 9,
+  "reason": "darc-cyty field naming (V0_f00 ...); the fold is identical to the reference"
+ }
+}

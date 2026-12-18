@@ -1,7 +1,6 @@
 """Checks the tunes' tests share: generated header values, traps of the hand C, its data
 footprint and the generated C of patched songs."""
 
-import functools
 import re
 
 import pytest
@@ -9,6 +8,7 @@ import pytest
 import footprint
 import sidtrace
 import transliterate
+from pysidtracker.reglog import first_divergence
 
 #: sidtrace's error for a PRG that jams at the trap whose code matches the format field.
 TRAP = r"jam at \$[0-9a-f]+ \(trap {}\)"
@@ -46,12 +46,47 @@ def assert_clean(gen, runs, *labels, jobs=1):
     assert footprint.check(orig, held, named) == footprint.CLEAN
 
 
-@functools.cache
-def _c(psid):
-    return transliterate.transliterate(psid, "gen.h")[0]
+def write_c(directory, text):
+    """The path of ``gen.c`` written in `directory` with `text`, an empty ``gen.h`` beside it."""
+    c = directory / "gen.c"
+    c.write_text(text, encoding="ascii")
+    c.with_suffix(".h").write_text("", encoding="ascii")
+    return c
 
 
-def assert_same_c(psid, variant):
-    """The patched song `variant` of `psid` generates `psid`'s .c: song data is only in the
-    .h."""
-    assert transliterate.transliterate(variant, "gen.h")[0] == _c(psid)
+def assert_footprint(gen, psid, calls, patches, variant_calls):
+    """:func:`assert_clean` of `gen` over song 0 of `psid` for `calls` play calls and of each
+    `psid` patched by one of `patches` (``sidtrace.patched``) for `variant_calls`."""
+    variants = [sidtrace.patched(psid, p) for p in patches]
+    assert_clean(gen, song_runs(psid, calls, variants, variant_calls))
+
+
+def assert_patched_in_set(psid, patches, out_dir, frames):
+    """:func:`assert_variant_in_set` of `psid` patched by `patches` (``sidtrace.patched``)."""
+    assert_variant_in_set(psid, sidtrace.patched(psid, patches), out_dir, frames)
+
+
+def assert_variant_in_set(psid, variant, out_dir, frames, song=None):
+    """`variant`, a PSID of `psid`'s player with other song data, lifted in one song set with
+    `psid` (`transliterate.transliterate`'s `variants`): one .c with a header per song of
+    either, and the .c with the variant's 0-based `song` header (default its start song)
+    plays as the variant does for `frames` play calls."""
+    song = sidtrace.default_song(variant) if song is None else song
+    prg = transliterate.build(psid, out_dir, song=(0, song), variants=[variant])[0]
+    ref = sidtrace.trace_psid(variant, frames, song=song)
+    got = sidtrace.trace_prg(
+        prg, frames, song, sid_model=sidtrace.header_model(variant)
+    )
+    assert first_divergence(ref, got) is None
+
+
+def fake_tune(root):
+    """Tune directory ``root``/tunes/t of an empty PSID whose Makefile includes common.mk
+    from ``root`` with the generated translation (``GEN := 1``)."""
+    tune = root / "tunes" / "t"
+    tune.mkdir(parents=True)
+    (tune / "t.sid").write_bytes(b"")
+    (tune / "Makefile").write_text(
+        "PSID = t.sid\nGEN := 1\ninclude ../../common.mk\n", encoding="ascii"
+    )
+    return tune

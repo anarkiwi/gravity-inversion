@@ -7,11 +7,12 @@ import operator
 import re
 from collections import defaultdict
 
-from deity_informant.flow import Interval
+from cloudchaymber.flow import Interval
+from vagrant_moses import memmap
 
 from costs import callee, walk
 
-IO = range(0xD000, 0xE000)
+IO = range(memmap.IO_BASE, memmap.IO_LAST + 1)
 LOOPS = ("ForStmt", "WhileStmt", "DoStmt")
 CASTS = ("ImplicitCastExpr", "CStyleCastExpr")
 ASSIGNS = ("=", "++", "--")
@@ -189,7 +190,9 @@ def rewrite(text, edits):
 
 def parse_header(text):
     """({name: value} of numeric #defines, {name: bytes} of the _INIT lists) of a header; a
-    record array's list (``{f0, f1}, {f0, f1}``) is its records' bytes in order."""
+    record array's list (``{f0, f1}, {f0, f1}``) is its records' bytes in order. An _INIT
+    define of statements (``CGEN_IO_INIT``, init's I/O replay) is no list and is skipped.
+    """
     text = text.replace("\\\n", " ")
     defs = {
         k: int(v, 0)
@@ -197,7 +200,9 @@ def parse_header(text):
     }
     inits = {
         k: bytes(int(x, 0) for x in re.split(r"[,{}]", v) if x.strip())
-        for k, v in re.findall(r"^#define (\w+)_INIT +(.*)$", text, re.M)
+        for k, v in re.findall(
+            r"^#define (\w+)_INIT +([ \t{},0-9A-Fa-fxX]*)$", text, re.M
+        )
     }
     return defs, inits
 

@@ -93,9 +93,12 @@ def test_variant_identical(variant):
     assert bad is None and writes
 
 
-def test_variant_c_identical(variant, psid):
-    """The patched song generates the original's .c: song data is only in the .h."""
-    tunetest.assert_same_c(psid, variant[0])
+def test_variant_in_song_set(variant, psid, tmp_path):
+    """The patched song lifted in one song set with the original plays as it does from the
+    one .c with its own .h: song data is only in the .h."""
+    tunetest.assert_variant_in_set(
+        psid, variant[0], tmp_path, VARIANT_FRAMES, VARIANT_SONG
+    )
 
 
 def test_variant_generated(variant, tmp_path):

@@ -25,10 +25,12 @@ from pathlib import Path  # noqa: E402
 
 import numpy as np  # noqa: E402
 import zstandard  # noqa: E402
-from jennings.opcodes import MEM_MODES, OPCODES  # noqa: E402
+from awhbitahl import trace  # noqa: E402
+from cloudchaymber import masks  # noqa: E402
+from cloudchaymber.isa import MEM_MODES, OPCODES, pack_status  # noqa: E402
 from pebble import ProcessPool  # noqa: E402
+from pypsid import SidFormatError, parse_sid_header  # noqa: E402
 from pysidtracker.errors import SidError  # noqa: E402
-from pysidtracker.header import parse_sid_header  # noqa: E402
 from pysidtracker.loader import psid_image  # noqa: E402
 from pysidtracker.registers import sid_model_for_flags  # noqa: E402
 from pysidtracker.survey import songlengths  # noqa: E402
@@ -48,8 +50,7 @@ from vagrant_moses.lift.oracle import (
 )  # noqa: E402
 from vagrant_moses.smc import Scan  # noqa: E402
 
-from deity_informant import masks, trace, wholeprog  # noqa: E402
-from deity_informant.lifter import pack_status  # noqa: E402
+from deity_informant import wholeprog  # noqa: E402
 from deity_informant.smc.classify import (  # noqa: E402
     expected_reads,
     expected_writes,
@@ -70,7 +71,7 @@ def header(data):
     """The PSID/RSID header fields, or None."""
     try:
         h = parse_sid_header(data)
-    except SidError:
+    except (SidError, SidFormatError):
         return None
     extra = [
         h.second_sid if h.version >= 3 else 0,
