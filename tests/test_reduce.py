@@ -2,6 +2,7 @@
 two songs, a tempo counter reloaded from an immediate, per-voice counters reloaded from a
 duration table, per-voice sequence starts and end-marked sequences."""
 
+import dataclasses
 import json
 import sys
 from dataclasses import replace
@@ -138,6 +139,10 @@ def test_measure_rejects_a_call_that_does_not_return(built):
     tune, syms = built
     stuck = tune.poke([(syms["seq"], 0xFF), (syms["s3"], 0xFF)])
     assert reduce.measure(stuck, CAPS) is None
+    run = reduce.measure(tune, CAPS)
+    assert run is not None
+    assert reduce.measure(tune, dataclasses.replace(CAPS, mean_cycles=20)) is None
+    assert reduce.measure(tune, dataclasses.replace(CAPS, calls=32)).calls == 2 * 33
 
 
 def test_a_reduction_under_a_test_that_always_passes_is_minimal(built, tmp_path):

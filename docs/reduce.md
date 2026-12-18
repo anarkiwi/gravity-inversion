@@ -9,7 +9,8 @@ Reduced tunes hold tune data: write them under `out/`, which is ignored, and nev
 ## Use
 
     python3 tools/reduce.py PSID out/reduce/NAME.sid --test CMD
-        [--metric] [--calls N] [--max-cycles N] [--passes A,B,...] [--voices N]
+        [--metric] [--calls N] [--max-cycles N] [--mean-cycles N] [--passes A,B,...]
+        [--voices N]
         [--timeout S] [--seed N]
     python3 tools/reduce.py PSID OUT.sid --replay out/reduce/NAME.json
 
@@ -34,9 +35,10 @@ swap the problem for another of the same class.
 
 A candidate is measured in process before the test runs: init per song, then play called
 from each distinct start state until the whole state repeats, with awhbitahl's `memo.orbit`.
-`--calls` bounds the calls per state and `--max-cycles` the cycles of one call. A candidate
-whose init fails, or whose play jams, loads a volatile address or does not return within the
-cycle cap, is rejected there.
+`--calls` bounds the calls per state, `--max-cycles` the cycles of one call and `--mean-cycles`
+the cycles of a call on average, checked over the first 64 and 2048 calls before all are run.
+A candidate whose init fails, or whose play jams, loads a volatile address, does not return
+within the cycle cap or exceeds the average, is rejected there.
 
 The cost is compared field by field:
 

@@ -1,8 +1,9 @@
 """Reduce a PSID that shows a problem to a cheaper one that still shows it.
 
-reduce.py PSID OUT.sid --test CMD [--metric] [--calls N] [--max-cycles N] [--passes A,B]
-[--voices N] [--timeout S] [--seed N]; reduce.py PSID OUT.sid --replay MANIFEST. `CMD` gets
-the candidate's path and exits 0 while the problem shows (docs/reduce.md).
+reduce.py PSID OUT.sid --test CMD [--metric] [--calls N] [--max-cycles N] [--mean-cycles N]
+[--passes A,B] [--voices N] [--timeout S] [--seed N]; reduce.py PSID OUT.sid --replay
+MANIFEST. `CMD` gets the candidate's path and exits 0 while the problem shows
+(docs/reduce.md).
 """
 
 import argparse
@@ -14,6 +15,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import dataclasses
 from dataclasses import dataclass, replace
 from typing import NamedTuple
 
@@ -32,6 +34,10 @@ import transliterate
 CALLS = 1 << 18
 #: The cycles one call of play may take.
 MAX_CYCLES = 100_000
+#: The cycles a call of play may take on average, a PAL frame's.
+MEAN_CYCLES = 19656
+#: The calls of play run first, each count a check of the average before more are run.
+PROBES = (64, 2048)
 #: The seconds one run of the test command may take.
 TIMEOUT = 60.0
 #: The line of the test's output that carries its metric.
@@ -57,10 +63,13 @@ class Cost(NamedTuple):
 
 @dataclass(frozen=True)
 class Caps:
-    """The bounds of one measurement: `calls` of play per start state, `max_cycles` each."""
+    """The bounds of one measurement: `calls` of play per start state, `max_cycles` each,
+    and `mean_cycles` a call on average over each of :data:`PROBES` calls and over all.
+    """
 
     calls: int = CALLS
     max_cycles: int = MAX_CYCLES
+    mean_cycles: int = MEAN_CYCLES
 
 
 @dataclass(frozen=True)
@@ -157,22 +166,36 @@ def init_masks(traces, boot):
     return touched, stored
 
 
+def orbit(state, play, caps, cells, spans):
+    """``(end, calls, accesses, edges)`` of play's orbit from `state` within `caps`
+    (``memo.orbit`` over `cells`, `spans` volatile), run over each of :data:`PROBES` calls
+    first; None where a run's calls take more than the mean cycle cap."""
+    for limit in (*(n for n in PROBES if n < caps.calls), caps.calls):
+        mpu = components.machine(state)
+        end, n, acc, edges, _ = memo.orbit(
+            mpu, play, 0, caps.max_cycles, limit, cells=cells, volatile=spans
+        )
+        if mpu.processorCycles > caps.mean_cycles * min(int(n), limit):
+            return None
+        if end != "open":
+            break
+    return end, int(n), acc, edges
+
+
 def orbits(states, play, caps):
     """``(calls, closed, keys, edges)`` of play's orbit from each of `states` within `caps`,
     the access and edge keys united; None where a call jams, loads a volatile address or
-    does not return within the cycle cap."""
+    does not return within the cycle cap, or :func:`orbit` gives None."""
     spans = [range(lo, hi) for lo, hi in VOLATILE]
     cells = memo.state_cells(keep=(range(0x10000),), volatile=spans)
     calls, closed, keys, edges = 0, True, [], []
     for state in states:
-        mpu = components.machine(state)
-        end, n, acc, edge, _ = memo.orbit(
-            mpu, play, 0, caps.max_cycles, caps.calls, cells=cells, volatile=spans
-        )
-        if end not in ("closed", "open"):
+        got = orbit(state, play, caps, cells, spans)
+        if got is None or got[0] not in ("closed", "open"):
             return None
+        end, n, acc, edge = got
         closed &= end == "closed"
-        calls += int(n) if end == "closed" else caps.calls + 1
+        calls += n if end == "closed" else caps.calls + 1
         keys.append(np.asarray(acc, np.uint64).astype(np.int64))
         edges.append(np.asarray(edge, np.uint64).astype(np.int64))
     return calls, closed, np.unique(np.concatenate(keys)), np.concatenate(edges)
@@ -420,7 +443,7 @@ class Reducer:  # pylint: disable=too-many-instance-attributes
             "metric": self.metric,
             "seed": self.seed,
             "voices": self.voices,
-            "caps": {"calls": self.caps.calls, "max_cycles": self.caps.max_cycles},
+            "caps": dataclasses.asdict(self.caps),
             "passes": list(names),
             "before": self.first._asdict(),
             "after": self.cost._asdict(),
@@ -447,6 +470,12 @@ def parser():
         "--calls", type=int, default=CALLS, help="calls of play per start state"
     )
     p.add_argument("--max-cycles", type=int, default=MAX_CYCLES, help="cycles per call")
+    p.add_argument(
+        "--mean-cycles",
+        type=int,
+        default=MEAN_CYCLES,
+        help="cycles per call on average",
+    )
     p.add_argument("--passes", default=",".join(reducepasses.DEFAULT))
     p.add_argument("--voices", type=int, default=3)
     p.add_argument(
@@ -477,7 +506,7 @@ def main(argv=None):
         )
         return 2
     test = Test(args.test, args.out.with_suffix(".work"), args.timeout)
-    caps, stopped = Caps(args.calls, args.max_cycles), False
+    caps, stopped = Caps(args.calls, args.max_cycles, args.mean_cycles), False
     with tqdm(unit="cand", desc="reduce") as progress:
         try:
             reducer = Reducer(
