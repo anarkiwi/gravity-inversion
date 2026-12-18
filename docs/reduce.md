@@ -63,7 +63,7 @@ bisection from the largest cut. The passes run in order, again until a round acc
 | Pass | Candidates |
 |---|---|
 | `one_song` | the header names one song; another than the first is reached through a five-byte stub appended to the image that loads its number and jumps to init |
-| `inert` | image bytes neither play nor init touches become 0 |
+| `inert` | image bytes neither play nor init touches become 0: all at once, else in halves down to a 32nd of them |
 | `voices` | one voice takes another's entries of every per-voice song data table (a table one load site reads at `--voices` evenly spaced bytes) |
 | `sequences` | the end marker of a song data table, the last one or two bytes a load site reads of a contiguous run, written earlier in each sequence it ends: all sequences emptied at once, then each bisected |
 | `counters` | the bytes counters are reloaded from take smaller values: for a store to a cell some `DEC` counts down, the operand of the immediate load before it, else the song data byte loaded last before it |
@@ -91,7 +91,8 @@ lacks). `--replay` applies a manifest to its input and fails where a byte differ
 
 exits 0 for yes, 1 for no and 2 where the question could not be asked (init or the lift
 fails, the stack lacks what the question reads), and prints one line with what it found.
-`--cost` adds the count found as `reduce-cost`. `--stack CMD` runs the question under another
+`--cost` adds a number as `reduce-cost`: the count a counting question found, the calls of
+`open`, and for the synth questions the frontier sides synth worked on. `--stack CMD` runs the question under another
 install: `CMD` is a command prefix that runs Python there with this repository at the same
 path. `tools/awstack.sh AWHBITAHL CMD...` is one: the stack image (`$IMAGE`) with an
 awhbitahl checkout, its native module built, first on `PYTHONPATH`.

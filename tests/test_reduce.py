@@ -264,7 +264,12 @@ def test_subset_search_keeps_the_atoms_that_pass(built, tmp_path):
     r = reducer(tune, tmp_path, f"{HOLDS} 2 3")
     r.name = "inert"
     for proposal in reducepasses.inert(r):
+        assert proposal.grain == 1
         assert r.search(proposal)
+    coarse = reducepasses.Proposal(
+        reducepasses.SUBSET, (((syms["unused"] + 1, 0),),) * 2, 2
+    )
+    assert not r.search(coarse)
     image = r.current.image
     at = syms["unused"] - tune.load
     assert image[at : at + 4] == bytes([0, 2, 3, 0])

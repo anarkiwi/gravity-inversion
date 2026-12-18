@@ -126,7 +126,7 @@ def test_stray_read_levels_differ_in_what_they_hold_a_read_against():
     )
     assert ask.ask_stray_read(stack, ask.Asked("stray-read"))[0] is False
     yes, found, n = ask.ask_stray_read(stack, ask.Asked("stray-read", ("site",)))
-    assert (yes, n) == (True, 1) and "$0010 reads $0090" in found
+    assert (yes, n) == (True, 0) and "$0010 reads $0090" in found
     assert ask.ask_stray_read(stack, ask.Asked("stray-read", ("base",)))[0] is True
     assert (
         ask.ask_stray_read(stack, ask.Asked("stray-read", ("site", "0x11")))[0] is False
@@ -169,7 +169,7 @@ def test_copy_asymmetry_pairs_a_closed_side_with_an_unclosed_copy(monkeypatch):
     closing = SimpleNamespace(side=(0x20, 0x26), path=(0x20,))
     stack = synthetic(sides=sides, closings=[closing, closing])
     yes, found, n = ask.ask_copy_asymmetry(stack, ask.Asked("copy-asymmetry"))
-    assert (yes, found, n) == (True, "$0020 closed, $0030 open", 1)
+    assert (yes, found, n) == (True, "$0020 closed, $0030 open", 3)
     assert (0x30, 0x36) in asked and (0x20, 0x26) not in asked
     assert (
         ask.ask_copy_asymmetry(stack, ask.Asked("copy-asymmetry", ("0x38",)))[0]

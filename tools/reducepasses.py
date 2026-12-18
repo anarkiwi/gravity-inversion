@@ -16,6 +16,8 @@ from pysidtracker.detect import JMP_ABS
 SUBSET, FIRST, BISECT = "subset", "first", "bisect"
 #: The byte an inert byte becomes, and the opcode a sliced instruction's bytes become.
 FILL, NOP = 0x00, 0xEA
+#: The chunks the inert bytes are halved down to where they cannot all be filled.
+INERT_CHUNKS = 32
 #: The lengths of the end marker a sequence may carry: the marker, or it and an argument.
 TAILS = (1, 2)
 #: The calls of play the counter pass traces from each start state.
@@ -38,10 +40,12 @@ LENGTHS = {"impl": 1, "acc": 1, "abs": 3, "abx": 3, "aby": 3, "ind": 3}
 @dataclass(frozen=True)
 class Proposal:
     """Candidates for the driver: `atoms`, each a tune or ``(address, value)`` edits of the
-    current one, searched as `mode` says."""
+    current one, searched as `mode` says; a set search stops halving at `grain` atoms.
+    """
 
     mode: str
     atoms: tuple
+    grain: int = 1
 
 
 def editable(r):
@@ -82,12 +86,13 @@ def one_song(r):
 
 
 def inert(r):
-    """Fill the image bytes neither play nor init touches."""
+    """Fill the image bytes neither play nor init touches, in chunks where not all can be."""
     mem = np.frombuffer(r.current.image, np.uint8)
     full = np.zeros(0x10000, np.uint8)
     full[r.current.load : r.current.load + len(mem)] = mem
     idle = r.current.span() & ~r.run.touched & ~r.run.init & (full != FILL)
-    yield Proposal(SUBSET, tuple(((a, FILL),) for a in np.flatnonzero(idle).tolist()))
+    atoms = tuple(((a, FILL),) for a in np.flatnonzero(idle).tolist())
+    yield Proposal(SUBSET, atoms, max(1, len(atoms) // INERT_CHUNKS))
 
 
 def trim(r):

@@ -227,7 +227,11 @@ def ask_varied_unproven(stack, q):
     bad = set().union(*stack_has("synth", "unproven")(stack.song, got).values())
     hit = {loc for run in got.runs for loc, _, _ in run.changed if loc in bad}
     hit = hit if only is None else hit & only
-    return bool(hit), f"varied {hexes(hit) or 'none'} of {len(bad)} unproven", len(hit)
+    return (
+        bool(hit),
+        f"varied {hexes(hit) or 'none'} of {len(bad)} unproven",
+        len(got.sides),
+    )
 
 
 def ask_stray_read(stack, q):
@@ -254,7 +258,7 @@ def ask_stray_read(stack, q):
     text = "; ".join(
         f"${pc:04X} reads {hexes(at, 3)}" for pc, at in sorted(hit.items())[:4]
     )
-    return bool(hit), f"{level}: {text or 'none'}", len(hit)
+    return bool(hit), f"{level}: {text or 'none'}", len(stack.synthesized[0].sides)
 
 
 def ask_copy_asymmetry(stack, q):
@@ -274,7 +278,7 @@ def ask_copy_asymmetry(stack, q):
     text = "; ".join(
         f"${a:04X} closed, ${b:04X} {how}" for a, b, how in sorted(hit)[:4]
     )
-    return bool(hit), text or "none", len(hit)
+    return bool(hit), text or "none", len(got.sides)
 
 
 def ask_lift_count(stack, q):

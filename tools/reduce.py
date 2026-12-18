@@ -368,19 +368,20 @@ class Reducer:  # pylint: disable=too-many-instance-attributes
         if mode == reducepasses.SUBSET:
             if self.seed:
                 atoms = [atoms[i] for i in self.rng.permutation(len(atoms))]
-            return self._subset(atoms)
+            return self._subset(atoms, proposal.grain)
         if mode == reducepasses.FIRST:
             return any(self.attempt(self.apply([a])) for a in atoms)
         return self._bisect(atoms)
 
-    def _subset(self, atoms):
-        """Delta debugging over independent `atoms`: a chunk is accepted whole or halved."""
+    def _subset(self, atoms, grain=1):
+        """Delta debugging over independent `atoms`: a chunk is accepted whole or halved,
+        down to `grain` atoms."""
         queue, found = [atoms], False
         while queue:
             chunk = queue.pop(0)
             if self.attempt(self.apply(chunk)):
                 found = True
-            elif len(chunk) > 1:
+            elif len(chunk) > max(1, grain):
                 mid = len(chunk) // 2
                 queue[:0] = [chunk[:mid], chunk[mid:]]
         return found
