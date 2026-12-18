@@ -1,0 +1,86 @@
+"""Ask every question of a reproduction set, each of its reduced tune, on one or more stacks.
+
+reprocheck.py CONFIG [--stack [LABEL=]CMD]...: one line per property and stack, ``present``,
+``absent`` or ``unasked`` with the seconds taken; exits 0 only where every property
+not marked informational is absent on every stack (docs/reduce.md#reproduction-sets).
+"""
+
+import argparse
+import json
+import pathlib
+import shlex
+import subprocess
+import sys
+import time
+
+import ask
+
+#: The word printed for each status of :mod:`ask`.
+WORDS = {ask.YES: "present", ask.NO: "absent", ask.UNASKED: "unasked"}
+
+
+def entries(config):
+    """``[(name, sid path, question, informational)]`` of the reproduction set at path
+    `config`: a JSON list of ``{"name", "sid", "question"}``, `sid` relative to the file,
+    with ``"informational": true`` for a property reported and not judged."""
+    config = pathlib.Path(config)
+    rows = json.loads(config.read_text("utf-8"))
+    return [
+        (
+            r["name"],
+            config.parent / r["sid"],
+            r["question"],
+            bool(r.get("informational")),
+        )
+        for r in rows
+    ]
+
+
+def check(config, label=""):
+    """Ask each entry of `config` on the installed stack, tunes shared between questions
+    lifted once; a line each. Whether every judged property is absent."""
+    stacks, clean = {}, True
+    for name, sid, question, informational in entries(config):
+        start = time.monotonic()
+        try:
+            stack = stacks.setdefault(sid, ask.Stack(sid.read_bytes()))
+            status, line, _ = ask.answer(stack, question)
+        except OSError as e:
+            status, line = ask.UNASKED, f"unasked {question}: {e}"
+        taken = time.monotonic() - start
+        clean &= informational or status == ask.NO
+        name += " [informational]" if informational else ""
+        found = line.split(": ", 1)[-1]
+        text = f"{label}{name}: {WORDS[status]} ({taken:.1f}s) {question}: {found}"
+        print(text, flush=True)
+    return clean
+
+
+def main(argv=None):
+    """Check the set on the installed stack, or on each ``--stack``; the exit status."""
+    p = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
+    p.add_argument("config", type=pathlib.Path)
+    p.add_argument(
+        "--stack", action="append", default=[], help="[LABEL=]command running python"
+    )
+    p.add_argument("--label", default="", help="prefix of each line")
+    args = p.parse_args(argv)
+    if not args.stack:
+        return 0 if check(args.config, args.label) else 1
+    clean = True
+    for spec in args.stack:
+        label, _, command = (
+            spec.partition("=") if "=" in spec.split()[0] else ("", "", spec)
+        )
+        label = label or command
+        rest = [__file__, str(args.config), "--label", f"{label} "]
+        line = f"{command} {' '.join(shlex.quote(a) for a in rest)}"
+        got = subprocess.run(line, shell=True, check=False, stderr=subprocess.DEVNULL)
+        if got.returncode not in (0, 1):
+            print(f"{label} could not run (exit {got.returncode})")
+        clean &= got.returncode == 0
+    return 0 if clean else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

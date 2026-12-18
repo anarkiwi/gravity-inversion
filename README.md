@@ -46,6 +46,8 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
   dependence and lift facts, from jennings, pysidtracker and deity-informant.
 - [Diagnostic tools](docs/diagnostics.md): SID write comparison, coverage, data reads, value
   flow, residue, readability and size.
+- [Reduction](docs/reduce.md): a tune that shows a problem cut down to a cheap one that still
+  shows it, the questions its tests ask, and reproduction sets checked against a stack.
 - [Corpus runs](docs/corpus.md): every song of an HVSC tree through deity-informant's lift on
   vagrant-moses' machine, with its summaries and run comparisons.
 - [Layout recovery](docs/layout.md) and [its validation](docs/validation.md): a PSID's data
@@ -81,6 +83,7 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/ghidra_ref.py`, `tools/ghidra/` | Ghidra headless reference decompilation of each target, seeded at the PSID's and the lifter's entries; image `docker/ghidra.Dockerfile` ([docs/ghidra_ref.md](docs/ghidra_ref.md)) |
 | `tools/copies.py` | repeated playroutine code: unrolled copies with operand strides, JSR targets, fall-through entries |
 | `tools/mutate.py` | mutation check: run a test command against source edits |
+| `tools/reduce.py`, `tools/reducepasses.py`, `tools/ask.py`, `tools/reprocheck.py`, `tools/awstack.sh` | a PSID reduced under a test command to a cheaper one that still passes it, with a manifest; one question of a PSID answered by exit status, on this or another stack; a set of questions checked on their reduced tunes ([docs/reduce.md](docs/reduce.md)) |
 | `tools/transliterate.py` | PSID → translation units (or one `.c`) + `.h` with vagrant-moses' `cgen` (needs `mlir-opt` 22, `clang-format`) |
 | `tools/wpcorpus.py`, `tools/wpsong.py`, `tools/smclabel.py`, `tools/calldiff.py` | HVSC corpus run, one song in-process, the rows of self-modifying code labels, and the first differing call of a song ([docs/corpus.md](docs/corpus.md)) |
 | `tools/corpussum.py`, `tools/rowsdiff.py`, `tools/corpusequiv.py`, `tools/factsequiv.py`, `tools/decimal_scan.py`, `tools/sidcmp.py` | corpus summaries and run comparisons, decimal-mode songs, and the machine's SID register changes against sidplayfp's ([docs/corpus.md](docs/corpus.md)) |
