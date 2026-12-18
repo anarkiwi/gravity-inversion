@@ -1,8 +1,8 @@
 """Ask one narrow question of a PSID on a stack; the answer is the exit status.
 
-ask.py SID QUESTION [--stack CMD] [--cost] [--snapshot DIR]: exits 0 where the answer is
-yes, 1 where no, 2 where the question could not be asked, and prints one line saying what was
-found; `CMD` runs the same question under another install (docs/reduce.md#questions).
+ask.py SID QUESTION [--stack CMD] [--unlike CMD] [--cost] [--snapshot DIR]: exits 0 where
+the answer is yes, 1 where no, 2 where the question could not be asked, and prints one line
+saying what was found; `CMD` runs the question under another install (docs/reduce.md).
 """
 
 import argparse
@@ -279,21 +279,29 @@ def ask_stray_read(stack, q):
 
 
 def ask_copy_asymmetry(stack, q):
-    """A side a run closed has a copy that is not closed, whatever the copy's target."""
+    """A side a run closed has a copy that is not closed, whatever the copy's target; with
+    sides named (``BRANCH-TARGET``, or a branch for any target), both are among them."""
     copy_of = stack_has("synthcopies", "copy_of")
     got, _, closings = stack.synthesized
-    image, only = stack.states[0].memory, q.addresses(0)
+    image = stack.states[0].memory
+    only = None if q.arg(0) is None else q.arg(0).split(",")
+    only = only and {tuple(int(a, 0) for a in side.split("-")) for side in only}
+
+    def named(side):
+        return only is None or side in only or side[:1] in only
+
     hit = set()
     for closing in closings:
         for side in got.sides:
-            pair = {closing.side[0], side.branch}
-            if side.outcome == "closed" or (only is not None and not pair & only):
+            other = (side.branch, side.target)
+            if side.outcome == "closed" or not (named(closing.side) and named(other)):
                 continue
             there = (side.branch + closing.side[1] - closing.side[0]) & 0xFFFF
             if copy_of(image, closing, (side.branch, there)) is not None:
-                hit.add((closing.side[0], side.branch, side.outcome))
+                hit.add((*closing.side, *other, side.outcome))
     text = "; ".join(
-        f"${a:04X} closed, ${b:04X} {how}" for a, b, how in sorted(hit)[:4]
+        f"${a:04X}-${b:04X} closed, ${c:04X}-${d:04X} {how}"
+        for a, b, c, d, how in sorted(hit)[:4]
     )
     return bool(hit), text or "none", len(got.sides)
 
@@ -335,30 +343,21 @@ def answer(stack, text):
     return (YES if yes else NO), f"{'yes' if yes else 'no'} {text}: {found}", cost
 
 
-def main(argv=None):
-    """Answer the command line's question; the exit status."""
-    p = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
-    p.add_argument("sid", type=pathlib.Path)
-    p.add_argument("question", help=", ".join(QUESTIONS))
-    p.add_argument("--stack", help="command that runs python in another install")
-    p.add_argument("--cost", action="store_true", help="print the count as reduce-cost")
-    p.add_argument(
-        "--snapshot", type=pathlib.Path, help="directory for the stages' files"
-    )
-    args = p.parse_args(argv)
-    if args.stack:
-        rest = [
-            __file__,
-            str(args.sid),
-            args.question,
-            *(["--cost"] if args.cost else []),
-            *(["--snapshot", str(args.snapshot)] if args.snapshot else []),
-        ]
-        line = f"{args.stack} {' '.join(shlex.quote(a) for a in rest)}"
-        return subprocess.run(line, shell=True, check=False).returncode
+def remote(command, args, plain=False):
+    """The exit status of the command line `args` asked again under stack `command`,
+    `plain` without its cost and snapshot."""
+    rest = [__file__, str(args.sid), args.question]
+    rest += ["--cost"] if args.cost and not plain else []
+    rest += ["--snapshot", str(args.snapshot)] if args.snapshot and not plain else []
+    line = f"{command} {' '.join(shlex.quote(a) for a in rest)}"
+    return subprocess.run(line, shell=True, check=False).returncode
+
+
+def here(args):
+    """The exit status of the command line `args` on the installed stack."""
     stack = Stack(args.sid.read_bytes())
     status, line, cost = answer(stack, args.question)
-    print(line)
+    print(line, flush=True)
     if args.snapshot:
         try:
             snapshot(stack, args.snapshot)
@@ -366,8 +365,27 @@ def main(argv=None):
             print(f"no snapshot: {type(e).__name__}: {e}", file=sys.stderr)
             return UNASKED
     if args.cost and cost is not None:
-        print(f"reduce-cost: {cost}")
+        print(f"reduce-cost: {cost}", flush=True)
     return status
+
+
+def main(argv=None):
+    """Answer the command line's question; the exit status."""
+    p = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
+    p.add_argument("sid", type=pathlib.Path)
+    p.add_argument("question", help=", ".join(QUESTIONS))
+    p.add_argument("--stack", help="command that runs python in another install")
+    p.add_argument("--unlike", help="a stack command under which the answer must be no")
+    p.add_argument("--cost", action="store_true", help="print the count as reduce-cost")
+    p.add_argument(
+        "--snapshot", type=pathlib.Path, help="directory for the stages' files"
+    )
+    args = p.parse_args(argv)
+    status = remote(args.stack, args) if args.stack else here(args)
+    if status != YES or not args.unlike:
+        return status
+    other = remote(args.unlike, args, plain=True)
+    return YES if other == NO else NO if other == YES else UNASKED
 
 
 if __name__ == "__main__":

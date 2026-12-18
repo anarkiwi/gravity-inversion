@@ -170,12 +170,13 @@ def test_copy_asymmetry_pairs_a_closed_side_with_an_unclosed_copy(monkeypatch):
     closing = SimpleNamespace(side=(0x20, 0x26), path=(0x20,))
     stack = synthetic(sides=sides, closings=[closing, closing])
     yes, found, n = ask.ask_copy_asymmetry(stack, ask.Asked("copy-asymmetry"))
-    assert (yes, found, n) == (True, "$0020 closed, $0030 open", 3)
+    assert (yes, found, n) == (True, "$0020-$0026 closed, $0030-$0040 open", 3)
     assert (0x30, 0x36) in asked and (0x20, 0x26) not in asked
-    assert (
-        ask.ask_copy_asymmetry(stack, ask.Asked("copy-asymmetry", ("0x38",)))[0]
-        is False
-    )
+    for named, yes in (("0x38", False), ("0x20", False), ("0x20,0x30-0x40", True)):
+        q = ask.Asked("copy-asymmetry", (named,))
+        assert ask.ask_copy_asymmetry(stack, q)[0] is yes
+    q = ask.Asked("copy-asymmetry", ("0x20,0x30-0x41",))
+    assert not ask.ask_copy_asymmetry(stack, q)[0]
 
 
 def test_lift_counts_and_missing_stack_parts():
@@ -214,6 +215,10 @@ def test_command_line_prints_one_line_and_a_cost(tune, tmp_path, capsys):
     )
     env = f"PYTHONPATH={':'.join(sys.path)} {sys.executable}"
     assert ask.main([str(sid), "open:10", "--stack", env, "--cost"]) == ask.YES
+    assert ask.main([str(sid), "open:10", "--unlike", env]) == ask.NO
+    assert ask.main([str(sid), "open:10", "--unlike", "false"]) == ask.YES
+    assert ask.main([str(sid), "open:10", "--unlike", "exit 2;"]) == ask.UNASKED
+    assert ask.main([str(sid), "open:4096", "--unlike", "false"]) == ask.NO
     there = str(tmp_path / "there")
     assert (
         ask.main([str(sid), "nonsense", "--stack", env, "--snapshot", there])

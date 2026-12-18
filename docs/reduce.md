@@ -97,6 +97,10 @@ install: `CMD` is a command prefix that runs Python there with this repository a
 path. `tools/awstack.sh AWHBITAHL CMD...` is one: the stack image (`$IMAGE`) with an
 awhbitahl checkout, its native module built, first on `PYTHONPATH`.
 
+`--unlike CMD` asks again under the stack `CMD` and answers yes only where that stack says no:
+the test of a reduction for a defect one build has and another has fixed, which keeps the
+reduced tune from showing something the fix does not touch.
+
 `--snapshot DIR` also writes the stages the stack's own tools read: `facts.pkl` (the certified
 `Facts`), `synth.pkl` (the `Synthesized`) and, where deity-informant has `cgen.info_json`,
 the lift's `info.json`.
