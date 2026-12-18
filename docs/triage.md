@@ -48,7 +48,9 @@ version and source digest. Two runs are comparable only by their stamps.
 Each path narrows symptom → lifted construct → facts → stage and route → start state or song.
 Run from the repository root with the lifter installed (`docker run --rm -v "$PWD:/src" -w /src
 gravity-inversion-deps ...`, as CI does). `PSID` is the tune's (`make -C tunes/<tune> psid`).
-Every tool below certifies and lifts again for itself (**GAP G1**).
+Every tool below certifies and lifts its whole target for itself: a path is run on a cut-down
+reproduction ([Reproduction](#reproduction)), and where only a whole tune shows the symptom that
+is a finding ([Fixture gaps](#fixture-gaps)).
 
 ### Y1 unbounded access, unmirrored store, liftcheck failure
 
@@ -184,15 +186,15 @@ With a fact and its provenance (**GAP G2**), the stage is decided in this order:
 
 | Gap | Question | Owner | Paths it closes |
 |---|---|---|---|
-| G1 stage snapshot | What did each stage produce for this tune or variant on this stack? | gravity-inversion | all: one certification and lift per tune, inputs for every dependency tool |
+| G1 stage snapshot | What did each stage produce for this tune or variant on this stack? | gravity-inversion | all: each stage's product on disk for a fixture, variant or tune, as input to every other tool |
 | G2 fact provenance | Which state, route, synthetic run and join decision gives this fact, and what does this origin alone give? | awhbitahl | Y1 to Y5, Y8 |
 | G3 memory decisions | Which facts set this extent's end, this overrun entry, this cell's class, this mirror? | darc-cyty | Y1, Y3, Y4, Y6 |
 | G4 construct provenance | Which instructions and facts made this C variable, check, deopt, goto, line? | deity-informant | Y2, Y4, Y5, Y6 |
 | G5 why | Why is this address, pc or line what it is, and which fact would have to exist or not for it to be X? | gravity-inversion | Y4 in one command; the last step of Y1, Y3, Y5, Y6 |
-| G6 stage diff | Between two stacks or options, which facts changed, at which stage first, and which changed metric does each explain? | awhbitahl (fact diff), gravity-inversion (chain) | Y2, Y5, Y6, Y9 |
+| G6 stage diff | Between two stacks or options, which facts changed, at which stage first, which copies stopped folding, which function's readability moved, and which fact explains each? | awhbitahl (fact diff), gravity-inversion (chain) | Y2, Y5, Y6, Y9 |
 | G7 cost record and budget | Per stage, route, pass and state: seconds, calls, situations, and work repeated or discarded? | awhbitahl, deity-informant (records), gravity-inversion (budget) | Y7, Y8 |
 | G8 exactness evidence | Is each certificate's fact set exact, an upper bound or sampled, and by what check? | awhbitahl | Y2, Y3, rule 2 of *Owner of a fact* |
-| G9 triage report | All of the above for a tune, ranked, against the previous run | gravity-inversion | the loop |
+| G9 triage report | All of the above for a fixture, variant or tune, ranked, against the previous run | gravity-inversion | the loop |
 
 Records are JSON, addresses integers, one record per line where a file holds many. A tool in a
 dependency is specified here and built there (stack.md, *Tools follow capability*); the
@@ -219,7 +221,8 @@ Builds on `transliterate.song_states`, `play_facts`, `play_synthetic`, `benchsta
 tests both import. `liftcheck`, `residue`, `mirrors`, `readability`, `ledger` and `tablecompare`
 take `--stages DIR` in place of lifting. Test: for each curated tune `facts.json` read back
 equals `play_facts` field for field, the C equals `transliterate`'s, and a tool given
-`--stages` prints what it prints without; a second run with an unchanged stamp runs nothing.
+`--stages` prints what it prints without. A snapshot is an input to attribution, never a
+result reused in place of a gate's own run.
 
 ### G2 fact provenance
 
@@ -332,6 +335,23 @@ facts; `unexplained` counts sites with none. Builds on awhbitahl's `tools/facts_
 a snapshot with `--no-synth` against one with gives `first: S2` and `unexplained: 0` on every
 curated tune; a fixture stack that drops one access names it.
 
+Two sections of the record answer what a whole-tune lift is otherwise needed for:
+
+    "folds": [{"class": "<entry pcs of the copies>", "from": "folded", "to": "apart",
+               "copies": [{"entry": 5453, "only": {"executed": [5490], "edges": [[5488, 5490]],
+                           "sides": [{"side": [5488, 5490], "outcome": "closed"}]},
+                           "facts": ["<G2 records: the song state or synthetic run giving each>"]}]}],
+    "functions": [{"function": "f_154d", "pcs": [5453, 5600],
+                   "keys": {"cognitive-complexity": [38, 75], "copy-variable": [0, 2]},
+                   "constructs": ["<G4 records changed in these pcs>"]}]
+
+`folds` lists, per class of copies (`info["provenance"]["functions"][..]["copies"]`,
+`info["structure"]["folded"]`), the nodes, edges and sides one copy has and its siblings lack
+in each lift, each with the fact that introduced it. `functions` is the census and `fcomplex`
+per function in each lift, functions matched by their pcs, not their C names. Tests: the
+fixture of copies with unequal synthetic coverage ([Fixture gaps](#fixture-gaps), F5) reports
+the one copy and the one run; a lift against itself reports neither section.
+
 ### G7 cost record and budget
 
 awhbitahl: each state's record in `certificates` gains `cost`; `Synthesized.time` gains counts.
@@ -347,9 +367,11 @@ held by `budgets/cost.json`.
      "passes": {"verify": {"seconds": 0.4, "calls": 8084}, "valued": {...}}}
 
 `repeated` counts runs of a situation or call already run for the same state digest; an attempt
-`proved` with `used: false` is a discarded proof. Keys: `<target>:<stage>:calls`,
-`:situations`, `:repeated`, `:discarded` (exact, budget 0 for the last two) and
-`<target>:<stage>:seconds` (tolerance 0.5, under a `limits` ceiling that states "seconds" as a number). Builds on
+`proved` with `used: false` is a discarded proof. The budget holds counts only, each exact:
+`<target>:<stage>:calls`, `:situations`, `:units_closed`, `:passes` (passes over a prefix),
+`:repeated` and `:discarded` (budget 0 for the last two). Counts are deterministic, independent
+of the host's load and assertable in tests; `seconds` is recorded and never budgeted. Work
+that is repeated is removed where it is run, not stored for reuse. Builds on
 `compose`'s `seconds` clock, `synth.PHASES`, `tools/learn_bench.py --stages`,
 `info["times"]`, `tools/liftime.py`, `tools/proofsurvey.py`'s per-stage `seconds` and `cpu`.
 Test: counts are equal across two runs of one stack; a fixture driver that composes one
@@ -387,6 +409,25 @@ claims, G6 against the previous run's snapshot where its stamp differs, and one 
 passes; with a fixture lifter that turns one constant into a variable, one finding with owner
 and `blocking` fact.
 
+## Fixture gaps
+
+Each symptom class names the smallest reproduction that shows it. Where none exists the class
+can only be diagnosed on a whole tune, which [Reproduction](#reproduction) forbids: the fixture
+is then the first thing to build. A fixture lives with the code it pins (stack.md, *Tools
+follow capability*) and runs in that repository's tests.
+
+| Fixture | Pins | Symptoms | Owner | State |
+|---|---|---|---|---|
+| F1 a table read past its extent into song data, into unchanging code and into a stored byte | extents, overrun entries by kind, the mirror | Y1, Y3 | darc-cyty, replayed in deity-informant | to confirm against their tests; none in this repository below a whole tune |
+| F2 one player image with two song states, one of which alone reads further and takes a branch | per-state facts and their union, headers that differ, `.c` that does not | Y2, Y3 | gravity-inversion (`tools/gensongs.py`, `tools/fuzzplayer.py`) | generated songs and fuzz players exist; none is declared the reproduction of a class |
+| F3 a store into a code operand made only by a synthetic run | the join leaving the store out, the lift holding the byte constant and the store unrun | Y4, Y5, Y6 | deity-informant | exists (its test of that rule) |
+| F4 a byte whose only store no certified run makes, tested by a frontier branch | synth not varying a byte without a certified store | Y4, Y5 | awhbitahl | missing |
+| F5 three copies of a routine with a self-modified counter: one copy's store song-proven, one closed synthetically, one left open | the fold of copies with unequal sides, and the lowering rule of each store | Y5, Y6 | awhbitahl (the facts), deity-informant (the fold and lowering) | missing |
+| F6 a routine whose composition closes a unit over states play never meets, with facts that differ there | G8's claim; exact against upper bound | Y2, Y3 | awhbitahl | missing |
+| F7 a routine with a known count of units, situations and prefix passes | G7's counts, asserted exactly; a route tried out of order fails | Y7 | awhbitahl | missing |
+| F8 one routine per refusal: no cover point, no cut, registers that differ, an input steering more than hardware writes | each refusal's reason and what was tried | Y8 | awhbitahl | to confirm against its tests |
+| F9 a lifter stub that turns one constant into a variable | `tools/why.py`, `tools/stagediff.py`, `tools/triage.py` end to end | Y4, Y5, Y9 | gravity-inversion | missing, with G5, G6 and G9 |
+
 ## The loop
 
 ### Record
@@ -405,7 +446,7 @@ A finding:
                     "key": "emomyst:copy-variable", "value": 9, "budget": 5, "previous": 3},
      "construct": {"kind": "region byte", "addrs": [4617], "pcs": [6752]},
      "facts": ["<G2 records, in out/ only>"],
-     "cause": "missing|wrong|extra|inexact|expensive|unattributed",
+     "cause": "missing|wrong|extra|inexact|expensive|missing fixture|missing attribution tool|unattributed",
      "stage": "S4", "owner": "deity-informant",
      "fix": "a store only synthetic runs make is unrun",
      "evidence": "python3 tools/why.py emomyst --addr 0x1209 --expect constant",
@@ -414,6 +455,21 @@ A finding:
      "first_seen": "<stamp digest>", "gaps": ["G2", "G6"]}
 
 `gaps` lists the steps done by hand. `cause: unattributed` is allowed only with `gaps` set.
+
+### Reproduction
+
+- Diagnosis and fixes iterate on a cut-down reproduction that runs in seconds: a fixture of
+  [Fixture gaps](#fixture-gaps), a fuzz player, a generated song, or the fewest states and calls
+  that show the symptom. They never iterate on a curated tune's whole arc.
+- The full gate over the five curated tunes, and any full certification, run once per change,
+  before merge.
+- A diagnosis that needs a whole-tune run to see its problem is itself a finding, of cause
+  `missing fixture` or `missing attribution tool`, recorded with the fixture or tool it lacks;
+  the fix of the original finding lands with that fixture.
+- Cost is measured in counts (units closed, situations composed, passes over a prefix, calls
+  played), not wall time, wherever a count exists (G7).
+- Repeated expensive runs are a finding to remove at their source. Caching their results is
+  not a remedy.
 
 ### Run
 
