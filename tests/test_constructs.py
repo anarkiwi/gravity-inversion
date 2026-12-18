@@ -14,7 +14,16 @@ import constructs
 
 TUNES = ("commando", "incoherent", "automatas", "ghouls", "emomyst")
 UNCHECKED = {"region", "inline_repeat", "unrolled_stores", "per_voice_paths"}
-MISSED = {}
+#: Why emomyst's shared tails past tick2 are not lifted as functions.
+_UNRUN_TICK2 = (
+    "JSR $1400 at $11E2 is run by no song and synth cannot reach it under its bounds; "
+    "only code-only discovery (uncut, removed) found it; loosening synth (reads of "
+    "song-constant bytes, stores to any byte play stores) is deferred until after the migration"
+)
+MISSED = {
+    "emomyst:hard_restart.wf_arp": _UNRUN_TICK2,
+    "emomyst:tick2.cnt_play2": _UNRUN_TICK2,
+}
 
 
 @functools.cache
