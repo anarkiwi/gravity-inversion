@@ -115,10 +115,12 @@ Numbers are decimal or `0x` hexadecimal. The synth questions lift as
 
 ## Reproduction sets
 
-    python3 tools/reprocheck.py out/repro/repro.json [--stack [LABEL=]CMD]...
+    python3 tools/reprocheck.py out/repro/repro.json [--stack [LABEL=]CMD | --awhbitahl DIR]...
 
 The set is a JSON list of `{"name", "sid", "question"}`, `sid` relative to the file; an entry
 with `"informational": true` is reported and not judged. Each entry prints
 `[LABEL] NAME: present|absent|unasked (SECONDS) QUESTION: finding`, per stack where several
 are given; tunes shared between entries are lifted once. It exits 0 only where every judged
-property is absent on every stack.
+property is absent on every stack. `--awhbitahl DIR` is the stack `tools/awstack.sh DIR python3`,
+labelled by the checkout's directory name; with a stack given, the calling Python needs no
+dependency.

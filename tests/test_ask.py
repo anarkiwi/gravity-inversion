@@ -236,3 +236,4 @@ def test_reprocheck_reports_each_property_and_fails_while_one_is_present(
         == 1
     )
     assert reprocheck.main([str(config), "--stack", f"here={env}"]) == 0
+    assert reprocheck.AWSTACK.format("DIR").endswith("tools/awstack.sh DIR python3")
