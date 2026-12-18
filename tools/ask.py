@@ -1,13 +1,14 @@
 """Ask one narrow question of a PSID on a stack; the answer is the exit status.
 
-ask.py SID QUESTION [--stack CMD] [--cost]: exits 0 where the answer is yes, 1 where no, 2
-where the question could not be asked, and prints one line saying what was found; `CMD` runs
-the same question under another install (docs/reduce.md#questions).
+ask.py SID QUESTION [--stack CMD] [--cost] [--snapshot DIR]: exits 0 where the answer is
+yes, 1 where no, 2 where the question could not be asked, and prints one line saying what was
+found; `CMD` runs the same question under another install (docs/reduce.md#questions).
 """
 
 import argparse
 import importlib
 import pathlib
+import pickle
 import re
 import shlex
 import subprocess
@@ -158,6 +159,22 @@ class Stack:
     def info(self):
         """The lift's `info`."""
         return transliterate.transliterate(self.psid, "ask.h")[2]
+
+
+def snapshot(stack, out):
+    """Write the stages of `stack` to directory `out` for the stack's own tools: the
+    certified ``facts.pkl``, synth's ``synth.pkl`` and, where deity-informant gives
+    ``cgen.info_json``, the lift's ``info.json``; the names written."""
+    out = pathlib.Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "facts.pkl").write_bytes(pickle.dumps(stack.song))
+    (out / "synth.pkl").write_bytes(pickle.dumps(stack.synthesized[0]))
+    done = ["facts.pkl", "synth.pkl"]
+    info_json = getattr(transliterate.cgen, "info_json", None)
+    if info_json is not None:
+        (out / "info.json").write_text(info_json(stack.info), "utf-8")
+        done.append("info.json")
+    return done
 
 
 def ask_open(stack, q):
@@ -325,6 +342,9 @@ def main(argv=None):
     p.add_argument("question", help=", ".join(QUESTIONS))
     p.add_argument("--stack", help="command that runs python in another install")
     p.add_argument("--cost", action="store_true", help="print the count as reduce-cost")
+    p.add_argument(
+        "--snapshot", type=pathlib.Path, help="directory for the stages' files"
+    )
     args = p.parse_args(argv)
     if args.stack:
         rest = [
@@ -332,11 +352,19 @@ def main(argv=None):
             str(args.sid),
             args.question,
             *(["--cost"] if args.cost else []),
+            *(["--snapshot", str(args.snapshot)] if args.snapshot else []),
         ]
         line = f"{args.stack} {' '.join(shlex.quote(a) for a in rest)}"
         return subprocess.run(line, shell=True, check=False).returncode
-    status, line, cost = answer(Stack(args.sid.read_bytes()), args.question)
+    stack = Stack(args.sid.read_bytes())
+    status, line, cost = answer(stack, args.question)
     print(line)
+    if args.snapshot:
+        try:
+            snapshot(stack, args.snapshot)
+        except Exception as e:  # pylint: disable=broad-exception-caught
+            print(f"no snapshot: {type(e).__name__}: {e}", file=sys.stderr)
+            return UNASKED
     if args.cost and cost is not None:
         print(f"reduce-cost: {cost}")
     return status

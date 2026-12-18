@@ -16,8 +16,8 @@ from pysidtracker.detect import JMP_ABS
 SUBSET, FIRST, BISECT = "subset", "first", "bisect"
 #: The byte an inert byte becomes, and the opcode a sliced instruction's bytes become.
 FILL, NOP = 0x00, 0xEA
-#: The chunks the inert bytes are halved down to where they cannot all be filled.
-INERT_CHUNKS = 32
+#: The chunks a pass's many atoms are halved down to where they cannot all be taken.
+CHUNKS = 32
 #: The lengths of the end marker a sequence may carry: the marker, or it and an argument.
 TAILS = (1, 2)
 #: The calls of play the counter pass traces from each start state.
@@ -92,7 +92,7 @@ def inert(r):
     full[r.current.load : r.current.load + len(mem)] = mem
     idle = r.current.span() & ~r.run.touched & ~r.run.init & (full != FILL)
     atoms = tuple(((a, FILL),) for a in np.flatnonzero(idle).tolist())
-    yield Proposal(SUBSET, atoms, max(1, len(atoms) // INERT_CHUNKS))
+    yield Proposal(SUBSET, atoms, max(1, len(atoms) // CHUNKS))
 
 
 def trim(r):
@@ -253,8 +253,8 @@ def instructions(r):
 
 
 def slice_code(r):
-    """Experimental: replace executed instructions by NOPs, calls first, with no dependence
-    information; the caps and the test alone decide."""
+    """Experimental: replace executed instructions by NOPs, each call, then the others in
+    chunks, with no dependence information; the caps and the test alone decide."""
     for calls in (True, False):
         mem = r.run.mem
         atoms = [
@@ -262,7 +262,9 @@ def slice_code(r):
             for pc, n in instructions(r)
             if (OPCODES.get(int(mem[pc]), ("",))[0] == "JSR") == calls
         ]
-        yield Proposal(SUBSET, tuple(atoms))
+        yield Proposal(
+            SUBSET, tuple(atoms), 1 if calls else max(1, len(atoms) // CHUNKS)
+        )
 
 
 #: Every pass by name; a new pass is an entry here.

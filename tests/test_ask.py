@@ -3,6 +3,7 @@ stand-in synth results for the questions that read what the installed awhbitahl 
 """
 
 import json
+import pickle
 import sys
 from types import SimpleNamespace
 
@@ -200,10 +201,25 @@ def test_command_line_prints_one_line_and_a_cost(tune, tmp_path, capsys):
         capsys.readouterr().out
         == "yes open:10: 22 calls over 2 states\nreduce-cost: 22\n"
     )
-    assert ask.main([str(sid), "open:4096"]) == ask.NO
+    assert (
+        ask.main([str(sid), "open:4096", "--snapshot", str(tmp_path / "snap")])
+        == ask.NO
+    )
+    facts = pickle.loads((tmp_path / "snap" / "facts.pkl").read_bytes())
+    assert facts.executed == ask.Stack(psid).song.executed
+    assert pickle.loads((tmp_path / "snap" / "synth.pkl").read_bytes()).sides
+    (tmp_path / "junk.sid").write_bytes(b"junk")
+    assert (
+        ask.main([str(tmp_path / "junk.sid"), "open", "--snapshot", str(tmp_path)]) == 2
+    )
     env = f"PYTHONPATH={':'.join(sys.path)} {sys.executable}"
     assert ask.main([str(sid), "open:10", "--stack", env, "--cost"]) == ask.YES
-    assert ask.main([str(sid), "nonsense", "--stack", env]) == ask.UNASKED
+    there = str(tmp_path / "there")
+    assert (
+        ask.main([str(sid), "nonsense", "--stack", env, "--snapshot", there])
+        == ask.UNASKED
+    )
+    assert (tmp_path / "there" / "synth.pkl").exists()
 
 
 def test_reprocheck_reports_each_property_and_fails_while_one_is_present(

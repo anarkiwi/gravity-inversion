@@ -68,7 +68,7 @@ bisection from the largest cut. The passes run in order, again until a round acc
 | `sequences` | the end marker of a song data table, the last one or two bytes a load site reads of a contiguous run, written earlier in each sequence it ends: all sequences emptied at once, then each bisected |
 | `counters` | the bytes counters are reloaded from take smaller values: for a store to a cell some `DEC` counts down, the operand of the immediate load before it, else the song data byte loaded last before it |
 | `trim` | trailing zero bytes neither play nor init touches leave the image |
-| `slice` | experimental, not in the default order: executed instructions become NOPs, calls first, with no dependence information |
+| `slice` | experimental, not in the default order: executed instructions become NOPs, each call, then the others in halves down to a 32nd of them, with no dependence information; it needs `--metric`, or a cut that lowers the bytes touched |
 
 Song data is the image bytes play loads and neither stores nor executes, init's stores
 excluded; a table is the song data one load site reads. A byte is only rewritten to a value
@@ -96,6 +96,10 @@ fails, the stack lacks what the question reads), and prints one line with what i
 install: `CMD` is a command prefix that runs Python there with this repository at the same
 path. `tools/awstack.sh AWHBITAHL CMD...` is one: the stack image (`$IMAGE`) with an
 awhbitahl checkout, its native module built, first on `PYTHONPATH`.
+
+`--snapshot DIR` also writes the stages the stack's own tools read: `facts.pkl` (the certified
+`Facts`), `synth.pkl` (the `Synthesized`) and, where deity-informant has `cgen.info_json`,
+the lift's `info.json`.
 
 | Question | Yes where |
 |---|---|
