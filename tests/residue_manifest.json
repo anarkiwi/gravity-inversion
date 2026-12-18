@@ -1,11 +1,11 @@
 {
  "pins": {
   "deity-informant": "0.82.0",
-  "vagrant-moses": "0.33.0",
-  "jennings": "0.39.0",
-  "cloudchaymber": "0.13.2",
-  "awhbitahl": "0.7.1",
-  "pysidtracker": "0.67.1"
+  "vagrant-moses": "0.34.0",
+  "jennings": "0.40.0",
+  "cloudchaymber": "0.14.0",
+  "awhbitahl": "0.7.5",
+  "pysidtracker": "0.69.0"
  },
  "causes": {
   "automatas": {
@@ -41,10 +41,7 @@
   "fuzz-skip": {},
   "fuzz-smc": {},
   "fuzz-stackswitch": {},
-  "fuzz-unrolled": {
-   "deopt": "trap unrun: a voice copy's branch side the runs never took, kept as a deopt",
-   "extra-decisions": "the copies fold only over their shared test (a function returning the branch's outcome, tested again at each copy) because one copy's side of the branch never ran and the copies' tails differ"
-  },
+  "fuzz-unrolled": {},
   "fuzz-vflag": {
    "deopt": "trap unrun: a branch side the runs never took, kept as a deopt"
   },
@@ -86,7 +83,7 @@
     ],
     [
      "$168C",
-     "C1 $168C-$16BC (49 B): table6@$12BE, table7@$12BE, table8@$12BE"
+     "C1 $168C-$16BC (49 B): table4@$12BE, table5@$12BE, table6@$12BE"
     ]
    ],
    "replayed-init": [
@@ -116,13 +113,13 @@
    "code-as-data": [
     [
      "$7316",
-     "C2 $7316-$733E (41 B): O0_0@$640E, O0_10@$6999, O0_11@$6A0B, O0_12@$6A0B, O0_13@$6A0B, O0_14@$6A0B, O0_15@$6A0B, O0_16@$6A0B, O0_17@$6A0B, O0_18@$6A0B, O0_19@$6AD0, O0_1@$6858, O0_20@$6AD0, O0_21@$6B64, O0_22@$6B7C, O0_23@$6B7C, O0_24@$6B7C, O0_25@$6B7C, O0_26@$6BC1, O0_27@$6BC1, O0_28@$6BC1, O0_29@$6BC1, O0_2@$68D0, O0_30@$6C12, O0_31@$6C2A, O0_32@$6C2A, O0_33@$6C2A, O0_34@$6C60, O0_35@$6234, O0_36@$6234, O0_37@$6234, O0_3@$68EE, O0_4@$6909, O0_5@$6909, O0_6@$6909, O0_7@$693F, O0_8@$6999, O0_9@$6999"
+     "C2 $7316-$733E (41 B): O0_0@$6234, O0_10@$6234, O0_11@$6234, O0_12@$6234, O0_13@$6234, O0_14@$6234, O0_15@$6234, O0_16@$6234, O0_17@$6234, O0_18@$6234, O0_19@$6234, O0_1@$6234, O0_20@$6234, O0_21@$6234, O0_22@$6234, O0_23@$6234, O0_24@$6234, O0_25@$6234, O0_26@$6234, O0_27@$6234, O0_28@$6234, O0_29@$6234, O0_2@$6234, O0_30@$6234, O0_31@$6234, O0_32@$6234, O0_33@$6234, O0_34@$6234, O0_35@$6234, O0_3@$6234, O0_4@$6234, O0_5@$6234, O0_6@$6234, O0_7@$6234, O0_8@$6234, O0_9@$6234"
     ]
    ],
    "unwritten-held": [
     [
      "$86E9",
-     "C2 $86E9-$914E (2662 B): O0_0@$640E, O0_10@$6999, O0_11@$6A0B, O0_12@$6A0B, O0_13@$6A0B, O0_14@$6A0B, O0_15@$6A0B, O0_16@$6A0B, O0_17@$6A0B, O0_18@$6A0B, O0_19@$6AD0, O0_1@$6858, O0_20@$6AD0, O0_21@$6B64, O0_22@$6B7C, O0_23@$6B7C, O0_24@$6B7C, O0_25@$6B7C, O0_26@$6BC1, O0_27@$6BC1, O0_28@$6BC1, O0_29@$6BC1, O0_2@$68D0, O0_30@$6C12, O0_31@$6C2A, O0_32@$6C2A, O0_33@$6C2A, O0_34@$6C60, O0_35@$6234, O0_36@$6234, O0_37@$6234, O0_3@$68EE, O0_4@$6909, O0_5@$6909, O0_6@$6909, O0_7@$693F, O0_8@$6999, O0_9@$6999"
+     "C2 $86E9-$914E (2662 B): O0_0@$6234, O0_10@$6234, O0_11@$6234, O0_12@$6234, O0_13@$6234, O0_14@$6234, O0_15@$6234, O0_16@$6234, O0_17@$6234, O0_18@$6234, O0_19@$6234, O0_1@$6234, O0_20@$6234, O0_21@$6234, O0_22@$6234, O0_23@$6234, O0_24@$6234, O0_25@$6234, O0_26@$6234, O0_27@$6234, O0_28@$6234, O0_29@$6234, O0_2@$6234, O0_30@$6234, O0_31@$6234, O0_32@$6234, O0_33@$6234, O0_34@$6234, O0_35@$6234, O0_3@$6234, O0_4@$6234, O0_5@$6234, O0_6@$6234, O0_7@$6234, O0_8@$6234, O0_9@$6234"
     ]
    ],
    "replayed-init": [
@@ -134,15 +131,7 @@
    "deopt": [
     [
      "$6368",
-     "trap(9) ind"
-    ],
-    [
-     "$6555",
-     "trap(7) ind"
-    ],
-    [
-     "$6744",
-     "trap(5) ind"
+     "trap(3) ind"
     ]
    ],
    "constant-voice": [
@@ -161,14 +150,6 @@
     [
      "$6110",
      "voice register $D40E constant"
-    ],
-    [
-     "$6234",
-     "voice register $D407 constant"
-    ],
-    [
-     "$6234",
-     "voice register $D40E constant"
     ]
    ]
   },
@@ -176,19 +157,11 @@
    "code-as-data": [
     [
      "$1015",
-     "R2 $1015-$101B (7 B): O0_10@$124D, O0_20@$124D, O0_30@$124D, array12@$124D, array13@$124D, array14@$124D, array3@$124D, array3@$19AB, array3@$1A00, array4@$124D, array8@$124D, array9@$124D"
-    ],
-    [
-     "$10A5",
-     "C3 $10A5-$114E (170 B): O0_10@$124D, O0_20@$124D, O0_30@$124D, array10@$124D, array10@$17E5, array11@$124D, array11@$17E5, array12@$124D, array13@$124D, array1@$124D, array1@$17E5, array1@$19AB, array1@$1A59, array2@$124D, array2@$1802, array3@$124D, array3@$19AB, array3@$1A00, array4@$124D, array5@$124D, array7@$124D, array7@$1802, array8@$124D, array9@$124D, table0@$1003, table0@$124D, table0@$1802, table3@$124D, table5@$124D, table7@$124D, table8@$124D, table9@$124D"
-    ],
-    [
-     "$1158",
-     "C3 $1158-$1166 (15 B): O0_10@$124D, O0_20@$124D, O0_30@$124D, table0@$1003, table0@$124D, table0@$1802, table3@$124D, table5@$124D, table7@$124D, table8@$124D, table9@$124D"
+     "R2 $1015-$101B (7 B): O0_10@$124D, O0_20@$124D, O0_30@$124D, array12@$124D, array12@$19AB, array13@$124D, array14@$124D, array3@$124D, array3@$19AB, array3@$1A00, array4@$124D, array8@$124D, array9@$124D, table10@$1802"
     ],
     [
      "$1939",
-     "C5 $1939-$1946 (14 B): O0_0@$124D, O0_10@$124D, O0_11@$124D, O0_12@$124D, O0_13@$124D, O0_14@$124D, O0_15@$124D, O0_16@$124D, O0_17@$124D, O0_18@$124D, O0_19@$124D, O0_1@$124D, O0_20@$124D, O0_21@$124D, O0_22@$124D, O0_23@$124D, O0_24@$124D, O0_25@$124D, O0_26@$124D, O0_27@$124D, O0_28@$124D, O0_29@$124D, O0_2@$124D, O0_30@$124D, O0_31@$124D, O0_32@$124D, O0_33@$124D, O0_34@$124D, O0_35@$124D, O0_37@$124D, O0_38@$124D, O0_39@$124D, O0_3@$124D, O0_40@$124D, O0_41@$124D, O0_42@$19DB, O0_43@$1A00, O0_44@$1AC1, O0_4@$124D, O0_5@$124D, O0_6@$124D, O0_7@$124D, O0_8@$124D, O0_9@$124D"
+     "C4 $1939-$1946 (14 B): O0_0@$124D, O0_10@$124D, O0_11@$124D, O0_12@$124D, O0_13@$124D, O0_14@$124D, O0_15@$124D, O0_16@$124D, O0_17@$124D, O0_18@$124D, O0_19@$124D, O0_1@$124D, O0_20@$124D, O0_21@$124D, O0_22@$124D, O0_23@$124D, O0_24@$124D, O0_25@$124D, O0_26@$124D, O0_27@$124D, O0_28@$124D, O0_29@$124D, O0_2@$124D, O0_30@$124D, O0_31@$124D, O0_32@$124D, O0_33@$124D, O0_34@$124D, O0_35@$124D, O0_37@$124D, O0_38@$124D, O0_39@$124D, O0_3@$124D, O0_40@$124D, O0_41@$124D, O0_42@$19D3, O0_43@$19DB, O0_44@$1AC1, O0_4@$124D, O0_5@$124D, O0_6@$124D, O0_7@$124D, O0_8@$124D, O0_9@$124D, table10@$1802"
     ]
    ],
    "replayed-init": [
@@ -215,48 +188,32 @@
      "trap(10) unrun"
     ],
     [
-     "$13D3",
-     "trap(12) unrun"
-    ],
-    [
      "$14B1",
-     "trap(35) unrun"
+     "trap(33) unrun"
     ],
     [
      "$14DA",
-     "trap(38) unrun"
-    ],
-    [
-     "$1659",
-     "trap(22) unrun"
+     "trap(36) unrun"
     ],
     [
      "$16FF",
-     "trap(31) unrun"
+     "trap(29) unrun"
     ],
     [
      "$1738",
-     "trap(37) unrun"
-    ],
-    [
-     "$180C",
-     "trap(42) unrun"
-    ],
-    [
-     "$1823",
-     "trap(43) unrun"
-    ],
-    [
-     "$1947",
-     "trap(45) ind"
+     "trap(35) unrun"
     ],
     [
      "$19BE",
-     "trap(48) ind"
+     "trap(43) ind"
     ],
     [
      "$1A00",
-     "trap(51) ind"
+     "trap(47) ind"
+    ],
+    [
+     "$1B54",
+     "trap(44) unrun"
     ]
    ],
    "constant-voice": [
@@ -272,7 +229,11 @@
    "duplicate-code": [
     [
      "$1943",
-     "copy 2 of 2"
+     "copy 2 of 3"
+    ],
+    [
+     "$1943",
+     "copy 3 of 3"
     ],
     [
      "$1A23",
@@ -284,7 +245,11 @@
     ],
     [
      "$1A3E",
-     "copy 2 of 2"
+     "copy 2 of 3"
+    ],
+    [
+     "$1A3E",
+     "copy 3 of 3"
     ],
     [
      "$1A42",
@@ -305,6 +270,14 @@
     [
      "$1A6A",
      "copy 2 of 2"
+    ],
+    [
+     "$1AB2",
+     "copy 2 of 3"
+    ],
+    [
+     "$1AB2",
+     "copy 3 of 3"
     ]
    ]
   },
@@ -318,38 +291,8 @@
   "fuzz-fallthrough-1": {},
   "fuzz-fallthrough-2": {},
   "fuzz-unrolled-0": {},
-  "fuzz-unrolled-1": {
-   "deopt": [
-    [
-     "$109D",
-     "trap(1) unrun"
-    ],
-    [
-     "$10C4",
-     "trap(2) unrun"
-    ]
-   ],
-   "extra-decisions": [
-    [
-     "$103D",
-     "4 decision points, 0 original branches"
-    ]
-   ]
-  },
-  "fuzz-unrolled-2": {
-   "deopt": [
-    [
-     "$1044",
-     "trap(1) unrun"
-    ]
-   ],
-   "extra-decisions": [
-    [
-     "$103D",
-     "5 decision points, 3 original branches"
-    ]
-   ]
-  },
+  "fuzz-unrolled-1": {},
+  "fuzz-unrolled-2": {},
   "fuzz-smc-0": {},
   "fuzz-smc-1": {},
   "fuzz-smc-2": {},
@@ -416,15 +359,7 @@
    "invalid-input-guard": [
     [
      "$6368",
-     "trap(8) index"
-    ],
-    [
-     "$6555",
-     "trap(6) index"
-    ],
-    [
-     "$6744",
-     "trap(4) index"
+     "trap(2) index"
     ]
    ]
   },
@@ -432,7 +367,7 @@
    "invalid-input-guard": [
     [
      "$1947",
-     "trap(44) index"
+     "trap(40) index"
     ]
    ]
   },
