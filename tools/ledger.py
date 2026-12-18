@@ -13,7 +13,7 @@ import dejennings as dj
 import numpy as np
 from awhbitahl import facts as F
 from awhbitahl import runfacts, synth
-from cloudchaymber.masks import runs as mask_runs
+from cloudchaymber.masks import hull, runs as mask_runs
 from cloudchaymber.flow.graph import instruction_bytes
 from vagrant_moses.memmap import VOLATILE
 
@@ -159,7 +159,7 @@ def left_over(classes, mem, runs_):
         a: "entry" for a in (runs_.entry, runs_.play, *(s["slot"] for s in runs_.slots))
     }
     oracle = dj.Oracle(executed=frozenset(runs_.executed()))
-    lst = dj.descend(mem, starts, oracle=oracle, inside=[_hull(runs_.span)])
+    lst = dj.descend(mem, starts, oracle=oracle, inside=[hull(runs_.span)])
     code = lst.code_bytes() & left
     cands = [{"run": [lo, hi]} for lo, hi in runs(code).tolist()]
     rest = [
@@ -167,12 +167,6 @@ def left_over(classes, mem, runs_):
         for lo, hi in runs(left & ~code).tolist()
     ]
     return cands, rest
-
-
-def _hull(span):
-    """``(lo, hi)`` of `span`, `hi` exclusive."""
-    at = np.flatnonzero(span)
-    return int(at[0]), int(at[-1]) + 1
 
 
 def _within(mask, spans):
@@ -239,12 +233,17 @@ def report(psid, layout=None, synthesize=True):
     return out
 
 
+def tally(items):
+    """{item: times} of `items`, sorted by item."""
+    out = {}
+    for x in items:
+        out[x] = out.get(x, 0) + 1
+    return dict(sorted(out.items()))
+
+
 def outcomes(sides):
     """{outcome: sides} of synth's frontier `sides`."""
-    out = {}
-    for s in sides:
-        out[s.outcome] = out.get(s.outcome, 0) + 1
-    return dict(sorted(out.items()))
+    return tally(s.outcome for s in sides)
 
 
 def _layout(path, given):

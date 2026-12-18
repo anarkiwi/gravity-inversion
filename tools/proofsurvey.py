@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np
 from awhbitahl import certificate as V
 from awhbitahl import components as C
+from awhbitahl.facts import LIMIT
 from pypsid import SidFormatError, parse_sid_header
 from pysidtracker.errors import SidError
 from pysidtracker.playspec.outproof import THREAD_VARS
@@ -56,8 +57,6 @@ MODULE = "proofsurvey"
 EXAMPLES = 5
 #: The outcome of a tune whose certificate a hardware read steers.
 DEPENDENT = "dependent on input"
-#: The calls a certificate may take.
-LIMIT = 2_000_000
 #: The I/O range as jennings takes ranges: every load of it is an input.
 IO = ((sidtrace.IO.start, sidtrace.IO.stop),)
 #: The census access kinds that load (awhbitahl `components.ACCESSES`).

@@ -22,6 +22,7 @@ from awhbitahl import components as C
 from tqdm import tqdm
 
 import gtpack
+import ledger
 import liftcheck
 import sidtrace
 import transliterate
@@ -205,17 +206,10 @@ def summary_a(results, songs):
         "equal": sum(r.get("equal") is True for _, r in states),
         "unequal": [{"song": n, "seed": seeds[n]} for n in sorted(set(unequal))],
         "unverified": sorted({n for n, r in states if r.get("verified") is False}),
-        "forms": _count(r["form"] for _, r in states),
-        "orbits": _count(r["orbit"] for _, r in states),
+        "forms": ledger.tally(r["form"] for _, r in states),
+        "orbits": ledger.tally(r["orbit"] for _, r in states),
         "not_certified": _uncertified(states, seeds),
     }
-
-
-def _count(items):
-    out = {}
-    for x in items:
-        out[x] = out.get(x, 0) + 1
-    return dict(sorted(out.items()))
 
 
 def _uncertified(states, seeds):
@@ -243,7 +237,7 @@ def timing(results, songs):
         secs = [r["seconds"] for r in done]
         out[cls] = {
             "states": len(states),
-            "forms": _count(r["form"] for _, r in states),
+            "forms": ledger.tally(r["form"] for _, r in states),
             "calls": _spread(calls),
             "seconds": _spread(secs),
             "cpu": _spread([r["cpu"] for r in done]),

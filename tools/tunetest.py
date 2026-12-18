@@ -46,6 +46,26 @@ def assert_clean(gen, runs, *labels, jobs=1):
     assert footprint.check(orig, held, named) == footprint.CLEAN
 
 
+def write_c(directory, text):
+    """The path of ``gen.c`` written in `directory` with `text`, an empty ``gen.h`` beside it."""
+    c = directory / "gen.c"
+    c.write_text(text, encoding="ascii")
+    c.with_suffix(".h").write_text("", encoding="ascii")
+    return c
+
+
+def assert_footprint(gen, psid, calls, patches, variant_calls):
+    """:func:`assert_clean` of `gen` over song 0 of `psid` for `calls` play calls and of each
+    `psid` patched by one of `patches` (``sidtrace.patched``) for `variant_calls`."""
+    variants = [sidtrace.patched(psid, p) for p in patches]
+    assert_clean(gen, song_runs(psid, calls, variants, variant_calls))
+
+
+def assert_patched_in_set(psid, patches, out_dir, frames):
+    """:func:`assert_variant_in_set` of `psid` patched by `patches` (``sidtrace.patched``)."""
+    assert_variant_in_set(psid, sidtrace.patched(psid, patches), out_dir, frames)
+
+
 def assert_variant_in_set(psid, variant, out_dir, frames, song=None):
     """`variant`, a PSID of `psid`'s player with other song data, lifted in one song set with
     `psid` (`transliterate.transliterate`'s `variants`): one .c with a header per song of

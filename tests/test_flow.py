@@ -5,11 +5,12 @@ and the per-family runs."""
 import json
 import pathlib
 
-import networkx as nx
 import pytest
 
 import condition
 import irflow
+import orbitflow
+import tunetest
 import flowgraph
 import flowsegment
 
@@ -48,17 +49,10 @@ void cgen_play(void) {
 """
 
 
-def _player(tmp_path, text):
-    c = tmp_path / "gen.c"
-    c.write_text(text, encoding="ascii")
-    c.with_suffix(".h").write_text("", encoding="ascii")
-    return c
-
-
 @pytest.fixture(name="player")
 def fixture_player(tmp_path):
     """The small player's .c with an empty .h beside it."""
-    return _player(tmp_path, PLAYER)
+    return tunetest.write_c(tmp_path, PLAYER)
 
 
 def test_control(tmp_path):
@@ -66,7 +60,7 @@ def test_control(tmp_path):
     gates its body and its own decrement (the header is control dependent on itself), a
     control self-loop that makes no machine; the toggled flag is a machine gating both.
     """
-    c = _player(tmp_path, GATED)
+    c = tunetest.write_c(tmp_path, GATED)
     g, _ = flowgraph.graph(c, entries=["cgen_play"], split=True)
     ctl = {(u, v) for u, v, k in g.edges(data="kind") if k == "control"}
     assert ctl == {
@@ -134,12 +128,7 @@ def test_segment(player):
 
 
 def _g(edges, kinds):
-    g = nx.MultiDiGraph()
-    for n, k in kinds.items():
-        g.add_node(n, kind=k)
-    for u, v, k in edges:
-        g.add_edge(u, v, kind=k, weight=1)
-    return g
+    return orbitflow.multigraph(kinds, [((u, v, k), [k]) for u, v, k in edges])
 
 
 KINDS = {
@@ -305,7 +294,7 @@ SAME = [
 def _edges(tmp_path, body, name):
     d = tmp_path / name
     d.mkdir()
-    g, _ = flowgraph.graph(_player(d, HEAD + body), entries=["cgen_play"])
+    g, _ = flowgraph.graph(tunetest.write_c(d, HEAD + body), entries=["cgen_play"])
     return set(g.edges(data="kind"))
 
 

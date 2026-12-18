@@ -7,6 +7,7 @@ import sys
 import numpy as np
 from awhbitahl.components import MAX_CYCLES
 from awhbitahl.coverage.elf import load_elf
+from awhbitahl.orbit import sources
 from jennings.acme import read_symbol_list
 from jennings.devices.mpu6502 import Remap
 from cloudchaymber.isa import OPCODES
@@ -55,11 +56,8 @@ def overrun_sources(site):
     `ok`, outside `addr`, or I/O), -2 zero, else the address it reads instead. With `last`, a
     read outside `ok` reads the last valid entry: `last` an address, or per run of `ok` a
     (first, stride) pair, the run's last record, which a read past the nearest run below it
-    repeats."""
-    out = np.full(0x10000, -1, np.int64)
-    out[site["addr"][0] : site["addr"][1] + 1] = -2
-    for lo, hi in site["ok"]:
-        out[lo : hi + 1] = -1
+    repeats (awhbitahl's ``orbit.sources`` with I/O read as it stands)."""
+    out = sources(site)
     out[IO.start : IO.stop] = -1
     last = site.get("last")
     at = np.flatnonzero(out == -2)

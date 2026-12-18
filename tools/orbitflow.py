@@ -183,10 +183,17 @@ def graph(orbit):  # pylint: disable=too-many-locals
             continue
         link(flows.addressed.get(loc, ()), dst, "address", ("addressed", loc))
         link(flows.gated.get(loc, ()), dst, "control", ("gated", loc))
+    return multigraph(kinds, sorted(witness.items()))
+
+
+def multigraph(kinds, edges):
+    """``networkx.MultiDiGraph`` of nodes ``kinds`` ``{node: kind}`` and edges
+    ``[((u, v, kind), witnesses)]``, each keyed and kinded by ``kind``, weighted by its
+    witnesses' count."""
     g = nx.MultiDiGraph()
     for n, k in kinds.items():
         g.add_node(n, kind=k)
-    for (u, v, k), why in sorted(witness.items()):
+    for (u, v, k), why in edges:
         g.add_edge(u, v, key=k, kind=k, weight=len(why), witness=sorted(why, key=str))
     return g
 
