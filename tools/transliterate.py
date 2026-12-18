@@ -1,4 +1,4 @@
-"""Translate a PSID's playroutine to C with deity-informant's cgen and vagrant-moses' C64 model.
+"""Translate a PSID's playroutine to C with deity-informant's cgen and levytayshun's C64 model.
 
 Writes the player as deity-informant's translation units (the state's, each entry's, the
 shared functions') and the C64 host (`tune_init`/`tune_play` for c64/driver.c) as its own unit
@@ -25,9 +25,9 @@ from deity_informant import cgen
 import numpy as np
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
 from pypsid import parse_sid_header
-from vagrant_moses.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP
+from levytayshun.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP
+from levytayshun.devices import MODEL
 from vagrant_moses.memmap import VOLATILE
-from vagrant_moses.lift.devices import MODEL
 
 from sidtrace import MAX_CYCLES, boot_ram, default_song, header_model, psid_parts
 
@@ -177,7 +177,7 @@ def stem(header):
 
 
 def host_unit(header):
-    """vagrant-moses' C64 host replaying init (`tune_init` ignores its song: each song builds
+    """levytayshun's C64 host replaying init (`tune_init` ignores its song: each song builds
     with its own header) as a translation unit: the entries' prototypes before it."""
     return f'#include "{header}"\n{PROTOS}{HOST_REPLAYED}'
 
@@ -194,7 +194,7 @@ def write(out_dir, c, h, header):
 
 
 def trap_source(out_dir):
-    """vagrant-moses' C64 `trap`, written as out_dir/cgen_trap.c: its own translation unit."""
+    """levytayshun's C64 `trap`, written as out_dir/cgen_trap.c: its own translation unit."""
     path = pathlib.Path(out_dir) / "cgen_trap.c"
     path.write_text(TRAP, encoding="utf-8")
     return path

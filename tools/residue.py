@@ -70,6 +70,7 @@ MANIFEST = ROOT / "tests" / "residue_manifest.json"
 PINS = (
     "deity-informant",
     "vagrant-moses",
+    "levytayshun",
     "jennings",
     "cloudchaymber",
     "awhbitahl",

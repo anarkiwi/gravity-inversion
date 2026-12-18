@@ -22,6 +22,7 @@ PACKAGES = (
     ("awhbitahl", "awhbitahl"),
     ("darc-cyty", "darc_cyty"),
     ("vagrant-moses", "vagrant_moses"),
+    ("levytayshun", "levytayshun"),
     ("pysidtracker", "pysidtracker"),
 )
 #: The files of a package its identity covers.

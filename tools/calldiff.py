@@ -11,9 +11,9 @@ import numpy as np
 from deity_informant import wholeprog
 from pysidtracker.registers import sid_model_for_flags
 from vagrant_moses.c64 import psid_iomap
-from vagrant_moses.lift import frames
-from vagrant_moses.lift import host as c64
-from vagrant_moses.lift.oracle import Queue
+from levytayshun import frames
+from levytayshun import host as c64
+from levytayshun.oracle import Queue
 
 import wpcorpus
 

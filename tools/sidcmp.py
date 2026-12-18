@@ -19,8 +19,8 @@ from pysidtracker.oracle import read_sidtrace, register_changes, run_sidtrace
 from pysidtracker.registers import sid_model_for_flags
 from tqdm import tqdm
 from vagrant_moses import memmap as mm
-from vagrant_moses.lift import host as c64
-from vagrant_moses.lift.oracle import MachineOracle
+from levytayshun import host as c64
+from levytayshun.oracle import MachineOracle
 
 import wpcorpus
 
