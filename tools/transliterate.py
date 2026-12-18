@@ -10,6 +10,7 @@ prologue (`cgen_init`) replaying init's I/O; each song builds with its own heade
 """
 
 import argparse
+import functools
 import json
 import os
 import pathlib
@@ -18,8 +19,7 @@ import subprocess
 import sys
 from dataclasses import replace
 
-from awhbitahl import runfacts, synth
-from awhbitahl.provenance import State
+from awhbitahl import provenance, runfacts, synth
 from darc_cyty import cells
 from deity_informant import cgen
 import numpy as np
@@ -70,24 +70,16 @@ def c64_init(mem, pc, a, sid_model="6581", trace=None):
 def song_states(psid, songs=None, trace=None):
     """The :class:`~awhbitahl.provenance.State` init leaves on sidtrace's C64
     (`c64_init` on the header's SID model) for each of 0-based `songs` (default every song of
-    `psid`) from its boot RAM, labelled by song; `trace` as `c64_init`'s, one entry per song.
-    """
+    `psid`) from its boot RAM, labelled by song; `trace` as `c64_init`'s, one entry per
+    distinct song, ascending."""
     _, init, _, _ = psid_parts(psid)
     songs = range(parse_sid_header(psid).songs) if songs is None else songs
-    boot, model = bytes(boot_ram(psid)), header_model(psid)
-    out = []
-    for song in songs:
-        mem = bytearray(boot)
-        io, stored = c64_init(mem, init, song, sid_model=model, trace=trace)
-        out.append(
-            State(
-                song,
-                bytes(mem),
-                tuple((a, v, True) for a, v in io),
-                tuple(sorted(stored)),
-            )
-        )
-    return out
+    if not songs:
+        return []
+    machine = functools.partial(c64_init, sid_model=header_model(psid), trace=trace)
+    got = provenance.starts(bytes(boot_ram(psid)), init, VOLATILE, songs, machine)
+    by = {s.label: s for s in got}
+    return [by[song] for song in songs]
 
 
 def play_facts(states, play):

@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np
 from awhbitahl import certificate as V
 from awhbitahl import components as C
-from awhbitahl.facts import LIMIT
+from awhbitahl import facts as F
 from pypsid import SidFormatError, parse_sid_header
 from pysidtracker.errors import SidError
 from pysidtracker.playspec.outproof import THREAD_VARS
@@ -73,63 +73,43 @@ STEERS = {
 }
 
 
-class Uncertified(RuntimeError):
-    """Play of a tune has no verified certificate."""
+def sites_json(sites):
+    """The JSON-ready `sites` (jennings' ``Dependent`` of each read site a certificate is
+    refused for): the read, its register, the change and what it steers."""
+    return [
+        {
+            "pc": d.pc,
+            "address": d.address,
+            "register": mm.io_register(d.address),
+            "change": d.change,
+            "steers": STEERS.get(d.change, d.change),
+            "at": d.at,
+            "location": C.location(d.location),
+            "call": d.call,
+            "value": d.value,
+            "detail": d.detail,
+        }
+        for d in sites
+    ]
 
 
-class Dependent(Uncertified):
-    """Play's certificate is refused: a hardware read steers more than hardware writes;
-    `sites` holds jennings' ``Dependent`` of each read site."""
-
-    def __init__(self, play, sites):
-        self.sites = tuple(sites)
-        words = "; ".join(d.detail for d in self.sites)
-        super().__init__(f"play at ${play:04X} depends on input: {words}")
-
-    def json(self):
-        """The JSON-ready sites: the read, its register, the change and what it steers."""
-        return [
-            {
-                "pc": d.pc,
-                "address": d.address,
-                "register": mm.io_register(d.address),
-                "change": d.change,
-                "steers": STEERS.get(d.change, d.change),
-                "at": d.at,
-                "location": C.location(d.location),
-                "call": d.call,
-                "value": d.value,
-                "detail": d.detail,
-            }
-            for d in self.sites
-        ]
-
-
-def proven(image, play, limit=None):
+def proven(image, play, limit, seen):
     """{calls, seconds, reads} of play's verified certificate from `image`, every load of I/O
-    an input; raises :class:`Uncertified` (:class:`Dependent`) where none is had."""
-    exclude = [(C.STACK.start, C.STACK.stop), *transliterate.VOLATILE]
-    start, limit = time.time(), LIMIT if limit is None else limit
-    cert = V.certify(
-        image, play, limit, max_cycles=sidtrace.MAX_CYCLES, exclude=exclude, inputs=IO
+    an input (:func:`awhbitahl.facts.certificate`, which raises where none is had); `seen`
+    :func:`spied`'s."""
+    cert, _ = F.certificate(
+        image,
+        play,
+        transliterate.VOLATILE,
+        limit=limit,
+        max_cycles=sidtrace.MAX_CYCLES,
+        inputs=IO,
     )
-    got = {"calls": int(cert.calls), "seconds": round(time.time() - start, 2)}
-    if isinstance(cert, V.Open):
-        raise Uncertified(
-            f"play at ${play:04X} has no cover point within {limit} calls"
-        )
-    verdict = V.verify(image, cert)
-    if verdict.dependent:
-        raise Dependent(play, verdict.dependent)
-    if not verdict.ok:
-        raise Uncertified(f"play at ${play:04X}: {verdict.failed}")
-    if verdict.assumed:
-        held = " ".join(C.location(a) for a in verdict.assumed)
-        raise Uncertified(
-            f"play at ${play:04X} assumes {held} hold what flat RAM holds"
-        )
-    got["reads"] = [list(r) for r in cert.reads]
-    return got
+    return {
+        "calls": int(cert.calls),
+        "seconds": seen["seconds"],
+        "reads": [list(r) for r in cert.reads],
+    }
 
 
 def hardware(proofs):
@@ -266,12 +246,14 @@ def sample(rows, n, seed):
 
 @contextlib.contextmanager
 def spied(limit, seen):
-    """Certification within `limit` calls, each certificate and verdict jennings gives
-    recorded in `seen` (``cert``, ``verdict``), for the duration."""
+    """Certification within `limit` calls, each certificate, its ``seconds`` and verdict
+    jennings gives recorded in `seen` (``cert``, ``verdict``), for the duration."""
     certify, verify = V.certify, V.verify
 
     def cert(*args, **kw):
+        start = time.time()
         seen["cert"] = certify(*args, **kw)
+        seen["seconds"] = round(time.time() - start, 2)
         return seen["cert"]
 
     def judge(*args, **kw):
@@ -371,20 +353,21 @@ class Survey:
         is refused. Records each certificate's calls, seconds and form."""
         timing, seen = [], {}
         info["certify"] = timing
-        with spied(self.opts.get("calls", LIMIT), seen) as limit:
+        with spied(self.opts.get("calls", F.LIMIT), seen) as limit:
             try:
                 for s in states:
-                    timing.append(proven(s, play, limit))
+                    timing.append(proven(s, play, limit, seen))
                     timing[-1]["form"] = type(seen["cert"]).__name__
-            except Dependent as e:
-                info["dependent"] = e.json()
+            except F.Dependent as e:
+                info["dependent"] = sites_json(e.sites)
                 self.rec["hardware"] = "dependent"
                 raise Stop(DEPENDENT, str(e)) from e
-            except Uncertified as e:
-                raise refusal(seen, str(e)) from e
             except RuntimeError as e:
-                why = "a call does not return" if "not its RTS" in str(e) else str(e)
-                raise Stop(f"certify: {generic(why)}", str(e)) from e
+                if isinstance(e, F.Unproven) and e.__cause__ is None:
+                    raise refusal(seen, str(e)) from e
+                text = str(e.__cause__ or e)
+                why = "a call does not return" if "not its RTS" in text else text
+                raise Stop(f"certify: {generic(why)}", text) from e
         hard = hardware(timing)
         info["reads"], self.rec["hardware"] = hard["reads"], hard["hardware"]
         self.rec["reached"].append("certified")
@@ -695,7 +678,7 @@ def _common(p):
     """Add the options every survey command shares to parser `p`."""
     p.add_argument("--songs", choices=("default", "all"), default="default")
     p.add_argument("--play", type=int, default=PLAY_CALLS, help="play calls run")
-    p.add_argument("--calls", type=int, default=LIMIT, help="certificate calls")
+    p.add_argument("--calls", type=int, default=F.LIMIT, help="certificate calls")
 
 
 def _contained(p):
