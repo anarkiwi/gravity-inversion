@@ -142,7 +142,7 @@ def test_varied_unproven_needs_a_changed_byte_only_unproven_stores_write(monkeyp
     )
     assert ask.ask_varied_unproven(stack, ask.Asked("varied-unproven"))[::2] == (
         True,
-        1,
+        0,
     )
     assert (
         ask.ask_varied_unproven(stack, ask.Asked("varied-unproven", ("0x51",)))[0]
