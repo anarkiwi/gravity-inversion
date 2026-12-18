@@ -19,6 +19,7 @@ import numpy as np
 from awhbitahl import memo, runfacts, synth
 from awhbitahl import certificate as V
 from awhbitahl import components as C
+from awhbitahl import facts as F
 from tqdm import tqdm
 
 import gtpack
@@ -57,7 +58,7 @@ def certify(state, play, calls, seconds):
     """(record, certificate or None) of certifying and verifying play from `state` within
     `calls` calls and `seconds` CPU seconds, the stack and the volatile ranges excluded.
     """
-    exclude = [(C.STACK.start, C.STACK.stop), *transliterate.VOLATILE]
+    exclude = F.exclude(transliterate.VOLATILE)
     start, cpu = time.time(), time.process_time()
     try:
         with cpu_limit(seconds):

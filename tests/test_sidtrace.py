@@ -10,6 +10,7 @@ from pysidtracker.survey import hvsc_capture
 from vagrant_moses.memmap import PAL
 
 import sidtrace
+import transliterate
 
 # voice 3 at full rate, every control bit then sawtooth: its osc3 read differs by SID model
 OSC3 = bytes.fromhex("a9ff8d0ed48d0fd48d12d4a9208d12d4eaeaad1bd48d00d460")
@@ -50,6 +51,21 @@ def test_songs():
     data = _code_psid([0x60], songs=4)
     assert sidtrace.songs("all", data) == [0, 1, 2, 3]
     assert sidtrace.songs("1,3-4", data) == [0, 2, 3]
+
+
+def test_song_states_in_the_songs_order():
+    """Each song's state is init's from the song as A, in the order and as often as asked,
+    with one trace per distinct song, ascending."""
+    code = [0x8D, 0x10, 0x10, 0x8D, 0x18, 0xD4, 0x60]  # sta $1010: sta $d418: rts
+    data = _code_psid(code, songs=3)
+    trace = []
+    got = transliterate.song_states(data, [2, 0, 2], trace=trace)
+    assert [(s.label, s.memory[0x1010], s.io) for s in got] == [
+        (k, k, ((0xD418, k, True),)) for k in (2, 0, 2)
+    ]
+    assert all(0x1010 in s.stored for s in got) and len(trace) == 2
+    assert [s.label for s in transliterate.song_states(data)] == [0, 1, 2]
+    assert transliterate.song_states(data, []) == []
 
 
 def test_detail():
