@@ -46,6 +46,8 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
   dependence and lift facts, from jennings, pysidtracker and deity-informant.
 - [Diagnostic tools](docs/diagnostics.md): SID write comparison, coverage, data reads, value
   flow, residue, readability and size.
+- [Triage](docs/triage.md): the procedure from a failing or drifting gate to attributed
+  findings, the tooling it still lacks, and the record the next run starts from.
 - [Corpus runs](docs/corpus.md): every song of an HVSC tree through deity-informant's lift on
   vagrant-moses' machine, with its summaries and run comparisons.
 - [Layout recovery](docs/layout.md) and [its validation](docs/validation.md): a PSID's data
