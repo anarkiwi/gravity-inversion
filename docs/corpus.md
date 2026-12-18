@@ -63,7 +63,7 @@ work beside the interrupts), `init jam`, `no interrupts`, or `interrupt outside 
 
 ### Interrupt frames
 
-`vagrant_moses.lift.frames` (`wpcorpus.frame_song`) treats one interrupt, from its entry to its
+`levytayshun.frames` (`wpcorpus.frame_song`) treats one interrupt, from its entry to its
 `RTI`, as a call. A second machine run (`frames.FrameHost`, on vagrant-moses' native `smc.Frames`) detects
 every IRQ and NMI entry at the vector target the CPU took; at an entry the machine points the pushed return address at the machine's sentinel and opens a call record
 (`c64.CallStream`, facts and RAM changes as for a PSID's calls), and the handler's `RTI` landing

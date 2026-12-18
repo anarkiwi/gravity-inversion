@@ -9,7 +9,7 @@ from awhbitahl.components import MAX_CYCLES
 from awhbitahl.coverage.elf import load_elf
 from awhbitahl.orbit import sources
 from jennings.acme import read_symbol_list
-from jennings.devices.mpu6502 import Remap
+from jennings.devices.mpu6502 import Breakpoints, Remap
 from cloudchaymber.isa import OPCODES
 from pypsid import parse_sid_header
 from pysidtracker.emu import SidWriteLog, wire_mpu
@@ -229,11 +229,15 @@ def trace_prg(  # pylint: disable=too-many-arguments
     if observe:
         observe(mpu, syms, log)
     mpu.pc = syms["_start"]
-    assert mpu.run_until(max_cycles=MAX_CYCLES, stop_pcs=[syms["main"]]) == "pc"
+    assert (
+        mpu.run_until(max_cycles=MAX_CYCLES, breaks=Breakpoints([syms["main"]])) == "pc"
+    )
     mem[syms["song_number"]] = song
 
     def to_wait():
-        reason = mpu.run_until(max_cycles=max_cycles, stop_pcs=[syms["frame_wait"]])
+        reason = mpu.run_until(
+            max_cycles=max_cycles, breaks=Breakpoints([syms["frame_wait"]])
+        )
         trap = syms.get("cgen_trap")
         k = "" if trap is None else f" (trap {mem[trap] | mem[trap + 1] << 8})"
         assert reason == "pc", f"call {len(log.calls)}: {reason} at ${mpu.pc:04x}{k}"

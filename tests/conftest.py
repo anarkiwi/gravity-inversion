@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 
 import pytest
 from vagrant_moses import roms
-from vagrant_moses.lift import host
+from levytayshun import host
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
