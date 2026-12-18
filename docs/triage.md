@@ -184,17 +184,19 @@ With a fact and its provenance (**GAP G2**), the stage is decided in this order:
 
 ## Tooling gaps
 
-| Gap | Question | Owner | Paths it closes |
-|---|---|---|---|
-| G1 stage snapshot | What did each stage produce for this tune or variant on this stack? | gravity-inversion | all: each stage's product on disk for a fixture, variant or tune, as input to every other tool |
-| G2 fact provenance | Which state, route, synthetic run and join decision gives this fact, and what does this origin alone give? | awhbitahl | Y1 to Y5, Y8 |
-| G3 memory decisions | Which facts set this extent's end, this overrun entry, this cell's class, this mirror? | darc-cyty | Y1, Y3, Y4, Y6 |
-| G4 construct provenance | Which instructions and facts made this C variable, check, deopt, goto, line? | deity-informant | Y2, Y4, Y5, Y6 |
-| G5 why | Why is this address, pc or line what it is, and which fact would have to exist or not for it to be X? | gravity-inversion | Y4 in one command; the last step of Y1, Y3, Y5, Y6 |
-| G6 stage diff | Between two stacks or options, which facts changed, at which stage first, which copies stopped folding, which function's readability moved, and which fact explains each? | awhbitahl (fact diff), gravity-inversion (chain) | Y2, Y5, Y6, Y9 |
-| G7 cost record and budget | Per stage, route, pass and state: seconds, calls, situations, and work repeated or discarded? | awhbitahl, deity-informant (records), gravity-inversion (budget) | Y7, Y8 |
-| G8 exactness evidence | Is each certificate's fact set exact, an upper bound or sampled, and by what check? | awhbitahl | Y2, Y3, rule 2 of *Owner of a fact* |
-| G9 triage report | All of the above for a fixture, variant or tune, ranked, against the previous run | gravity-inversion | the loop |
+| Gap | Question | Owner | Paths it closes | On a reduced tune |
+|---|---|---|---|---|
+| G1 stage snapshot | What did each stage produce for this tune or variant on this stack? | gravity-inversion | all: each stage's product on disk for a fixture, variant or tune, as input to every other tool | needed as before; its files are small |
+| G2 fact provenance | Which state, route, synthetic run and join decision gives this fact, and what does this origin alone give? | awhbitahl | Y1 to Y5, Y8 | remains: the origins are not recorded at any size |
+| G3 memory decisions | Which facts set this extent's end, this overrun entry, this cell's class, this mirror? | darc-cyty | Y1, Y3, Y4, Y6 | remains; a short layout can be read whole |
+| G4 construct provenance | Which instructions and facts made this C variable, check, deopt, goto, line? | deity-informant | Y2, Y4, Y5, Y6 | remains; a few functions can be read whole |
+| G5 why | Why is this address, pc or line what it is, and which fact would have to exist or not for it to be X? | gravity-inversion | Y4 in one command; the last step of Y1, Y3, Y5, Y6 | remains |
+| G6 stage diff | Between two stacks or options, which facts changed, at which stage first, which copies stopped folding, which function's readability moved, and which fact explains each? | awhbitahl (fact diff), gravity-inversion (chain) | Y2, Y5, Y6, Y9 | cheap by hand: the folds and functions of a few hundred bytes are compared by reading two lifts; the tool still removes the reading |
+| G7 cost record and budget | Per stage, route, pass and state: seconds, calls, situations, and work repeated or discarded? | awhbitahl, deity-informant (records), gravity-inversion (budget) | Y7, Y8 | remains: the counts are not recorded at any size |
+| G8 exactness evidence | Is each certificate's fact set exact, an upper bound or sampled, and by what check? | awhbitahl | Y2, Y3, rule 2 of *Owner of a fact* | cheap: the reducer minimises the calls to the whole state's repeat, so the plain orbit is played and compared (`tools/cover_compare.py --orbit`) |
+| G9 triage report | All of the above for a fixture, variant or tune, ranked, against the previous run | gravity-inversion | the loop | remains |
+| G10 ask | Does this `.sid` on this stack show this one thing? Answered by exit code | gravity-inversion | every interestingness test | it is what makes a reduction possible |
+| G11 fixture from a reduced tune | A tune-free synthetic fixture that shows what a reduced tune shows | gravity-inversion emits, the owner's repository keeps | [Fixture gaps](#fixture-gaps) | it starts from one |
 
 Records are JSON, addresses integers, one record per line where a file holds many. A tool in a
 dependency is specified here and built there (stack.md, *Tools follow capability*); the
@@ -409,9 +411,52 @@ claims, G6 against the previous run's snapshot where its stamp differs, and one 
 passes; with a fixture lifter that turns one constant into a variable, one finding with owner
 and `blocking` fact.
 
+### G10 ask
+
+`tools/ask.py SID QUESTION [--stack CMD]`: lifts `SID` as `tools/transliterate.py` does and
+exits 0 where the answer is yes, 1 where no, 2 where the question could not be asked (so a
+candidate that breaks the lift for another reason is not kept). `--stack CMD` runs the same
+question under another install (`docker run ... IMAGE`), and `A != B` compares two.
+
+| Question | Yes where |
+|---|---|
+| `unbounded[>=N]`, `unmirrored[>=N]` | `info["unbounded"]`, `info["unmirrored"]` hold that many |
+| `mismatch[:CALLS]` | the lift's replay differs from the original within `CALLS` play calls |
+| `constant:ADDR`, `variable:ADDR`, `cell:ADDR` | the byte's class (`info["fixed"]`, `info["state"]`, G5) |
+| `extent:ADDR=LO-HI`, `mirror:PC`, `overrun:PC` | the object holding `ADDR` has that extent; the store has a mirror; the site is clamped |
+| `census:CLASS>=N[@PC]`, `complexity>=N[@PC]`, `prg>=N` | the census class or complexity, of the whole C or of the function holding `PC`; the PRG's bytes |
+| `folded:PC`, `deopt:PC`, `goto:FROM-TO` | the copies holding `PC` are one function; a deopt or goto of those pcs is printed |
+| `fact:KIND:PC[:ADDR][@song\|synthetic]`, `left-out:PC` | the facts hold the element, from that origin (G2); the join left the store out |
+| `side:BRANCH-TARGET=OUTCOME` | synth's outcome of the side |
+| `form:STATE=FORM`, `count:KEY>=N` | the state's certificate form; a G7 count |
+| `refused[:REASON]` | certification raises `Unproven` with that reason |
+
+`unbounded`, `unmirrored`, `mismatch`, `constant`, `variable`, `census`, `complexity`, `prg`,
+`deopt`, `goto`, `side` and `refused` read what the stack gives today; the others wait on G2,
+G3, G4 and G7. Builds on `transliterate.transliterate`, `liftcheck.lift` and `measure`,
+`sidtrace.compare`, `wayward-eagle census --json`, `fcomplex.score`. Test: on a fuzz player each
+question answers as its `info` says and its negation the opposite; a `.sid` whose init does
+not return exits 2.
+
+### G11 fixture from a reduced tune
+
+A reduced tune is still the tune's code and data: it is kept in `out/` and never committed, so
+it cannot be a regression test. `tools/reduce.py --fixture OUT.asm` (planned with the reducer's
+code slicing) would emit ACME source that jennings assembles, holding only what the finding's
+facts name: the instructions on the paths between the finding's stores, loads and branches,
+re-emitted at fresh addresses with fresh operand values and tables filled by rule (a ramp, a
+constant), and a start state written by a generated init. It takes: the code slicing pass; G2
+and G4 to say which instructions and accesses the symptom rests on; a check that the fixture
+passes the finding's interestingness test and that the test fails once the fix is in; and a
+check that no run of its bytes longer than an instruction's is a run of the tune's image.
+Until then a fixture is written by hand from the reduced tune's listing
+(`tools/disasm.py`). Test: from a reduced fuzz player the emitted source assembles, passes the
+test, and shares no such run with its source.
+
 ## Fixture gaps
 
-Each symptom class names the smallest reproduction that shows it. Where none exists the class
+A fixture is committed and tune-free; a reduced tune ([Reproduction](#reproduction)) is neither,
+and replaces no fixture. Each symptom class names the smallest reproduction that shows it. Where none exists the class
 can only be diagnosed on a whole tune, which [Reproduction](#reproduction) forbids: the fixture
 is then the first thing to build. A fixture lives with the code it pins (stack.md, *Tools
 follow capability*) and runs in that repository's tests.
@@ -452,15 +497,44 @@ A finding:
      "evidence": "python3 tools/why.py emomyst --addr 0x1209 --expect constant",
      "gate": "make gate AGAINST=origin/main",
      "status": "open|handed: <repo>#<n>|fixed",
+     "reduced": "out/triage/<run>/reduced/emomyst-Y5-copy-variable.sid",
+     "manifest": "out/triage/<run>/reduced/emomyst-Y5-copy-variable.json",
+     "test": "python3 tools/ask.py $1 variable:0x1209",
+     "fixture": null,
      "first_seen": "<stamp digest>", "gaps": ["G2", "G6"]}
 
-`gaps` lists the steps done by hand. `cause: unattributed` is allowed only with `gaps` set.
+`reduced` and `manifest` are paths in `out/`; a run that lacks the file reduces again from `test`.
+`fixture` names the committed test that pins the fix, once there is one. `gaps` lists the steps
+done by hand. `cause: unattributed` is allowed only with `gaps` set.
 
 ### Reproduction
 
 - Diagnosis and fixes iterate on a cut-down reproduction that runs in seconds: a fixture of
-  [Fixture gaps](#fixture-gaps), a fuzz player, a generated song, or the fewest states and calls
-  that show the symptom. They never iterate on a curated tune's whole arc.
+  [Fixture gaps](#fixture-gaps) where one shows the symptom, else the tune reduced by
+  `tools/reduce.py` (planned; [reduce.md](reduce.md)). They never iterate on a curated tune's
+  whole arc.
+- The reducer takes the `.sid` that shows the symptom and an interestingness test: a shell
+  command given a candidate `.sid` path that exits 0 while the symptom is present. It keeps a
+  candidate only where the test passes and the cost (play calls to the whole state's repeat,
+  image bytes play touches, or a number the test prints) did not rise, and writes the reduced
+  `.sid` with a manifest of the test, the cost before and after and every accepted change. Both
+  stay under `out/triage/<run>/reduced/`: a reduced tune holds tune data and is never committed.
+- The test is the symptom's row of the table below, narrowed to the one construct, fact or
+  count of the finding, so that the reduction cannot keep a different problem of the same
+  class.
+
+| Class | Interestingness test (`$1` the candidate) | Today |
+|---|---|---|
+| Y1 | `tools/ask.py $1 unbounded` (or `unmirrored`) | `python3 tools/liftcheck.py $1 OUT --frames N --json J; python3 -c 'import json,sys; sys.exit(not json.load(open("J"))["lift"]["unbounded"])'`: it builds and replays too. **GAP G10** |
+| Y2 | `tools/ask.py $1 mismatch:N` | the same `liftcheck` JSON, `"sidtrace"` starting `MISMATCH`. For a mismatch at a late call the reducer's cost must be the call of first divergence, printed by the test |
+| Y3 | `tools/ask.py $1 extent:ADDR=LO-HI` negated, `overrun:PC` | none: `tools/tabletruth.py` scores curated tunes against `tables.json`, which a reduced tune no longer matches. **GAP G10, G3** |
+| Y4 | `tools/ask.py $1 variable:ADDR` | none by exit code: `info["fixed"]` in a REPL. **GAP G10** |
+| Y5 | `tools/ask.py $1 'census:CLASS>=N@PC'`, `folded:PC` negated; for a regression `--stack` old against new | none narrower than a whole file's count; a budget is of the whole tune and means nothing on a reduced one. **GAP G10, G4** |
+| Y6 | `tools/ask.py $1 'prg>=N'` under `--stack` old against new, or the construct's Y4 or Y5 test | none. **GAP G10** |
+| Y7 | `tools/ask.py $1 'count:KEY>=N'`, `form:STATE=FORM` | only `timeout S python3 tools/transliterate.py $1 OUT --header t.h; test $? -eq 124`: wall time, which the host's load changes. **GAP G7, G10** |
+| Y8 | `tools/ask.py $1 refused:REASON` | `python3 tools/proofsurvey.py one $1 \| grep -q '"outcome": "REASON"'` |
+| Y9 | as Y5 or Y6 with `--stack` | none. **GAP G10** |
+| Y10 | none: not a property of a tune | |
 - The full gate over the five curated tunes, and any full certification, run once per change,
   before merge.
 - A diagnosis that needs a whole-tune run to see its problem is itself a finding, of cause
@@ -479,14 +553,18 @@ A finding:
    --report` and `virtuous-cycles -m prg report` for every key better than its budget (slack)
    and, against the previous run's values, every key worse (Y9); the slowest tests of
    `out/gate-test.log` and each lift's phase times (Y7); [Hygiene](#hygiene) (Y10).
-3. For each symptom follow its [attribution path](#attribution-paths) and write a finding. Group
-   findings that share a fact: one fact, one finding, every key it explains under `observable`.
-4. Compare with `triage/open.json`: a finding there and still firing is persisted (keep its
+3. For each symptom observed on a tune, write its interestingness test and reduce the tune
+   ([Reproduction](#reproduction)). A symptom with no test that can be written is a finding
+   of cause `missing attribution tool`.
+4. On the reduced tune follow the symptom's [attribution path](#attribution-paths) and write a
+   finding. Group findings that share a fact: one fact, one finding, every key it explains
+   under `observable`. Fix iteration stays on the reduced tune.
+5. Compare with `triage/open.json`: a finding there and still firing is persisted (keep its
    `first_seen`); one not there is new; one there and not firing is removed.
-5. Rank: Y1, Y2, Y8 and any `inexact` cause first; then failing budgets (Y3 to Y6); then Y7;
+6. Rank: Y1, Y2, Y8 and any `inexact` cause first; then failing budgets (Y3 to Y6); then Y7;
    then Y9; then Y10. Within a rank, the finding explaining the most keys over the most tunes
    first, then the oldest `first_seen`.
-6. Count `gaps` over the run's findings. The gap hit most is the next tool to build, ahead of
+7. Count `gaps` over the run's findings. The gap hit most is the next tool to build, ahead of
    any single finding it would have attributed.
 
 ### Fix and verify
@@ -495,8 +573,10 @@ A finding:
   finding record and its `evidence` command; the dependency lands and releases first, then a
   gravity-inversion PR pins it (CLAUDE.md, *Merging lifter changes*). Its status is
   `handed: <repo>#<n>` until the pin.
-- The fix is verified by the finding's `evidence` command no longer reporting it and by
-  `make gate AGAINST=origin/main` passing on every curated tune. A fix that moves the symptom
+- The fix is verified by the finding's `test` exiting nonzero on its reduced tune, then, once,
+  by its `evidence` command on the full tune and `make gate AGAINST=origin/main` passing on
+  every curated tune. It lands with a committed fixture ([Fixture gaps](#fixture-gaps), G11):
+  the reduced tune is not one. A fix that moves the symptom
   to another key is a new finding, not a fixed one.
 - In the PR that fixes or pins: remove the finding from `triage/open.json`, run
   `virtuous-cycles tighten` and commit `budgets/*.json`, so the improved value is the budget.
@@ -505,7 +585,9 @@ A finding:
 
 ### Next run
 
-The next run reads `triage/open.json` and the budgets. It reports, apart: regressions (new
+The next run reads `triage/open.json` and the budgets. It first runs each open finding's `test`
+on its reduced tune against the current stack, which takes seconds per finding: exit 0 is
+persisted, nonzero is fixed and is confirmed on the full tune by the gate. It reports, apart: regressions (new
 findings and Y9), findings that persisted with the number of runs since `first_seen`, findings
 handed to a dependency whose fix is released and not pinned, and the budgets tightened since.
 
@@ -539,7 +621,9 @@ emomyst lifted with an awhbitahl release candidate in place of the pinned releas
 | 9 second finding | **GAP G2**: sides read by hand | three closed sides start from states varying `$1191`, whose only store (`$11F1`, `DEC $1191`) no certified run makes: S2, awhbitahl |
 | 10 close | `virtuous-cycles tighten`, commit `budgets/*.json`, remove the entries | budgets at the measured values, so the next drift of this size fails |
 
-Steps 1, 2, 4 (in part), 6, 7, 8 and 10 are mechanical today. With G1, G2, G4 and G6, step 3 is
+Between steps 1 and 2 the tune is reduced under the test `tools/ask.py $1 variable:0x1209`
+(today a script reading `info["fixed"]`), and steps 2 to 9 run on the reduced tune; steps 1, 8
+and 10 alone run on the whole one. Steps 1, 2, 4 (in part), 6, 7, 8 and 10 are mechanical today. With G1, G2, G4 and G6, step 3 is
 `tools/stagediff.py A B emomyst` (`first: S2`, the `removed` access, `copy-variable` explained by
 the construct at `$1209`), steps 4 and 5 are `tools/why.py emomyst --addr 0x1209 --expect
 constant`, and step 9 is `tools/facts_where.py songset.pkl --addr 0x1191`, whose `changed[].stores`
