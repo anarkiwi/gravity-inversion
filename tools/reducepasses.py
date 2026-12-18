@@ -18,6 +18,8 @@ SUBSET, FIRST, BISECT = "subset", "first", "bisect"
 FILL, NOP = 0x00, 0xEA
 #: The chunks a pass's many atoms are halved down to where they cannot all be taken.
 CHUNKS = 32
+#: The most songs left for which each is tried alone.
+SINGLES = 8
 #: The lengths of the end marker a sequence may carry: the marker, or it and an argument.
 TAILS = (1, 2)
 #: The calls of play the counter pass traces from each start state.
@@ -67,21 +69,28 @@ def tables(r):
 
 
 def one_song(r):
-    """Keep one song: the header names a single song, init reached through a stub appended
-    to the image that loads the song's number; the start song first."""
+    """Keep fewer songs: the header's count bisected down, then where at most
+    :data:`SINGLES` are left one song alone, reached through a stub appended to the image
+    that loads its number and jumps to init; the start song first."""
     head, tune = r.current.head, r.current
-    if head.songs < 2:
+    counts = [
+        replace(tune, head=head.replace(songs=k, start_song=min(head.start_song, k)))
+        for k in range(1, head.songs)
+    ]
+    yield Proposal(BISECT, tuple(counts))
+    head, tune = r.current.head, r.current
+    if not 1 < head.songs <= SINGLES:
         return
     end = tune.load + len(tune.image)
     init = head.init_address or tune.load
-    order = sorted(range(head.songs), key=lambda s: s != head.start_song - 1)
     atoms = []
-    for song in order:
+    for song in sorted(range(1, head.songs), key=lambda s: s != head.start_song - 1):
         stub = bytes([LDA_IMM, song, JMP_ABS, init & 0xFF, init >> 8])
-        fields = {"songs": 1, "start_song": 1, "init_address": end if song else init}
-        image = tune.image + stub if song else tune.image
+        fields = {"songs": 1, "start_song": 1, "init_address": end}
         if end + len(stub) <= 0x10000:
-            atoms.append(replace(tune, head=head.replace(**fields), image=image))
+            atoms.append(
+                replace(tune, head=head.replace(**fields), image=tune.image + stub)
+            )
     yield Proposal(FIRST, tuple(atoms))
 
 

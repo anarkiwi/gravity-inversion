@@ -62,7 +62,7 @@ bisection from the largest cut. The passes run in order, again until a round acc
 
 | Pass | Candidates |
 |---|---|
-| `one_song` | the header names one song; another than the first is reached through a five-byte stub appended to the image that loads its number and jumps to init |
+| `one_song` | the header's song count bisected down; then, where at most 8 songs are left, one song alone, another than the first reached through a five-byte stub appended to the image that loads its number and jumps to init |
 | `inert` | image bytes neither play nor init touches become 0: all at once, else in halves down to a 32nd of them |
 | `voices` | one voice takes another's entries of every per-voice song data table (a table one load site reads at `--voices` evenly spaced bytes) |
 | `sequences` | the end marker of a song data table, the last one or two bytes a load site reads of a contiguous run, written earlier in each sequence it ends: all sequences emptied at once, then each bisected |
