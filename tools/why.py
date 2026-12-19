@@ -110,8 +110,8 @@ class Origins:
             for name in ("song", "synthetic", "joined")
         }
         self.synthesized = summary.get("joined") is not None
-        self.left_out = summary.get("left_out", {})
         self.sides = {(b, t): (how, why) for b, t, how, why in summary.get("sides", ())}
+        self.dispatch = summary.get("dispatch") or []
         self.sources, self.needs = None, None
         song = snap.pickle(stages.FACTS_PKL)
         self.states = getattr(song, "states", ())
@@ -201,6 +201,38 @@ class Origins:
             "text": f"side {hx(branch)}->{hx(target)}: {how}, {why}",
         }
 
+    def sides_at(self, branch):
+        """The links of every side of synth's at `branch`, by target."""
+        return [self.side(b, t) for b, t in sorted(self.sides) if b == branch]
+
+    def tables(self, addr):
+        """The links of each dispatch table synth was given that holds `addr`: the patched
+        transfer, the operand byte its load stores, the table's extent and which entry
+        `addr` is."""
+        got = []
+        for d in self.dispatch:
+            for (load, base, start, end), op in zip(d["loads"], d["operands"]):
+                if not start <= addr < end:
+                    continue
+                entry = addr - base
+                used = "an entry" if entry in d["entries"] else "outside the entries"
+                text = (
+                    f"dispatch table of {hx(d['pc'])}: {hx(addr)} is {used} ({entry}) of "
+                    f"{hx(start)}-{hx(end - 1)}, loaded at {hx(load)} into operand {hx(op)}"
+                )
+                got.append(
+                    {
+                        "link": "dispatch",
+                        "pc": d["pc"],
+                        "operand": op,
+                        "load": load,
+                        "table": [start, end - 1],
+                        "entry": entry,
+                        "text": text,
+                    }
+                )
+        return got
+
     def varied(self, addr):
         """The link of what makes synth vary `addr`; None where the stack cannot say."""
         if self.sources is None or getattr(self.sources, "syn", None) is None:
@@ -213,7 +245,15 @@ class Origins:
             + (" unproven" if s.get("unproven") else "")
             for s in got["stores"]
         )
-        runs = ", ".join(f"run {r['run']}" for r in got["runs"]) or "no run"
+        kinds = {}
+        for r in got["runs"]:
+            kinds.setdefault(r.get("kind"), []).append(f"run {r['run']}")
+        runs = (
+            "; ".join(
+                ", ".join(rs) + (f" as {k}" if k else "") for k, rs in kinds.items()
+            )
+            or "no run"
+        )
         return {
             "link": "varied",
             **got,
@@ -352,6 +392,7 @@ class Why:
         keys += by_keys(rec["by"]) if rec else []
         keys += self.origins.accesses(addr)
         chain = [construct_link(r) for r in recs] + links
+        chain += self.origins.tables(addr)
         varied = self.origins.varied(addr)
         chain += [varied] if varied else []
         facts = self.facts(keys)
@@ -423,9 +464,66 @@ class Why:
             if pc in f.get("pcs", ()) or pc == f.get("entry") or n in named
         ]
         what, chain, _, _ = self.of_constructs(hx(pc), recs, more)
+        shown = {tuple(x["side"]) for x in chain if x["link"] == "side"}
+        chain += [x for x in self.origins.sides_at(pc) if tuple(x["side"]) not in shown]
+        links, stores = self.transfer(pc)
+        chain += links
         keys = [k for r in recs for k in fact_keys(r) if pc in k[1][: len(k[1]) - 1]]
         facts = self.facts([("executed", (pc,)), *keys])
-        return what, chain, facts, facts
+        return what, chain, facts + self.facts(stores, "operand"), facts
+
+    def operands(self, pc):
+        """The operand bytes of the instruction at `pc` that play or synth stores into: of
+        the two bytes after it, up to the first a fact executes, each a code cell of the
+        lift or stored by some fact."""
+        executed = set().union(
+            *(s.get("executed", ()) for s in self.origins.sets.values())
+        )
+        cells = set(self.info.get("provenance", {}).get("cells", ()))
+        got = []
+        for at in (pc + 1, pc + 2):
+            if (at,) in executed:
+                break
+            stored = [k for _, k in self.origins.accesses(at) if k[1]]
+            if at in cells or stored:
+                got.append((at, sorted(stored)))
+        return got
+
+    def transfer(self, pc):
+        """The links of the instruction at `pc` as a transfer: the targets the lift gives a
+        patched one, and each operand byte play or synth stores (:meth:`operands`) with the
+        stores that write it; and those stores' fact keys."""
+        links, keys = [], []
+        for d in self.origins.dispatch:
+            if d["pc"] != pc:
+                continue
+            tables = ", ".join(
+                f"{hx(start)}-{hx(end - 1)} at {hx(load)}"
+                for load, _, start, end in d["loads"]
+            )
+            text = (
+                f"dispatch {hx(pc)}: operands {hxs(d['operands'])} from {tables}, "
+                f"targets {hxs(d['targets'])}"
+            )
+            links.append({"link": "dispatch", **d, "text": text})
+        targets = self.info.get("jumps", {}).get(str(pc))
+        if targets is not None:
+            text = f"patched transfer {hx(pc)}: lifted targets {hxs(targets)}"
+            links.append(
+                {"link": "transfer", "pc": pc, "targets": targets, "text": text}
+            )
+        for at, stored in self.operands(pc):
+            rec = self.because.get(str(at))
+            kind = "" if rec is None else f" {rec['class']} ({rec['kind']})"
+            by = ", ".join(hx(k[0]) for k in stored) or "none"
+            text = f"operand {hx(at)}{kind}: stored by {by}"
+            links.append(
+                {"link": "operand", "addr": at, "stores": stored, "text": text}
+            )
+            varied = self.origins.varied(at)
+            links += [varied] if varied else []
+            keys += [("access", k) for k in stored]
+        return links, keys
 
     def line(self, line):
         """Why line `line` of the C holds the constructs it does."""

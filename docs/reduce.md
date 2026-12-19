@@ -122,7 +122,7 @@ other stage's product ([triage-tools.md](triage-tools.md)).
 | `side:BRANCH-TARGET=OUTCOME` | synth's outcome of the side |
 | `varied-unproven[:ADDR,...]` | a synthetic run changes a byte that only stores `synth.unproven` names write |
 | `stray-read[:LEVEL[:PC,...]]` | a `(zp),Y` load of the synthetic facts reads outside what the song set reads: `reach` (default) its address against the reads through that pointer, `base` its base against the same, `site` its address against that instruction's reads |
-| `copy-asymmetry[:BRANCH,...]` | a side a run closed has a copy (`synthcopies.copy_of` of its chain) whose outcome is not `closed` |
+| `copy-asymmetry[:BRANCH,...]` | a side a run closed (of synth's last pass) has a copy (`synthcopies.copy_of` of its chain) whose corresponding side is not `closed`: of a relative branch the side the same displacement on, of a transfer through an absolute or indirect operand the side to the same target |
 | `unbounded[>=N]`, `unmirrored[>=N]` | the lift's `info` holds that many |
 
 Numbers are decimal or `0x` hexadecimal. The synth questions lift as

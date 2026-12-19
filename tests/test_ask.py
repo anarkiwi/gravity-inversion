@@ -8,14 +8,14 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-from awhbitahl import runfacts
+from awhbitahl import runfacts, synth
 
 import ask
 import reprocheck
 from test_reduce import player
 
-#: Opcodes of the stand-in image: ``LDA (zp),Y`` and ``BNE``.
-INDY, BNE = 0xB1, 0xD0
+#: Opcodes of the stand-in image: ``LDA (zp),Y``, ``BNE``, ``JSR`` and ``LDA`` absolute.
+INDY, BNE, JSR, LDA = 0xB1, 0xD0, 0x20, 0xAD
 
 
 @pytest.fixture(scope="module", name="tune")
@@ -153,30 +153,107 @@ def test_varied_unproven_needs_a_changed_byte_only_unproven_stores_write(monkeyp
     assert ask.ask_varied_unproven(stack, ask.Asked("varied-unproven"))[0] is False
 
 
-def test_copy_asymmetry_pairs_a_closed_side_with_an_unclosed_copy(monkeypatch):
-    """The copy is asked for at the closed side's offset from the other branch."""
+def a_side(branch, target, outcome):
+    """A stand-in side of synth's result."""
+    return SimpleNamespace(branch=branch, target=target, outcome=outcome)
+
+
+def copies(monkeypatch, image_at, sides, closed):
+    """A stand-in stack with `image_at` written into its image, `sides` and a closing of
+    `closed`, whose ``copy_of`` matches any branch at 0x30 or above; the sides asked."""
     asked = []
 
-    def copy_of(_image, closing, side):
-        asked.append(side)
-        return (closing, side) if side[0] == 0x30 else None
+    def copy_of(_image, _closing, at):
+        asked.append(at)
+        return ({}, range(0x1F, 0x22), at[0] - 0x20) if at[0] >= 0x30 else None
 
     monkeypatch.setattr(ask, "stack_has", lambda *_: copy_of)
+    path = (0x1C, 0x1F, closed[0])
+    stack = synthetic(sides=sides, closings=[SimpleNamespace(side=closed, path=path)])
+    image = bytearray(stack.states[0].memory)
+    for at, data in image_at.items():
+        image[at : at + len(data)] = data
+    stack.states[0].memory = bytes(image)
+    return stack, asked
+
+
+def test_copy_asymmetry_pairs_a_branch_side_the_same_displacement_on(monkeypatch):
+    """Of two relative branches only the side as far on as the closed one is its copy's."""
     sides = (
-        SimpleNamespace(branch=0x20, target=0x26, outcome="closed"),
-        SimpleNamespace(branch=0x30, target=0x40, outcome="open"),
-        SimpleNamespace(branch=0x38, target=0x3A, outcome="open"),
+        a_side(0x20, 0x26, "closed"),
+        a_side(0x30, 0x36, "open"),
+        a_side(0x30, 0x32, "unreachable"),
+        a_side(0x38, 0x3E, "closed"),
     )
-    closing = SimpleNamespace(side=(0x20, 0x26), path=(0x20,))
-    stack = synthetic(sides=sides, closings=[closing, closing])
+    stack, asked = copies(monkeypatch, {}, sides, (0x20, 0x26))
     yes, found, n = ask.ask_copy_asymmetry(stack, ask.Asked("copy-asymmetry"))
-    assert (yes, found, n) == (True, "$0020-$0026 closed, $0030-$0040 open", 3)
-    assert (0x30, 0x36) in asked and (0x20, 0x26) not in asked
-    for named, yes in (("0x38", False), ("0x20", False), ("0x20,0x30-0x40", True)):
+    assert (yes, n) == (True, 4)
+    assert (
+        found
+        == "$0020-$0026 closed, $0030-$0036 open (copy of 2 instructions from $001F)"
+    )
+    assert asked == [(0x30, 0x36)]
+    for named, yes in (("0x38", False), ("0x20", False), ("0x20,0x30-0x36", True)):
         q = ask.Asked("copy-asymmetry", (named,))
         assert ask.ask_copy_asymmetry(stack, q)[0] is yes
-    q = ask.Asked("copy-asymmetry", ("0x20,0x30-0x41",))
+    q = ask.Asked("copy-asymmetry", ("0x20,0x30-0x32",))
     assert not ask.ask_copy_asymmetry(stack, q)[0]
+
+
+def test_copy_asymmetry_pairs_a_computed_transfer_to_the_same_target(monkeypatch):
+    """Of two ``JSR`` with a patched operand the copy's side is the one to the closed side's
+    target, asked of ``copy_of`` at the closed side's displacement; another target is no
+    copy of it, however far on it is."""
+    jsr = {0x20: [JSR, 0, 0x08], 0x30: [JSR, 0, 0x08], 0x38: [LDA, 0, 0x08]}
+    sides = (
+        a_side(0x20, 0x809, "closed"),
+        a_side(0x30, 0x84B, "unread"),
+        a_side(0x30, 0x819, "open"),
+        a_side(0x38, 0x809, "open"),
+    )
+    stack, asked = copies(monkeypatch, jsr, sides, (0x20, 0x809))
+    assert ask.ask_copy_asymmetry(stack, ask.Asked("copy-asymmetry"))[0] is False
+    assert not asked
+    stack.synthesized[0].sides += (a_side(0x30, 0x809, "open"),)
+    yes, found, _ = ask.ask_copy_asymmetry(stack, ask.Asked("copy-asymmetry"))
+    assert yes and found.startswith("$0020-$0809 closed, $0030-$0809 open (copy of 2")
+    assert asked == [(0x30, 0x819)]
+
+
+def test_counterpart_needs_another_branch_of_the_same_opcode():
+    """The closed side's own branch, or an instruction of another opcode, has no copy's side."""
+    image = bytearray(0x40)
+    image[0x20], image[0x30] = BNE, JSR
+    assert ask.counterpart(image, (0x20, 0x26), (0x20, 0x22)) is None
+    assert ask.counterpart(image, (0x20, 0x26), (0x30, 0x36)) is None
+    image[0x30] = BNE
+    assert ask.counterpart(image, (0x20, 0x26), (0x30, 0x36)) == (0x30, 0x36)
+    assert ask.counterpart(image, (0x20, 0xFFFE), (0x30, 0x000E)) == (0x30, 0x000E)
+
+
+def test_closings_are_the_last_passes_of_the_sides_it_holds_closed(monkeypatch):
+    """synth run as the lift calls it: of two passes, only the closings of sides the result
+    holds closed are kept, the last built of each."""
+    first, second = ((0x20, 0x26), 1), ((0x20, 0x26), 2)
+
+    def two_passes(*_args, **_kw):
+        for key, tag in (first, ((0x30, 0x36), 1), second, ((0x40, 0x46), 2)):
+            synth.Closing(key, (tag,), ())
+        return SimpleNamespace(
+            sides=(a_side(0x20, 0x26, "closed"), a_side(0x40, 0x46, "open"))
+        )
+
+    def lift(*_args, **_kw):
+        synth.synth([], 0, (), None, quiet=True, tables=())
+        raise AssertionError("the lift goes on past synth")
+
+    monkeypatch.setattr(synth, "synth", two_passes)
+    monkeypatch.setattr(ask.transliterate, "transliterate", lift)
+    got, kw, closings = ask.Stack(b"").synthesized
+    assert got.sides[0].branch == 0x20 and kw == {"quiet": True, "tables": ()}
+    assert [(c.side, c.path) for c in closings] == [((0x20, 0x26), (2,))]
+    assert synth.synth is two_passes and synth.Closing.__name__ == "Closing"
+    assert not ask.closed_closings(None, closings)
 
 
 def test_lift_counts_and_missing_stack_parts():

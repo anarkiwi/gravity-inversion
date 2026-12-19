@@ -128,8 +128,8 @@ class Stack:
     @cached_property
     def synthesized(self):
         """``(got, kwargs, closings)``: synth's result as the lift calls it, its bounds and
-        the :class:`~awhbitahl.synthcopies.Closing` of each side a run closed; the lift
-        stops there."""
+        the :class:`~awhbitahl.synthcopies.Closing` of each side a run closed that the
+        result holds closed (:func:`closed_closings`); the lift stops there."""
         real, closing, closings = synth.synth, getattr(synth, "Closing", None), []
 
         def grab(*args, **kw):
@@ -145,7 +145,7 @@ class Stack:
         try:
             transliterate.transliterate(self.psid, "ask.h", scope=self.scope)
         except _Synthesized as e:
-            return (*e.args, closings)
+            return (*e.args, closed_closings(e.args[0], closings))
         finally:
             synth.synth = real
             if closing is not None:
@@ -166,6 +166,31 @@ class Stack:
     def info(self):
         """The lift's `info`."""
         return transliterate.transliterate(self.psid, "ask.h", scope=self.scope)[2]
+
+
+def closed_closings(got, closings):
+    """The `closings` of the sides synth's result `got` holds closed, the last built of
+    each: synth keeps only its last pass's sides, a closing of an earlier pass is gone.
+    """
+    if got is None:
+        return []
+    closed = {(s.branch, s.target) for s in got.sides if s.outcome == "closed"}
+    last = {tuple(c.side): c for c in closings if tuple(c.side) in closed}
+    return list(last.values())
+
+
+def counterpart(image, closed, side):
+    """The side to ask :func:`~awhbitahl.synthcopies.copy_of` for where `side` (``(branch,
+    target)``) of another branch is the copy's side corresponding to `closed`: of a relative
+    branch the one the same displacement on, of a transfer with an absolute or indirect
+    operand (several targets from one site) the one to the same target, asked at the closed
+    side's displacement; None where `side` does not correspond."""
+    (b0, t0), (b1, t1) = closed, side
+    if b0 == b1 or image[b0] != image[b1]:
+        return None
+    if OPCODES.get(image[b0], ("", ""))[1] == "rel":
+        return side if (t1 - b1) & 0xFFFF == (t0 - b0) & 0xFFFF else None
+    return (b1, (b1 + t0 - b0) & 0xFFFF) if t1 == t0 else None
 
 
 def snapshot(stack, out):
@@ -288,8 +313,9 @@ def ask_stray_read(stack, q):
 
 
 def ask_copy_asymmetry(stack, q):
-    """A side a run closed has a copy that is not closed, whatever the copy's target; with
-    sides named (``BRANCH-TARGET``, or a branch for any target), both are among them."""
+    """A side a run closed has a copy whose corresponding side (:func:`counterpart`) is not
+    closed, said with the chain's instructions the copy repeats; with sides named
+    (``BRANCH-TARGET``, or a branch for any target), both are among them."""
     copy_of = stack_has("synthcopies", "copy_of")
     got, _, closings = stack.synthesized
     image = stack.states[0].memory
@@ -305,12 +331,16 @@ def ask_copy_asymmetry(stack, q):
             other = (side.branch, side.target)
             if side.outcome == "closed" or not (named(closing.side) and named(other)):
                 continue
-            there = (side.branch + closing.side[1] - closing.side[0]) & 0xFFFF
-            if copy_of(image, closing, (side.branch, there)) is not None:
-                hit.add((*closing.side, *other, side.outcome))
+            asked = counterpart(image, tuple(closing.side), other)
+            copy = None if asked is None else copy_of(image, closing, asked)
+            if copy is not None:
+                span = copy[1]
+                n = sum(p in span for p in closing.path)
+                hit.add((*closing.side, *other, side.outcome, n, span.start))
     text = "; ".join(
-        f"${a:04X}-${b:04X} closed, ${c:04X}-${d:04X} {how}"
-        for a, b, c, d, how in sorted(hit)[:4]
+        f"${a:04X}-${b:04X} closed, ${c:04X}-${d:04X} {how} "
+        f"(copy of {n} instruction{'s' * (n != 1)} from ${lo:04X})"
+        for a, b, c, d, how, n, lo in sorted(hit)[:4]
     )
     return bool(hit), text or "none", len(got.sides)
 
