@@ -1,4 +1,4 @@
-jennings==0.49.0
+jennings==0.51.0
 awhbitahl==0.7.5
 cloudchaymber==0.14.0
 darc-cyty==0.6.0
