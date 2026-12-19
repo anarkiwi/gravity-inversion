@@ -25,7 +25,6 @@ they lack is added there, not written in this repository (deity-informant `docs/
 | Repeated straight-line code (unrolled copies) | `cloudchaymber.flow.graph.copies(graph, mem, keys)` |
 | The words of a hand-written split jump table | `cloudchaymber.vsa.resolve.split_table(mem, lo, hi, n, stride=, high=)` |
 | Unrun code and the branch sides the code never takes | `cloudchaymber.frontier` (`frontier.unreachable`) |
-| Each data access of a call with its base address (an indexed access's operand, `(zp),Y`'s pointer) | the awhbitahl machine's `run_to_rts_accesses(pc, a, max_cycles, bases=True)` (`tools/orbitflow.py`) |
 | A subroutine under coverage, a byte counting for polls | `awhbitahl.coverage.call(mpu, addr, a, max_steps=, counter=(address, steps))` |
 | Branches a coverage run saw go one way | `tools/disasm.py` `one_way(data, cov)` |
 | Play's certified run facts from every song's start state | `awhbitahl.runfacts.certify(states, pc, volatile)` (`tools/transliterate.py` `play_facts`) |

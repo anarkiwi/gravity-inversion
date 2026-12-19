@@ -20,7 +20,7 @@ from dataclasses import dataclass, replace
 from typing import NamedTuple
 
 import numpy as np
-from awhbitahl import components, memo
+from awhbitahl import components
 from cloudchaymber.flow.graph import instruction_bytes
 from pypsid import SidHeader, parse_sid_header
 from tqdm import tqdm
@@ -166,14 +166,15 @@ def init_masks(traces, boot):
     return touched, stored
 
 
-def orbit(state, play, caps, cells, spans):
+def orbit(state, play, caps, keep, vol):
     """``(end, calls, accesses, edges)`` of play's orbit from `state` within `caps`
-    (``memo.orbit`` over `cells`, `spans` volatile), run over each of :data:`PROBES` calls
-    first; None where a run's calls take more than the mean cycle cap."""
+    (awhbitahl's ``MPU.orbit``, the state the memory of `keep`, `vol` volatile), run over
+    each of :data:`PROBES` calls first; None where a run's calls take more than the mean cycle
+    cap."""
     for limit in (*(n for n in PROBES if n < caps.calls), caps.calls):
         mpu = components.machine(state)
-        end, n, acc, edges, _ = memo.orbit(
-            mpu, play, 0, caps.max_cycles, limit, cells=cells, volatile=spans
+        end, n, acc, edges = mpu.orbit(
+            play, 0, caps.max_cycles, limit, keep=keep, volatile=vol
         )
         if mpu.processorCycles > caps.mean_cycles * min(int(n), limit):
             return None
@@ -186,11 +187,10 @@ def orbits(states, play, caps):
     """``(calls, closed, keys, edges)`` of play's orbit from each of `states` within `caps`,
     the access and edge keys united; None where a call jams, loads a volatile address or
     does not return within the cycle cap, or :func:`orbit` gives None."""
-    spans = [range(lo, hi) for lo, hi in VOLATILE]
-    cells = memo.state_cells(keep=(range(0x10000),), volatile=spans)
+    keep, vol = sidtrace.orbit_spans(VOLATILE)
     calls, closed, keys, edges = 0, True, [], []
     for state in states:
-        got = orbit(state, play, caps, cells, spans)
+        got = orbit(state, play, caps, keep, vol)
         if got is None or got[0] not in ("closed", "open"):
             return None
         end, n, acc, edge = got

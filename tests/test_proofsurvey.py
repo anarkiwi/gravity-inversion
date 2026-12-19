@@ -1,13 +1,12 @@
 """Tests for tools/proofsurvey.py on hand-assembled PSIDs, one per outcome: init does not
-return, play address zero, play does not return, hardware reads independent of and steering
-play, no cover point, a certificate refused for a call not returning, certified; contained
-runs and resuming."""
+return, play address zero, play does not return, a play that loads hardware, one whose state
+does not repeat, one refused for a call not returning, certified; the facts of a count of
+calls; contained runs and resuming."""
 
 import json
 import os
 
 import pytest
-from awhbitahl import certificate as V
 from jennings.acme import assemble
 
 import fuzzplayer
@@ -65,8 +64,7 @@ def fixture_ok():
         ("loop_init", "init does not return", []),
         ("irq", "play address zero", ["init"]),
         ("loop_play", "play does not return", ["init", "model"]),
-        ("raster", S.DEPENDENT, ["init", "model", "play"]),
-        ("late_loop", "certify: a call does not return", ["init", "model", "play"]),
+        ("late_loop", "refused: a call does not return", ["init", "model", "play"]),
     ],
 )
 def test_outcomes(name, outcome, reached):
@@ -83,59 +81,56 @@ def test_irq_vector():
     assert rec["stages"]["init"]["returns"][0]["returns"]
 
 
-def test_voice3_io():
-    """A voice 3 read copied to the SID is certified input-independent, its site
-    recorded."""
-    rec = S.survey(psid("voice3"), {"play": 4, "ledger": False})
-    assert rec["io"] == [0xD41B] and rec["outcome"] == "certified"
-    assert rec["hardware"] == "independent" and "ledger" not in rec["stages"]
-    assert rec["stages"]["certificate"]["reads"] == [[0x1001, 0xD41B]]
-
-
-def test_raster_io():
-    """A branch on $D012 is dependent on input, its site and what it steers recorded."""
-    rec = S.survey(psid("raster"), {"play": 4})
-    assert rec["outcome"] == S.DEPENDENT and rec["io"] == [0xD012]
-    (site,) = rec["stages"]["certificate"]["dependent"]
-    assert rec["hardware"] == "dependent" and site["steers"] == "branch"
-    assert site["detail"] in rec["detail"]
-
-
-@pytest.mark.parametrize(
-    "name,hardware",
-    [
-        ("timer_reset", "independent"),
-        ("border_reset", "independent"),
-        ("index", "dependent"),
-    ],
-)
-def test_hardware(name, hardware):
-    """Each hardware player's survey has its hardware outcome."""
-    data = assemble(fuzzplayer.hardware(name))[0]
-    rec = S.survey(data, {"play": 4, "ledger": False})
-    assert rec["hardware"] == hardware
-    assert (rec["outcome"] == "certified") == (hardware == "independent")
-
-
-def test_no_cover_point():
-    """A counter whose top byte decides a branch has no cover point within few calls."""
-    rec = S.survey(psid("counter"), {"play": 4, "calls": 1000})
-    assert rec["outcome"] == "no cover point" and "within 1000 calls" in rec["detail"]
+@pytest.mark.parametrize("name,address", [("voice3", 0xD41B), ("raster", 0xD012)])
+def test_hardware_load_is_refused(name, address):
+    """A play that loads a hardware register is refused, the register recorded."""
+    rec = S.survey(psid(name), {"play": 4})
+    assert rec["io"] == [address] and rec["outcome"].startswith("refused: ")
+    assert rec["reached"] == ["init", "model", "play"]
     assert rec["stages"]["certificate"]["certify"] == []
+    assert rec["detail"].startswith("entry $1001 ") and "ledger" not in rec["stages"]
+
+
+def test_open_state_is_refused_forever():
+    """A counter whose state does not repeat within the calls certified has no facts of
+    every call."""
+    rec = S.survey(psid("counter"), {"play": 4, "scope": {"mode": "forever"}})
+    assert rec["outcome"].startswith("refused: ") and "$" not in rec["outcome"]
+    stage = rec["stages"]["certificate"]
+    assert stage["certify"] == [] and stage["scope"]["mode"] == "forever"
+
+
+@pytest.mark.parametrize("name", ["counter", "late_loop"])
+def test_calls_given_are_played(name):
+    """The facts of a count of calls hold for a player with none of every call, and say
+    so: the form, the calls and the scope."""
+    opts = {"play": 4, "ledger": False, "scope": {"calls": 300}}
+    rec = S.survey(psid(name), opts)
+    stage = rec["stages"]["certificate"]
+    assert rec["outcome"] == "certified" and stage["scope"]["mode"] == "calls"
+    (cert,) = stage["certify"]
+    assert (cert["form"], cert["calls"], cert["scope"]) == (
+        "played",
+        300,
+        {"calls": 300},
+    )
+    assert cert["exact"]["by"] == "play" and cert["closed"] is False
 
 
 def test_certified(ok):
     """The certified player has a certificate, and the ledger holds each byte of its image:
-    the side no song takes is synth's, its instruction unrun code."""
+    the side no song takes is synth's, its instruction synthetic where synth closes the side
+    and unrun code where it does not."""
     assert ok["outcome"] == "certified"
     assert ok["reached"] == ["init", "model", "play", "certified", "ledger"]
-    cert = ok["stages"]["certificate"]["certify"]
-    assert cert[0]["form"] == "Certificate" and cert[0]["calls"] == 4
+    stage = ok["stages"]["certificate"]
+    assert stage["certify"][0]["calls"] == 5 and stage["certify"][0]["seconds"] >= 0
+    assert stage["scope"] == {"mode": "forever", "calls": None, "why": "default"}
     led = ok["stages"]["ledger"]
     assert sum(led["union"].values()) == led["image"]
     assert led["union"]["song"] == 4 and sum(led["sides"].values()) == 1
-    assert led["candidates"] == 3
-    assert ok["io"] == [] and ok["multispeed"] is False and ok["hardware"] == "none"
+    assert led["candidates"] + led["union"]["synthetic"] == 3
+    assert ok["io"] == [] and ok["multispeed"] is False
 
 
 def test_all_songs():
@@ -157,7 +152,9 @@ def test_basic_rsid():
 def test_tool_error(monkeypatch):
     """An exception in a stage is a tool error naming it; past certification the outcome
     stands."""
-    monkeypatch.setattr(ledger, "Runs", lambda *a: (_ for _ in ()).throw(KeyError(7)))
+    monkeypatch.setattr(
+        ledger, "Runs", lambda *a, **k: (_ for _ in ()).throw(KeyError(7))
+    )
     rec = S.survey(psid("ok"))
     assert rec["outcome"] == "certified"
     assert rec["error"] == {"stage": "ledger", "type": "KeyError", "message": "7"}
@@ -176,24 +173,16 @@ def test_memory(monkeypatch):
     assert rec["outcome"] == "memory" and rec["detail"] == "play"
 
 
-def test_refusal():
-    """Refusals map to their reasons: no cover point, a failed or assumed verdict."""
-    assert (
-        S.refusal({"cert": V.Open(5, (), (), 1, "why")}, "m").outcome
-        == "no cover point"
+def test_refused_reasons():
+    """A refusal's reason is shared across tunes: no entry, no address, no count."""
+    assert S.refused("entry $1001 loads a volatile address at $1003") == (
+        "loads a volatile address at $1003"
     )
-    bad = S.refusal({"verdict": V.Verdict(False, "control", "how")}, "m")
-    assert (bad.outcome, bad.detail) == ("verify: control", "how")
-    assert S.refusal({"verdict": V.Verdict(True)}, "m").outcome == "verify: assumed"
+    late = "entry $1001 is not certified: a call after 0 ended at 'cycles', not its RTS"
+    assert S.refused(late) == "a call does not return"
+    assert S.refused("entry $1001: call 2047 ends Jam") == "a call does not return"
+    assert S.refused("entry $1001: control: how") == "control"
     assert S.generic("at $1F00 after 12 calls") == "at # after # calls"
-
-
-def test_spied_restores():
-    """The spy gives the call limit and restores awhbitahl's certificate after use."""
-    certify, verify = V.certify, V.verify
-    with S.spied(5, {}) as limit:
-        assert limit == 5 and V.certify is not certify and V.verify is not verify
-    assert V.certify is certify and V.verify is verify
 
 
 def test_helpers():
@@ -269,7 +258,7 @@ def test_run_resume_summary(tmp_path, capsys):
     assert proofsummary.main([str(out)]) == 0
     text = capsys.readouterr().out
     assert "certified  1      33.3" in text and "$D012" in text
-    assert "certified, no hardware load: 1 (33.3% sampled)" in text
+    assert "scopes: forever 1" in text
 
 
 def test_contained_limits(tmp_path):

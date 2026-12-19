@@ -59,3 +59,19 @@ def test_one_song_per_replay(tmp_path):
                 str(tmp_path),
             ]
         )
+
+
+def test_start_states_of_the_init_argument(tmp_path):
+    """Init's start state is the one its argument leaves; with no init call, argument 0."""
+    image, entries, _, _ = cgenplay.program(_sid(tmp_path).read_bytes())
+    (s,) = cgenplay.start_states(image, entries, [], [("init", 2), ("play", 0)])
+    assert s.label == 2 and s.memory[0x2000] == 2
+    (s,) = cgenplay.start_states(image, entries, [], [("play", 0)])
+    assert s.label == 0 and s.memory[0x2000] == 0
+
+
+def test_replays_with_proof(tmp_path, capsys):
+    """With --proof play's certified run facts are given to the translation."""
+    sid = str(_sid(tmp_path))
+    assert cgenplay.main([sid, "-n", "5", "--proof", "-o", str(tmp_path / "o")]) == 0
+    assert "6 calls identical to the reference" in capsys.readouterr().out

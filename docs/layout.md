@@ -10,7 +10,7 @@ python tools/layout.py SIDFILE [--song N] [--max-cycles C] [--json OUT]
 ```
 
 runs a PSID's init on the reference (`wpcorpus.flat_init`), certifies play's run facts from
-the state it leaves (awhbitahl's `runfacts.certify`) with the device window (and extra SIDs)
+the state it leaves (awhbitahl's `runfacts.certify`, over the calls of its [scope](scope.md)) with the device window (and extra SIDs)
 volatile (`wpcorpus.volatile_of`), takes darc-cyty's layout of them, and prints one line per
 region, the conflicts and the region counts by kind (`*` and `(io)`: in a volatile range).
 `tools/layout.song_layout(data, song)` returns the map.

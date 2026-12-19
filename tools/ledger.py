@@ -18,7 +18,7 @@ from cloudchaymber.flow.graph import instruction_bytes
 from vagrant_moses.memmap import VOLATILE
 
 import entries
-import liftcheck
+import runscope
 import sidtrace
 import transliterate
 
@@ -100,22 +100,26 @@ def counts(classes):
 class Runs:  # pylint: disable=too-few-public-methods,too-many-instance-attributes
     """A tune's runs: play's certified `song` facts and its `synthetic` ones (awhbitahl
     ``synth``), its entries' `slots` (:func:`entries.found`) and `called` (:func:`entries.run`),
-    the image `mem` and `span`, init's :func:`init_runs` `init` united over the states,
+    over `scope` (a :class:`runscope.Asked`; the :class:`runscope.Held` kept), the image
+    `mem` and `span`, init's :func:`init_runs` `init` united over the states,
     `entry` init's address."""
 
-    def __init__(self, psid, synthesize=True):
-        play, states = liftcheck.song_states(psid)
+    def __init__(self, psid, synthesize=True, scope=None):
+        got = transliterate.song_states(psid)
+        held = transliterate.play_scope(got, psid, scope=scope)
+        states, self.scope = transliterate.distinct(got, held)
+        play = sidtrace.psid_parts(psid)[2]
         self.mem = np.frombuffer(states[0], np.uint8)
         load, self.entry, _, body = sidtrace.psid_parts(psid)
         self.span = np.zeros(0x10000, bool)
         self.span[load : load + len(body)] = True
-        self.song = runfacts.certify(states, play, VOLATILE)
+        self.song = runscope.certify(states, play, VOLATILE, self.scope)
         got = synth.synth(states, play, VOLATILE, self.song) if synthesize else None
         self.synthetic = None if got is None else got.facts
         self.sides = () if got is None else got.sides
         executed = set(self.song.executed)
         self.slots = entries.found(psid, executed)
-        self.called = entries.run(states, self.slots, executed)
+        self.called = entries.run(states, self.slots, self.scope, executed)
         self.init = init_runs(psid, states).any(axis=0)
         self.play = play
 
@@ -202,17 +206,17 @@ def layout_check(classes, layout):
     }
 
 
-def report(psid, layout=None, synthesize=True):
+def report(psid, layout=None, synthesize=True, scope=None):
     """The JSON-ready ledger of `psid`: byte counts per class in union over its song states,
     its :func:`entries.found` entries and their runs, the fill runs, unrun code candidates
     and unexplained runs, with `layout` (gtpack's) :func:`layout_check`; only `unproven`
     where play's facts are not certified."""
     try:
-        r = Runs(psid, synthesize)
+        r = Runs(psid, synthesize, scope)
     except runfacts.Unproven as e:
         return {"unproven": str(e)}
     union = r.classes()
-    out = {"union": counts(union)}
+    out = {"union": counts(union), "scope": r.scope.json()}
     out["sides"] = outcomes(r.sides)
     out["entries"] = [
         s
@@ -298,15 +302,19 @@ def main(argv=None):
     ap.add_argument("--json", type=pathlib.Path)
     ap.add_argument("--layout", type=pathlib.Path, help="gtpack layout JSON")
     ap.add_argument("--no-synth", action="store_true", help="song facts only")
+    runscope.arguments(ap)
     args = ap.parse_args(argv)
     out = {}
     for p in args.psid:
         lay = _layout(p, args.layout if len(args.psid) == 1 else None)
-        out[str(p)] = report(p.read_bytes(), lay, not args.no_synth)
+        out[str(p)] = report(
+            p.read_bytes(), lay, not args.no_synth, runscope.asked(args)
+        )
     if args.json:
         args.json.write_text(json.dumps(out, indent=1), "utf-8")
     for name, r in out.items():
-        print(f"{pathlib.Path(name).stem}: {r.get('unproven', 'certified')}")
+        scope = f", scope {runscope.spell(r['scope'])}" if "scope" in r else ""
+        print(f"{pathlib.Path(name).stem}: {r.get('unproven', 'certified')}{scope}")
         if "union" in r:
             print("\n".join(lines(r)))
     return 0

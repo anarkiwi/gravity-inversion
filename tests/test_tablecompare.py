@@ -10,6 +10,7 @@ import pytest
 
 import constructs
 import liftcheck
+import runscope
 import tablecompare
 import transliterate
 import tunetest
@@ -55,7 +56,9 @@ def _translate_spy(monkeypatch):
         return {"t_play.c": ""}, "", {}
 
     monkeypatch.setattr(transliterate, "song_states", lambda psid: [])
-    monkeypatch.setattr(transliterate, "play_facts", lambda states, play: "facts")
+    monkeypatch.setattr(
+        transliterate, "play_facts", lambda states, play, scope: "facts"
+    )
     monkeypatch.setattr(
         transliterate, "play_synthetic", lambda states, play, facts: "synthetic"
     )
@@ -79,7 +82,8 @@ def test_transliterate_cli_takes_tables(monkeypatch, tmp_path, sample_psid):
 
     def lift(*_, tables, **__):
         got.append(tables)
-        return {"t_play.c": ""}, "", {"traps": [], "headers": {0: ""}, "times": {}}
+        info = {"traps": [], "headers": {0: ""}, "times": {}}
+        return {"t_play.c": ""}, "", info | {"scope": runscope.Held("forever").json()}
 
     monkeypatch.setattr(transliterate, "transliterate", lift)
     psid = tmp_path / "t.sid"

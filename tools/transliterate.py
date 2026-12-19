@@ -4,8 +4,8 @@ Writes the player as deity-informant's translation units (the state's, each entr
 shared functions') and the C64 host (`tune_init`/`tune_play` for c64/driver.c) as its own unit
 into OUT_DIR, with the song data in the header. Init runs once per song on sidtrace's C64
 (`c64_init`, `song_states`) and is not translated: play is lifted once from every state it
-leaves, with play's run facts from those states certified (`play_facts`: a verified jennings
-certificate of play's orbit) as the lift's proof, into one set of units, a header per song and a
+leaves, with play's run facts from those states certified (`play_facts`, over the calls
+`play_scope` holds) as the lift's proof, into one set of units, a header per song and a
 prologue (`cgen_init`) replaying init's I/O; each song builds with its own header (`song_build`).
 """
 
@@ -19,7 +19,7 @@ import subprocess
 import sys
 from dataclasses import replace
 
-from awhbitahl import provenance, runfacts, synth
+from awhbitahl import provenance, synth
 from darc_cyty import cells
 from deity_informant import cgen
 import numpy as np
@@ -29,6 +29,7 @@ from levytayshun.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP
 from levytayshun.devices import MODEL
 from vagrant_moses.memmap import VOLATILE
 
+import runscope
 from sidtrace import MAX_CYCLES, boot_ram, default_song, header_model, psid_parts
 
 DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
@@ -82,11 +83,37 @@ def song_states(psid, songs=None, trace=None):
     return [by[song] for song in songs]
 
 
-def play_facts(states, play):
+def play_facts(states, play, scope):
     """The certified run facts (:func:`awhbitahl.runfacts.certify`) of `play` called from
-    each of `states`; :class:`awhbitahl.runfacts.Unproven` where play's orbit has no verified
-    certificate."""
-    return runfacts.certify([s.memory for s in states], play, VOLATILE)
+    each of `states` over `scope` (a :class:`runscope.Held`: `play_scope`);
+    :class:`awhbitahl.runfacts.Unproven` where they are refused."""
+    return runscope.certify([s.memory for s in states], play, VOLATILE, scope)
+
+
+def play_scope(states, psid, variants=(), scope=None):
+    """The :class:`runscope.Held` of `scope` (a :class:`runscope.Asked`, None the default)
+    for `states` (`song_states` of `psid`, a state labelled ``(i, song)`` the `i`-th of
+    `variants`')."""
+    of = [
+        (
+            (variants[s.label[0]], s.label[1])
+            if isinstance(s.label, tuple)
+            else (psid, s.label)
+        )
+        for s in states
+    ]
+    return runscope.held(scope, of)
+
+
+def distinct(states, scope):
+    """(the distinct images of `states`, ascending; `scope`, a :class:`runscope.Held` of
+    `states`, over them: an image several states share held over the most calls of them).
+    """
+    most = {}
+    for s, n in zip(states, scope.calls or [None] * len(states)):
+        most[s.memory] = n if n is None else max(n, most.get(s.memory, 0))
+    images = sorted(most)
+    return images, scope.over(most[m] for m in images)
 
 
 def play_synthetic(states, play, facts, keep=None, synthetic=True):
@@ -136,6 +163,7 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
     synthetic=True,
     info_path=None,
     keep=None,
+    scope=None,
 ):
     """(c, h, info) of `psid` lifted once from every song's start state (`song_states`) on
     its boot RAM, with play's certified run facts from them (`play_facts`); the C includes
@@ -149,7 +177,9 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
     (`play_synthetic`) for the code's paths, folding the sides they find unreachable
     (`False`: the song set's facts alone); `info_path`: where the lift writes its info as
     JSON, its construct records beside it (deity-informant docs/folds.md); `keep` (a dict)
-    gets the stages' products: `states`, `facts`, and `play_synthetic`'s.
+    gets the stages' products: `states`, `facts`, and `play_synthetic`'s; `scope` (a
+    :class:`runscope.Asked`, None the default) the calls the facts hold over, the scope
+    held in ``info["scope"]``.
     """
     load, _, play, image = psid_parts(psid)
     states = song_states(psid)
@@ -159,11 +189,12 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
     for i, v in enumerate(variants):
         states += [replace(s, label=(i, s.label)) for s in song_states(v)]
         hi = max(hi, load + len(psid_parts(v)[3]))
-    facts = play_facts(states, play)
+    held = play_scope(states, psid, variants, scope)
+    facts = play_facts(states, play, held)
     if keep is None:
         paths = play_synthetic(states, play, facts) if synthetic else None
     else:
-        keep.update(states=states, facts=facts)
+        keep.update(states=states, facts=facts, scope=held)
         paths = play_synthetic(states, play, facts, keep, synthetic)
     c, h, info = cgen.translate(
         boot_ram(psid),
@@ -183,6 +214,7 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
         **({} if tables is None else {"tables": tables}),
         **({} if info_path is None else {"info_path": info_path}),
     )
+    info["scope"] = held.json()
     if split:
         return {**c, f"{stem(header)}_host.c": host_unit(header)}, h, info
     return c + HOST_REPLAYED, h, info
@@ -329,11 +361,14 @@ def main(argv=None):
         help="the tune's build directory: each other song's units and header in its "
         "song_build/gen, those songs listed in its `songs`",
     )
+    runscope.arguments(ap)
     args = ap.parse_args(argv)
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     psid = pathlib.Path(args.psid).read_bytes()
-    c, h, info = transliterate(psid, args.header, split=True, tables=args.tables)
+    c, h, info = transliterate(
+        psid, args.header, split=True, tables=args.tables, scope=runscope.asked(args)
+    )
     paths = write(out, c, h, args.header)
     trap_source(out)
     if args.song_builds:
@@ -354,7 +389,7 @@ def main(argv=None):
     size = sum(len(t) for t in c.values())
     print(
         f"{out}: {len(c)} units, {size} B, {len(info['traps'])} traps, "
-        f"{len(info['headers'])} songs; {times}"
+        f"{len(info['headers'])} songs; scope {runscope.spell(info['scope'])}; {times}"
     )
     return 0
 

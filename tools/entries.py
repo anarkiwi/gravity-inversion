@@ -7,13 +7,13 @@ other entries (stop, sound effect, volume, tempo); each is certified from every 
 
 import numpy as np
 from awhbitahl import runfacts
+
+import runscope
 from jennings_handler.load import sid_image
+from pysidtracker.slots import slot_entries
 from tqdm import tqdm
 from vagrant_moses.c64 import psid_iomap
 from vagrant_moses.memmap import VOLATILE
-
-#: The most ``JMP abs`` slots read at the load address.
-MOST_SLOTS = 16
 
 
 def image(psid):
@@ -21,15 +21,8 @@ def image(psid):
     an entry ``slot`` for each ``JMP abs`` of the run at the load address whose target is
     loaded."""
     img = sid_image(psid)
-    loaded = img.loaded()
-    at = img.header["load"]
-    for _ in range(MOST_SLOTS):
-        if img.mem[at] != 0x4C or not loaded[at : at + 3].all():
-            break
-        if not loaded[int(img.mem[at + 1]) | int(img.mem[at + 2]) << 8]:
-            break
-        img.entry(at, "slot", img.ports.get(at, psid_iomap(at)))
-        at += 3
+    for at, why in slot_entries(img.mem, img.header["load"], img.loaded()).items():
+        img.entry(at, why, img.ports.get(at, psid_iomap(at)))
     return img
 
 
@@ -51,15 +44,16 @@ def found(psid, executed=frozenset()):
     return out
 
 
-def run(states, slots, executed=frozenset()):
+def run(states, slots, scope, executed=frozenset()):
     """{slot: record} of each of `slots` (:func:`found`) but init and play, certified from
-    every image of `states` with ``A = 0``: ``ran`` the instructions it runs that `executed`
-    does not hold, with its ``facts``; or ``unproven`` with the reason."""
+    every image of `states` with ``A = 0`` over `scope` (a :class:`runscope.Held` of them):
+    ``ran`` the instructions it runs that `executed` does not hold, with its ``facts``; or
+    ``unproven`` with the reason."""
     out = {}
     mems = [getattr(s, "memory", s) for s in states]
     for s in tqdm([s for s in slots if s["kind"] not in ("init", "play")], "entries"):
         try:
-            facts = runfacts.certify(mems, s["slot"], VOLATILE)
+            facts = runscope.certify(mems, s["slot"], VOLATILE, scope)
         except (runfacts.Unproven, RuntimeError) as e:
             out[s["slot"]] = {"unproven": str(e)}
             continue

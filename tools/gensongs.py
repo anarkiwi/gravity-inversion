@@ -417,10 +417,11 @@ def _spec(record):
     return Spec(*(tuple(record[k]) if k == "features" else record[k] for k in keys))
 
 
-def run_a(directory, jobs):
-    """Check A over the songs in `directory`; findings to `directory/findings`."""
+def run_a(directory, jobs, calls=None):
+    """Check A over the songs in `directory`, the facts of `calls` calls or of every call;
+    findings to `directory/findings`."""
     songs, before = manifest(directory)["songs"], songchecks.load()
-    results = songchecks.run(songchecks.check_a, songs, directory, jobs)
+    results = songchecks.run(songchecks.check_a, songs, directory, jobs, calls)
     seeds = {s["name"]: s for s in songs}
     for name, recs in results.items():
         for r in recs:
@@ -437,22 +438,24 @@ def run_a(directory, jobs):
     }
 
 
-def run_b(directory, jobs):
-    """Check B over the songs in `directory`, per playroutine they share."""
+def run_b(directory, jobs, calls=None):
+    """Check B over the songs in `directory`, per playroutine they share, the certified
+    facts of `calls` calls or of every call."""
     songs, before, out = manifest(directory)["songs"], songchecks.load(), []
     for player in dict.fromkeys(s["playroutine"] for s in songs):
         group = [s for s in songs if s["playroutine"] == player]
         packed = _spec(group[0]).pack()[1]
-        out.append(songchecks.check_b(directory, group, jobs, packed))
+        out.append(songchecks.check_b(directory, group, jobs, packed, calls))
     return {"variations": out, "load": [before, songchecks.load()]}
 
 
-def run_certify(directories, jobs):
-    """The certify timing over the songs in `directories`."""
+def run_certify(directories, jobs, calls=None):
+    """The certify timing over the songs in `directories`, the facts of `calls` calls or of
+    every call."""
     before, results, songs = songchecks.load(), {}, []
     for d in directories:
         mine = manifest(d)["songs"]
-        results |= songchecks.run(songchecks.certify_only, mine, d, jobs)
+        results |= songchecks.run(songchecks.certify_only, mine, d, jobs, calls)
         songs += mine
     table = songchecks.timing(results, songs)
     return {"timing": table, "load": [before, songchecks.load()], "songs": results}
@@ -490,7 +493,7 @@ def _print_b(res):
 
 def _print_certify(res):
     print(f"certify, load {res['load']}")
-    print("size states forms calls(median,max) seconds(median,max) limit(calls,cpu s)")
+    print("size states forms calls(median,max) seconds(median,max) limit(cpu s)")
     for cls, t in res["timing"].items():
         print(
             f"{cls:7} {t['states']:6}  {t['forms']}  {t['calls']}  {t['seconds']}  "
@@ -520,9 +523,9 @@ def summary(directory):
             printer(res)
 
 
-def smoke(out, jobs):
+def smoke(out, jobs, calls=None):
     """Generate a few tiny songs of fixed features and a tiny full-build sweep into `out`
-    and run checks A and B on them."""
+    and run checks A and B on them, the facts of `calls` calls or of every call."""
     fixed, full = out / "fixed", out / "sweep"
     generate(
         fixed,
@@ -530,7 +533,7 @@ def smoke(out, jobs):
         "fixed",
     )
     generate(full, specs(0, 1, "tiny", "sweep", build="full"), "sweep")
-    res = {"check_a": run_a(fixed, jobs), "check_b": run_b(full, jobs)}
+    res = {"check_a": run_a(fixed, jobs, calls), "check_b": run_b(full, jobs, calls)}
     songchecks.write_json(fixed / "check_a.json", res["check_a"])
     songchecks.write_json(full / "check_b.json", res["check_b"])
     return res
@@ -548,7 +551,7 @@ def _parser():
     gen.add_argument("--features", help="comma-separated, fixed mode; default all")
     gen.add_argument("--build", choices=("tailored", "full"), default="tailored")
     for name, helps in (
-        ("check-a", "certificates against the plain orbit"),
+        ("check-a", "run facts against the plain orbit"),
         ("check-b", "forcing and walking back against the union of songs"),
         ("certify", "certify calls and seconds by size class"),
         ("smoke", "a few tiny songs through checks A and B"),
@@ -558,6 +561,11 @@ def _parser():
             "dir", type=pathlib.Path, nargs="+" if name == "certify" else None
         )
         p.add_argument("--jobs", type=int, default=len(os.sched_getaffinity(0)))
+        p.add_argument(
+            "--calls",
+            type=int,
+            help="the facts of this many calls (default every call)",
+        )
     sub.add_parser("summary", help="print the saved results").add_argument(
         "dir", type=pathlib.Path
     )
@@ -594,16 +602,16 @@ def main(argv=None):
         summary(args.dir)
         return 0
     elif args.command == "smoke":
-        res = smoke(args.dir, args.jobs)
+        res = smoke(args.dir, args.jobs, args.calls)
         _print_a(res["check_a"])
         _print_b(res["check_b"])
     elif args.command == "certify":
-        res = run_certify(args.dir, args.jobs)
+        res = run_certify(args.dir, args.jobs, args.calls)
         songchecks.write_json(args.dir[0] / "certify.json", res)
         _print_certify(res)
     else:
         name, runner, printer = CHECKS[args.command]
-        res = runner(args.dir, args.jobs)
+        res = runner(args.dir, args.jobs, args.calls)
         songchecks.write_json(args.dir / name, res)
         printer(res)
     if args.json:

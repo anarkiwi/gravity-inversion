@@ -137,9 +137,10 @@ def test_runs_and_counts():
 def test_unproven():
     """A play whose runs lean on a device it reads has no certified facts: the ledger says
     why and classes nothing."""
-    for src, regs in ((VOICE3, "54300"), (NOPLAIN, "53266, 54299")):
+    for src in (VOICE3, NOPLAIN):
         r = ledger.report(assemble(fuzzplayer.HEADER + src + "\n}\n")[0])
-        assert set(r) == {"unproven"} and f"excluded locations ({regs}" in r["unproven"]
+        assert set(r) == {"unproven"}
+        assert r["unproven"] == "entry $1001 loads a volatile address at $1001"
 
 
 def test_cli(tune, tmp_path, capsys):
