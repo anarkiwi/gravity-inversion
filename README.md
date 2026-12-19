@@ -48,6 +48,8 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
   flow, residue, readability and size.
 - [Reduction](docs/reduce.md): a tune that shows a problem cut down to a cheap one that still
   shows it, the questions its tests ask, and reproduction sets checked against a stack.
+- [Triage](docs/triage.md): the procedure from a failing or drifting gate to attributed
+  findings, the tooling it still lacks, and the record the next run starts from.
 - [Corpus runs](docs/corpus.md): every song of an HVSC tree through deity-informant's lift on
   vagrant-moses' machine, with its summaries and run comparisons.
 - [Layout recovery](docs/layout.md) and [its validation](docs/validation.md): a PSID's data

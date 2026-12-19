@@ -1,6 +1,7 @@
 # Diagnostic tools
 
-What to run to compare, trace and measure a translation, before writing a new tool.
+What to run to compare, trace and measure a translation, before writing a new tool. The order
+to run them in, from a symptom to the fact and stage behind it, is [triage.md](triage.md).
 
 | Question | Tool |
 |---|---|
