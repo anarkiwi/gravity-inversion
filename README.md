@@ -49,7 +49,8 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 - [Reduction](docs/reduce.md): a tune that shows a problem cut down to a cheap one that still
   shows it, the questions its tests ask, and reproduction sets checked against a stack.
 - [Triage](docs/triage.md): the procedure from a failing or drifting gate to attributed
-  findings, the tooling it still lacks, and the record the next run starts from.
+  findings, the tooling it still lacks, and the record the next run starts from; its
+  [tools](docs/triage-tools.md): stage snapshot, why, stage diff.
 - [Corpus runs](docs/corpus.md): every song of an HVSC tree through deity-informant's lift on
   vagrant-moses' machine, with its summaries and run comparisons.
 - [Layout recovery](docs/layout.md) and [its validation](docs/validation.md): a PSID's data
@@ -83,14 +84,17 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/gensongs.py`, `tools/gtpack.py`, `tools/songchecks.py` | seeded GoatTracker 2 songs packed with the real playroutine, with the packer's layout; certificates against the plain orbit, and certified and synthetic code against the union of real songs ([docs/gensongs.md](docs/gensongs.md)) |
 | `tools/ablate.py` | where a generated translation's PRG bytes go: cumulative ablation of its C (AST model in `tools/cflow.py`) and a data accounting ([docs/ablate.md](docs/ablate.md)) |
 | `tools/ghidra_ref.py`, `tools/ghidra/` | Ghidra headless reference decompilation of each target, seeded at the PSID's and the lifter's entries; image `docker/ghidra.Dockerfile` ([docs/ghidra_ref.md](docs/ghidra_ref.md)) |
-| `tools/copies.py` | repeated playroutine code: unrolled copies with operand strides, JSR targets, fall-through entries |
 | `tools/mutate.py` | mutation check: run a test command against source edits |
 | `tools/reduce.py`, `tools/reducepasses.py`, `tools/ask.py`, `tools/reprocheck.py`, `tools/awstack.sh` | a PSID reduced under a test command to a cheaper one that still passes it, with a manifest; one question of a PSID answered by exit status, on this or another stack; a set of questions checked on their reduced tunes ([docs/reduce.md](docs/reduce.md)) |
+| `tools/stages.py`, `tools/why.py`, `tools/stagediff.py` | every stage's product of one lift written to a directory; why an address, pc, line, C name or set of copies is what it is, down to the origin of its facts; the first stage at which two snapshots differ ([docs/triage-tools.md](docs/triage-tools.md)) |
 | `tools/transliterate.py` | PSID → translation units (or one `.c`) + `.h` with levytayshun's `cgen` (needs `mlir-opt` 22, `clang-format`) |
 | `tools/wpcorpus.py`, `tools/wpsong.py`, `tools/smclabel.py`, `tools/calldiff.py` | HVSC corpus run, one song in-process, the rows of self-modifying code labels, and the first differing call of a song ([docs/corpus.md](docs/corpus.md)) |
 | `tools/corpussum.py`, `tools/rowsdiff.py`, `tools/corpusequiv.py`, `tools/factsequiv.py`, `tools/decimal_scan.py`, `tools/sidcmp.py` | corpus summaries and run comparisons, decimal-mode songs, and the machine's SID register changes against sidplayfp's ([docs/corpus.md](docs/corpus.md)) |
 | `tools/layout.py`, `tools/ghidra_layout.py`, `tools/layoutscore.py` | a PSID's layout map from darc-cyty's certified layout, applied to Ghidra, scored against ground truth ([docs/layout.md](docs/layout.md), [docs/validation.md](docs/validation.md)) |
 | `tools/tabletruth.py`, `tools/tablecompare.py` | the curated tunes' true tables, deity-informant's extents scored against them and exported as a declared layout, and a tune's lifts compared by table layout ([docs/validation.md](docs/validation.md#table-oracle-of-the-curated-tunes)) |
+| `tools/liftcheck.py`, `tools/mirrors.py`, `tools/accbisect.py`, `tools/gate.sh` | a lift judged: unbounded accesses, unmirrored stores, replay, orbit, census ([docs/validation.md](docs/validation.md)); its overrun mirrors; the certified access sites that change its replay; the merge gate |
+| `tools/owners.py`, `tools/fcomplex.py`, `tools/flowcmp.py`, `tools/sidplot.py` | each `.text` byte's owner ([docs/sizes.md](docs/sizes.md#byte-ownership)); cognitive complexity by function ([docs/fcomplex.md](docs/fcomplex.md)); C forms compared by value flow; a tune's SID registers plotted from its HVSC capture |
+| `tools/fuzzplayer.py`, `tools/benchstates.py`, `tools/translate.py` | generated three-voice players by dispatch style; a tune's start states as awhbitahl's benchmarks read them; one `cgen.translate` rerun from saved inputs |
 | `tools/vtools.py`, `tools/sidid.py`, `tools/sidreloc.py`, `tools/gtruth.py` | the `gi-vtools` image and its SIDId, sidreloc and GoatTracker 2 ground truth ([docs/validation.md](docs/validation.md)) |
 | `tools/cgenplay.py`, `tools/liftsweep.py`, `tools/wpsurvey.py` | a PSID's play translated and replayed against the reference (deity-informant's C harness); many PSIDs translated and replayed under time limits; play lifted across a tree, with what keeps its stack in memory and `--check` against the reference |
 | `tools/cgengraph.py`, `tools/cgenref.py` | a PSID's lift's call graph, and the generated C of every tune and fuzz player kept as a reference for a deity-informant wheel |

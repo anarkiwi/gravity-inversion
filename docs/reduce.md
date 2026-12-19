@@ -105,7 +105,8 @@ reduced tune from showing something the fix does not touch.
 
 `--snapshot DIR` also writes the stages the stack's own tools read: `facts.pkl` (the certified
 `Facts`), `synth.pkl` (the `Synthesized`) and, where deity-informant has `cgen.info_json`,
-the lift's `info.json`.
+the lift's `info.json`. `tools/stages.py` writes the same files from one lift with every
+other stage's product ([triage-tools.md](triage-tools.md)).
 
 | Question | Yes where |
 |---|---|

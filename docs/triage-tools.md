@@ -1,0 +1,118 @@
+# Triage tools
+
+Three tools that answer, for one `.sid`, which fact caused a construct of the lifted C and
+where that fact came from. They join what the dependencies record: awhbitahl's facts and
+their origins, darc-cyty's `because`, deity-informant's construct and fold records. The
+procedure they serve is [triage.md](triage.md); the tests they are used in and the reducer
+are [reduce.md](reduce.md).
+
+A snapshot holds tune data: write it under `out/`, never commit it.
+
+## Stage snapshot
+
+    python3 tools/stages.py SID --out DIR [--song N] [--no-synth] [--tables T]
+
+One lift, as `tools/transliterate.py` does it (`transliterate.transliterate` with its
+`info_path` and `keep`), and every stage's product in `DIR`:
+
+| File | Content |
+|---|---|
+| `stamp.json` | the PSID's SHA-256, the options, each lifting package's version and source digest (`tools/lifterstamp.py`) |
+| `states.json` | each start state in the facts' order: index, label (the song), digest of its RAM |
+| `facts.pkl`, `synth.pkl` | the certified `Facts` and the `Synthesized`, as `tools/ask.py --snapshot` writes them and awhbitahl's `tools/facts_where.py`, `facts_diff.py` and `facts_cost.py` read them |
+| `facts.json` | `song`, `synthetic` and `joined`: the element keys by kind (awhbitahl docs/factsources.md) of the song set's facts, of the synthetic runs' and of `synth.join`; each certificate record's `entry`, `form`, `closed`, `calls`, `claim`, `cost`, `exact` where the stack gives them; synth's `sides` (`[branch, target, outcome, why]`); `left_out`, the stores the join drops (`synth.unproven`, awhbitahl 0.8.0) |
+| `layout.json`, `cells.json` | darc-cyty's `Layout.json()` as the lift took it, and `Cells.json()` of `cells.cells(layout)`: its decision from the facts alone, over the bytes the runs store |
+| `because.json` | darc-cyty's `because` record of each byte of the image and each address a certified access takes (darc-cyty docs/because.md) |
+| `info.json`, `info.prov.json` | the lift's whole `info` and its construct records (deity-informant docs/folds.md) |
+| `lift.c`, `lift.h` | the single-text C the readability census reads, and song `N`'s header (default the start song's) |
+
+`--no-synth` lifts from the song set's facts alone; `--tables` is `transliterate.py`'s. A
+pickle is read back only by the stack that wrote it; every other file is JSON or text, so a
+snapshot written by one install is compared by another. It exits 2, with one line, where
+the file is no PSID, certification refuses, or the header has no such song.
+
+The cells the lift itself promotes are a subset of darc-cyty's (it decides over its own
+candidates): a construct record's `rule` (`cell` or `held`) and `info.json`'s `fixed` say
+what the lift did, `because.json` what the memory model says.
+
+## Why
+
+    python3 tools/why.py DIR QUERY [--json] [--expect song|synthetic|none]
+
+| Query | Answers |
+|---|---|
+| `ADDR`, `addr:ADDR` | what the byte is (a constant, a variable, a region byte, a code cell), its construct records, darc-cyty's class, object and mirrors, and every access of it |
+| `end:ADDR` | why the object holding the byte ends where it does: the proof, the overrun entry, the highest access of each site behind the end |
+| `pc:PC` | the constructs made from the instruction, its function, its executed fact and its facts in those constructs; for a deopt the untaken edge and synth's outcome of that side |
+| `line:N` | the constructs named on line `N` of `lift.c` and the lifted function holding it |
+| `NAME`, `name:NAME` | a C variable, `trap(K)` or function |
+| `fold:ENTRY` | each set of copies with that entry: folded or apart, the rule, and each element one copy has and a sibling lacks |
+
+Numbers are decimal, `0x` or `$` hexadecimal. The output is what the thing is, one line per
+link (construct, memory, mirror, end, entry, function, fold, side, varied, fact), then
+`origin KIND`: the strongest origin among the facts the chain ends in, `song` before
+`synthetic` before `none`. For an address those are its stores where it has any, else its
+loads. `needs ...` lines name what the stack that runs `why.py` lacks.
+
+Each fact's origin comes from awhbitahl's `factsources.Sources` over the snapshot's pickles
+where the installed awhbitahl has it (0.8.0): the song state with its route and claim, or the
+synthetic run with its side, source state, call, the bytes it changed and who stores them,
+and whether the join left the fact out. Without it the origin kind comes from `facts.json`
+(an element of `song`, else of `synthetic` or `joined`, else `none`), the states of an access
+from `facts.pkl`, and the line says what needs awhbitahl 0.8.0.
+
+`--json` prints one record: `query`, `is`, `chain` (each link with its `link` kind, its
+fields and its `text`), `origin`, `needs`, and `expected` with `--expect`. Exit 0 where
+answered, 1 where `--expect` names another origin kind than the chain ends in, 2 with one
+line where the query names nothing or the directory is no snapshot. As a reducer test:
+
+    python3 tools/stages.py {} --out out/t && python3 tools/why.py out/t 0x1209 --expect synthetic
+
+### Worked questions
+
+Why is `$1209` of emomyst a variable? On the pinned stack it is not, and no fact takes it:
+
+    $1209 is constant
+    memory $1209: class byte, kind code, no object
+    no certified or synthetic access takes $1209
+    origin none
+    needs awhbitahl 0.8.0
+
+On a stack with awhbitahl 0.8.0 it is a region byte, and the chain ends in one synthetic run:
+
+    $1209 is a byte of region $1209-$1209, a code cell
+    memory $1209: class byte, kind code, no object
+    synth varies $1209: stores $1A60 synthetic unproven; changed by no run
+    fact store $1A60 of $1209: synthetic run 48 of side $1A13->$1A60 from state 0 call 90, changed $19F2&FF=4B song data, stored by none; left out of the join: unproven store
+    origin synthetic
+
+Why did the copies at `$1051` of the fuzz player `fuzz-skip-0` not fold
+(`fold:0x1051`)? One line per set (the first of five shown), then each differing
+element once:
+
+    copies $1051 $1061 $1071: apart, faults: copy $1051 runs $1051, by synthetic
+    copy $1051 only: fact executed $1051: synthetic (run and changed bytes: needs awhbitahl 0.8.0)
+    copy $1061 only: fact executed $1061: song (route: needs awhbitahl 0.8.0)
+    origin song
+
+## Stage diff
+
+    python3 tools/stagediff.py DIR_A DIR_B [--json]
+
+Two snapshots of one tune (two stacks, two commits, with and without `--no-synth`). It
+prints `first STAGE`, the first stage whose product differs, then per stage:
+
+| Stage | Compared |
+|---|---|
+| S1 | certified fact elements added and removed by kind, grouped by pc (an address for a value kind): `awhbitahl.facts.diff` of the two `facts.pkl` where the stack has it and reads both, else the same difference of `facts.json` |
+| S2 | the joined facts the same way, and each side whose outcome changed |
+| S3 | objects by start (end and proof kind), overrun sites, each byte's class and kind (`because.json`), mirrors |
+| S4 | constructs added, removed or decided by another rule (a variable by its addresses, a check, deopt or goto by its instructions), bytes that became or stopped being constant, and the sets of copies whose fold state changed with their `why` (deity-informant's `cgen.folds.diff`) |
+| S5 | where `lift.c` differs, each C function whose census moved (`wayward-eagle census`, as the readability ratchet runs it): complexity, lines, locals, statements and sites by class as `[a, b]`, with the S4 constructs on its lines and their pcs |
+
+Functions are matched by the entry of the lifted function where deity-informant's provenance
+names them, else by C name; a piece of a lifted function (`cgen_play_update`) reports its
+owner's entry. `--json` prints `{"stamps", "first", "stages", "needs"}`. Exit 0 where nothing
+differs, 1 where something does, 2 with one line where a directory is no snapshot or the
+census cannot run. It reads JSON and text alone unless `facts.diff` is used, so either
+install can run it.

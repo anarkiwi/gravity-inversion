@@ -24,5 +24,6 @@ to run them in, from a symptom to the fact and stage behind it, is [triage.md](t
 | Do certificates and synthetic facts hold on songs made to order? | `tools/gensongs.py generate\|check-a\|check-b\|certify\|summary\|smoke DIR` ([gensongs.md](gensongs.md)): seeded GoatTracker 2 songs packed with the real playroutine and their layout; each certificate against the plain orbit, and one song's certified and synthetic code against the union of the songs of its playroutine |
 | What costs code size | `tools/costs.py` ([costs.md](costs.md)), `tools/ablate.py` ([ablate.md](ablate.md)), `tools/sizes.py` ([sizes.md](sizes.md)) |
 | A cheap tune that still shows a problem; whether a tune shows one thing on a given stack | `tools/reduce.py PSID OUT.sid --test CMD`, `tools/ask.py SID QUESTION [--stack CMD]`, `tools/reprocheck.py SET.json [--stack CMD]` ([reduce.md](reduce.md)) |
+| What each stage produced for a tune; why an address, pc, line, C name or set of copies is what it is; which stage first differs between two stacks | `tools/stages.py SID --out DIR`, `tools/why.py DIR QUERY [--expect KIND]`, `tools/stagediff.py DIR_A DIR_B` ([triage-tools.md](triage-tools.md)) |
 | Whether a test catches source edits | `tools/mutate.py` |
 | Whether the lifter that generated the C changed | `tools/lifterstamp.py` |
