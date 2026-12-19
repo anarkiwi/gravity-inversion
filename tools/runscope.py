@@ -2,30 +2,26 @@
 
 `length`: each song's documented length, the calls HVSC's Songlengths.md5 gives it at the
 tune's cadence; `forever`: every call; a count given by the caller for a tune with no entry.
-A tune asked for its length that has none falls back to forever, and says so.
+Forever is the default; a length or a count is held only when asked. A tune asked for its
+length that has none falls back to forever, and says so.
 """
 
 import dataclasses
 import functools
-import hashlib
-import math
 import pathlib
 import sys
 
 from awhbitahl import runfacts
-from pysidtracker.oracle import play_seconds
-from pysidtracker.survey import songlengths
+from pysidtracker.songlength import read_songlengths, song_calls
 
 LENGTH, FOREVER, CALLS = "length", "forever", "calls"
 MODES = (LENGTH, FOREVER)
-#: The scope held where none is asked for.
+#: The scope held where none is asked for: every call. A length is held only when asked.
 DEFAULT = FOREVER
 #: The HVSC root read where none is given: the fixtures `make fixture` fetches.
 FIXTURES = pathlib.Path(__file__).resolve().parent.parent / "fixtures"
 #: The documented lengths' file under an HVSC root.
 LISTED = pathlib.PurePath("DOCUMENTS", "Songlengths.md5")
-
-# The next three functions stand in for pysidtracker.songlength's of the same names.
 
 
 @dataclasses.dataclass(frozen=True)
@@ -70,26 +66,6 @@ def spell(record):
     calls = record["calls"]
     each = "" if calls is None else f" {' '.join(map(str, calls))} calls"
     return f"{record['mode']}{each} ({record['why']})"
-
-
-def read_songlengths(path):
-    """``{MD5 of a whole SID file: [seconds per song]}`` of the Songlengths.md5 at `path`."""
-    return songlengths(pathlib.Path(path).parents[1])
-
-
-def calls_per_second(tune, song=None):
-    """The play calls a second of 1-based `song` (None the start song) of the SID file
-    `tune`, at the cadence its interrupt programming gives."""
-    return 1 / play_seconds(tune, 1, song)
-
-
-def song_calls(tune, song, lengths):
-    """The play calls of 1-based `song` of the SID file `tune` over its length in `lengths`
-    (:func:`read_songlengths`), rounded up; None where they do not list it."""
-    seconds = lengths.get(hashlib.md5(tune).hexdigest(), ())
-    if not 0 < song <= len(seconds):
-        return None
-    return math.ceil(seconds[song - 1] * calls_per_second(tune, song))
 
 
 @functools.lru_cache(maxsize=4)
@@ -149,8 +125,8 @@ def arguments(parser, hvsc=True):
     parser.add_argument(
         "--scope",
         choices=MODES,
-        help=f"the calls the facts hold over: each song's documented {LENGTH}, or "
-        f"{FOREVER} (default {DEFAULT})",
+        help=f"the calls the facts hold over: {FOREVER}, every call (the default), or "
+        f"each song's documented {LENGTH}",
     )
     parser.add_argument(
         "--calls",

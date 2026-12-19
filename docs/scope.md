@@ -10,12 +10,12 @@ caller asks:
 | `--scope forever` | every call | `certify(...)`: a proof of all calls, or `Unproven` |
 | `--calls N` or `--calls N,N,...` | that count from each start state, or one per state in the facts' order | as a length |
 
-`runscope.DEFAULT` is the scope held where none is asked. The documented length of a song is
-its entry in HVSC's `DOCUMENTS/Songlengths.md5`, keyed by the MD5 of the whole SID file, under
+Forever is the default scope (`runscope.DEFAULT`): with nothing asked, the facts hold over
+every call, and a lift's proof covers play however long it runs. A length or a count of calls
+is opt-in, through `--scope length` or `--calls`. The documented length of a song is its entry
+in HVSC's `DOCUMENTS/Songlengths.md5`, keyed by the MD5 of the whole SID file, under
 `--hvsc ROOT` (default `fixtures/`, where `make fixture` fetches the file), times the tune's
-play calls a second, rounded up (`runscope.song_calls`). The three lookup functions
-(`read_songlengths`, `calls_per_second`, `song_calls`) have the names and signatures of
-`pysidtracker.songlength` and are replaced by it once it is pinned.
+play calls a second, rounded up (`pysidtracker.songlength.song_calls`).
 
 A length asked of a tune with a song the file does not list holds every call instead: one
 line on stderr (`scope: forever, no documented length of state 1 under ROOT`), and the same

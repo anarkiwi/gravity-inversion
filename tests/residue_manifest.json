@@ -4,9 +4,9 @@
   "vagrant-moses": "0.38.0",
   "levytayshun": "0.2.0",
   "jennings": "0.51.0",
-  "cloudchaymber": "0.14.0",
+  "cloudchaymber": "0.15.0",
   "awhbitahl": "0.7.5",
-  "pysidtracker": "0.70.0"
+  "pysidtracker": "0.74.0"
  },
  "causes": {
   "automatas": {

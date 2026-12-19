@@ -49,9 +49,9 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
   flow, residue, readability and size.
 - [Reduction](docs/reduce.md): a tune that shows a problem cut down to a cheap one that still
   shows it, the questions its tests ask, and reproduction sets checked against a stack.
-- [Scope of the run facts](docs/scope.md): the calls play's facts hold over (a song's
-  documented length, a count given, or every call), where each tool shows it, and what a
-  tune's facts cost.
+- [Scope of the run facts](docs/scope.md): the calls play's facts hold over (every call by
+  default; a song's documented length or a count given when asked), where each tool shows
+  it, and what a tune's facts cost.
 - [Triage](docs/triage.md): the procedure from a failing or drifting gate to attributed
   findings, the tooling it still lacks, and the record the next run starts from; its
   [tools](docs/triage-tools.md): stage snapshot, why, stage diff.

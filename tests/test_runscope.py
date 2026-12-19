@@ -8,6 +8,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
+from pysidtracker.songlength import calls_per_second
 
 import ask
 import reprocheck
@@ -39,7 +40,7 @@ def test_documented_is_the_length_in_calls(psid, tmp_path):
     the comparison's (`sidtrace.song_calls`); a song past the list, a file not listed and
     a root with no list have none."""
     root = hvsc(tmp_path, {psid: "0:10 0:02.5"})
-    rate = runscope.calls_per_second(psid, 1)
+    rate = calls_per_second(psid, 1)
     assert 50 < rate < 50.2 and runscope.documented(psid, 0, root) == 502
     lengths = runscope.read_songlengths(root / "DOCUMENTS" / "Songlengths.md5")
     assert runscope.song_calls(psid, 2, lengths) == 126

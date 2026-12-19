@@ -10,12 +10,10 @@ from awhbitahl import runfacts
 
 import runscope
 from jennings_handler.load import sid_image
+from pysidtracker.slots import slot_entries
 from tqdm import tqdm
 from vagrant_moses.c64 import psid_iomap
 from vagrant_moses.memmap import VOLATILE
-
-#: The most ``JMP abs`` slots read at the load address.
-MOST_SLOTS = 16
 
 
 def image(psid):
@@ -23,15 +21,8 @@ def image(psid):
     an entry ``slot`` for each ``JMP abs`` of the run at the load address whose target is
     loaded."""
     img = sid_image(psid)
-    loaded = img.loaded()
-    at = img.header["load"]
-    for _ in range(MOST_SLOTS):
-        if img.mem[at] != 0x4C or not loaded[at : at + 3].all():
-            break
-        if not loaded[int(img.mem[at + 1]) | int(img.mem[at + 2]) << 8]:
-            break
-        img.entry(at, "slot", img.ports.get(at, psid_iomap(at)))
-        at += 3
+    for at, why in slot_entries(img.mem, img.header["load"], img.loaded()).items():
+        img.entry(at, why, img.ports.get(at, psid_iomap(at)))
     return img
 
 

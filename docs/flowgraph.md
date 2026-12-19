@@ -97,8 +97,8 @@ builds the same graph from the 6502, with no lift, and runs it through steps 3 t
 machine (`sidtrace.boot`, pysidtracker's `oracle.boot_flat`) and awhbitahl's
 `components.learn` learns it:
 
-- **calls**: those of the scope ([scope.md](scope.md)): the song's documented length or a
-  count given, else the calls to the first repeat of the whole state (`memo.orbit` over
+- **calls**: those of the scope where one is asked ([scope.md](scope.md)): the song's
+  documented length or a count given, else the calls to the first repeat of the whole state (`memo.orbit` over
   `memo.state_cells`), `--limit` where it stays open. The taints are learned over those
   calls. A closure's or the feed set's cycle is the first repeat of its columns of the
   trajectory where they keep that period to its end (`orbitflow.first_repeat`), else none;
