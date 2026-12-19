@@ -172,8 +172,15 @@ def test_queries_name_an_address_a_pc_a_line_copies_or_a_c_name():
         why.parse("fold:f1")
 
 
-def test_a_variable_is_traced_to_the_stores_that_make_it_one(snaps, capsys):
-    """The construct, darc-cyty's class, each access and the song as the origin."""
+def test_a_variable_is_traced_to_the_stores_that_make_it_one(
+    snaps, capsys, monkeypatch
+):
+    """The construct, darc-cyty's class, each access and the song as the origin, on a
+    stack without awhbitahl's fact sources."""
+    real = stages.has
+    monkeypatch.setattr(
+        stages, "has", lambda m, n=None: None if n == "Sources" else real(m, n)
+    )
     rec = answer(snaps, SKIP, hex(FIELD))
     assert rec["is"] == "$3040 is variable V2_f00[0]" and rec["origin"] == "song"
     assert links(rec, "construct")[0]["rule"] == "held"
