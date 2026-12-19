@@ -103,7 +103,7 @@ def test_run(tune):
     assert syms["start"] in got[syms["sfx"]]["ran"]
     assert syms["setmode"] in got[syms["mode"]]["ran"]
     assert syms["high"] not in got[syms["mode"]]["ran"]
-    assert "not certified" in got[syms["hang"]]["unproven"]
+    assert got[syms["hang"]]["unproven"].endswith(": call 0 ends Cycles")
     assert syms["play"] not in got[syms["bogus"]]["ran"]
 
 

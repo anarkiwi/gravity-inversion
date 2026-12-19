@@ -34,7 +34,8 @@ swap the problem for another of the same class.
 ## Cost
 
 A candidate is measured in process before the test runs: init per song, then play called
-from each distinct start state until the whole state repeats, with awhbitahl's `memo.orbit`.
+from each distinct start state until its memory outside the volatile ranges repeats, with
+awhbitahl's `MPU.orbit`.
 `--calls` bounds the calls per state, `--max-cycles` the cycles of one call and `--mean-cycles`
 the cycles of a call on average, checked over the first 64 and 2048 calls before all are run.
 A candidate whose init fails, or whose play jams, loads a volatile address, does not return

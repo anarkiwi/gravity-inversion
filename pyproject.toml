@@ -26,6 +26,7 @@ requirements = "requirements.txt"
 [tool.pysayme.allow]
 "tunes/automatas/gen_automatas.py:held -> tunes/incoherent/gen_incoherent.py:held" = "the per-tune footprint protocol (docs/footprint.md): each tune's own arrays and addresses"
 "tunes/incoherent/gen_incoherent.py:held -> pysidtracker.psid:driver_span" = "incoherent's held data span, not the PSID driver's page"
+"tools/sidtrace.py:overrun_zeros -> awhbitahl.orbit:sources" = "the plain overrun rule of deity-informant's sites; awhbitahl 0.8.1 removes orbit.sources"
 "tools/eventlog.py:origins -> jennings.acme:read_symbol_list" = "parses a cgen .h's #define origins, not an ACME symbol list"
 "tools/flowgraph.py:reach -> deity_informant.cgen.structure:subtree" = "a call graph may be cyclic; subtree walks an acyclic dominator tree"
 "tests/test_ghidra_ref.py:_image -> deity_informant.cgen.mlir:have_docker_image" = "the Ghidra image's tag, not deity-informant's fixed di-mlir image"

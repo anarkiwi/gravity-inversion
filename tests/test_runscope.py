@@ -16,7 +16,6 @@ import runscope
 import sidtrace
 import stagediff
 import transliterate
-from _stack import aw080
 from test_reduce import player
 
 
@@ -177,7 +176,6 @@ def test_stagediff_names_two_scopes():
     assert len(stagediff.text(rec | {"stamps": stamps[:1] * 2})) == len(said) - 1
 
 
-@aw080
 def test_calls_given_are_the_facts_of_those_calls(psid):
     """The facts of a count of calls say so in each state's record, and hold no more than
     the facts of every call."""

@@ -110,9 +110,8 @@ For each song state (`liftcheck.song_states`), play's run facts are taken
 (`awhbitahl.runfacts.certify`, `transliterate.VOLATILE` volatile) within the size class's CPU
 seconds (`songchecks.SECONDS`, `setitimer(ITIMER_PROF)`): of every call, or with `--calls N`
 of `N` calls played, a generated song having no documented length ([scope.md](scope.md)). The
-plain orbit runs independently of them: awhbitahl's `memo.orbit` over the whole state
-(`memo.state_cells`: every byte outside the volatile ranges and the registers a call hands
-the next), to its first repeat (`songchecks.ORBIT` calls at most), or over the same `N`
+plain orbit runs independently of them: awhbitahl's `MPU.orbit` over every byte outside the
+volatile ranges (`sidtrace.orbit_spans`), to its first repeat (`songchecks.ORBIT` calls at most), or over the same `N`
 calls. A state is equal where the facts' access keys (`pc`, load or store, address) and edges
 are exactly the orbit's. Each state reports the scope, the record's form (`certificate`,
 `segmented`, `composed` or `played`; `refused` with the reason, or `timeout`), its calls and

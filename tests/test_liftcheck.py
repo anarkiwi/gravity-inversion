@@ -4,8 +4,8 @@ import json
 import re
 import shutil
 
+import numpy as np
 import pytest
-from awhbitahl import orbit
 from cloudchaymber.isa import OPCODES
 
 import liftcheck
@@ -228,6 +228,52 @@ def test_extent_bounds():
     assert liftcheck.extent_bounds(None) == []
 
 
+#: ``LDX $10; LDA $2000,X; BEQ +2; INC $10; RTS`` at $1000.
+STEPPER = bytes([0xA6, 0x10, 0xBD, 0x00, 0x20, 0xF0, 0x02, 0xE6, 0x10, 0x60])
+
+
+def _stepper(*extra):
+    """RAM with :data:`STEPPER` at $1000, a table of $55 at $2000 and `extra` code after."""
+    ram = bytearray(0x10000)
+    ram[0x2000:0x2100] = b"\x55" * 0x100
+    code = STEPPER[:-1] + bytes(extra) + STEPPER[-1:]
+    ram[0x1000 : 0x1000 + len(code)] = code
+    return bytes(ram)
+
+
+def test_walk_closes_and_follows_the_overrun_rule():
+    """The orbit runs to its first repeated state, each access and successor logged; a site
+    whose object is the table's first four bytes reads zero past them, so the index stops
+    there; a load of a volatile address ends the walk."""
+    how, frames, acc, succ = liftcheck.walk(
+        _stepper(), 0x1000, transliterate.VOLATILE, 1000
+    )
+    assert (how, frames) == ("closed", 257)
+    assert acc[(0x1002, False)] == list(range(0x2000, 0x2100))
+    assert acc[(0x1007, True)] == [0x10] and succ[0x1005] == [0x1007]
+    site = {"pc": 0x1002, "addr": [0x2000, 0x20FF], "ok": [[0x2000, 0x2003]]}
+    how, frames, acc, succ = liftcheck.walk(
+        _stepper(), 0x1000, transliterate.VOLATILE, 1000, [site]
+    )
+    assert (how, frames) == ("closed", 5) and succ[0x1005] == [0x1007, 0x1009]
+    how, frames, _, _ = liftcheck.walk(
+        _stepper(0xAD, 0x12, 0xD0), 0x1000, transliterate.VOLATILE, 1000
+    )
+    assert (how, frames) == ("volatile", 1)
+    assert liftcheck.walk(_stepper(), 0x1000, (), 3)[:2] == ("open", 4)
+
+
+def test_orbit_remap_leaves_volatile_and_unredirected_sites():
+    """A site with nothing outside its object, or only volatile addresses there, redirects
+    nothing."""
+    vol = np.zeros(0x10000, bool)
+    vol[0xD000:0xE000] = True
+    inside = {"pc": 1, "addr": [0x2000, 0x2003], "ok": [[0x2000, 0x2003]]}
+    io = {"pc": 2, "addr": [0xD000, 0xD010], "ok": []}
+    assert liftcheck.orbit_remap([inside, io], vol) is None
+    assert liftcheck.orbit_remap([{**io, "addr": [0xCFFF, 0xD010]}], vol) is not None
+
+
 def test_check_orbit(lifted, sample_psid, tmp_path):
     """The lift's bounds hold over play's calls; narrowing a table or deleting an executed
     instruction start violates them."""
@@ -238,7 +284,7 @@ def test_check_orbit(lifted, sample_psid, tmp_path):
     got = liftcheck.check_orbit(d, sample_psid, 50)
     assert got.startswith("OK ") and "open" in got
     play, states = liftcheck.song_states(sample_psid)
-    _, _, acc, succ = orbit.walk(states[0], play, transliterate.VOLATILE, 50, [])
+    _, _, acc, succ = liftcheck.walk(states[0], play, transliterate.VOLATILE, 50)
     tab = next(
         t for t in bounds["tables"] if (t[0], False) in acc or (t[0], True) in acc
     )

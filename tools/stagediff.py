@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 
+from awhbitahl import facts as awfacts
 from tqdm import tqdm
 
 import runscope
@@ -38,7 +39,7 @@ def elements_diff(a, b):
     kinds that differ."""
     x, y = keyed(a), keyed(b)
     out = {}
-    for kind in stages.KINDS:
+    for kind in awfacts.KINDS:
         added = sorted(y.get(kind, set()) - x.get(kind, set()))
         removed = sorted(x.get(kind, set()) - y.get(kind, set()))
         if added or removed:

@@ -37,7 +37,6 @@ the variant's own file. Tools that certify distinct images (`tools/ledger.py`,
 | `tools/ask.py`, `tools/reprocheck.py` | `; scope ...` ending the answer's line; a reproduction set's entry may hold `"scope"` and `"calls"` |
 | `tools/ledger.py`, `tools/layout.py` | `scope` in the JSON and the printed line |
 | `tools/proofsurvey.py` | `scope` in the `certificate` stage; the summary counts tunes by scope |
-| `tools/orbitflow.py` | `coverage.scope` and `coverage.calls` |
 
 A scope reads `MODE [CALLS... calls] (WHY)`: `length 5564 calls (Songlengths.md5 under
 fixtures)`, `forever (default)`, `calls 300 300 calls (given)`.

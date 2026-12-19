@@ -7,7 +7,6 @@ from pypsid import write_psid
 
 import playfacts
 import runscope
-from _stack import aw080
 from test_reduce import player
 
 #: Play loads a volatile address: no stack certifies it.
@@ -49,7 +48,6 @@ def test_command_line_reports_each_tune_and_fails_on_a_refusal(psid, tmp_path, c
     )
 
 
-@aw080
 def test_calls_given_are_played(psid):
     """A count given is each state's calls, its record's form and its scope."""
     rec = playfacts.measure(psid, runscope.Asked(calls=(30, 40)))

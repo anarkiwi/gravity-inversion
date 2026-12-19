@@ -78,7 +78,6 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/sizes.py` | PRG sizes beside the original 6502 player's ([docs/sizes.md](docs/sizes.md)) |
 | `tools/eventlog.py` | every song data read of generated C, each an event, lookup, machine or table read by value flow (`tools/irflow.py`), with the state and SID writes after it: read sites in its LLVM IR (`tools/irmodule.py`, needs `clang`), logged natively ([docs/eventlog.md](docs/eventlog.md)) |
 | `tools/flowgraph.py`, `tools/flowsegment.py`, `tools/condition.py` | value-flow graph of generated C (`tools/irflow.py`), its state machines, and per player family the lift and trace check ([docs/flowgraph.md](docs/flowgraph.md)) |
-| `tools/orbitflow.py`, `tools/orbitsurvey.py` | state machines of a PSID's play straight from the 6502 (awhbitahl's components over the calls of its scope), with cycle periods, shapes and tracker roles, and their survey over HVSC tunes ([docs/flowgraph.md](docs/flowgraph.md#orbit-source)) |
 | `tools/residue.py` | residue census: each site where generated C keeps the 6502's machine model, against `tests/residue_manifest.json` ([docs/residue.md](docs/residue.md)) |
 | `tools/readability.py` | the generated C whose readability defects (wayward-eagle's census) `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md)) |
 | `tools/prgsize.py` | each generated tune's PRG bytes, the `prg` metric `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md#prg-bytes)) |

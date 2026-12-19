@@ -17,7 +17,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
 from awhbitahl import components as C
-from awhbitahl import memo, runfacts, synth
+from awhbitahl import runfacts, synth
 from tqdm import tqdm
 
 import gtpack
@@ -85,18 +85,12 @@ def certify(state, play, seconds, calls=None):
 
 def orbit(state, play, limit):
     """(end, calls, access keys, edge keys, seconds) of play's plain orbit from `state`
-    within `limit` calls: the state every byte outside the volatile ranges and the
-    registers a call hands the next."""
+    within `limit` calls (awhbitahl's ``MPU.orbit``): the state every byte outside the
+    volatile ranges."""
     start = time.time()
-    spans = [range(lo, hi) for lo, hi in transliterate.VOLATILE]
-    end, states, acc, edges, _ = memo.orbit(
-        C.machine(state),
-        play,
-        0,
-        sidtrace.MAX_CYCLES,
-        limit,
-        cells=memo.state_cells(volatile=spans),
-        volatile=spans,
+    keep, vol = sidtrace.orbit_spans(transliterate.VOLATILE)
+    end, states, acc, edges = C.machine(state).orbit(
+        play, 0, sidtrace.MAX_CYCLES, limit, keep=keep, volatile=vol
     )
     calls = states - (end == "open")
     acc, edges = np.asarray(acc, np.int64), np.asarray(edges, np.int64)

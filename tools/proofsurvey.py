@@ -386,7 +386,9 @@ def generic(text):
 def refused(message):
     """The reason of an ``Unproven`` `message`, without the entry it names first."""
     text = re.sub(r"^entry \$[0-9A-Fa-f]{4}:? (is not certified: )?", "", message)
-    return "a call does not return" if "not its RTS" in text else text.split(":", 1)[0]
+    if "not its RTS" in text or re.match(r"call \d+ ends ", text):
+        return "a call does not return"
+    return text.split(":", 1)[0]
 
 
 def _limit(cpu):

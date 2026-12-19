@@ -18,8 +18,9 @@ import tomllib
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import numpy as np
-from awhbitahl import orbit as orbit_mod
-from cloudchaymber import isa
+from awhbitahl import native
+from awhbitahl.facts import MAX_CYCLES
+from cloudchaymber import isa, masks
 from tqdm import tqdm
 
 import fcomplex
@@ -178,12 +179,56 @@ def data_accesses(accesses, image):
     return out
 
 
+def _groups(keys):
+    """``(distinct keys, [slice of each])`` of sorted `keys`."""
+    start = np.flatnonzero(np.diff(keys, prepend=-1))
+    return keys[start], [slice(a, b) for a, b in zip(start, [*start[1:], len(keys)])]
+
+
+def orbit_remap(sites, vol):
+    """awhbitahl's Remap of the plain overrun rule of `sites` (``sidtrace.overrun_zeros``), an
+    address of the volatile mask `vol` read as it stands; None where no site redirects.
+    """
+    at = {}
+    for s in sites:
+        t = sidtrace.overrun_zeros(s)
+        t[vol] = -1
+        if (t != -1).any():
+            at[s["pc"]] = t.astype(np.int32)
+    return native.Remap(at, sidtrace.POINTER_OPCODES) if at else None
+
+
+def walk(image, pc, volatile, limit, sites=()):
+    """``(how, frames, {(pc, store): sorted addresses}, {pc: sorted successors})`` of the
+    calls of `pc` from RAM `image` under the overrun `sites` (awhbitahl's ``MPU.orbit``, the
+    state all memory outside `volatile`): up to the first repeated state (``"closed"``),
+    `limit` calls (``"open"``) or the first call that loads a volatile address, jams, leaves
+    its frame or runs past the cycle cap, that call included."""
+    keep, vol = sidtrace.orbit_spans(volatile)
+    how, frames, got, edges = native.mpu_of(bytes(image)).orbit(
+        pc,
+        0,
+        MAX_CYCLES,
+        limit,
+        keep=keep,
+        volatile=vol,
+        remap=orbit_remap(sites, masks.mask(volatile)),
+    )
+    got, edges = np.asarray(got, np.int64), np.asarray(edges, np.int64)
+    out, succ = {}, {}
+    for key, at in zip(*_groups(got >> 16)):
+        out[(int(key) >> 1, bool(key & 1))] = (got[at] & 0xFFFF).tolist()
+    for p, at in zip(*_groups(edges >> 16)):
+        succ[int(p)] = (edges[at] & 0xFFFF).tolist()
+    return how, frames, out, succ
+
+
 def walks(states, play, sites, calls):
-    """deity-informant's orbit walk of play at `play` from each of `states` under the overrun
+    """The orbit :func:`walk` of play at `play` from each of `states` under the overrun
     `sites`, at most `calls` calls each: one thread per state (the native core runs without
     the GIL)."""
-    walk = functools.partial(
-        orbit_mod.walk,
+    walk_ = functools.partial(
+        walk,
         pc=play,
         volatile=transliterate.VOLATILE,
         limit=calls,
@@ -192,7 +237,7 @@ def walks(states, play, sites, calls):
     with ThreadPoolExecutor(min(len(states), os.cpu_count() or 1)) as pool:
         return list(
             tqdm(
-                pool.map(walk, states),
+                pool.map(walk_, states),
                 total=len(states),
                 desc="orbit",
                 unit="song",

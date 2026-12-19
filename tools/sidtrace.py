@@ -7,9 +7,9 @@ import sys
 import numpy as np
 from awhbitahl.components import MAX_CYCLES
 from awhbitahl.coverage.elf import load_elf
-from awhbitahl.orbit import sources
 from jennings.acme import read_symbol_list
 from jennings.devices.mpu6502 import Breakpoints, Remap
+from cloudchaymber import masks
 from cloudchaymber.isa import OPCODES
 from pypsid import parse_sid_header
 from pysidtracker.emu import SidWriteLog, wire_mpu
@@ -49,15 +49,35 @@ def machine(load, image, poke=None, sid_model="6581"):
     return mem, mpu
 
 
-def overrun_sources(site):
+def orbit_spans(volatile):
+    """``(keep, volatile)`` of awhbitahl's ``MPU.orbit`` for the state every byte outside the
+    spans `volatile` (``[(lo, hi)]``, ``hi`` exclusive): each the runs of its mask as
+    ``range`` objects."""
+    vol = masks.mask(volatile)
+    return tuple(
+        [range(lo, lo + n) for lo, n in masks.runs(bits)] for bits in (~vol, vol)
+    )
+
+
+def overrun_zeros(site):
     """int64 [65536]: per address, what a data access by the instruction of overrun `site`
     (deity-informant's `info["overruns"]`: `pc`, its accesses' address hull `addr`, the
-    object's runs `ok`, inclusive, ascending) there reads: -1 the address as it stands (inside
-    `ok`, outside `addr`, or I/O), -2 zero, else the address it reads instead. With `last`, a
-    read outside `ok` reads the last valid entry: `last` an address, or per run of `ok` a
-    (first, stride) pair, the run's last record, which a read past the nearest run below it
-    repeats (awhbitahl's ``orbit.sources`` with I/O read as it stands)."""
-    out = sources(site)
+    object's runs `ok`, inclusive, ascending) there reads under the plain overrun rule: -1
+    the address as it stands (inside `ok` or outside `addr`), -2 zero."""
+    out = np.full(0x10000, -1, np.int64)
+    out[site["addr"][0] : site["addr"][1] + 1] = -2
+    for lo, hi in site["ok"]:
+        out[lo : hi + 1] = -1
+    return out
+
+
+def overrun_sources(site):
+    """int64 [65536]: per address, what a data access by the instruction of overrun `site`
+    there reads: :func:`overrun_zeros` with I/O read as it stands, else the address it reads
+    instead. With `last`, a read outside `ok` reads the last valid entry: `last` an address,
+    or per run of `ok` a (first, stride) pair, the run's last record, which a read past the
+    nearest run below it repeats."""
+    out = overrun_zeros(site)
     out[IO.start : IO.stop] = -1
     last = site.get("last")
     at = np.flatnonzero(out == -2)

@@ -13,7 +13,6 @@ import fuzzplayer
 import ledger
 import proofsummary
 import proofsurvey as S
-from _stack import aw080
 
 PLAYERS = {
     "loop_init": "init:\n-   jmp -\nplay:\n    rts\n",
@@ -101,7 +100,6 @@ def test_open_state_is_refused_forever():
     assert stage["certify"] == [] and stage["scope"]["mode"] == "forever"
 
 
-@aw080
 @pytest.mark.parametrize("name", ["counter", "late_loop"])
 def test_calls_given_are_played(name):
     """The facts of a count of calls hold for a player with none of every call, and say
@@ -126,7 +124,7 @@ def test_certified(ok):
     assert ok["outcome"] == "certified"
     assert ok["reached"] == ["init", "model", "play", "certified", "ledger"]
     stage = ok["stages"]["certificate"]
-    assert stage["certify"][0]["calls"] == 4 and stage["certify"][0]["seconds"] >= 0
+    assert stage["certify"][0]["calls"] == 5 and stage["certify"][0]["seconds"] >= 0
     assert stage["scope"] == {"mode": "forever", "calls": None, "why": "default"}
     led = ok["stages"]["ledger"]
     assert sum(led["union"].values()) == led["image"]
@@ -182,6 +180,7 @@ def test_refused_reasons():
     )
     late = "entry $1001 is not certified: a call after 0 ended at 'cycles', not its RTS"
     assert S.refused(late) == "a call does not return"
+    assert S.refused("entry $1001: call 2047 ends Jam") == "a call does not return"
     assert S.refused("entry $1001: control: how") == "control"
     assert S.generic("at $1F00 after 12 calls") == "at # after # calls"
 

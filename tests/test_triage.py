@@ -120,10 +120,10 @@ def test_stages_cli_writes_a_snapshot_or_says_why_not(snaps, tmp_path, capsys):
     assert capsys.readouterr().err.splitlines()[-1].startswith("stages.py: ")
 
 
-def test_elements_come_from_the_stack_or_from_the_fields(monkeypatch):
-    """The keys of each kind, as awhbitahl's own function gives them where it has one."""
+def test_listed_elements_are_awhbitahls_sorted():
+    """The keys of each kind, as awhbitahl's ``facts.elements`` gives them, as sorted lists."""
     facts = awfacts.Facts(
-        accesses={(1, True): frozenset({5, 6})},
+        accesses={(1, True): frozenset({6, 5})},
         executed=frozenset({1}),
         edges=frozenset({(1, 2)}),
         slots={(1, True, 0): frozenset({5})},
@@ -131,21 +131,10 @@ def test_elements_come_from_the_stack_or_from_the_fields(monkeypatch):
         cells={5: frozenset({7})},
         scratch=frozenset({9}),
     )
-    monkeypatch.delattr(awfacts, "elements", raising=False)
-    assert stages.elements(facts) == {
-        "executed": {(1,)},
-        "edge": {(1, 2)},
-        "access": {(1, True, 5), (1, True, 6)},
-        "slot": {(1, True, 0, 5)},
-        "base": {(1, True, 0, 4, 1)},
-        "cell": {(5, 7)},
-        "fetch": set(),
-        "scratch": {(9,)},
-    }
-    assert stages.listed(facts)["access"] == [[1, 1, 5], [1, 1, 6]]
+    got = stages.listed(facts)
+    assert got["access"] == [[1, 1, 5], [1, 1, 6]]
+    assert got["base"] == [[1, 1, 0, 4, 1]] and got["fetch"] == []
     assert stages.listed(None) is None
-    monkeypatch.setattr(awfacts, "elements", lambda f: {"executed": {(3,)}}, False)
-    assert stages.listed(facts) == {"executed": [[3]]}
 
 
 def test_a_snapshot_reads_back_what_it_can(tmp_path):

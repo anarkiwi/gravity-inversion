@@ -17,7 +17,6 @@ import gtpack
 import liftcheck
 import songchecks
 import sidtrace
-from _stack import aw080
 
 FRAMES = 400
 
@@ -209,7 +208,6 @@ def test_nowavedelay_packs_waveforms():
     assert one.image[at : at + n] != two.image[at : at + n]
 
 
-@aw080
 def test_certify_scopes():
     """The facts of a count of calls are played and say so; those of every call are a
     certificate's."""
@@ -246,7 +244,6 @@ def test_compare_finds_a_missing_edge():
     assert len(diff["certificate_accesses"]) == 1
 
 
-@aw080
 def test_check_a_of_calls_played(smoke):
     """Check A with a count of calls: the facts of those calls are the plain orbit's over
     the same calls, short of the whole state's repeat."""
