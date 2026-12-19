@@ -5,7 +5,6 @@ and roles in a contained process under CPU, memory and wall limits, one JSON lin
 orbitsurvey.py summary OUT: outcomes, role distributions and ground truth agreement.
 """
 
-import argparse
 import json
 import os
 import pathlib
@@ -16,6 +15,7 @@ from pypsid import parse_sid_header
 
 import orbitflow
 import proofsurvey
+import runscope
 from proofsummary import percent
 
 #: This module by its import name, preloaded by the contained processes.
@@ -57,7 +57,8 @@ def survey(data, opts=None, emit=None):
         if not proofsurvey.returns(data, song)["returns"]:
             raise proofsurvey.Stop("init does not return")
         stage("orbit")
-        orbit = orbitflow.observe(data, song, opts.get("limit", orbitflow.LIMIT))
+        scope = runscope.Asked(**opts.get("scope", {}))
+        orbit = orbitflow.observe(data, song, opts.get("limit", orbitflow.LIMIT), scope)
         stage("machines")
         q = orbitflow.machine_graph(orbit)
         stage("report")
@@ -112,7 +113,7 @@ def cmd_run(args):
     have = proofsurvey.done(tunes)
     todo = [r for r in rows if r["path"] not in have]
     limits = {"cpu": args.cpu, "memory": args.memory, "wall": args.wall}
-    opts = {"limit": args.limit}
+    opts = {"limit": args.limit, "scope": proofsurvey.scope_opts(args)}
     meta = {"seed": args.seed, "n": len(rows), "opts": opts, "limits": limits}
     proofsurvey.log_run(
         out, "run start", {**meta, "jobs": args.jobs, "todo": len(todo)}
@@ -277,10 +278,8 @@ def cmd_summary(args):
     return 0
 
 
-def main(argv=None):
-    """Command line entry."""
-    ap = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
-    sub = ap.add_subparsers(dest="cmd", required=True)
+def _commands(sub):
+    """Add the survey's commands to the subparsers `sub`."""
     p = sub.add_parser("run", help="sample and survey")
     p.add_argument("out", type=pathlib.Path)
     p.add_argument("--hvsc", type=pathlib.Path, default=proofsurvey.HVSC)
@@ -294,13 +293,17 @@ def main(argv=None):
     p.add_argument("--memory", type=int, default=6, help="address space GB per tune")
     p.add_argument("--wall", type=float, default=900, help="wall s per tune")
     p.add_argument("--limit", type=int, default=orbitflow.LIMIT, help="most calls run")
+    runscope.arguments(p, hvsc=False)
     p.set_defaults(func=cmd_run)
     p = sub.add_parser("summary", help="summarise a survey")
     p.add_argument("out", type=pathlib.Path)
     p.add_argument("--truth", type=pathlib.Path, help="JSON {tune: {cell: [labels]}}")
     p.set_defaults(func=cmd_summary)
-    args = ap.parse_args(argv)
-    return args.func(args)
+
+
+def main(argv=None):
+    """Command line entry."""
+    return proofsurvey.dispatch(__doc__, _commands, argv)
 
 
 if __name__ == "__main__":

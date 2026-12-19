@@ -1,6 +1,7 @@
 """Value-flow graph of a PSID's play straight from the 6502, for tools/flowsegment.py.
 
-Cells are the persistent locations of jennings' components over the calls covering play, song
+Cells are the persistent locations of awhbitahl's components over the calls of play's scope
+(tools/runscope.py), song
 nodes the constant tables its loads read, SID nodes the registers it writes; edges are explicit
 data dependence, load/store site taint and branch site taint into what the branches gate.
 """
@@ -16,14 +17,15 @@ from dataclasses import dataclass
 import networkx as nx
 import numpy as np
 from awhbitahl import components as C
+from awhbitahl import memo
 from cloudchaymber import isa
 from tqdm import tqdm
 
 import flowgraph
 import flowsegment
+import runscope
 import sidtrace
 
-LEARN = 2000
 LIMIT = 1 << 20
 SID = range(0xD400, 0xD419)
 WRITE = 1 << 16
@@ -31,27 +33,40 @@ CHUNK = 256
 
 
 @dataclass(frozen=True)
+class Cycles:
+    """The first repeats over a trajectory: `closures`, closure index to ``(preperiod,
+    period)``, and `feed`, the feed set's; None for one that does not repeat or does not
+    keep its period to the trajectory's end."""
+
+    closures: dict
+    feed: object
+
+
+@dataclass(frozen=True)
 class Orbit:  # pylint: disable=too-many-instance-attributes
     """What :func:`observe` saw of a tune's play.
 
     Attributes:
-        comps: jennings ``Components`` over the covering calls, widened until autonomous.
-        flows: jennings explicit ``Flows`` over the same calls.
+        comps: awhbitahl's ``Components`` learned over the calls.
+        flows: its explicit ``Flows`` over the same calls.
         written: the memory some call writes.
-        calls: the covering calls (``cover_calls``), None if the feed set does not repeat.
-        learned: the calls the taints were learned over.
+        calls: the calls observed.
+        scope: the scope held (``runscope.Held.json``).
+        repeated: whether the whole state repeats within the calls; None where the scope is
+            a count of calls, which claims nothing past them.
         accesses: ``pc << 17 | write << 16 | address`` of each distinct data access.
         bases: ``{pc: bases}`` of each load (``run_to_rts_accesses(bases=True)``).
         rows: uint8 ``[calls, persistent]`` trajectory of the persistent locations.
-        cycles: jennings ``Cycles`` of the closures on ``rows``.
+        cycles: :class:`Cycles` of the closures and the feed set on ``rows``.
         ram: the RAM play is first called on.
     """
 
     comps: object
     flows: object
     written: frozenset
-    calls: object
-    learned: int
+    calls: int
+    scope: dict
+    repeated: object
     accesses: np.ndarray
     bases: dict
     rows: np.ndarray
@@ -78,24 +93,38 @@ def accesses(state, play, calls):
     return keys, bases
 
 
-def observe(data, song=None, limit=LIMIT):
-    """:class:`Orbit` of 0-based ``song`` (default the start song) of PSID ``data`` booted on
-    the reference machine (``sidtrace.boot``), over at most ``limit`` calls."""
-    mpu, _mem, play = sidtrace.boot(data, song)
-    calls, comps, _ran = C.cover(
-        mpu, play, limit, first=LEARN, exclude=(C.STACK, sidtrace.IO)
+def repeat(state, play, limit):
+    """The calls of ``play`` from ``state`` to the first repeat of its whole state (all
+    memory and the registers a call hands the next); None where it stays open within
+    ``limit`` calls."""
+    end, n, _acc, _edges, _ = memo.orbit(
+        C.machine(state), play, 0, C.MAX_CYCLES, limit, cells=memo.state_cells()
     )
-    learned = comps.calls
-    flows = C.explicit(mpu, play, learned)
-    _cd, written = C.control(mpu, play, learned)
-    keys, bases = accesses(mpu, play, learned)
-    rows, cyc = trajectory(mpu, play, comps, max(4 * learned, LEARN), limit)
+    return int(n) if end == "closed" else None
+
+
+def observe(data, song=None, limit=LIMIT, scope=None):
+    """:class:`Orbit` of 0-based ``song`` (default the start song) of PSID ``data`` booted on
+    the reference machine (``sidtrace.boot``) over the calls of ``scope`` (a
+    :class:`runscope.Asked`): the song's length or a count given, else the calls to the
+    whole state's repeat, ``limit`` where it stays open."""
+    mpu, _mem, play = sidtrace.boot(data, song)
+    song = sidtrace.default_song(data) if song is None else song
+    held = runscope.held(scope, [(data, song)])
+    closed = None if held.calls else repeat(mpu, play, limit)
+    calls = held.calls[0] if held.calls else closed or limit
+    comps = C.learn(mpu, play, calls, exclude=(C.STACK, sidtrace.IO))
+    flows = C.explicit(mpu, play, calls)
+    _cd, written = C.control(mpu, play, calls)
+    keys, bases = accesses(mpu, play, calls)
+    rows, cyc = trajectory(mpu, play, comps, calls, calls if held.calls else limit)
     return Orbit(
         comps,
         flows,
         frozenset(written),
         calls,
-        learned,
+        held.json(),
+        None if held.calls else closed is not None,
         keys,
         bases,
         rows,
@@ -104,13 +133,40 @@ def observe(data, song=None, limit=LIMIT):
     )
 
 
+def first_repeat(sub):
+    """``(preperiod, period)`` of the first row of ``sub`` equal to an earlier one, where
+    the rows keep that period to the end; None where no row repeats or they do not."""
+    if not sub.shape[1]:
+        return 0, 1
+    _, first, inverse = np.unique(sub, axis=0, return_index=True, return_inverse=True)
+    earlier = first[inverse.ravel()]
+    again = np.flatnonzero(earlier < np.arange(len(sub)))
+    if not again.size:
+        return None
+    mu, lam = int(earlier[again[0]]), int(again[0] - earlier[again[0]])
+    return (mu, lam) if (sub[mu + lam :] == sub[mu:-lam]).all() else None
+
+
+def measure(rows, comps):
+    """:class:`Cycles` of ``comps`` on ``rows`` (a column per persistent location), each
+    column's bits outside its location's mask aside."""
+    rows = C.masked(np.asarray(rows, np.uint8), comps.persistent, comps.masks)
+    col = {c: i for i, c in enumerate(comps.persistent)}
+
+    def of(cells):
+        return first_repeat(rows[:, sorted(col[c] for c in cells)])
+
+    closures = {i: of(cells) for i, cells in enumerate(comps.closures)}
+    return Cycles(closures, of(comps.feed))
+
+
 def trajectory(state, play, comps, start, limit):
     """``(rows, cycles)``: a trajectory of the persistent locations long enough for each
     closure's cycle to repeat twice, grown from ``start`` up to ``limit`` calls."""
     n = min(start, limit)
     while True:
         rows = C.trajectory(state, play, comps.persistent, n)
-        cyc = C.cycles(state, play, comps, n, rows=rows)
+        cyc = measure(rows, comps)
         need = max(
             (mu + 2 * lam for mu, lam in filter(None, cyc.closures.values())), default=0
         )
@@ -299,10 +355,8 @@ def motion(col):
 
 
 def span(orbit):
-    """The trajectory rows of the covering calls (all of them where the feed set does not
-    repeat)."""
-    n = len(orbit.rows)
-    return orbit.rows[: n if orbit.calls is None else min(n, orbit.calls + 1)]
+    """The trajectory rows of the calls observed."""
+    return orbit.rows[: orbit.calls + 1]
 
 
 def columns(orbit, locs):
@@ -501,11 +555,11 @@ def effects(groups, m, run):
     return {EFFECTS[g, sh] for g in groups if (g, sh) in EFFECTS}
 
 
-def segment(data, song=None, limit=LIMIT):
-    """``(state machine graph, orbit)`` of PSID ``data``'s play: tools/flowsegment.py's
-    machines, classes and quotient over :func:`graph`, the registers contracted; each node's
-    ``voice`` by its members (:func:`voice`)."""
-    orbit = observe(data, song, limit)
+def segment(data, song=None, limit=LIMIT, scope=None):
+    """``(state machine graph, orbit)`` of PSID ``data``'s play (:func:`observe`):
+    tools/flowsegment.py's machines, classes and quotient over :func:`graph`, the registers
+    contracted; each node's ``voice`` by its members (:func:`voice`)."""
+    orbit = observe(data, song, limit, scope)
     return machine_graph(orbit), orbit
 
 
@@ -549,10 +603,10 @@ def report(q, orbit):
         "roles": dict(Counter(m["role"] for m in machines.values())),
         "machines": machines,
         "coverage": {
-            "cover_calls": orbit.calls,
-            "feed_repeated": orbit.calls is not None,
+            "calls": orbit.calls,
+            "scope": orbit.scope,
+            "repeated": orbit.repeated,
             "feed_cycle": orbit.cycles.feed,
-            "learned_calls": orbit.learned,
             "persistent": len(orbit.comps.persistent),
             "feed": len(feed),
             "closures": len(orbit.comps.closures),
@@ -630,9 +684,11 @@ def main(argv=None):
     ap.add_argument("out", help="output path stem")
     ap.add_argument("--song", type=int, help="1-based subtune (default: start song)")
     ap.add_argument("--limit", type=int, default=LIMIT, help="the most calls run")
+    runscope.arguments(ap)
     args = ap.parse_args(argv)
     song = None if args.song is None else args.song - 1
-    q, orbit = segment(pathlib.Path(args.psid).read_bytes(), song, args.limit)
+    psid = pathlib.Path(args.psid).read_bytes()
+    q, orbit = segment(psid, song, args.limit, runscope.asked(args))
     rep = report(q, orbit)
     stem = args.out
     flowgraph.render(f"{stem}.dot", dot(q, rep), "png", "svg")

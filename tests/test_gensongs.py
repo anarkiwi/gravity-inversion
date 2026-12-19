@@ -17,6 +17,7 @@ import gtpack
 import liftcheck
 import songchecks
 import sidtrace
+from _stack import aw080
 
 FRAMES = 400
 
@@ -208,13 +209,22 @@ def test_nowavedelay_packs_waveforms():
     assert one.image[at : at + n] != two.image[at : at + n]
 
 
-def test_certify_limits():
-    """A call limit below the repeat composes the orbit's segments, a certificate verified
-    independently; a CPU limit cut short is a timeout."""
+@aw080
+def test_certify_scopes():
+    """The facts of a count of calls are played and say so; those of every call are a
+    certificate's."""
     spec = gensongs.specs(0, 1, "tiny", "fixed", features=("pulsemod",))[0]
     play, states = liftcheck.song_states(spec.pack()[1].sid())
-    rec, cert = songchecks.certify(states[0], play, 3, 60)
-    assert rec["form"] == "Composed" and rec["verified"] and cert is not None
+    rec, facts = songchecks.certify(states[0], play, 60, calls=3)
+    assert (rec["form"], rec["calls"], rec["scope"]["mode"]) == ("played", 3, "calls")
+    assert rec["verified"] and facts is not None
+    rec, _ = songchecks.certify(states[0], play, 60)
+    assert rec["form"] in ("certificate", "segmented", "composed") and rec["verified"]
+    assert rec["scope"]["mode"] == "forever" and rec["exact"]["claim"] == "exact"
+
+
+def test_cpu_limit():
+    """A CPU limit cut short is a timeout; one not reached is nothing."""
     with songchecks.cpu_limit(60):
         pass
     with pytest.raises(TimeoutError):
@@ -224,16 +234,27 @@ def test_certify_limits():
 
 
 def test_compare_finds_a_missing_edge():
-    """An edge the orbit takes and the certificate lacks is a difference."""
+    """An edge the orbit takes and the facts lack is a difference."""
     spec = gensongs.specs(0, 1, "tiny", "fixed", features=("vibrato",))[0]
     play, states = liftcheck.song_states(spec.pack()[1].sid())
-    _, cert = songchecks.certify(states[0], play, 20_000, 60)
+    _, facts = songchecks.certify(states[0], play, 60)
     _, _, acc, edges, _ = songchecks.orbit(states[0], play, 20_000)
-    assert not any(songchecks.compare(cert, acc, edges).values())
+    assert not any(songchecks.compare(facts, acc, edges).values())
     extra = np.append(edges, 0x1234 << 16 | 0x1235)
-    diff = songchecks.compare(cert, acc[1:], extra)
+    diff = songchecks.compare(facts, acc[1:], extra)
     assert diff["orbit_edges"] == [[0x1234, 0x1235]]
     assert len(diff["certificate_accesses"]) == 1
+
+
+@aw080
+def test_check_a_of_calls_played(smoke):
+    """Check A with a count of calls: the facts of those calls are the plain orbit's over
+    the same calls, short of the whole state's repeat."""
+    out, _ = smoke
+    name = gensongs.manifest(out / "fixed")["songs"][0]["name"]
+    rec = songchecks.check_a(out / "fixed" / f"{name}.sid", "tiny", 40)[0]
+    assert rec["equal"] and rec["form"] == "played"
+    assert (rec["orbit"], rec["calls"], rec["orbit_calls"]) == ("open", 40, 40)
 
 
 def test_smoke_check_a(smoke):
@@ -318,14 +339,14 @@ def test_summaries_report_seeds():
         "a": [
             {
                 "state": 0,
-                "form": "Certificate",
+                "form": "played",
                 "equal": False,
                 "verified": True,
                 "orbit": "closed",
                 "calls": 5,
                 "seconds": 1.0,
                 "cpu": 1.0,
-                "limit": [9, 9],
+                "limit": 9,
             },
             {
                 "state": 1,
@@ -334,7 +355,7 @@ def test_summaries_report_seeds():
                 "calls": None,
                 "seconds": 9.0,
                 "cpu": 9.0,
-                "limit": [9, 9],
+                "limit": 9,
             },
         ]
     }
@@ -388,5 +409,5 @@ def test_check_a_and_song_code(smoke):
     pcs, closed = songchecks.song_code(path, "tiny")
     assert closed and len(pcs) > 100
     play, states = liftcheck.song_states(path.read_bytes())
-    late, cert = songchecks.certify(states[0], play, 20_000, 0.001)
-    assert late["form"] == "timeout" and cert is None
+    late, facts = songchecks.certify(states[0], play, 0.001)
+    assert late["form"] == "timeout" and facts is None

@@ -1,9 +1,9 @@
-"""The checks of generated songs: certificates against brute force, coverage against songs.
+"""The checks of generated songs: run facts against brute force, coverage against songs.
 
-Check A certifies play from each song state and runs the plain orbit to closure; check B
-compares the code the real songs of one playroutine run with what play's certified and
-synthetic facts (awhbitahl ``synth``) reach from one plain song; `certify` times certificates
-by size class (docs/gensongs.md).
+Check A takes play's run facts from each song state and runs the plain orbit over the same
+calls; check B compares the code the real songs of one playroutine run with what play's
+certified and synthetic facts (awhbitahl ``synth``) reach from one plain song; `certify`
+times the facts by size class (docs/gensongs.md).
 """
 
 import contextlib
@@ -16,20 +16,19 @@ import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
-from awhbitahl import memo, runfacts, synth
-from awhbitahl import certificate as V
 from awhbitahl import components as C
-from awhbitahl import facts as F
+from awhbitahl import memo, runfacts, synth
 from tqdm import tqdm
 
 import gtpack
 import ledger
 import liftcheck
+import runscope
 import sidtrace
 import transliterate
 
-#: The calls certify may take, by size class.
-CALLS = {"tiny": 20_000, "small": 100_000, "medium": 500_000, "large": 2_000_000}
+#: The forms of a state with no facts within its limit.
+WITHOUT = ("timeout", "refused")
 #: The CPU seconds certify may take, by size class.
 SECONDS = {"tiny": 120, "small": 180, "medium": 300, "large": 300}
 #: The calls the plain orbit may run, by size class.
@@ -54,59 +53,54 @@ def cpu_limit(seconds):
         signal.signal(signal.SIGPROF, old)
 
 
-def certify(state, play, calls, seconds):
-    """(record, certificate or None) of certifying and verifying play from `state` within
-    `calls` calls and `seconds` CPU seconds, the stack and the volatile ranges excluded.
-    """
-    exclude = F.exclude(transliterate.VOLATILE)
+def given(calls, states=1):
+    """The scope of `calls` calls played from each of `states` states, every call for
+    None: a generated song has no documented length."""
+    return runscope.held(runscope.Asked(runscope.FOREVER, calls), [None] * states)
+
+
+def certify(state, play, seconds, calls=None):
+    """(record, facts or None) of play's run facts from `state` within `seconds` CPU
+    seconds: of `calls` calls played, or of every call (None)."""
+    scope = given(calls)
+    out, facts = {"limit": seconds, "scope": scope.json()}, None
     start, cpu = time.time(), time.process_time()
     try:
         with cpu_limit(seconds):
-            cert = V.certify(
-                state, play, calls, max_cycles=sidtrace.MAX_CYCLES, exclude=exclude
-            )
+            facts = runscope.certify([state], play, transliterate.VOLATILE, scope)
     except TimeoutError:
-        cert = None
-    out = {
-        "form": "timeout" if cert is None else type(cert).__name__,
-        "seconds": round(time.time() - start, 3),
-        "cpu": round(time.process_time() - cpu, 3),
-        "limit": [calls, seconds],
-    }
-    if cert is None or isinstance(cert, V.Open):
-        out["calls"] = None if cert is None else cert.calls
-        return out, None
-    verdict = V.verify(state, cert)
-    out |= {
-        "calls": cert.calls,
-        "verified": verdict.ok and not verdict.assumed,
-        "failed": verdict.failed,
-    }
-    return out, cert
+        out["form"] = "timeout"
+    except runfacts.Unproven as e:
+        out |= {"form": "refused", "reason": str(e)}
+    out["seconds"] = round(time.time() - start, 3)
+    out["cpu"] = round(time.process_time() - cpu, 3)
+    if facts is None:
+        return out | {"calls": None}, None
+    rec = facts.certificates[0]
+    out |= {name: rec[name] for name in ("calls", "exact") if name in rec}
+    out["form"] = rec.get("form", "?")
+    out["verified"] = bool(rec["ok"]) and not rec["assumed"]
+    return out, facts
 
 
 def orbit(state, play, limit):
-    """(end, calls, access keys, edge keys, seconds) of play's plain orbit from `state`:
-    the registers, the stack page and every address a call stores to are the state, the
-    stores found by running it until no call stores to a new one."""
+    """(end, calls, access keys, edge keys, seconds) of play's plain orbit from `state`
+    within `limit` calls: the state every byte outside the volatile ranges and the
+    registers a call hands the next."""
     start = time.time()
-    stores = np.arange(C.STACK.start, C.STACK.stop)
-    while True:
-        end, states, acc, edges, _ = memo.orbit(
-            C.machine(state),
-            play,
-            0,
-            sidtrace.MAX_CYCLES,
-            limit,
-            cells=[*stores.tolist(), *V.REGISTERS],
-        )
-        acc = np.asarray(acc, np.int64)
-        new = np.setdiff1d(acc[acc >> 16 & 1 == 1] & 0xFFFF, stores)
-        if not new.size:
-            break
-        stores = np.union1d(stores, new)
+    spans = [range(lo, hi) for lo, hi in transliterate.VOLATILE]
+    end, states, acc, edges, _ = memo.orbit(
+        C.machine(state),
+        play,
+        0,
+        sidtrace.MAX_CYCLES,
+        limit,
+        cells=memo.state_cells(volatile=spans),
+        volatile=spans,
+    )
     calls = states - (end == "open")
-    return end, calls, acc, np.asarray(edges, np.int64), time.time() - start
+    acc, edges = np.asarray(acc, np.int64), np.asarray(edges, np.int64)
+    return end, calls, acc, edges, time.time() - start
 
 
 def _keys(keys, access):
@@ -118,15 +112,15 @@ def _keys(keys, access):
     return [[int(k >> 16), int(k & 0xFFFF)] for k in keys]
 
 
-def compare(cert, acc, edges):
-    """{name: keys} of the accesses and edges the certificate and the orbit do not share."""
+def compare(facts, acc, edges):
+    """{name: keys} of the accesses and edges the `facts` and the orbit do not share."""
     mine = (
         {
-            pc << 17 | (kind == C.STORE) << 16 | a
-            for (pc, kind), addrs in cert.accesses.items()
+            pc << 17 | bool(store) << 16 | a
+            for (pc, store), addrs in facts.accesses.items()
             for a in addrs
         },
-        {a << 16 | b for a, b in cert.edges},
+        {a << 16 | b for a, b in facts.edges},
     )
     theirs = (set(acc.tolist()), set(edges.tolist()))
     return {
@@ -137,18 +131,19 @@ def compare(cert, acc, edges):
     }
 
 
-def check_a(path, size):
-    """Check A of the PSID at `path`: per song state, its certificate and verdict, the
-    plain orbit to closure, and whether the two claim the same accesses and edges."""
+def check_a(path, size, calls=None):
+    """Check A of the PSID at `path`: per song state, its run facts (of `calls` calls, or
+    of every call), the plain orbit over those calls (to closure within the size class's
+    for every call), and whether the two hold the same accesses and edges."""
     play, states = liftcheck.song_states(path.read_bytes())
     out = []
     for k, state in enumerate(states):
-        rec, cert = certify(state, play, CALLS[size], SECONDS[size])
-        end, calls, acc, edges, secs = orbit(state, play, ORBIT[size])
-        rec |= {"state": k, "orbit": end, "orbit_calls": int(calls)}
+        rec, facts = certify(state, play, SECONDS[size], calls)
+        end, ran, acc, edges, secs = orbit(state, play, calls or ORBIT[size])
+        rec |= {"state": k, "orbit": end, "orbit_calls": int(ran)}
         rec["orbit_seconds"] = round(secs, 3)
-        if cert is not None:
-            diff = compare(cert, acc, edges)
+        if facts is not None:
+            diff = compare(facts, acc, edges)
             rec["equal"] = not any(diff.values())
             if not rec["equal"]:
                 rec["diff"] = diff
@@ -156,11 +151,11 @@ def check_a(path, size):
     return out
 
 
-def certify_only(path, size):
+def certify_only(path, size, calls=None):
     """The certify records of every song state of the PSID at `path`."""
     play, states = liftcheck.song_states(path.read_bytes())
     return [
-        certify(s, play, CALLS[size], SECONDS[size])[0] | {"state": k}
+        certify(s, play, SECONDS[size], calls)[0] | {"state": k}
         for k, s in enumerate(states)
     ]
 
@@ -176,13 +171,15 @@ def _worker():
     os.environ.update(THREADS)
 
 
-def run(job, songs, directory, jobs):
-    """{name: job(path, size)} over the manifest `songs` in `directory`, in a pool of
-    `jobs` processes."""
+def run(job, songs, directory, jobs, *args):
+    """{name: job(path, size, *args)} over the manifest `songs` in `directory`, in a pool
+    of `jobs` processes."""
     out = {}
     with ProcessPoolExecutor(jobs, get_context("spawn"), _worker) as pool:
         futures = {
-            pool.submit(job, directory / f"{s['name']}.sid", s["size"]): s["name"]
+            pool.submit(job, directory / f"{s['name']}.sid", s["size"], *args): s[
+                "name"
+            ]
             for s in songs
         }
         for f in tqdm(as_completed(futures), total=len(futures), desc=job.__name__):
@@ -214,12 +211,12 @@ def summary_a(results, songs):
 
 
 def _uncertified(states, seeds):
-    """The song states with no certificate within their limits, with their seeds."""
+    """The song states with no facts within their limit, with their seeds."""
     return [
         {"song": n, "state": r["state"], "seed": seeds[n], "form": r["form"]}
         | {"limit": r["limit"]}
         for n, r in states
-        if r["form"] not in ("Certificate", "Segmented")
+        if r["form"] in WITHOUT
     ]
 
 
@@ -229,11 +226,11 @@ def timing(results, songs):
     size = {s["name"]: s["size"] for s in songs}
     seeds = {s["name"]: [s["seed"], s["index"]] for s in songs}
     out = {}
-    for cls, most in CALLS.items():
+    for cls, most in SECONDS.items():
         states = [(n, r) for n, rs in results.items() if size[n] == cls for r in rs]
         if not states:
             continue
-        done = [r for _, r in states if r["form"] in ("Certificate", "Segmented")]
+        done = [r for _, r in states if r["form"] not in WITHOUT]
         calls = [r["calls"] for r in done]
         secs = [r["seconds"] for r in done]
         out[cls] = {
@@ -242,7 +239,7 @@ def timing(results, songs):
             "calls": _spread(calls),
             "seconds": _spread(secs),
             "cpu": _spread([r["cpu"] for r in done]),
-            "limit": [most, SECONDS[cls]],
+            "limit": most,
             "not_certified": _uncertified(states, seeds),
         }
     return out
@@ -265,11 +262,12 @@ def song_code(path, size):
     return pcs.tolist(), bool(closed)
 
 
-def tools_code(psid):
-    """({stage: instruction addresses} play of `psid` runs: certified, and with synthetic
-    facts; synth's report)."""
+def tools_code(psid, calls=None):
+    """({stage: instruction addresses} play of `psid` runs: certified (over `calls` calls
+    from each state, or every call), and with synthetic facts; synth's report)."""
     play, states = liftcheck.song_states(psid)
-    facts = runfacts.certify(states, play, transliterate.VOLATILE)
+    scope = given(calls, len(states))
+    facts = runscope.certify(states, play, transliterate.VOLATILE, scope)
     got = synth.synth(states, play, transliterate.VOLATILE, facts)
     return {
         "certified": sorted(facts.executed),
@@ -294,14 +292,15 @@ def labelled(addrs, symbols, code):
     return out
 
 
-def check_b(directory, songs, jobs, packed):
+def check_b(directory, songs, jobs, packed, calls=None):
     """Check B over the full-build sweep `songs` in `directory`: the instructions all of
-    them run against those play's certified and synthetic facts from the first (plain) one
-    reach; `packed` the plain song's pygoattracker pack.Packed, for labels."""
+    them run against those play's certified (over `calls` calls, or every call) and
+    synthetic facts from the first (plain) one reach; `packed` the plain song's
+    pygoattracker pack.Packed, for labels."""
     runs = run(song_code, songs, directory, jobs)
     union = sorted({pc for pcs, _ in runs.values() for pc in pcs})
     plain = (directory / f"{songs[0]['name']}.sid").read_bytes()
-    stages, synthetic = tools_code(plain)
+    stages, synthetic = tools_code(plain, calls)
     found, ran = set(stages["synthetic"]), set(union)
     return {
         "plain": songs[0]["name"],

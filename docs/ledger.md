@@ -2,7 +2,7 @@
 
 `tools/ledger.py PSID... [--json PATH] [--layout JSON] [--no-synth]` accounts for every byte of
 the PSID image, per song state and in union over them. It composes library calls only:
-awhbitahl's certified facts of play from every song state (`runfacts.certify`), the synthetic
+awhbitahl's certified facts of play from every song state (`runfacts.certify`, over the calls of its [scope](scope.md)), the synthetic
 facts of play's frontier (`synth.synth`, skipped with `--no-synth`), their `footprint` and
 `song_data`, the entries `tools/entries.py` certifies, and init's runs. A byte takes the first
 class that holds:

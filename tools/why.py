@@ -12,6 +12,7 @@ import re
 import sys
 from functools import cached_property
 
+import runscope
 import stages
 from stages import Bad
 
@@ -504,6 +505,7 @@ class Why:
             "is": what,
             "chain": [*chain, *facts],
             "origin": next((k for k in KINDS if k in kinds), "none"),
+            "scope": self.snap.json(stages.FACTS, {}).get("scope"),
             "needs": sorted(set(self.needs)),
         }
 
@@ -516,7 +518,8 @@ def report(rec):
     if len(facts) > SHOWN:
         shown.append(f"... and {len(facts) - SHOWN} more facts (--json lists them)")
     needs = [f"needs {n}" for n in rec["needs"]]
-    return [rec["is"], *rest, *shown, f"origin {rec['origin']}", *needs]
+    scope = f"scope {runscope.spell(rec['scope'])}"
+    return [rec["is"], *rest, *shown, f"origin {rec['origin']}", scope, *needs]
 
 
 def main(argv=None):

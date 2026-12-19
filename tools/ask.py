@@ -21,6 +21,7 @@ from awhbitahl import runfacts, synth, synthdomain
 from cloudchaymber.isa import OPCODES
 
 import reduce
+import runscope
 import transliterate
 
 YES, NO, UNASKED = 0, 1, 2
@@ -91,8 +92,8 @@ def hexes(addrs, most=6):
 class Stack:
     """What the installed stack gives of one PSID, each stage computed when first asked."""
 
-    def __init__(self, psid):
-        self.psid = psid
+    def __init__(self, psid, scope=None):
+        self.psid, self.scope = psid, scope
 
     @cached_property
     def play(self):
@@ -105,10 +106,15 @@ class Stack:
         return transliterate.song_states(self.psid)
 
     @cached_property
+    def held(self):
+        """The scope the facts hold over (`transliterate.play_scope` of the scope asked)."""
+        return transliterate.play_scope(self.states, self.psid, scope=self.scope)
+
+    @cached_property
     def facts(self):
         """Play's certified facts from the song states; an :class:`Unproven` it raises."""
         try:
-            return transliterate.play_facts(self.states, self.play)
+            return transliterate.play_facts(self.states, self.play, self.held)
         except runfacts.Unproven as e:
             return e
 
@@ -137,7 +143,7 @@ class Stack:
         if closing is not None:
             synth.Closing = note
         try:
-            transliterate.transliterate(self.psid, "ask.h")
+            transliterate.transliterate(self.psid, "ask.h", scope=self.scope)
         except _Synthesized as e:
             return (*e.args, closings)
         finally:
@@ -159,7 +165,7 @@ class Stack:
     @cached_property
     def info(self):
         """The lift's `info`."""
-        return transliterate.transliterate(self.psid, "ask.h")[2]
+        return transliterate.transliterate(self.psid, "ask.h", scope=self.scope)[2]
 
 
 def snapshot(stack, out):
@@ -346,10 +352,26 @@ def answer(stack, text):
     return (YES if yes else NO), f"{'yes' if yes else 'no'} {text}: {found}", cost
 
 
+def calls_of(calls):
+    """``--calls``' parsed value as the counts it lists."""
+    return (calls,) if isinstance(calls, int) else calls
+
+
+def scope_of(stack):
+    """The scope `stack`'s facts held, for reading; ``unknown`` where it has none."""
+    try:
+        return stack.held.line()
+    except Exception:  # pylint: disable=broad-exception-caught
+        return runscope.spell(None)
+
+
 def remote(command, args, plain=False):
     """The exit status of the command line `args` asked again under stack `command`,
     `plain` without its cost and snapshot."""
     rest = [__file__, str(args.sid), args.question]
+    rest += ["--scope", args.scope] if args.scope else []
+    rest += ["--calls", ",".join(map(str, calls_of(args.calls)))] if args.calls else []
+    rest += ["--hvsc", args.hvsc] if args.hvsc else []
     rest += ["--cost"] if args.cost and not plain else []
     rest += ["--snapshot", str(args.snapshot)] if args.snapshot and not plain else []
     line = f"{command} {' '.join(shlex.quote(a) for a in rest)}"
@@ -358,9 +380,9 @@ def remote(command, args, plain=False):
 
 def here(args):
     """The exit status of the command line `args` on the installed stack."""
-    stack = Stack(args.sid.read_bytes())
+    stack = Stack(args.sid.read_bytes(), runscope.asked(args))
     status, line, cost = answer(stack, args.question)
-    print(line, flush=True)
+    print(f"{line}; scope {scope_of(stack)}", flush=True)
     if args.snapshot:
         try:
             snapshot(stack, args.snapshot)
@@ -383,6 +405,7 @@ def main(argv=None):
     p.add_argument(
         "--snapshot", type=pathlib.Path, help="directory for the stages' files"
     )
+    runscope.arguments(p)
     args = p.parse_args(argv)
     status = remote(args.stack, args) if args.stack else here(args)
     if status != YES or not args.unlike:

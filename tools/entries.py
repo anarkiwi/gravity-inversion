@@ -7,6 +7,8 @@ other entries (stop, sound effect, volume, tempo); each is certified from every 
 
 import numpy as np
 from awhbitahl import runfacts
+
+import runscope
 from jennings_handler.load import sid_image
 from tqdm import tqdm
 from vagrant_moses.c64 import psid_iomap
@@ -51,15 +53,16 @@ def found(psid, executed=frozenset()):
     return out
 
 
-def run(states, slots, executed=frozenset()):
+def run(states, slots, scope, executed=frozenset()):
     """{slot: record} of each of `slots` (:func:`found`) but init and play, certified from
-    every image of `states` with ``A = 0``: ``ran`` the instructions it runs that `executed`
-    does not hold, with its ``facts``; or ``unproven`` with the reason."""
+    every image of `states` with ``A = 0`` over `scope` (a :class:`runscope.Held` of them):
+    ``ran`` the instructions it runs that `executed` does not hold, with its ``facts``; or
+    ``unproven`` with the reason."""
     out = {}
     mems = [getattr(s, "memory", s) for s in states]
     for s in tqdm([s for s in slots if s["kind"] not in ("init", "play")], "entries"):
         try:
-            facts = runfacts.certify(mems, s["slot"], VOLATILE)
+            facts = runscope.certify(mems, s["slot"], VOLATILE, scope)
         except (runfacts.Unproven, RuntimeError) as e:
             out[s["slot"]] = {"unproven": str(e)}
             continue

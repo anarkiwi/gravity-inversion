@@ -5,7 +5,7 @@ records how far each tune gets; `tools/proofsummary.py` summarises a run.
 
     proofsurvey.py run OUT [--hvsc ROOT] [-n N | --all | --only FILE] [--seed S] [--songs default|all]
                            [--jobs J] [--cpu S] [--cpu-after S] [--memory GB] [--wall S]
-                           [--play K] [--calls C]
+                           [--play K] [--scope length|forever] [--calls N]
     proofsurvey.py one PSID ...
     proofsummary.py OUT
 
@@ -35,7 +35,7 @@ where init leaves CIA 1 timer A below three quarters of a frame's cycles.
 ## Stages
 
 Each tune runs in a process of its own (a forkserver child, pinned to its share of the CPUs)
-under limits: `--cpu` CPU seconds from init through the certificate, `--cpu-after` for the
+under limits: `--cpu` CPU seconds from init through the run facts, `--cpu-after` for the
 ledger, `--memory` GB of address space, and a
 wall clock. The process sends its record as each stage starts, so a kill names the stage it
 was in. By default only the start song is surveyed; `--songs all` surveys every song, the
@@ -45,15 +45,14 @@ start song first.
 |---|---|---|
 | `init` | init of each song on sidtrace's PSID machine within its cycle limit, its start state as `transliterate.song_states` gives the lift | `init: C64 BASIC` (an RSID flagged so), `init does not return`, `play address zero` (out of the once-per-call model; the vectors init set are recorded) |
 | `play` | the first `--play` calls of play from each song state, recording the I/O addresses they load | `play does not return` |
-| `certificate` | awhbitahl's `facts.certificate` (`proofsurvey.proven`) per state within `--calls` calls, every I/O load an input, the jennings certificate's form, calls, seconds and I/O read sites recorded | `no cover point` (`Open`), `dependent on input` (awhbitahl's `facts.Dependent`: its sites kept as `dependent`), `verify: <failed>` (the verdict's `failed`, its `detail` kept), `verify: assumed`, `certify: <reason>` (jennings raised: a call does not return, the feed does not settle) |
+| `certificate` | awhbitahl's `runfacts.certify` per distinct state over the scope held ([scope.md](scope.md): `--scope`, `--calls`, the documented lengths those of `--hvsc`), the `scope` and each state's `form`, `kind`, `closed`, `calls`, `scope`, `exact` (where the stack gives them) and seconds recorded | `refused: <reason>` (`Unproven`, its text without the entry and with numbers as `#`: `loads a volatile address at #`, `a call does not return`, `has no cover point within # calls`; `detail` the whole text), `certify: <reason>` (another error raised) |
 | `ledger` | `ledger.Runs` over every song state, certified and synthetic, with its entries: union class totals, image bytes, entry kinds, synth's sides by outcome, candidate and unexplained bytes ([ledger](ledger.md)) | |
 
 ## Records
 
 Each record holds the header facts, `stages` (each with its `seconds` and `cpu`), `reached`
 (the milestones `init`, `model`, `play`, `certified`, `ledger`), `io`
-(the I/O addresses the play stage loads), `hardware` (`none`, `independent` or `dependent`:
-the certificate's I/O read sites), and `outcome` with `detail`. The
+(the I/O addresses the play stage loads), and `outcome` with `detail`. The
 outcome is the first reason a tune stops, or `certified`. Other outcomes:
 
 | Outcome | Meaning |
@@ -69,14 +68,12 @@ A tool error or kill after certification keeps the outcome `certified` and adds 
 ## Summary
 
 `proofsummary.py OUT` prints the run log; the funnel (sampled, `init`, `model`, `play`,
-`certified`, split into no hardware load and input-independent, then `ledger`)
+`certified`, then `ledger`)
 with counts and percents, and by each stratum and
-`multispeed`; for certified tunes, the certificate forms and the distributions (count,
-median, 90th and 99th percentile, maximum) of certificate calls and seconds, synth's
+`multispeed`; for certified tunes, the records' forms, the scopes held and the distributions
+(count, median, 90th and 99th percentile, maximum) of calls and seconds, synth's
 sides by outcome, and never-touched and unexplained bytes as
 fractions of the image, the union class totals and entry kinds; the outcomes of the rest
-(a kill with its stage and why, no cover point with the search that ended it), most common
-first, with five example paths each; for the tunes dependent on input, their sites by
-register and what the read steers, with tunes, sites and an example path and site in
-jennings' words; the I/O addresses play loads, by tunes, for refused
+(a kill with its stage and why), most common first, with five example paths each; the I/O
+addresses play loads, by tunes, for refused
 and for certified tunes; tool errors grouped by stage, type and message (numbers as `#`) with an example each.

@@ -11,22 +11,24 @@ A snapshot holds tune data: write it under `out/`, never commit it.
 ## Stage snapshot
 
     python3 tools/stages.py SID --out DIR [--song N] [--no-synth] [--tables T]
+                            [--scope length|forever] [--calls N[,N...]] [--hvsc ROOT]
 
 One lift, as `tools/transliterate.py` does it (`transliterate.transliterate` with its
 `info_path` and `keep`), and every stage's product in `DIR`:
 
 | File | Content |
 |---|---|
-| `stamp.json` | the PSID's SHA-256, the options, each lifting package's version and source digest (`tools/lifterstamp.py`) |
+| `stamp.json` | the PSID's SHA-256, the options, the scope held ([scope.md](scope.md)), each lifting package's version and source digest (`tools/lifterstamp.py`) |
 | `states.json` | each start state in the facts' order: index, label (the song), digest of its RAM |
 | `facts.pkl`, `synth.pkl` | the certified `Facts` and the `Synthesized`, as `tools/ask.py --snapshot` writes them and awhbitahl's `tools/facts_where.py`, `facts_diff.py` and `facts_cost.py` read them |
-| `facts.json` | `song`, `synthetic` and `joined`: the element keys by kind (awhbitahl docs/factsources.md) of the song set's facts, of the synthetic runs' and of `synth.join`; each certificate record's `entry`, `form`, `closed`, `calls`, `claim`, `cost`, `exact` where the stack gives them; synth's `sides` (`[branch, target, outcome, why]`); `left_out`, the stores the join drops (`synth.unproven`, awhbitahl 0.8.0) |
+| `facts.json` | `song`, `synthetic` and `joined`: the element keys by kind (awhbitahl docs/factsources.md) of the song set's facts, of the synthetic runs' and of `synth.join`; the `scope` held; each certificate record's `entry`, `form`, `kind`, `closed`, `calls`, `scope`, `claim`, `cost`, `exact` where the stack gives them; synth's `sides` (`[branch, target, outcome, why]`); `left_out`, the stores the join drops (`synth.unproven`, awhbitahl 0.8.0) |
 | `layout.json`, `cells.json` | darc-cyty's `Layout.json()` as the lift took it, and `Cells.json()` of `cells.cells(layout)`: its decision from the facts alone, over the bytes the runs store |
 | `because.json` | darc-cyty's `because` record of each byte of the image and each address a certified access takes (darc-cyty docs/because.md) |
 | `info.json`, `info.prov.json` | the lift's whole `info` and its construct records (deity-informant docs/folds.md) |
 | `lift.c`, `lift.h` | the single-text C the readability census reads, and song `N`'s header (default the start song's) |
 
-`--no-synth` lifts from the song set's facts alone; `--tables` is `transliterate.py`'s. A
+`--no-synth` lifts from the song set's facts alone; `--tables`, `--scope`, `--calls` and
+`--hvsc` are `transliterate.py`'s, and the scope held is printed on a second line. A
 pickle is read back only by the stack that wrote it; every other file is JSON or text, so a
 snapshot written by one install is compared by another. It exits 2, with one line, where
 the file is no PSID, certification refuses, or the header has no such song.
@@ -51,7 +53,7 @@ what the lift did, `because.json` what the memory model says.
 Numbers are decimal, `0x` or `$` hexadecimal. The output is what the thing is, one line per
 link (construct, memory, mirror, end, entry, function, fold, side, varied, fact), then
 `origin KIND`: the strongest origin among the facts the chain ends in, `song` before
-`synthetic` before `none`. For an address those are its stores where it has any, else its
+`synthetic` before `none`, then `scope ...`: the calls the snapshot's facts hold over. For an address those are its stores where it has any, else its
 loads. `needs ...` lines name what the stack that runs `why.py` lacks.
 
 Each fact's origin comes from awhbitahl's `factsources.Sources` over the snapshot's pickles
@@ -62,7 +64,7 @@ and whether the join left the fact out. Without it the origin kind comes from `f
 from `facts.pkl`, and the line says what needs awhbitahl 0.8.0.
 
 `--json` prints one record: `query`, `is`, `chain` (each link with its `link` kind, its
-fields and its `text`), `origin`, `needs`, and `expected` with `--expect`. Exit 0 where
+fields and its `text`), `origin`, `scope`, `needs`, and `expected` with `--expect`. Exit 0 where
 answered, 1 where `--expect` names another origin kind than the chain ends in, 2 with one
 line where the query names nothing or the directory is no snapshot. As a reducer test:
 
@@ -76,6 +78,7 @@ Why is `$1209` of emomyst a variable? On the pinned stack it is not, and no fact
     memory $1209: class byte, kind code, no object
     no certified or synthetic access takes $1209
     origin none
+    scope forever (default)
     needs awhbitahl 0.8.0
 
 On a stack with awhbitahl 0.8.0 it is a region byte, and the chain ends in one synthetic run:
@@ -100,7 +103,8 @@ element once:
     python3 tools/stagediff.py DIR_A DIR_B [--json]
 
 Two snapshots of one tune (two stacks, two commits, with and without `--no-synth`). It
-prints `first STAGE`, the first stage whose product differs, then per stage:
+prints `first STAGE`, the first stage whose product differs, `scope A -> B` where the two
+were held over different scopes, then per stage:
 
 | Stage | Compared |
 |---|---|

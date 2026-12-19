@@ -14,6 +14,7 @@ import sys
 
 from tqdm import tqdm
 
+import runscope
 import stages
 import why
 from constructs import ROOT
@@ -337,6 +338,9 @@ def construct_line(c):
 def text(rec):
     """The lines of record `rec`: the first stage that differs, then each stage."""
     out = [f"first {rec['first'] or 'none'}"]
+    held = [runscope.spell((s or {}).get("scope")) for s in rec["stamps"]]
+    if held[0] != held[1]:
+        out.append(f"scope {held[0]} -> {held[1]}")
     for stage in STAGES:
         got = rec["stages"][stage]
         if not got:

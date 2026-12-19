@@ -200,7 +200,8 @@ def test_command_line_prints_one_line_and_a_cost(tune, tmp_path, capsys):
     assert ask.main([str(sid), "open:10", "--cost"]) == ask.YES
     assert (
         capsys.readouterr().out
-        == "yes open:10: 22 calls over 2 states\nreduce-cost: 22\n"
+        == "yes open:10: 22 calls over 2 states; scope forever (default)\n"
+        "reduce-cost: 22\n"
     )
     assert (
         ask.main([str(sid), "open:4096", "--snapshot", str(tmp_path / "snap")])
@@ -243,7 +244,9 @@ def test_reprocheck_reports_each_property_and_fails_while_one_is_present(
     assert reprocheck.main([str(config)]) == 1
     out = capsys.readouterr().out.splitlines()
     assert out[0].startswith("long: absent (")
-    assert out[0].endswith("open:4096: 1922 calls over 2 states")
+    assert out[0].endswith(
+        "open:4096: 1922 calls over 2 states; scope forever (default)"
+    )
     assert out[1].startswith("short [informational]: present (")
     assert out[2].startswith("gone: unasked (")
     config.write_text(json.dumps(rows[:2]), "utf-8")

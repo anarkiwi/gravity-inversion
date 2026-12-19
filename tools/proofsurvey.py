@@ -1,12 +1,13 @@
 """Survey HVSC tunes through GI's proof and coverage tools, each stage's outcome per tune.
 
 proofsurvey.py run OUT, one PSID: a seeded sample stratified by header facts, each tune's
-init, play, certificate and ledger in a process of its own under call and CPU limits, one JSON
-line per tune (docs/proofsurvey.md).
+init, play, run facts and ledger in a process of its own under CPU limits, one JSON line per
+tune (docs/proofsurvey.md).
 """
 
 import argparse
 import contextlib
+import dataclasses
 import functools
 import importlib
 import json
@@ -20,16 +21,15 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
-from awhbitahl import certificate as V
 from awhbitahl import components as C
-from awhbitahl import facts as F
+from awhbitahl import runfacts
 from pypsid import SidFormatError, parse_sid_header
 from pysidtracker.errors import SidError
 from pysidtracker.playspec.outproof import THREAD_VARS
 from tqdm import tqdm
-from vagrant_moses import memmap as mm
 
 import ledger
+import runscope
 import sidtrace
 import transliterate
 
@@ -55,72 +55,10 @@ HEAD = 0x80
 MODULE = "proofsurvey"
 #: The paths of a summary's examples per reason.
 EXAMPLES = 5
-#: The outcome of a tune whose certificate a hardware read steers.
-DEPENDENT = "dependent on input"
-#: The I/O range as jennings takes ranges: every load of it is an input.
-IO = ((sidtrace.IO.start, sidtrace.IO.stop),)
 #: The census access kinds that load (awhbitahl `components.ACCESSES`).
 LOADS = [i for i, k in enumerate(C.ACCESSES) if "load" in k or k == "read"]
-#: What a dependent read's value is shown to steer, by jennings' change.
-STEERS = {
-    "edge": "branch",
-    "access": "access",
-    "ends": "call end",
-    "read": "read",
-    "state": "state cell",
-    "reached": "reached",
-    "made again": "segment",
-}
-
-
-def sites_json(sites):
-    """The JSON-ready `sites` (jennings' ``Dependent`` of each read site a certificate is
-    refused for): the read, its register, the change and what it steers."""
-    return [
-        {
-            "pc": d.pc,
-            "address": d.address,
-            "register": mm.io_register(d.address),
-            "change": d.change,
-            "steers": STEERS.get(d.change, d.change),
-            "at": d.at,
-            "location": C.location(d.location),
-            "call": d.call,
-            "value": d.value,
-            "detail": d.detail,
-        }
-        for d in sites
-    ]
-
-
-def proven(image, play, limit, seen):
-    """{calls, seconds, reads} of play's verified certificate from `image`, every load of I/O
-    an input (:func:`awhbitahl.facts.certificate`, which raises where none is had); `seen`
-    :func:`spied`'s."""
-    cert, _ = F.certificate(
-        image,
-        play,
-        transliterate.VOLATILE,
-        limit=limit,
-        max_cycles=sidtrace.MAX_CYCLES,
-        inputs=IO,
-    )
-    return {
-        "calls": int(cert.calls),
-        "seconds": seen["seconds"],
-        "reads": [list(r) for r in cert.reads],
-    }
-
-
-def hardware(proofs):
-    """The hardware outcome of certificates whose `proofs` (:func:`proven`) are given: ``none``
-    (no load of I/O) or ``independent`` (loads, the ``reads`` sites, reaching only hardware
-    writes)."""
-    reads = sorted({tuple(r) for f in proofs for r in f.get("reads", ())})
-    return {
-        "hardware": "independent" if reads else "none",
-        "reads": [list(r) for r in reads],
-    }
+#: The fields of a state's record of awhbitahl's run facts kept, where it has them.
+RECORD = ("form", "kind", "closed", "calls", "scope", "exact")
 
 
 def bucket(value, edges, labels):
@@ -244,29 +182,6 @@ def sample(rows, n, seed):
     return sorted((rows[i] for i in picked), key=lambda r: r["path"])
 
 
-@contextlib.contextmanager
-def spied(limit, seen):
-    """Certification within `limit` calls, each certificate, its ``seconds`` and verdict
-    jennings gives recorded in `seen` (``cert``, ``verdict``), for the duration."""
-    certify, verify = V.certify, V.verify
-
-    def cert(*args, **kw):
-        start = time.time()
-        seen["cert"] = certify(*args, **kw)
-        seen["seconds"] = round(time.time() - start, 2)
-        return seen["cert"]
-
-    def judge(*args, **kw):
-        seen["verdict"] = verify(*args, **kw)
-        return seen["verdict"]
-
-    V.certify, V.verify = cert, judge
-    try:
-        yield limit
-    finally:
-        V.certify, V.verify = certify, verify
-
-
 class Stop(Exception):
     """A tune's survey ends at a reported outcome."""
 
@@ -283,7 +198,7 @@ class Survey:
         self.data, self.opts = data, opts
         self.emit = emit or (lambda rec: None)
         self.rec = {"stages": {}, "reached": []}
-        self.head = None
+        self.head, self.held = None, None
 
     @contextlib.contextmanager
     def stage(self, name):
@@ -320,10 +235,12 @@ class Survey:
         play = sidtrace.psid_parts(self.data)[2]
         boot = bytes(sidtrace.boot_ram(self.data))
         got = transliterate.song_states(self.data, songs)
-        states = list(dict.fromkeys(s.memory for s in got))
+        scope = runscope.Asked(**self.opts.get("scope", {}))
+        held = transliterate.play_scope(got, self.data, scope=scope)
+        states, self.held = transliterate.distinct(got, held)
         info["states"] = len(states)
         info["timer"] = cia_timer([(a, v) for a, v, w in got[0].io if w])
-        info["vectors"] = vectors(boot, states[0])
+        info["vectors"] = vectors(boot, got[0].memory)
         frame = FRAME[bool(self.head.flags >> 2 & 3 == 2)]
         self.rec["multispeed"] = bool(info["timer"] and info["timer"] * 4 < frame * 3)
         if play == 0:
@@ -349,33 +266,32 @@ class Survey:
         self.rec["reached"].append("play")
 
     def certify(self, info, play, states):
-        """Certify play from each of `states`; raises :class:`Stop` with the reason where one
-        is refused. Records each certificate's calls, seconds and form."""
-        timing, seen = [], {}
-        info["certify"] = timing
-        with spied(self.opts.get("calls", F.LIMIT), seen) as limit:
+        """Certify play from each of `states` over the scope held; raises :class:`Stop`
+        with the reason where one is refused. Records the scope and each state's seconds
+        and :data:`RECORD` fields."""
+        timing = []
+        info["certify"], info["scope"] = timing, self.held.json()
+        each = self.held.calls or [None] * len(states)
+        for state, calls in zip(states, each):
+            one = self.held.over([calls])
+            start = time.time()
             try:
-                for s in states:
-                    timing.append(proven(s, play, limit, seen))
-                    timing[-1]["form"] = type(seen["cert"]).__name__
-            except F.Dependent as e:
-                info["dependent"] = sites_json(e.sites)
-                self.rec["hardware"] = "dependent"
-                raise Stop(DEPENDENT, str(e)) from e
+                got = runscope.certify([state], play, transliterate.VOLATILE, one)
+            except runfacts.Unproven as e:
+                raise Stop(f"refused: {generic(refused(str(e)))}", str(e)) from e
             except RuntimeError as e:
-                if isinstance(e, F.Unproven) and e.__cause__ is None:
-                    raise refusal(seen, str(e)) from e
                 text = str(e.__cause__ or e)
                 why = "a call does not return" if "not its RTS" in text else text
                 raise Stop(f"certify: {generic(why)}", text) from e
-        hard = hardware(timing)
-        info["reads"], self.rec["hardware"] = hard["reads"], hard["hardware"]
+            rec = got.certificates[0]
+            timing.append({name: rec[name] for name in RECORD if name in rec})
+            timing[-1]["seconds"] = round(time.time() - start, 2)
         self.rec["reached"].append("certified")
 
     def account(self, info):
         """The ledger's union class totals, with synth's side outcomes, the entries, unrun code
         candidates and unexplained runs, in `info`."""
-        r = ledger.Runs(self.data)
+        r = ledger.Runs(self.data, scope=runscope.Asked(**self.opts.get("scope", {})))
         union = r.classes()
         candidates, rest = ledger.left_over(union, r.mem, r)
         info["union"] = ledger.counts(union)
@@ -418,7 +334,7 @@ class Survey:
 
 def survey(data, opts=None, emit=None):
     """The record of one tune `data` (PSID or RSID bytes) through each stage under `opts`
-    (``songs``, ``play``, ``calls``, ``ledger``); `emit(rec)` as each starts.
+    (``songs``, ``play``, ``scope``, ``ledger``); `emit(rec)` as each starts.
     """
     return Survey(data, opts or {}, emit).run()
 
@@ -467,15 +383,10 @@ def generic(text):
     return re.sub(r"\$[0-9A-Fa-f]+|\b\d+\b", "#", text)
 
 
-def refusal(seen, message):
-    """The :class:`Stop` of a certificate :func:`proven` refused with `message`, from the
-    jennings certificate and verdict `seen` last."""
-    if isinstance(seen.get("cert"), V.Open):
-        return Stop("no cover point", seen["cert"].segments or message)
-    verdict = seen.get("verdict")
-    if verdict is not None and not verdict.ok:
-        return Stop(f"verify: {verdict.failed}", verdict.detail)
-    return Stop("verify: assumed", message)
+def refused(message):
+    """The reason of an ``Unproven`` `message`, without the entry it names first."""
+    text = re.sub(r"^entry \$[0-9A-Fa-f]{4}:? (is not certified: )?", "", message)
+    return "a call does not return" if "not its RTS" in text else text.split(":", 1)[0]
 
 
 def _limit(cpu):
@@ -509,7 +420,7 @@ def child(conn, path, opts, limits):
 
 def report(conn, path, opts, limits, limit):
     """Send the records of the tune at `path` on `conn` as each stage starts, then the
-    last marked done; `limit(seconds)` grants each stage after certification its CPU."""
+    last marked done; `limit(seconds)` grants each stage after the facts its CPU."""
     budget = {"ledger": limits["after"]}
 
     def emit(rec):
@@ -658,7 +569,7 @@ def cmd_run(args):
     tunes = out / "tunes.jsonl"
     have = done(tunes)
     todo = [r for r in rows if r["path"] not in have]
-    opts = {"songs": args.songs, "play": args.play, "calls": args.calls}
+    opts = _opts(args)
     limits = _limits(args)
     meta = {"seed": args.seed, "n": len(rows), "opts": opts, "limits": limits}
     log_run(out, "run start", {**meta, "jobs": args.jobs, "todo": len(todo)})
@@ -669,16 +580,28 @@ def cmd_run(args):
 
 def cmd_one(args):
     """The ``one`` command: one tune's record, in this process with no limits."""
-    opts = {"songs": args.songs, "play": args.play, "calls": args.calls}
-    print(json.dumps(survey(args.psid.read_bytes(), opts), indent=1))
+    print(json.dumps(survey(args.psid.read_bytes(), _opts(args)), indent=1))
     return 0
 
 
-def _common(p):
-    """Add the options every survey command shares to parser `p`."""
+def _common(p, hvsc=True):
+    """Add the options every survey command shares to parser `p`: the scope's with its
+    root where `hvsc`."""
     p.add_argument("--songs", choices=("default", "all"), default="default")
     p.add_argument("--play", type=int, default=PLAY_CALLS, help="play calls run")
-    p.add_argument("--calls", type=int, default=F.LIMIT, help="certificate calls")
+    runscope.arguments(p, hvsc)
+
+
+def scope_opts(args):
+    """The scope the parsed `args` ask for as JSON-ready fields of ``runscope.Asked``, the
+    HVSC root the documented lengths' where it is given."""
+    scope = dataclasses.asdict(runscope.asked(args))
+    return scope | {"hvsc": None if args.hvsc is None else str(args.hvsc)}
+
+
+def _opts(args):
+    """The survey options of the parsed `args`, JSON-ready."""
+    return {"songs": args.songs, "play": args.play, "scope": scope_opts(args)}
 
 
 def _contained(p):
@@ -689,21 +612,19 @@ def _contained(p):
     p.add_argument(
         "--jobs", type=int, default=max(1, len(os.sched_getaffinity(0)) // 2)
     )
-    p.add_argument("--cpu", type=float, default=300, help="CPU s: init to certificate")
+    p.add_argument("--cpu", type=float, default=300, help="CPU s: init to the facts")
     p.add_argument("--cpu-after", type=float, default=300, help="CPU s: ledger")
     p.add_argument("--memory", type=int, default=8, help="address space GB per tune")
     p.add_argument("--wall", type=float, default=0, help="wall s per tune (0: derived)")
-    _common(p)
+    _common(p, hvsc=False)
 
 
 #: The HVSC tree the survey reads by default.
 HVSC = pathlib.Path("/scratch/datasets/hvsc/C64Music")
 
 
-def main(argv=None):
-    """Command line entry."""
-    ap = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
-    sub = ap.add_subparsers(dest="cmd", required=True)
+def _commands(sub):
+    """Add the survey's commands to the subparsers `sub`."""
     p = sub.add_parser("run", help="sample and survey")
     _contained(p)
     p.add_argument("-n", type=int, default=1000, help="tunes sampled")
@@ -714,8 +635,20 @@ def main(argv=None):
     p.add_argument("psid", type=pathlib.Path)
     _common(p)
     p.set_defaults(func=cmd_one)
+
+
+def dispatch(doc, commands, argv=None):
+    """Run the command `argv` names among those `commands` adds to a parser described by
+    the module docstring `doc`'s first line; its exit status."""
+    ap = argparse.ArgumentParser(description=doc.split("\n", maxsplit=1)[0])
+    commands(ap.add_subparsers(dest="cmd", required=True))
     args = ap.parse_args(argv)
     return args.func(args)
+
+
+def main(argv=None):
+    """Command line entry."""
+    return dispatch(__doc__, _commands, argv)
 
 
 if __name__ == "__main__":

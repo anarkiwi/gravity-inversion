@@ -90,17 +90,19 @@ Only branches in the functions the entries reach count.
 
 ## Orbit source
 
-    python tools/orbitflow.py PSID OUT [--song S] [--limit N]   # OUT.{dot,png,svg,json}
+    python tools/orbitflow.py PSID OUT [--song S] [--limit N] [--scope S] [--calls N]   # OUT.{dot,png,svg,json}
 
 builds the same graph from the 6502, with no lift, and runs it through steps 3 to 6 above
 (registers contracted, `machines`, `classes`, `quotient`, `roles`). Play runs on the reference
-machine (`sidtrace.boot`, pysidtracker's `oracle.boot_flat`) and jennings
-(`jennings.coverage.components`, 0.27 and 0.28) learns it:
+machine (`sidtrace.boot`, pysidtracker's `oracle.boot_flat`) and awhbitahl's
+`components.learn` learns it:
 
-- **calls**: `cover`, the feed set's preperiod plus period, after which every data access and
-  control edge has been seen; the taints are learned over those calls. Where the feed set
-  repeats with a conflict no persistent cell explains, `cover` learns the components again
-  over more calls (Commando and Automatas need it).
+- **calls**: those of the scope ([scope.md](scope.md)): the song's documented length or a
+  count given, else the calls to the first repeat of the whole state (`memo.orbit` over
+  `memo.state_cells`), `--limit` where it stays open. The taints are learned over those
+  calls. A closure's or the feed set's cycle is the first repeat of its columns of the
+  trajectory where they keep that period to its end (`orbitflow.first_repeat`), else none;
+  the report's `coverage` holds `calls`, `scope`, `repeated` and `feed_cycle`.
 - **cell**: a persistent location (`learn`: read before written in some call, written in some
   call), so transient scratch such as SID-Wizard's `$02/$03` is not a node. Persistent
   registers (flags, X, Y) are contracted as the lift's register cells are.
@@ -125,7 +127,7 @@ its tracker roles. Song tables are contracted in the drawing and counted on each
 ### Shapes
 
 A role says where a machine sits in the value flow; its **shape** says how its value moves.
-Each member's trajectory over the covering calls gives its motion (`orbitflow.motion`): its
+Each member's trajectory over those calls gives its motion (`orbitflow.motion`): its
 distinct values, changes, the most common signed step (mod 256, as -128 to 127) and the counts
 of that step and of its negation, reversals of direction, the longest runs of one step and of
 no change, and the other changes (resets) with the distinct values they set. The shape
@@ -164,7 +166,7 @@ A latch modulator that steps by one amount for `RUN` (4) calls in a row somewher
 oscillator where its step's negation is at least a quarter as common, else as a ramp: a
 frequency set by notes and slid or vibrated between them.
 
-SID-Wizard (`fixtures/Emomyst.sid`; `cover_calls` 8084, the feed set repeats at (1964, 6120)),
+SID-Wizard (`fixtures/Emomyst.sid`; 8084 calls, the feed set repeats at (1964, 6120)),
 against the table above and against the IR route rerun with deity-informant 0.40.22:
 
 | | sequencer | program | modulator | timer | flag |

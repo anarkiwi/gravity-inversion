@@ -89,15 +89,18 @@ lacks). `--replay` applies a manifest to its input and fails where a byte differ
 
 ## Questions
 
-    python3 tools/ask.py SID QUESTION [--stack CMD] [--cost]
+    python3 tools/ask.py SID QUESTION [--stack CMD] [--cost] [--scope S] [--calls N[,N...]]
 
 exits 0 for yes, 1 for no and 2 where the question could not be asked (init or the lift
-fails, the stack lacks what the question reads), and prints one line with what it found.
+fails, the stack lacks what the question reads), and prints one line with what it found,
+ending `; scope ...`: the calls its facts hold over ([scope.md](scope.md)). A reduced tune
+has no documented length: `--calls` gives its count, and reaches the other stack too.
 `--cost` adds a number as `reduce-cost`: the count a counting question found, the calls of
 `open`, and for the synth questions the frontier sides synth worked on. `--stack CMD` runs the question under another
 install: `CMD` is a command prefix that runs Python there with this repository at the same
 path. `tools/awstack.sh AWHBITAHL CMD...` is one: the stack image (`$IMAGE`) with an
-awhbitahl checkout, its native module built, first on `PYTHONPATH`.
+awhbitahl checkout, its native module built, first on `PYTHONPATH`, or with `-` for the
+checkout an image of `tools/stackimage.sh` with its own awhbitahl ([scope.md](scope.md#stack-images)).
 
 `--unlike CMD` asks again under the stack `CMD` and answers yes only where that stack says no:
 the test of a reduction for a defect one build has and another has fixed, which keeps the
@@ -129,8 +132,9 @@ Numbers are decimal or `0x` hexadecimal. The synth questions lift as
     python3 tools/reprocheck.py out/repro/repro.json [--stack [LABEL=]CMD | --awhbitahl DIR]...
 
 The set is a JSON list of `{"name", "sid", "question"}`, `sid` relative to the file; an entry
-with `"informational": true` is reported and not judged. Each entry prints
-`[LABEL] NAME: present|absent|unasked (SECONDS) QUESTION: finding`, per stack where several
+with `"informational": true` is reported and not judged, and one with `"calls"` (a count, or
+a list of one per start state) or `"scope"` is asked over that scope. Each entry prints
+`[LABEL] NAME: present|absent|unasked (SECONDS) QUESTION: finding; scope ...`, per stack where several
 are given; tunes shared between entries are lifted once. It exits 0 only where every judged
 property is absent on every stack. `--awhbitahl DIR` is the stack `tools/awstack.sh DIR python3`,
 labelled by the checkout's directory name; with a stack given, the calling Python needs no

@@ -11,6 +11,7 @@ from jennings.acme import assemble
 import flowsegment
 import fuzzplayer
 import orbitflow
+import runscope
 
 PLAYER = """
 init:
@@ -118,8 +119,31 @@ def test_machines_roles_and_periods(tune):
     assert ord_["cycle"][1] == 36 and "order position" in ord_["tracker"]
     assert wpos["role"] == "program" and wpos["groups"] == ["control"]
     assert all(m["feed"] for m in (tick, flag, row, ord_, wpos))
-    assert rep["coverage"]["feed_repeated"]
-    assert rep["coverage"]["cover_calls"] <= rep["coverage"]["learned_calls"]
+    cover = rep["coverage"]
+    assert cover["repeated"] and cover["scope"]["mode"] == "forever"
+    assert cover["calls"] == 37 and cover["feed_cycle"] == (1, 36)
+
+
+def test_calls_given_bound_the_observation(tune):
+    """A count of calls is all that is observed: no claim of a repeat, and a cycle only
+    where it shows within them."""
+    orbit = orbitflow.observe(tune[0], scope=runscope.Asked(calls=30))
+    assert (orbit.calls, orbit.repeated, len(orbit.rows)) == (30, None, 31)
+    assert orbit.scope == {"mode": "calls", "calls": [30], "why": "given"}
+    rep = orbitflow.report(orbitflow.machine_graph(orbit), orbit)
+    flag, ord_ = _named(tune[1], rep, "flag"), _named(tune[1], rep, "ord")
+    assert flag["cycle"] == (0, 2) and ord_["cycle"] is None
+    assert rep["coverage"]["calls"] == 30 and rep["coverage"]["repeated"] is None
+
+
+def test_first_repeat_needs_the_period_to_hold():
+    """The first repeat of the rows is a cycle only where they keep its period."""
+    held = np.array([[9], [1], [2], [1], [2], [1]], np.uint8)
+    assert orbitflow.first_repeat(held) == (1, 2)
+    broken = np.array([[1], [2], [1], [3], [1], [2]], np.uint8)
+    assert orbitflow.first_repeat(broken) is None
+    assert orbitflow.first_repeat(np.array([[1], [2], [3]], np.uint8)) is None
+    assert orbitflow.first_repeat(np.zeros((4, 0), np.uint8)) == (0, 1)
 
 
 def test_every_edge_is_backed_by_a_taint(tune):

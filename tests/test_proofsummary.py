@@ -26,7 +26,10 @@ CERT = ["init", "model", "play", "certified"]
 def certified(path, calls, seconds, untouched, unexplained, **kw):
     """A certified and ledgered record."""
     stages = {
-        "certificate": {"certify": [{"calls": calls, "form": "Certificate"}]},
+        "certificate": {
+            "certify": [{"calls": calls, "form": "played"}],
+            "scope": {"mode": "length", "calls": [calls], "why": "listed"},
+        },
         "ledger": {
             "union": {"untouched": untouched, "song": 100 - untouched},
             "image": 100,
@@ -38,30 +41,21 @@ def certified(path, calls, seconds, untouched, unexplained, **kw):
     return rec(path, [*CERT, "ledger"], "certified", stages=stages, **kw)
 
 
-#: The dependent sites of a tune: a timer read steering a branch twice, a raster read a
-#: table index.
-SITES = [
-    {"register": 0xDC04, "steers": "branch", "detail": "the read at $1000"},
-    {"register": 0xDC04, "steers": "branch", "detail": "the read at $1008"},
-    {"register": 0xD012, "steers": "access", "detail": "the read at $1010"},
-]
+#: The outcome of a tune whose state does not repeat within the calls certified.
+OPEN = "refused: has no cover point within # calls"
 RECORDS = [
-    certified("a", 10, 1.0, 20, 10, io=[0xD020], size="4-8K", hardware="independent"),
-    certified("b", 30, 3.0, 40, 30, io=[], hardware="none"),
+    certified("a", 10, 1.0, 20, 10, io=[0xD020], size="4-8K"),
+    certified("b", 30, 3.0, 40, 30, io=[]),
     rec(
         "c",
         ["init", "model", "play"],
-        "dependent on input",
+        "refused: loads a volatile address at #",
         io=[0xD012, 0xD020],
-        stages={"certificate": {"dependent": SITES}},
-        hardware="dependent",
+        stages={"certificate": {"certify": []}},
     ),
     rec("d", ["init"], "play address zero", multispeed=True),
     rec("e", [], "init does not return"),
-    *(
-        rec(f"z{k}", ["init", "model", "play"], "no cover point", io=[0xD012])
-        for k in range(7)
-    ),
+    *(rec(f"z{k}", ["init", "model", "play"], OPEN, io=[0xD012]) for k in range(7)),
 ]
 
 
@@ -92,8 +86,9 @@ def test_spread_and_certificates():
     assert P.spread([]) == (0, 0.0, 0.0, 0.0, 0.0)
     n, p50, p90, p99, top = P.spread(range(101))
     assert (n, p50, p90, p99, top) == (101, 50.0, 90.0, 99.0, 100.0)
-    calls, seconds, forms = P.certificates(RECORDS)
-    assert calls == [10, 30] and seconds == [1.0, 3.0] and forms == {"Certificate": 2}
+    calls, seconds, forms, scopes = P.certificates(RECORDS)
+    assert calls == [10, 30] and seconds == [1.0, 3.0]
+    assert forms == {"played": 2} and scopes == {"length": 2}
     assert P.ledger_fractions(RECORDS) == ([0.2, 0.4], [0.1, 0.3])
     total, image, each, kinds = P.classes(RECORDS)
     assert total == {"untouched": 60, "song": 140} and image == 200
@@ -104,23 +99,16 @@ def test_reasons_and_io():
     """Reasons most common first with at most five examples; I/O by tunes reading it."""
     got = P.reasons(RECORDS)
     assert list(got) == [
-        "no cover point",
-        "dependent on input",
+        OPEN,
         "init does not return",
         "play address zero",
+        "refused: loads a volatile address at #",
     ]
-    assert got["no cover point"] == (7, [f"z{k}" for k in range(5)])
+    assert got[OPEN] == (7, [f"z{k}" for k in range(5)])
     killed = rec("k", ["init"], "timeout", killed={"stage": "play", "why": "cpu"})
     assert P.reason(killed) == "timeout: cpu in play"
-    open_ = rec("o", CERT[:3], "no cover point", detail="replay: more than # runs")
-    assert P.reason(open_) == "no cover point: replay"
     assert P.io_table(RECORDS, False) == [(0xD012, 8), (0xD020, 1)]
     assert P.io_table(RECORDS, True) == [(0xD020, 1)]
-    assert P.hardware(RECORDS) == {"independent": 1, "none": 1}
-    assert P.dependence([*RECORDS, rec("y", [], "x", stages={})]) == [
-        ("$D012", "access", 1, 1, "c", "the read at $1010"),
-        ("$DC04", "branch", 1, 2, "c", "the read at $1000"),
-    ]
 
 
 def test_errors():
@@ -150,5 +138,4 @@ def test_summary(tmp_path):
     assert "certified  2      16.7       20.0" in text
     assert "$D012    8" in text
     assert "untouched  60     30.0" in text and "entry kinds: code 2, data 2" in text
-    assert "certified, input-independent: 1 (8.3% sampled)" in text
-    assert "$DC04     branch  1      2      c        the read at $1000" in text
+    assert "forms: played 2" in text and "scopes: length 2" in text

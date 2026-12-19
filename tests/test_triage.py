@@ -99,6 +99,8 @@ def test_snapshot_without_synth_holds_the_song_facts_alone(snaps):
     summary = snap.json("facts.json")
     assert summary["joined"] is None and summary["sides"] == []
     assert snap.json("stamp.json")["synthetic"] is False
+    held = {"mode": "forever", "calls": None, "why": "default"}
+    assert snap.json("stamp.json")["scope"] == summary["scope"] == held
     assert snap.json("because.json")["records"][str(FIELD)]["class"] == "field"
 
 
@@ -107,9 +109,9 @@ def test_stages_cli_writes_a_snapshot_or_says_why_not(snaps, tmp_path, capsys):
     sid = tmp_path / "t.sid"
     sid.write_bytes(snaps[SKIP][0])
     assert stages.main([str(sid), "--out", str(tmp_path / "s"), "--song", "0"]) == 0
-    assert capsys.readouterr().out.split()[1:] == sorted(
-        p.name for p in (tmp_path / "s").iterdir()
-    )
+    names, scope = capsys.readouterr().out.splitlines()
+    assert names.split()[1:] == sorted(p.name for p in (tmp_path / "s").iterdir())
+    assert scope == "scope forever (default)"
     assert stages.main([str(sid), "--out", str(tmp_path / "t"), "--song", "7"]) == 2
     said = capsys.readouterr().err.splitlines()[-1]
     assert said == "stages.py: no song 7: the header has [0]"
@@ -193,8 +195,9 @@ def test_a_variable_is_traced_to_the_stores_that_make_it_one(
     assert rec["needs"] == ["awhbitahl 0.8.0"]
     out = str(snaps[SKIP][1])
     assert why.main([out, hex(FIELD), "--expect", "song"]) == 0
-    assert capsys.readouterr().out.splitlines()[-2:] == [
+    assert capsys.readouterr().out.splitlines()[-3:] == [
         "origin song",
+        "scope forever (default)",
         "needs awhbitahl 0.8.0",
     ]
     assert why.main([out, hex(FIELD), "--expect", "synthetic", "--json"]) == 1
@@ -510,5 +513,7 @@ def test_lifted_keeps_what_ask_reads(snaps, tmp_path):
     assert stack.song.executed and stack.synthesized[0].sides
     assert stack.layout is not None and stack.info["headers"]
     assert pickle.loads(pickle.dumps(stack.song)).executed == stack.song.executed
-    plain = SimpleNamespace(song=stack.song, synthesized=(None, {}, []))
+    plain = SimpleNamespace(
+        song=stack.song, synthesized=(None, {}, []), held=stack.held
+    )
     assert stages.facts_summary(plain)["joined"] is None
