@@ -489,6 +489,33 @@ class Why:
                 got.append((at, sorted(stored)))
         return got
 
+    def index_ranges(self, dispatch):
+        """The links of the index range darc-cyty's layout bounds each load of a dispatch
+        table to, with the guards it gives, and whether the table's entries exceed it.
+        """
+        ranges = {
+            r["pc"]: r
+            for r in self.snap.json(stages.LAYOUT, {}).get("ranges", ())
+            if not r["store"]
+        }
+        links = []
+        for load in dispatch["loads"]:
+            r = ranges.get(load[0])
+            if r is None:
+                continue
+            beyond = [e for e in dispatch["entries"] if not r["lo"] <= e <= r["hi"]]
+            text = (
+                f"index of {hx(load[0])}: {r['lo']}-{r['hi']}"
+                + (f" ({'; '.join(r['why'])})" if r["why"] else "")
+                + (
+                    f"; entries outside it: {' '.join(map(str, beyond))}"
+                    if beyond
+                    else ""
+                )
+            )
+            links.append({"link": "index", **r, "beyond": beyond, "text": text})
+        return links
+
     def transfer(self, pc):
         """The links of the instruction at `pc` as a transfer: the targets the lift gives a
         patched one, and each operand byte play or synth stores (:meth:`operands`) with the
@@ -506,6 +533,7 @@ class Why:
                 f"targets {hxs(d['targets'])}"
             )
             links.append({"link": "dispatch", **d, "text": text})
+            links += self.index_ranges(d)
         targets = self.info.get("jumps", {}).get(str(pc))
         if targets is not None:
             text = f"patched transfer {hx(pc)}: lifted targets {hxs(targets)}"

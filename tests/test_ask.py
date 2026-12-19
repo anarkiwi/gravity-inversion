@@ -200,6 +200,18 @@ def test_copy_asymmetry_pairs_a_branch_side_the_same_displacement_on(monkeypatch
     assert not ask.ask_copy_asymmetry(stack, q)[0]
 
 
+def test_copy_asymmetry_takes_an_unreachable_copy_as_proven(monkeypatch):
+    """A copy's corresponding side proven unreachable is no asymmetry; unread is one."""
+    sides = (a_side(0x20, 0x26, "closed"), a_side(0x30, 0x36, "unreachable"))
+    stack, _ = copies(monkeypatch, {}, sides, (0x20, 0x26))
+    assert ask.ask_copy_asymmetry(stack, ask.Asked("copy-asymmetry"))[:2] == (
+        False,
+        "none",
+    )
+    stack.synthesized[0].sides = (sides[0], a_side(0x30, 0x36, "unread"))
+    assert ask.ask_copy_asymmetry(stack, ask.Asked("copy-asymmetry"))[0] is True
+
+
 def test_copy_asymmetry_pairs_a_computed_transfer_to_the_same_target(monkeypatch):
     """Of two ``JSR`` with a patched operand the copy's side is the one to the closed side's
     target, asked of ``copy_of`` at the closed side's displacement; another target is no

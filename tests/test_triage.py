@@ -363,7 +363,7 @@ def transfers(root):
             "pc": 0x0C49,
             "operands": [0x0C4A],
             "loads": [[0x0C41, 0x0C4F, 0x0C4F, 0x0C5F]],
-            "entries": [5, 6],
+            "entries": [4, 5, 6],
             "targets": [0x0820, 0x084B],
         }
     ]
@@ -380,7 +380,12 @@ def transfers(root):
         str(0x0C4A): {"class": "scalar", "kind": "smc"},
         str(0x1952): {"class": "scalar", "kind": "smc"},
     }
+    ranges = [
+        {"pc": 0x0C41, "store": False, "lo": 5, "hi": 15, "why": ["$0C2F compares Y"]},
+        {"pc": 0x0C44, "store": True, "lo": 0, "hi": 0, "why": []},
+    ]
     for name, data in (
+        ("layout.json", {"ranges": ranges}),
         ("facts.json", summary),
         ("info.json", info),
         ("because.json", {"records": because}),
@@ -415,6 +420,9 @@ def test_a_patched_transfer_names_its_sides_targets_and_operand_stores(tmp_path)
     assert links(rec, "dispatch")[0]["text"] == (
         "dispatch $0C49: operands $0C4A from $0C4F-$0C5E at $0C41, targets $0820 $084B"
     )
+    assert [x["text"] for x in links(rec, "index")] == [
+        "index of $0C41: 5-15 ($0C2F compares Y); entries outside it: 4"
+    ]
     table = links(got.answer("0x0C54"), "dispatch")
     assert [x["text"] for x in table] == [
         "dispatch table of $0C49: $0C54 is an entry (5) of $0C4F-$0C5E, loaded at $0C41 "

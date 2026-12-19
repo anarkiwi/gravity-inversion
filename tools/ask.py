@@ -32,6 +32,8 @@ QUESTION = re.compile(
 )
 #: The calls of play ``open`` runs unless the question names a number.
 OPEN_CALLS = 1 << 18
+#: The outcomes of a side that are no asymmetry: taken, or proven not to be.
+PROVEN = ("closed", "unreachable")
 #: The strictness levels of ``stray-read``: what is tested, against which reads.
 LEVELS = ("reach", "base", "site")
 
@@ -313,9 +315,10 @@ def ask_stray_read(stack, q):
 
 
 def ask_copy_asymmetry(stack, q):
-    """A side a run closed has a copy whose corresponding side (:func:`counterpart`) is not
-    closed, said with the chain's instructions the copy repeats; with sides named
-    (``BRANCH-TARGET``, or a branch for any target), both are among them."""
+    """A side a run closed has a copy whose corresponding side (:func:`counterpart`) is
+    neither closed nor proven unreachable, said with the chain's instructions the copy
+    repeats; with sides named (``BRANCH-TARGET``, or a branch for any target), both are
+    among them."""
     copy_of = stack_has("synthcopies", "copy_of")
     got, _, closings = stack.synthesized
     image = stack.states[0].memory
@@ -329,7 +332,7 @@ def ask_copy_asymmetry(stack, q):
     for closing in closings:
         for side in got.sides:
             other = (side.branch, side.target)
-            if side.outcome == "closed" or not (named(closing.side) and named(other)):
+            if side.outcome in PROVEN or not (named(closing.side) and named(other)):
                 continue
             asked = counterpart(image, tuple(closing.side), other)
             copy = None if asked is None else copy_of(image, closing, asked)
