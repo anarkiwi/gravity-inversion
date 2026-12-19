@@ -466,13 +466,13 @@ class _IrqScan(MachineOracle):
             self.counting = True
         super().frames_phase(index_frames)
 
-    def _window(self):
+    def after_window(self):
         if self.native:
             if self.counting:
                 self.irqs += self._entries(self.m.events)
             self.m.clear_events()  # pylint: disable=no-member
 
-    def _native_run(self):
+    def native_run(self):
         self.irqs += self._entries(self.m.events)
         vector, self.main["insns"], busy = self.sc.result()
         if vector is not None:
@@ -485,12 +485,12 @@ class _IrqScan(MachineOracle):
             }
         if busy is not None:
             self.main["first_busy_frame"] = busy
-        return super()._native_run()
+        return super().native_run()
 
     def _entries(self, events):
         return sum(ENTRY_KIND.get(n) in ("irq", "nmi") for _, n in events)
 
-    def _decode(self, mc):
+    def decode(self, mc):
         r, ram, events = mc.mpu, self.ram, mc.events
         if events:
             mc.clear_events()
@@ -517,7 +517,7 @@ class _IrqScan(MachineOracle):
         if (ctx and ctx[-1][0] != "main") or r.pc == self.sentinel:
             return
         pc, bits = r.pc, mc.bits
-        fetched = [self._read(bits, (pc + k) & 0xFFFF)[0] for k in range(3)]
+        fetched = [self.read(bits, (pc + k) & 0xFFFF)[0] for k in range(3)]
         mem = Mem(pc, fetched, ram)
         w = writer_of(fetched[0])
         store = w is not None and w[0] == "cpu"
