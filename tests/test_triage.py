@@ -1,0 +1,507 @@
+"""Tests for tools/stages.py, tools/why.py and tools/stagediff.py on generated fuzz players:
+one whose synthetic run alone executes a skipped block, one with a branch side synth leaves
+open, and one whose self-modifying copies fold.
+"""
+
+import hashlib
+import json
+import pickle
+import shutil
+from types import SimpleNamespace
+
+import pytest
+from awhbitahl import facts as awfacts
+
+import residue
+import stagediff
+import stages
+import transliterate
+import why
+
+SKIP, VFLAG, SMC = "fuzz-skip-0", "fuzz-vflag-0", "fuzz-smc-1"
+#: The skipped block of `SKIP`: its branch, its first instruction and its store.
+BRANCH, BLOCK, STORE = 0x104F, 0x1051, 0x1057
+#: A field `SKIP`'s song stores and its skipped block stores too, and a table of constants.
+FIELD, TABLE = 0x3040, 0x3000
+
+
+@pytest.fixture(scope="module", name="snaps")
+def fixture_snaps(tmp_path_factory):
+    """``{name: (PSID, snapshot directory)}`` of the players, `SKIP` also without synth."""
+    root = tmp_path_factory.mktemp("stages")
+    got = {}
+    for name in (SKIP, VFLAG, SMC):
+        psid = residue.fuzz_psid(name)
+        stages.snapshot(psid, root / name)
+        got[name] = (psid, root / name)
+    stages.snapshot(got[SKIP][0], root / "plain", synthetic=False)
+    got["plain"] = (got[SKIP][0], root / "plain")
+    return got
+
+
+def answer(snaps, name, query):
+    """`why`'s record of `query` over the snapshot `name`."""
+    return why.Why(stages.Snapshot(snaps[name][1])).answer(query)
+
+
+def links(rec, kind):
+    """The links of `kind` in answer `rec`."""
+    return [x for x in rec["chain"] if x["link"] == kind]
+
+
+def test_snapshot_holds_every_stage_of_the_real_lift(snaps):
+    """The files are the lift's own products: the same C, facts, constructs and states."""
+    psid, out = snaps[SKIP]
+    names = {p.name for p in out.iterdir()}
+    assert names == {
+        "because.json",
+        "cells.json",
+        "facts.json",
+        "facts.pkl",
+        "info.json",
+        "info.prov.json",
+        "layout.json",
+        "lift.c",
+        "lift.h",
+        "stamp.json",
+        "states.json",
+        "synth.pkl",
+    }
+    c, h, info = transliterate.transliterate(psid, stages.HEADER)
+    assert (out / "lift.c").read_text("utf-8") == c
+    assert (out / "lift.h").read_text("utf-8") == h
+    snap = stages.Snapshot(out)
+    facts, summary = snap.pickle("facts.pkl"), snap.json("facts.json")
+    assert {tuple(k) for k in summary["song"]["executed"]} == {
+        (pc,) for pc in facts.executed
+    }
+    assert len(summary["song"]["access"]) == sum(map(len, facts.accesses.values()))
+    assert [BLOCK] in summary["joined"]["executed"]
+    assert [BLOCK] not in summary["song"]["executed"]
+    assert [BRANCH, BLOCK, "closed"] in [s[:3] for s in summary["sides"]]
+    saved = snap.json("info.json")
+    assert saved["schema"] == 1 and saved["fixed"] == sorted(info["fixed"])
+    assert (
+        snap.json("info.prov.json")["constructs"] == saved["provenance"]["constructs"]
+    )
+    assert [s["label"] for s in snap.json("states.json")] == [0]
+    stamp = snap.json("stamp.json")
+    assert stamp["sid"] == hashlib.sha256(psid).hexdigest() and stamp["synthetic"]
+    assert set(stamp["lifter"]) >= {"deity-informant", "darc-cyty", "awhbitahl"}
+    assert snap.json("because.json")["records"][str(FIELD)]["class"] == "field"
+    assert FIELD in snap.json("layout.json")["objects"][2].values()
+
+
+def test_snapshot_without_synth_holds_the_song_facts_alone(snaps):
+    """No synth result, no joined facts, no sides; the model is still there."""
+    snap = stages.Snapshot(snaps["plain"][1])
+    assert not (snap.path / "synth.pkl").exists() and snap.pickle("synth.pkl") is None
+    summary = snap.json("facts.json")
+    assert summary["joined"] is None and summary["sides"] == []
+    assert snap.json("stamp.json")["synthetic"] is False
+    assert snap.json("because.json")["records"][str(FIELD)]["class"] == "field"
+
+
+def test_stages_cli_writes_a_snapshot_or_says_why_not(snaps, tmp_path, capsys):
+    """Exit 0 with the names written; 2 with one line for a song or file it cannot lift."""
+    sid = tmp_path / "t.sid"
+    sid.write_bytes(snaps[SKIP][0])
+    assert stages.main([str(sid), "--out", str(tmp_path / "s"), "--song", "0"]) == 0
+    assert capsys.readouterr().out.split()[1:] == sorted(
+        p.name for p in (tmp_path / "s").iterdir()
+    )
+    assert stages.main([str(sid), "--out", str(tmp_path / "t"), "--song", "7"]) == 2
+    said = capsys.readouterr().err.splitlines()[-1]
+    assert said == "stages.py: no song 7: the header has [0]"
+    sid.write_bytes(b"junk")
+    assert stages.main([str(sid), "--out", str(tmp_path / "u")]) == 2
+    assert capsys.readouterr().err.splitlines()[-1].startswith("stages.py: ")
+
+
+def test_elements_come_from_the_stack_or_from_the_fields(monkeypatch):
+    """The keys of each kind, as awhbitahl's own function gives them where it has one."""
+    facts = awfacts.Facts(
+        accesses={(1, True): frozenset({5, 6})},
+        executed=frozenset({1}),
+        edges=frozenset({(1, 2)}),
+        slots={(1, True, 0): frozenset({5})},
+        bases={(1, True, 0): frozenset({(4, 1)})},
+        cells={5: frozenset({7})},
+        scratch=frozenset({9}),
+    )
+    monkeypatch.delattr(awfacts, "elements", raising=False)
+    assert stages.elements(facts) == {
+        "executed": {(1,)},
+        "edge": {(1, 2)},
+        "access": {(1, True, 5), (1, True, 6)},
+        "slot": {(1, True, 0, 5)},
+        "base": {(1, True, 0, 4, 1)},
+        "cell": {(5, 7)},
+        "fetch": set(),
+        "scratch": {(9,)},
+    }
+    assert stages.listed(facts)["access"] == [[1, 1, 5], [1, 1, 6]]
+    assert stages.listed(None) is None
+    monkeypatch.setattr(awfacts, "elements", lambda f: {"executed": {(3,)}}, False)
+    assert stages.listed(facts) == {"executed": [[3]]}
+
+
+def test_a_snapshot_reads_back_what_it_can(tmp_path):
+    """A directory without a lift is refused; absent, broken and unloadable files differ."""
+    with pytest.raises(stages.Bad, match="no snapshot"):
+        stages.Snapshot(tmp_path)
+    (tmp_path / "info.json").write_text("{", "utf-8")
+    snap = stages.Snapshot(tmp_path)
+    with pytest.raises(stages.Bad, match="info.json"):
+        snap.json("info.json")
+    assert snap.json("absent.json", 3) == 3 and snap.text("absent.c") == ""
+    (tmp_path / "facts.pkl").write_bytes(b"not a pickle")
+    assert snap.pickle("facts.pkl") is None
+    assert stages.has("no_such_module") is None
+    assert stages.has("json", "no_such_name") is None
+
+
+def test_queries_name_an_address_a_pc_a_line_copies_or_a_c_name():
+    """A number alone is an address, anything else a C name; a form takes a number."""
+    assert why.parse("0x1209") == why.parse("$1209") == why.parse("addr:4617")
+    assert why.parse("pc:$1051") == ("pc", BLOCK)
+    assert why.parse("S_208") == ("name", "S_208")
+    assert why.parse("name:12") == ("name", "12")
+    assert why.parse("trap(1)") == ("name", "trap(1)")
+    with pytest.raises(stages.Bad, match="takes a number"):
+        why.parse("fold:f1")
+
+
+def test_a_variable_is_traced_to_the_stores_that_make_it_one(snaps, capsys):
+    """The construct, darc-cyty's class, each access and the song as the origin."""
+    rec = answer(snaps, SKIP, hex(FIELD))
+    assert rec["is"] == "$3040 is variable V2_f00[0]" and rec["origin"] == "song"
+    assert links(rec, "construct")[0]["rule"] == "held"
+    assert links(rec, "memory")[0]["class"] == "field"
+    by = {(f["element"]["pc"], f["element"]["store"]): f for f in links(rec, "fact")}
+    assert by[(STORE, True)]["origin"] == "synthetic" and by[(STORE, True)]["joined"]
+    assert "needs awhbitahl 0.8.0" in by[(STORE, True)]["text"]
+    assert by[(0x1067, True)]["origin"] == "song"
+    assert "song state 0" in by[(0x1067, True)]["text"]
+    assert rec["needs"] == ["awhbitahl 0.8.0"]
+    out = str(snaps[SKIP][1])
+    assert why.main([out, hex(FIELD), "--expect", "song"]) == 0
+    assert capsys.readouterr().out.splitlines()[-2:] == [
+        "origin song",
+        "needs awhbitahl 0.8.0",
+    ]
+    assert why.main([out, hex(FIELD), "--expect", "synthetic", "--json"]) == 1
+    assert json.loads(capsys.readouterr().out)["expected"] == "synthetic"
+
+
+def test_a_constant_and_an_untouched_byte_say_what_they_are(snaps):
+    """A byte no store takes is a constant by its loads; one nothing takes has no origin."""
+    rec = answer(snaps, SKIP, str(TABLE))
+    assert rec["is"] == "$3000 is constant V0_f00[0]" and rec["origin"] == "song"
+    assert not any(f["element"]["store"] for f in links(rec, "fact"))
+    rec = answer(snaps, SKIP, "0x2FFF")
+    assert rec["origin"] == "none" and links(rec, "fact") == []
+    assert links(rec, "unaccessed")[0]["addr"] == 0x2FFF
+
+
+def test_code_only_a_synthetic_run_executes_ends_in_a_synthetic_origin(snaps):
+    """With synth the block is synthetic; without, the same pc is a deopt no run takes."""
+    rec = answer(snaps, SKIP, f"pc:{BLOCK}")
+    assert rec["origin"] == "synthetic"
+    assert links(rec, "function")[0]["function"] == "cgen_play"
+    assert [f["kind"] for f in links(rec, "fact")] == ["access", "executed"]
+    rec = answer(snaps, "plain", f"pc:{BLOCK}")
+    assert rec["origin"] == "none" and links(rec, "side") == []
+    assert links(rec, "construct")[0]["edge"] == [BRANCH, BLOCK]
+
+
+def test_a_deopt_is_traced_to_the_side_synth_left_open(snaps, capsys):
+    """By C name, by pc and by line: the trap, its untaken edge and synth's outcome."""
+    by_name = answer(snaps, VFLAG, "trap(1)")
+    trap = links(by_name, "construct")[0]
+    assert trap["construct"] == "deopt" and trap["rule"] == "unrun"
+    assert links(by_name, "side")[0]["outcome"] == "open"
+    assert links(by_name, "fact")[0]["kind"] == "edge" and by_name["origin"] == "none"
+    for query in (f"pc:{trap['pcs'][0]}", f"line:{trap['lines'][0]}"):
+        rec = answer(snaps, VFLAG, query)
+        assert links(rec, "construct")[0]["c"] == "trap(1)"
+        assert links(rec, "function")[0]["entry"] == 0x103D
+    out = str(snaps[VFLAG][1])
+    assert why.main([out, "trap(1)", "--expect", "none"]) == 0
+    assert "side $1089->$108B: open" in capsys.readouterr().out
+    assert why.main([out, "line:999999"]) == 2
+    assert why.main([out, "no_such_name"]) == 2
+    assert capsys.readouterr().err.count("\n") == 2
+
+
+def test_a_table_end_is_traced_to_the_sites_that_set_it(snaps):
+    """The object's proof and the highest access of each site behind it."""
+    rec = answer(snaps, SKIP, f"end:{FIELD + 7}")
+    end = links(rec, "end")[0]
+    assert rec["is"] == "$3040-$3054 ends at $3055" and end["kind"] == "range"
+    facts = links(rec, "fact")
+    assert facts and {f["role"] for f in facts} == {"end"}
+    assert max(f["element"]["addr"] for f in facts) == 0x304E
+    with pytest.raises(stages.Bad, match="no object"):
+        answer(snaps, SKIP, "end:0x2FFF")
+
+
+def test_copies_say_whether_they_folded_and_what_set_them_apart(snaps):
+    """A folded set names its function; one apart names the element and its origin."""
+    rec = answer(snaps, SMC, "fold:0x103F")
+    assert [x["function"] for x in links(rec, "fold")] == ["f1"]
+    assert "folded as f1" in links(rec, "fold")[0]["text"]
+    assert answer(snaps, SMC, "f1")["chain"][0]["copies"] == [0x103F, 0x107B, 0x10B7]
+    rec = answer(snaps, SKIP, f"fold:{BLOCK}")
+    apart = links(rec, "fold")
+    assert apart and not any(x["folded"] for x in apart)
+    assert all(x["why"].startswith("faults") for x in apart)
+    block = [f for f in links(rec, "fact") if f["role"] == "copy $1051"]
+    assert {f["origin"] for f in block} == {"synthetic"}
+    assert rec["origin"] == "song"
+    sides = [f for f in links(answer(snaps, SMC, "fold:0x103D"), "fact") if "side" in f]
+    assert sides[0]["text"].startswith("copy $103D side $1041->$1043 unreachable")
+    with pytest.raises(stages.Bad, match="no set of copies"):
+        answer(snaps, SKIP, "fold:1")
+
+
+class Sources:
+    """A stand-in for awhbitahl's ``factsources.Sources``: the store of the skipped block
+    by one synthetic run and left out, every other element by song state 0."""
+
+    syn = True
+    RUN = {
+        "origin": "synthetic",
+        "run": 3,
+        "side": [BRANCH, BLOCK],
+        "source": "0",
+        "call": 2,
+        "changed": [
+            {
+                "loc": FIELD,
+                "mask": 0x80,
+                "value": 0xFB,
+                "kind": "song data",
+                "stores": [{"pc": None, "origin": "none"}],
+            }
+        ],
+    }
+    SONG = {
+        "origin": "song",
+        "state": "0",
+        "entries": [{"route": "certificate", "exact": "exact"}],
+    }
+
+    def __init__(self, got):
+        if got is None:
+            raise ValueError("nothing to source")
+
+    def record(self, kind, key):
+        """The store's record, or a song record."""
+        mine = kind == "access" and key[0] == STORE
+        return {
+            "origins": [self.RUN] * 4 if mine else [self.SONG, self.RUN],
+            "joined": not mine,
+            "left_out": "unproven store" if mine else None,
+        }
+
+    def varied(self, addr):
+        """The store and the run, for the field alone."""
+        if addr != FIELD:
+            return {"stores": [{"pc": None, "origin": "none"}], "runs": []}
+        store = {"pc": STORE, "origin": "synthetic", "unproven": True}
+        return {"stores": [store], "runs": [{"run": 3}]}
+
+
+def test_awhbitahl_origins_name_the_state_and_the_run(snaps, monkeypatch):
+    """Where the stack has fact sources, a fact names its song state and route, or its
+    synthetic run with the bytes it changed and the join's decision."""
+    real = stages.has
+    monkeypatch.setattr(
+        stages, "has", lambda m, n=None: Sources if n == "Sources" else real(m, n)
+    )
+    rec = answer(snaps, SKIP, hex(FIELD))
+    assert rec["needs"] == []
+    by = {(f["element"]["pc"], f["element"]["store"]): f for f in links(rec, "fact")}
+    assert by[(STORE, True)]["text"] == (
+        "fact store $1057 of $3040: "
+        + "synthetic run 3 of side $104F->$1051 from state 0 call 2, changed "
+        "$3040&80=FB song data, stored by none; " * 2
+        + "2 more synthetic runs; left out of the join: unproven store"
+    )
+    assert by[(STORE, True)]["origin"] == "synthetic"
+    assert by[(0x1067, True)]["text"] == (
+        "fact store $1067 of $3040: song state 0 (certificate exact); "
+        "1 more synthetic runs"
+    )
+    assert links(rec, "varied")[0]["text"] == (
+        "synth varies $3040: stores $1057 synthetic unproven; changed by run 3"
+    )
+    assert links(answer(snaps, SKIP, str(TABLE)), "varied") == []
+    (snaps["plain"][1] / "facts.pkl").rename(snaps["plain"][1] / "kept.pkl")
+    try:
+        rec = answer(snaps, "plain", hex(FIELD))
+    finally:
+        (snaps["plain"][1] / "kept.pkl").rename(snaps["plain"][1] / "facts.pkl")
+    assert rec["needs"] == ["awhbitahl 0.8.0 facts (ValueError: nothing to source)"]
+
+
+def test_a_snapshot_does_not_differ_from_itself(snaps, capsys):
+    """Nothing differs at any stage and the exit status says so."""
+    out = str(snaps[SKIP][1])
+    assert stagediff.main([out, out]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "first none",
+        *(f"{s} same" for s in stagediff.STAGES),
+    ]
+
+
+def test_dropping_synth_first_differs_at_the_synthetic_stage(snaps, capsys):
+    """The joined facts and sides go, a deopt and other folds come, and the function's
+    readability moves, joined to the deopt's pcs."""
+    a, b = (stages.Snapshot(snaps[n][1]) for n in (SKIP, "plain"))
+    rec = stagediff.compare(a, b)
+    assert rec["first"] == "S2" and rec["stages"]["S1"] == rec["stages"]["S3"] == {}
+    s2, s4, s5 = (rec["stages"][s] for s in ("S2", "S4", "S5"))
+    assert [BLOCK] in s2["joined"]["executed"]["removed"]
+    assert s2["joined"]["access"]["removed"] == [[BLOCK, 0, FIELD], [STORE, 1, FIELD]]
+    assert {"side": [BRANCH, BLOCK], "from": "closed", "to": None} in s2["sides"]
+    deopt = next(c for c in s4["constructs"] if c["record"]["pcs"] == [BLOCK])
+    assert (deopt["from"], deopt["to"]) == (None, ["unrun", "facts"])
+    fold = next(f for f in s4["folds"] if f["class"] == [BLOCK, 0x1061, 0x1071])
+    assert (fold["from"], fold["to"]) == ("apart", "absent")
+    assert fold["why"] == "faults: copy $1051 runs $1051, by synthetic"
+    play = next(f for f in s5["functions"] if f["function"] == "cgen_play")
+    assert play["entry"] == 0x103D and BLOCK in play["pcs"]
+    assert play["keys"]["complexity"][0] < play["keys"]["complexity"][1]
+    assert deopt in play["constructs"]
+    assert stagediff.main([str(a.path), str(b.path)]) == 1
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:3] == ["first S2", "S1 same", "S2 differs"]
+    assert "    $1057: -store $1057 of $3040" in lines
+    assert "    $104F $1051: closed -> -" in lines
+    assert "    deopt trap(1) $1051: - -> unrun facts" in lines
+    assert json.loads(json.dumps(rec)) == rec
+
+
+def edited(snaps, tmp_path, name, edit):
+    """A copy of `SKIP`'s snapshot in `tmp_path` whose JSON file `name` `edit` changed."""
+    out = tmp_path / name.split(".")[0]
+    shutil.copytree(snaps[SKIP][1], out)
+    data = json.loads((out / name).read_text("utf-8"))
+    edit(data)
+    (out / name).write_text(json.dumps(data), "utf-8")
+    return stages.Snapshot(out)
+
+
+def test_a_certified_fact_dropped_is_the_first_difference(snaps, tmp_path, monkeypatch):
+    """One access gone from the song set's facts shows at S1, by its pc; awhbitahl's own
+    diff of the pickles is used where the stack has one."""
+    a = stages.Snapshot(snaps[SKIP][1])
+    b = edited(snaps, tmp_path, "facts.json", lambda f: f["song"]["access"].pop(0))
+    (b.path / "facts.pkl").unlink()
+    gone = a.json("facts.json")["song"]["access"][0]
+    rec = stagediff.compare(a, b)
+    assert rec["first"] == "S1"
+    assert rec["stages"]["S1"] == {"access": {"added": [], "removed": [gone]}}
+    assert f"    {why.hx(gone[0])}: -" in "\n".join(stagediff.text(rec))
+    real = stages.has
+    given = {"edge": {"added": [(1, 2)], "removed": []}}
+    monkeypatch.setattr(
+        stages,
+        "has",
+        lambda m, n=None: (lambda x, y: given) if n == "diff" else real(m, n),
+    )
+    assert stagediff.song_diff(a, a) == {"edge": {"added": [[1, 2]], "removed": []}}
+    assert stagediff.song_diff(a, b) == rec["stages"]["S1"]
+
+
+def test_memory_and_lift_changes_are_reported_at_their_stages(snaps, tmp_path):
+    """An object's end, a cell's class and a mirror at S3; a constant and a construct's
+    rule at S4."""
+    a = stages.Snapshot(snaps[SKIP][1])
+
+    def shorter(layout):
+        layout["objects"][0]["end"] -= 1
+
+    b = edited(snaps, tmp_path, "layout.json", shorter)
+    data = b.json("because.json")
+    data["records"][str(FIELD)]["class"] = "byte"
+    (b.path / "because.json").write_text(json.dumps(data), "utf-8")
+    cells = b.json("cells.json")
+    cells["mirrors"] = [{"pc": STORE, "load": BLOCK, "bytes": [FIELD, FIELD]}]
+    (b.path / "cells.json").write_text(json.dumps(cells), "utf-8")
+    rec = stagediff.compare(a, b)
+    assert rec["first"] == "S3" and rec["stages"]["S3"] == {
+        "objects": [
+            {"start": TABLE, "from": [0x3015, "range"], "to": [0x3014, "range"]}
+        ],
+        "cells": [
+            {"addr": FIELD, "from": ["field", "variable"], "to": ["byte", "variable"]}
+        ],
+        "mirrors": [{"store": [STORE, BLOCK], "from": None, "to": [FIELD, FIELD]}],
+    }
+    assert "    $3000: 12309 range -> 12308 range" in stagediff.text(rec)
+
+    def relit(info):
+        info["fixed"].remove(TABLE)
+        info["provenance"]["constructs"][0]["rule"] = "cell"
+        info["provenance"]["constructs"][-1]["construct"] = "check"
+        info["provenance"]["constructs"][-1]["addrs"] = [[TABLE, TABLE + 1]]
+        del info["provenance"]["classes"]
+
+    c = edited(snaps, tmp_path, "info.json", relit)
+    (c.path / "info.prov.json").unlink()
+    rec = stagediff.compare(a, c)
+    s4 = rec["stages"]["S4"]
+    assert rec["first"] == "S4" and s4["fixed"] == [TABLE] and "folds" not in s4
+    assert rec["needs"] == ["deity-informant 0.83.0 fold records"]
+    moved = [(c["construct"], c["from"], c["to"], c["in"]) for c in s4["constructs"]]
+    assert len(moved) == 3
+    assert ("check", None, ["held", "facts"], "b") in moved
+    assert ("variable", ["held", "facts"], ["cell", "facts"], "b") in moved
+    assert ("variable", ["held", "facts"], None, "a") in moved
+    said = stagediff.text(rec)
+    assert "    variable V0_f00[0] $3000: held facts -> cell facts" in said
+    assert "  constants changed: $3000" in said
+    assert said[-1] == "needs deity-informant 0.83.0 fold records"
+
+
+def test_function_keys_count_sites_by_class_per_function():
+    """Each function's measures and its sites, the complexity site left to its measure."""
+    report = {
+        "complexity": {"f": 4},
+        "lines": {"f": 9, "g": 2},
+        "sites": [
+            {"cls": "goto", "function": "f", "line": 3, "detail": ""},
+            {"cls": "goto", "function": "f", "line": 5, "detail": ""},
+            {"cls": "cognitive-complexity", "function": "f", "line": 1, "detail": "4"},
+            {"cls": "opaque-name", "function": "", "line": 1, "detail": "v1"},
+        ],
+    }
+    assert stagediff.function_keys(report) == {
+        "f": {"complexity": 4, "lines": 9, "goto": 2},
+        "g": {"lines": 2},
+    }
+    assert why.owner({"f1": {}, "f10": {}}, "f10_update") == "f10"
+    assert why.owner({"f1": {}}, "g") is None
+
+
+def test_stagediff_refuses_what_it_cannot_compare(snaps, tmp_path, monkeypatch, capsys):
+    """A directory that is no snapshot, and C that differs with no census to measure it."""
+    out = str(snaps[SKIP][1])
+    assert stagediff.main([out, str(tmp_path)]) == 2
+    assert capsys.readouterr().err.startswith("stagediff.py: ")
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    assert stagediff.main([out, str(snaps["plain"][1])]) == 2
+    assert "wayward-eagle is not installed" in capsys.readouterr().err
+
+
+def test_lifted_keeps_what_ask_reads(snaps, tmp_path):
+    """The stack of one lift answers ask's questions and pickles as ask's snapshot does."""
+    stack = stages.Lifted(snaps[VFLAG][0], tmp_path / "info.json")
+    assert stack.song.executed and stack.synthesized[0].sides
+    assert stack.layout is not None and stack.info["headers"]
+    assert pickle.loads(pickle.dumps(stack.song)).executed == stack.song.executed
+    plain = SimpleNamespace(song=stack.song, synthesized=(None, {}, []))
+    assert stages.facts_summary(plain)["joined"] is None

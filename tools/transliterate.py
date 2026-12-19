@@ -89,15 +89,22 @@ def play_facts(states, play):
     return runfacts.certify([s.memory for s in states], play, VOLATILE)
 
 
-def play_synthetic(states, play, facts):
+def play_synthetic(states, play, facts, keep=None, synthetic=True):
     """The synthetic facts (:func:`awhbitahl.synth.synth`) of `play`'s frontier over the song
     set `states` with their certified `facts`, as a function of the song set's table layout
     (a :class:`darc_cyty.extents.Layout`, or None): its objects, dispatch tables and tables
-    bound the synthesized states (:func:`darc_cyty.cells.synth_bounds`)."""
+    bound the synthesized states (:func:`darc_cyty.cells.synth_bounds`). `keep` (a dict)
+    gets the `layout`, the `bounds` and the result as `synth`: None where not `synthetic`.
+    """
 
     def run(layout):
         bounds = {} if layout is None else cells.synth_bounds(layout)
-        return synth.synth(states, play, VOLATILE, facts, quiet=True, **bounds)
+        got = None
+        if synthetic:
+            got = synth.synth(states, play, VOLATILE, facts, quiet=True, **bounds)
+        if keep is not None:
+            keep.update(layout=layout, bounds=bounds, synth=got)
+        return got
 
     return run
 
@@ -118,8 +125,17 @@ def tables_arg(value):
     return json.loads(pathlib.Path(value).read_text(encoding="utf-8"))
 
 
-def transliterate(  # pylint: disable=too-many-arguments
-    psid, header, lines=False, split=False, tables=None, *, variants=(), synthetic=True
+def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
+    psid,
+    header,
+    lines=False,
+    split=False,
+    tables=None,
+    *,
+    variants=(),
+    synthetic=True,
+    info_path=None,
+    keep=None,
 ):
     """(c, h, info) of `psid` lifted once from every song's start state (`song_states`) on
     its boot RAM, with play's certified run facts from them (`play_facts`); the C includes
@@ -131,7 +147,9 @@ def transliterate(  # pylint: disable=too-many-arguments
     other song data, their songs' start states in the song set too, each song's header by
     ``(i, song)`` for the `i`-th variant; `synthetic` joins play's synthetic facts
     (`play_synthetic`) for the code's paths, folding the sides they find unreachable
-    (`False`: the song set's facts alone).
+    (`False`: the song set's facts alone); `info_path`: where the lift writes its info as
+    JSON, its construct records beside it (deity-informant docs/folds.md); `keep` (a dict)
+    gets the stages' products: `states`, `facts`, and `play_synthetic`'s.
     """
     load, _, play, image = psid_parts(psid)
     states = song_states(psid)
@@ -142,6 +160,11 @@ def transliterate(  # pylint: disable=too-many-arguments
         states += [replace(s, label=(i, s.label)) for s in song_states(v)]
         hi = max(hi, load + len(psid_parts(v)[3]))
     facts = play_facts(states, play)
+    if keep is None:
+        paths = play_synthetic(states, play, facts) if synthetic else None
+    else:
+        keep.update(states=states, facts=facts)
+        paths = play_synthetic(states, play, facts, keep, synthetic)
     c, h, info = cgen.translate(
         boot_ram(psid),
         [(play, ENTRIES[1])],
@@ -156,8 +179,9 @@ def transliterate(  # pylint: disable=too-many-arguments
         split=split,
         overrun=OVERRUN,
         proof=facts,
-        synthetic=play_synthetic(states, play, facts) if synthetic else None,
+        synthetic=paths,
         **({} if tables is None else {"tables": tables}),
+        **({} if info_path is None else {"info_path": info_path}),
     )
     if split:
         return {**c, f"{stem(header)}_host.c": host_unit(header)}, h, info

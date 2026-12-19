@@ -7,6 +7,7 @@ saying what was found; `CMD` runs the question under another install (docs/reduc
 
 import argparse
 import importlib
+import json
 import pathlib
 import pickle
 import re
@@ -168,11 +169,13 @@ def snapshot(stack, out):
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "facts.pkl").write_bytes(pickle.dumps(stack.song))
-    (out / "synth.pkl").write_bytes(pickle.dumps(stack.synthesized[0]))
-    done = ["facts.pkl", "synth.pkl"]
+    done = ["facts.pkl"]
+    if stack.synthesized[0] is not None:
+        (out / "synth.pkl").write_bytes(pickle.dumps(stack.synthesized[0]))
+        done.append("synth.pkl")
     info_json = getattr(transliterate.cgen, "info_json", None)
     if info_json is not None:
-        (out / "info.json").write_text(info_json(stack.info), "utf-8")
+        (out / "info.json").write_text(json.dumps(info_json(stack.info)), "utf-8")
         done.append("info.json")
     return done
 
