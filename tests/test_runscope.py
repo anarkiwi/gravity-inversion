@@ -22,7 +22,7 @@ from test_reduce import player
 def hvsc(root, lengths):
     """An HVSC root under `root` documenting `lengths` (``{SID bytes: text}``)."""
     docs = root / "DOCUMENTS"
-    docs.mkdir(exist_ok=True)
+    docs.mkdir(parents=True, exist_ok=True)
     lines = [f"; x\n{hashlib.md5(d).hexdigest()}={t}\n" for d, t in lengths.items()]
     (docs / "Songlengths.md5").write_text("".join(lines), encoding="latin-1")
     return root
@@ -43,10 +43,14 @@ def test_documented_is_the_length_in_calls(psid, tmp_path):
     assert 50 < rate < 50.2 and runscope.documented(psid, 0, root) == 502
     lengths = runscope.read_songlengths(root / "DOCUMENTS" / "Songlengths.md5")
     assert runscope.song_calls(psid, 2, lengths) == 126
-    assert runscope.song_calls(psid, 0, lengths) is None
+    with pytest.raises(ValueError, match="song 0"):
+        runscope.song_calls(psid, 0, lengths)
     assert 0 <= 502 - sidtrace.song_calls(psid, 0, root) <= 1
     assert 0 < runscope.documented(psid, 1, root) < runscope.documented(psid, 0, root)
-    assert runscope.documented(psid, 2, root) is None
+    with pytest.raises(ValueError, match="song 3"):
+        runscope.documented(psid, 2, root)
+    partial = hvsc(tmp_path / "partial", {psid: "0:10"})
+    assert runscope.documented(psid, 1, partial) is None
     assert runscope.documented(psid + b"x", 0, root) is None
     assert runscope.documented(psid, 0, tmp_path / "none") is None
 

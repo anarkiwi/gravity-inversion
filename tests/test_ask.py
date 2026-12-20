@@ -85,8 +85,8 @@ def test_a_question_the_tune_or_stack_cannot_answer_is_unasked(tune):
     assert status(stack, "nonsense")[0] == ask.UNASKED
     assert status(stack, "Open")[0] == ask.UNASKED
     refused = SimpleNamespace(facts=runfacts.Unproven("no cover point"))
-    assert ask.ask_refused(refused, ask.Asked("refused", ("cover",)))[0]
-    assert not ask.ask_refused(refused, ask.Asked("refused", ("input",)))[0]
+    assert status(refused, "refused:cover")[0] == ask.YES
+    assert status(refused, "refused:input")[0] == ask.NO
     held = ask.Stack(psid)
     held.__dict__["facts"] = runfacts.Unproven("no cover point")
     assert status(held, "count:calls>=1") == (
