@@ -236,3 +236,10 @@ snapshot and its `line:`, NAME and `fold:` queries.
 Readable snapshots use deity-informant's default rendering. C64 builds request
 `compact=True` to preserve byte offsets, byte-wise carry operations and separate
 table bases on the 8-bit target. Use the same rendering when comparing snapshots.
+
+For example, `why.py DIR pc:0x148f` on Emomyst shows other song loads
+with exactly the same observed bases and a constant displacement per site
+and operand slot. The `base_group` link gives sorted bases and reads
+as `[offset, pc, slot]`. Variable spacing rules out treating the observed
+sequence as consecutive entries of one fixed stride. Matching sets alone
+do not prove the reads use the same pointer at the same time.

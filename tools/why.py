@@ -10,6 +10,7 @@ import json
 import pathlib
 import re
 import sys
+from collections import defaultdict
 from functools import cached_property
 
 from jennings_handler import triage
@@ -478,6 +479,43 @@ class Why:
             f"instructions, copies {hxs(f.get('copies', ())) or '-'}",
         }
 
+    @cached_property
+    def _base_groups(self):
+        """Song reads with one displacement per site and identical sets of bases."""
+        sites = defaultdict(lambda: defaultdict(set))
+        song = self.snap.json(stages.FACTS, {}).get("song", {})
+        for pc, store, slot, base, offset in song.get("base", ()):
+            if not store:
+                sites[pc, slot][offset].add(base)
+        groups = defaultdict(list)
+        for (pc, slot), offsets in sites.items():
+            if len(offsets) == 1:
+                offset, bases = next(iter(offsets.items()))
+                if len(bases) > 1:
+                    groups[frozenset(bases)].append((offset, pc, slot))
+        links = defaultdict(list)
+        for bases, reads in groups.items():
+            if len({offset for offset, _, _ in reads}) < 2:
+                continue
+            starts = sorted(bases)
+            steps = {b - a for a, b in zip(starts, starts[1:])}
+            stride = steps.pop() if len(steps) == 1 else None
+            spacing = f"stride {stride}" if stride else "variable spacing"
+            reads.sort()
+            shown = ", ".join(f"{hx(at)} +{d}" for d, at, _ in reads[:SHOWN])
+            if len(reads) > SHOWN:
+                shown += f", ... and {len(reads) - SHOWN} more"
+            link = {
+                "link": "base_group",
+                "bases": starts,
+                "reads": reads,
+                "stride": stride,
+                "text": f"{len(starts)} shared song bases ({spacing}): {shown}",
+            }
+            for at in {at for _, at, _ in reads}:
+                links[at].append(link)
+        return links
+
     def pc(self, pc):
         """Why the instruction at `pc` is the C it is."""
         recs = [
@@ -492,6 +530,7 @@ class Why:
         chain = self.construct_chain(recs, more)
         shown = {tuple(x["side"]) for x in chain if x["link"] == "side"}
         chain += [x for x in self.origins.sides_at(pc) if tuple(x["side"]) not in shown]
+        chain.extend(self._base_groups.get(pc, ()))
         links, stores = self.transfer(pc)
         chain += links
         keys = [k for k in self.evidence_keys(recs) if k[1][0] == pc]

@@ -717,3 +717,19 @@ def test_stride_traces_field_storage_and_word_use(tmp_path):
     assert change["first"] == "S4"
     assert change["stages"]["S4"]["indices"]["to"] == prov["indices"]
     assert "  signed_words: 0 -> 1 records" in stagediff.text(change)
+
+
+@pytest.mark.parametrize("last,stride", [(120, 10), (123, None)])
+def test_song_bases(tmp_path, last, stride):
+    """Exclude stores, variable displacements and partial matches."""
+    reads = [
+        [pc, int(pc == 4), 2, b, pc] for pc in range(1, 5) for b in (100, 110, last)
+    ]
+    reads.extend([[3, 0, 2, 100, 0], [5, 0, 2, 100, 5], [5, 0, 2, 110, 5]])
+    (tmp_path / stages.FACTS).write_text(json.dumps({"song": {"base": reads}}), "utf-8")
+    (tmp_path / stages.INFO).write_text("{}", "utf-8")
+    got = why.Why(stages.Snapshot(tmp_path))
+    (group,) = links(got.answer("pc:1"), "base_group")
+    assert group["bases"] == [100, 110, last] and group["stride"] == stride
+    assert group["reads"] == [(1, 1, 2), (2, 2, 2)]
+    assert not links(got.answer("pc:3"), "base_group")
