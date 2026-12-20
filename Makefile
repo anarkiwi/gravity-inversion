@@ -37,5 +37,6 @@ lint:
 	clang-format --style=LLVM --dry-run -Werror $(wildcard tunes/*/src/*.[ch])
 	black --check tools tests tunes
 	pylint tools tests tunes
+	pysayme check --behaviour
 
 .PHONY: all check fixture clean psid liftcheck test lint readability prg codemetrics songs-smoke gate
