@@ -28,6 +28,7 @@ run = "python3 tools/prgsize.py"
 name = "codemetrics"
 adapter = "command"
 budget = "budgets/codemetrics.json"
+accepted = "budgets/codemetrics.accepted.json"
 [metric.options]
 run = "python3 tools/codemetrics.py"
 [metric.tolerance]
