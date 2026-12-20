@@ -14,9 +14,7 @@ import pathlib
 import pickle
 import sys
 
-from awhbitahl import facts as awfacts
-from awhbitahl import synth
-from darc_cyty import cells as dcells
+from jennings_handler import triage
 from tqdm import tqdm
 
 import ask
@@ -27,8 +25,6 @@ import transliterate
 SCHEMA = 1
 #: The header name of a snapshot's C, and so its files' stem.
 HEADER = "lift.h"
-#: The certificate record fields of a snapshot's summary.
-RECORD = ("entry", "form", "kind", "closed", "calls", "scope", "claim", "cost", "exact")
 #: The files of a snapshot that hold a stage's product as JSON.
 STAMP, STATES, FACTS, LAYOUT, CELLS = (
     "stamp.json",
@@ -53,16 +49,6 @@ def has(module, name=None):
     except ImportError:
         return None
     return got if name is None else getattr(got, name, None)
-
-
-def listed(facts):
-    """awhbitahl's ``facts.elements`` of `facts` as sorted lists; None where there are none."""
-    if facts is None:
-        return None
-    return {
-        kind: sorted([int(x) for x in key] for key in keys)
-        for kind, keys in awfacts.elements(facts).items()
-    }
 
 
 class Lifted(ask.Stack):
@@ -92,27 +78,16 @@ class Lifted(ask.Stack):
 
 
 def facts_summary(stack):
-    """The JSON summary of `stack`'s facts: the song set's, the synthetic runs' and the
-    joined elements by kind, the scope held, each certificate record's `RECORD` fields,
-    synth's sides, the stores its join leaves out and the dispatch tables synth was given
-    (darc-cyty's ``Layout.dispatch``)."""
-    song, got = stack.song, stack.synthesized[0]
-    unproven = has("awhbitahl.synth", "unproven")
-    left = {} if got is None or unproven is None else unproven(song, got)
+    """Attach the lift's scope, dispatch tables and schema to its fact summary."""
+    synthetic, bounds, _ = stack.synthesized
     return {
         "schema": SCHEMA,
-        "scope": stack.held.json(),
-        "song": listed(song),
-        "synthetic": None if got is None else listed(got.facts),
-        "joined": None if got is None else listed(synth.join(song, got)),
-        "certificates": [
-            {k: rec[k] for k in RECORD if k in rec} for rec in song.certificates
-        ],
-        "sides": [
-            [s.branch, s.target, s.outcome, s.why] for s in getattr(got, "sides", ())
-        ],
-        "left_out": {str(pc): sorted(at) for pc, at in sorted(left.items())},
-        "dispatch": json.loads(json.dumps(stack.synthesized[1].get("dispatch", []))),
+        **triage.summary(
+            stack.song,
+            synthetic,
+            scope=stack.held.json(),
+            dispatch=bounds.get("dispatch", ()),
+        ),
     }
 
 
@@ -125,21 +100,15 @@ def addresses(stack):
 
 
 def memory(layout, addrs):
-    """``{file: text}`` of darc-cyty's model: `layout`, the cells of its facts alone
-    (``cells.cells``) and, where the stack has ``because``, its record of each of `addrs`;
-    nothing without a layout."""
-    if layout is None:
+    """Package the memory model in the lift snapshot schema."""
+    model = triage.memory(layout, addrs, progress=True)
+    if not model:
         return {}
-    cells = dcells.cells(layout)
-    files = {LAYOUT: json.dumps(layout.json()), CELLS: json.dumps(cells.json())}
-    because = has("darc_cyty.because", "because")
-    if because is not None:
-        records = {
-            str(a): because(layout, cells, a)
-            for a in tqdm(addrs, desc="because", unit="byte", leave=False)
-        }
-        files[BECAUSE] = json.dumps({"schema": SCHEMA, "records": records})
-    return files
+    return {
+        LAYOUT: json.dumps(model["layout"]),
+        CELLS: json.dumps(model["cells"]),
+        BECAUSE: json.dumps({"schema": SCHEMA, "records": model["because"]}),
+    }
 
 
 def stamp(psid, options):

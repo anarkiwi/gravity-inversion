@@ -12,6 +12,8 @@ import re
 import sys
 from functools import cached_property
 
+from jennings_handler import triage
+
 import runscope
 import stages
 from stages import Bad
@@ -99,42 +101,30 @@ def spell_origin(origin):
     )
 
 
-class Origins:
-    """The origin of each fact element of a snapshot: awhbitahl's ``factsources`` over its
-    pickles where the stack has it and reads them, else the summary's element sets."""
+class Origins(triage.Evidence):
+    """Render shared evidence as links to the lift's facts and synth runs."""
 
     def __init__(self, snap):
         summary = snap.json(stages.FACTS, {})
-        self.sets = {
-            name: {k: set(map(tuple, v)) for k, v in (summary.get(name) or {}).items()}
-            for name in ("song", "synthetic", "joined")
-        }
-        self.synthesized = summary.get("joined") is not None
-        self.sides = {(b, t): (how, why) for b, t, how, why in summary.get("sides", ())}
-        self.dispatch = summary.get("dispatch") or []
-        self.sources, self.needs = None, None
+        super().__init__(summary)
+        self.scope = summary.get("scope")
+        self.needs = None
         song = snap.pickle(stages.FACTS_PKL)
         self.states = getattr(song, "states", ())
         make = stages.has("awhbitahl.factsources", "Sources")
         if make is None:
             self.needs = AWHBITAHL
             return
+        synthetic = snap.pickle(stages.SYNTH_PKL)
+        if synthetic is None and summary.get("synthetic") is not None:
+            self.needs = stages.SYNTH_PKL
+            return
         try:
-            self.sources = make(snap.pickle(stages.SYNTH_PKL) or song)
+            self.sources = make(synthetic or song)
         except Exception as e:  # pylint: disable=broad-exception-caught
             self.needs = f"{AWHBITAHL} facts ({type(e).__name__}: {e})"
 
-    def _plain(self, kind, key):
-        held = {name: key in sets.get(kind, ()) for name, sets in self.sets.items()}
-        origin = (
-            "song"
-            if held["song"]
-            else "synthetic" if held["synthetic"] or held["joined"] else "none"
-        )
-        joined = held["joined"] if self.synthesized else held["song"]
-        left = None
-        if kind == "access" and key[1] and origin == "synthetic" and not joined:
-            left = "unproven store"
+    def _plain(self, kind, key, origin):
         states = [
             i
             for i, acc in enumerate(self.states)
@@ -146,47 +136,38 @@ class Origins:
         if origin != "none":
             lacking = "route" if origin == "song" else "run and changed bytes"
             said += f" ({lacking}: needs {self.needs})"
-        return origin, joined, left, [], said
+        return said
 
-    def _sourced(self, kind, key):
-        rec = self.sources.record(kind, key)
-        kinds = {o["origin"] for o in rec["origins"]}
-        origin = next((k for k in KINDS if k in kinds), "none")
-        song = [o for o in rec["origins"] if o["origin"] == "song"]
-        runs = [o for o in rec["origins"] if o["origin"] != "song"]
+    @staticmethod
+    def _sourced(origins):
+        song = [o for o in origins if o["origin"] == "song"]
+        runs = [o for o in origins if o["origin"] != "song"]
         said = [spell_origin(o) for o in (song or runs[:RUNS])]
         if len(runs) > (0 if song else RUNS):
             said.append(f"{len(runs) - (0 if song else RUNS)} more synthetic runs")
-        text = "; ".join(said) or "none"
-        return origin, rec["joined"], rec["left_out"], rec["origins"], text
+        return "; ".join(said) or "none"
 
     def record(self, kind, key, role=None):
-        """The link of element `key` of `kind`: its origin kind, the origins behind it and
-        whether the lift's facts hold it."""
-        found = self._plain if self.sources is None else self._sourced
-        origin, joined, left, origins, text = found(kind, key)
-        text = f"fact {spell(kind, key)}: {text}"
-        if left:
-            text += f"; left out of the join: {left}"
-        elif origin != "none" and not joined:
+        """Render the evidence for an element in its role in the lift."""
+        rec = super().record(kind, key)
+        said = (
+            self._plain(kind, key, rec["origin"])
+            if self.sources is None
+            else self._sourced(rec["origins"])
+        )
+        text = f"fact {spell(kind, key)}: {said}"
+        if rec["left_out"]:
+            text += f"; left out of the join: {rec['left_out']}"
+        elif rec["origin"] != "none" and not rec["joined"]:
             text += "; not in the lift's facts"
         return {
             "link": "fact",
             "role": role,
             "kind": kind,
             "element": element(kind, key),
-            "origin": origin,
-            "origins": origins,
-            "joined": joined,
-            "left_out": left,
+            **{k: rec[k] for k in ("origin", "origins", "joined", "left_out")},
             "text": text,
         }
-
-    def accesses(self, addr):
-        """``[("access", key)]`` of every access of `addr` the song set's, the synthetic
-        runs' or the joined facts hold."""
-        keys = set().union(*(sets.get("access", ()) for sets in self.sets.values()))
-        return [("access", (k[0], bool(k[1]), k[2])) for k in keys if k[2] == addr]
 
     def side(self, branch, target):
         """The link of synth's side `branch` to `target`; None where synth has none."""
@@ -210,27 +191,13 @@ class Origins:
         transfer, the operand byte its load stores, the table's extent and which entry
         `addr` is."""
         got = []
-        for d in self.dispatch:
-            for (load, base, start, end), op in zip(d["loads"], d["operands"]):
-                if not start <= addr < end:
-                    continue
-                entry = addr - base
-                used = "an entry" if entry in d["entries"] else "outside the entries"
-                text = (
-                    f"dispatch table of {hx(d['pc'])}: {hx(addr)} is {used} ({entry}) of "
-                    f"{hx(start)}-{hx(end - 1)}, loaded at {hx(load)} into operand {hx(op)}"
-                )
-                got.append(
-                    {
-                        "link": "dispatch",
-                        "pc": d["pc"],
-                        "operand": op,
-                        "load": load,
-                        "table": [start, end - 1],
-                        "entry": entry,
-                        "text": text,
-                    }
-                )
+        for row in super().tables(addr):
+            used = "an entry" if row.pop("used") else "outside the entries"
+            text = (
+                f"dispatch table of {hx(row['pc'])}: {hx(addr)} is {used} ({row['entry']}) of "
+                f"{hx(row['table'])}, loaded at {hx(row['load'])} into operand {hx(row['operand'])}"
+            )
+            got.append({"link": "dispatch", **row, "text": text})
         return got
 
     def varied(self, addr):
@@ -293,19 +260,6 @@ def fact_keys(rec):
         elif f["kind"] == "edge":
             got.append(("edge", (f["pc"], f["to"])))
     return got or [("executed", (pc,)) for pc in rec["pcs"]]
-
-
-def by_keys(by, top=False):
-    """``[(kind, key)]`` of darc-cyty's fact keys `by`: a fetch as the executed instruction,
-    else an access of each address, of the highest alone where `top`."""
-    got = []
-    for b in by:
-        if b["role"] == "fetch":
-            got.append(("executed", (b["pc"],)))
-            continue
-        addrs = b["addrs"][-1:] if top else b["addrs"]
-        got += [("access", (b["pc"], bool(b["store"]), a)) for a in addrs]
-    return got
 
 
 class Why:
@@ -389,7 +343,7 @@ class Why:
         if addr in self.info.get("provenance", {}).get("cells", ()):
             what += ", a code cell"
         keys = [k for r in recs for k in fact_keys(r)]
-        keys += by_keys(rec["by"]) if rec else []
+        keys += triage.by_keys(rec["by"]) if rec else []
         keys += self.origins.accesses(addr)
         chain = [construct_link(r) for r in recs] + links
         chain += self.origins.tables(addr)
@@ -421,7 +375,7 @@ class Why:
         if entry is not None:
             text = f"overrun entry {hx(entry['lo'])}-{hx(entry['hi'])}: {entry['kind']}"
             chain.append({"link": "entry", **entry, "text": text})
-        facts = self.facts(by_keys(end["by"], top=True), "end")
+        facts = self.facts(triage.by_keys(end["by"], top=True), "end")
         return (
             f"{hx(obj[0])}-{hx(obj[1] - 1)} ends at {hx(obj[1])}",
             chain,
@@ -472,23 +426,6 @@ class Why:
         facts = self.facts([("executed", (pc,)), *keys])
         return what, chain, facts + self.facts(stores, "operand"), facts
 
-    def operands(self, pc):
-        """The operand bytes of the instruction at `pc` that play or synth stores into: of
-        the two bytes after it, up to the first a fact executes, each a code cell of the
-        lift or stored by some fact."""
-        executed = set().union(
-            *(s.get("executed", ()) for s in self.origins.sets.values())
-        )
-        cells = set(self.info.get("provenance", {}).get("cells", ()))
-        got = []
-        for at in (pc + 1, pc + 2):
-            if (at,) in executed:
-                break
-            stored = [k for _, k in self.origins.accesses(at) if k[1]]
-            if at in cells or stored:
-                got.append((at, sorted(stored)))
-        return got
-
     def index_ranges(self, dispatch):
         """The links of the index range darc-cyty's layout bounds each load of a dispatch
         table to, with the guards it gives, and whether the table's entries exceed it.
@@ -518,7 +455,7 @@ class Why:
 
     def transfer(self, pc):
         """The links of the instruction at `pc` as a transfer: the targets the lift gives a
-        patched one, and each operand byte play or synth stores (:meth:`operands`) with the
+        patched one, and each operand byte play or synth stores with the
         stores that write it; and those stores' fact keys."""
         links, keys = [], []
         for d in self.origins.dispatch:
@@ -540,7 +477,8 @@ class Why:
             links.append(
                 {"link": "transfer", "pc": pc, "targets": targets, "text": text}
             )
-        for at, stored in self.operands(pc):
+        marked = self.info.get("provenance", {}).get("cells", ())
+        for at, stored in self.origins.operands(pc, marked):
             rec = self.because.get(str(at))
             kind = "" if rec is None else f" {rec['class']} ({rec['kind']})"
             by = ", ".join(hx(k[0]) for k in stored) or "none"
@@ -625,13 +563,12 @@ class Why:
         chain ends in."""
         form, value = parse(query)
         what, chain, facts, deciding = getattr(self, form)(value)
-        kinds = {f["origin"] for f in deciding}
         return {
             "query": query,
             "is": what,
             "chain": [*chain, *facts],
-            "origin": next((k for k in KINDS if k in kinds), "none"),
-            "scope": self.snap.json(stages.FACTS, {}).get("scope"),
+            "origin": triage.strongest(f["origin"] for f in deciding),
+            "scope": self.origins.scope,
             "needs": sorted(set(self.needs)),
         }
 
