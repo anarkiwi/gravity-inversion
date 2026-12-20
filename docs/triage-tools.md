@@ -139,3 +139,21 @@ owner's entry. `--json` prints `{"stamps", "first", "stages", "needs"}`. Exit 0 
 differs, 1 where something does, 2 with one line where a directory is no snapshot or the
 census cannot run. It reads JSON and text alone unless `facts.diff` is used, so either
 install can run it.
+
+## jennings-handler
+
+The generic queries also run in jennings-handler, which works from its own run of the tune:
+
+| Here | jennings-handler |
+|---|---|
+| `tools/stages.py SID --out DIR` (S1 to S3) | `jennings-handler dis SID --run --synth --save DIR`: certified facts, synth's sides, darc-cyty's layout, cells and `because` records, the listing |
+| `tools/why.py DIR ADDR`, `end:ADDR`, `pc:PC` | `jennings-handler why DIR\|SID ADDR`, `end:ADDR`, `pc:PC`, and `side:B-T`, `sides`, `cell:ADDR[@PC]`, `repeat` |
+| `tools/stagediff.py A B` (S1 to S3) | `jennings-handler diff A B` (facts, sides, layout, listing) |
+
+For a tune whose start states it can reach, jennings-handler's certified facts, synth's sides,
+objects and byte classes are the same as S1 to S3 here. It runs init on a flat machine, so it
+refuses a tune whose init waits on the raster, such as Automatas (jennings-handler#51). Until
+that is fixed, these tools keep S1 to S3 and the `ADDR`, `end:` and `pc:` queries. Its start
+states are not the lift's power-on ones, so on some tunes (Ghouls) synth's runs reach
+different code. The lift's own records (`info.json`, `lift.c`, constructs and folds; `line:`,
+NAME and `fold:`; S4 and S5) exist only here.

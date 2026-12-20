@@ -3,9 +3,10 @@
 `tools/codemetrics.py` measures each generated tune's code by what it holds rather than its
 bytes: its information (alone and against a hand rewrite), its redundancy, and the bytes the
 lift adds per instruction the original executes. `virtuous-cycles.toml` ratchets them as the
-`codemetrics` metric, each key within a tolerance measured as compiler noise. They are
-candidates to replace the PRG bytes of the merge gate ([readability.md](readability.md#prg-bytes));
-the gate is still `make prg`.
+`codemetrics` metric, each key within a tolerance measured as compiler noise; an approved
+loosening is listed in `budgets/codemetrics.accepted.json` as [readability.md](readability.md#ci)
+describes for readability. They are the merge gate's size measure in place of PRG bytes
+([readability.md](readability.md#prg-bytes)).
 
     make codemetrics [HAND=DIR] [AGAINST=origin/main]   # measure, then virtuous-cycles -m codemetrics check
     python3 tools/codemetrics.py [TUNE...] [--hand DIR] --table

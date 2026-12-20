@@ -14,7 +14,7 @@ import sys
 import numpy as np
 from awhbitahl.coverage import READ, WRITE
 from cloudchaymber.masks import mask
-from cloudchaymber.masks import runs as spans
+from dejennings.sections import runs
 from vagrant_moses import memmap
 from jennings.acme import read_symbol_list
 
@@ -24,11 +24,6 @@ from sidtrace import psid_parts, songs
 
 IO, STACK, ZP = (memmap.IO_BASE, memmap.IO_LAST + 1), (0x100, 0x200), (0, 0x100)
 CLEAN = {"extra": [], "missing": [], "overlap": []}
-
-
-def runs(m):
-    """Half-open (lo, hi) runs of True in a boolean array."""
-    return [(lo, lo + n) for lo, n in spans(m)]
 
 
 def instruction_bytes(data, cov):
