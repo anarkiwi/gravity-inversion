@@ -105,7 +105,10 @@ def synthetic(**kw):
     image = bytearray(0x100)
     image[0x10:0x12] = [INDY, 0x02]
     image[0x20:0x22] = image[0x30:0x32] = [BNE, 0x04]
-    song = SimpleNamespace(accesses={(0x10, False): frozenset({0x80})})
+    song = SimpleNamespace(
+        accesses={(0x10, False): frozenset({0x80})},
+        bases={(0x10, False, 0): {(0x8E, 0)}},
+    )
     got = SimpleNamespace(
         facts=SimpleNamespace(bases=kw.get("bases", {})),
         runs=kw.get("runs", ()),
@@ -126,6 +129,13 @@ def test_stray_read_levels_differ_in_what_they_hold_a_read_against():
         bases={(0x10, False, 0): {(0x8E, 2)}, (0x10, True, 1): {(0x70, 0)}}
     )
     assert ask.ask_stray_read(stack, ask.Asked("stray-read"))[0] is False
+    assert ask.ask_stray_read(stack, ask.Asked("stray-read", ("reach",)))[0] is False
+    past = synthetic(bases={(0x10, False, 0): {(0x8E, 9)}})
+    assert ask.ask_stray_read(past, ask.Asked("stray-read"))[0] is False
+    assert ask.ask_stray_read(past, ask.Asked("stray-read", ("reach",)))[0] is True
+    elsewhere = synthetic(bases={(0x10, False, 0): {(0x70, 0)}})
+    yes, found, _ = ask.ask_stray_read(elsewhere, ask.Asked("stray-read"))
+    assert yes and "$0010 reads $0070" in found
     yes, found, n = ask.ask_stray_read(stack, ask.Asked("stray-read", ("site",)))
     assert (yes, n) == (True, 0) and "$0010 reads $0090" in found
     assert ask.ask_stray_read(stack, ask.Asked("stray-read", ("base",)))[0] is True

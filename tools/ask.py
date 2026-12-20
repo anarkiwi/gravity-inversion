@@ -35,7 +35,7 @@ OPEN_CALLS = 1 << 18
 #: The outcomes of a side that are no asymmetry: taken, or proven not to be.
 PROVEN = ("closed", "unreachable")
 #: The strictness levels of ``stray-read``: what is tested, against which reads.
-LEVELS = ("reach", "base", "site")
+LEVELS = ("pointer", "reach", "base", "site")
 
 
 class Unasked(Exception):
@@ -295,7 +295,10 @@ def ask_varied_unproven(stack, q):
 
 
 def ask_stray_read(stack, q):
-    """A ``(zp),Y`` load of the synthetic facts reads outside the song set's reads."""
+    """A ``(zp),Y`` load of the synthetic facts reads outside the song set's reads:
+    ``pointer`` (the default) through a pointer value no song uses at that load, the
+    other levels at an address outside what songs read (reads past a terminator through
+    a song's own pointer are the original's and count there only)."""
     level, only = q.arg(0, LEVELS[0]), q.addresses(1)
     if level not in LEVELS:
         raise Unasked(f"no such level: {level}")
@@ -305,12 +308,19 @@ def ask_stray_read(stack, q):
         indirect = OPCODES.get(image[pc], ("", ""))[1] == "indy"
         if store or not indirect or (only is not None and pc not in only):
             continue
-        if level == "site":
+        if level == "pointer":
+            reach = {
+                base & 0xFFFF
+                for (at, stored, _), used in song.bases.items()
+                if at == pc and not stored
+                for base, _ in used
+            }
+        elif level == "site":
             reach = song.accesses.get((pc, False), frozenset())
         else:
             reach = stack.domain.reach.get(synthdomain.base_key(image, pc), frozenset())
         read = {
-            base & 0xFFFF if level == "base" else (base + y) & 0xFFFF
+            base & 0xFFFF if level in ("pointer", "base") else (base + y) & 0xFFFF
             for base, y in pairs
         }
         if read - reach:
