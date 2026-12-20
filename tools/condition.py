@@ -55,10 +55,9 @@ def run(family, out, frames=None):
         row["trace"] = f"exact {frames}" if not bad else f"differs {str(bad)[:60]}"
     except AssertionError as e:
         row["trace"] = str(e)[:80]
-    g, summary = flowgraph.graph(units, header=d / "gen.h")
+    g, summary, m = flowsegment.graphs(units, d / "gen.h")
     row["residual"] = summary["residual_calls"]
     flowgraph.render(d / "graph.dot", flowgraph.dot(g), "png")
-    m = flowsegment.segment(units, header=d / "gen.h")
     flowgraph.render(d / "machines.dot", flowgraph.dot(m), "png")
     row["machines"] = flowsegment.summary(m)
     row["roles"] = {n: list(r) for n, r in flowsegment.roles(m).items()}

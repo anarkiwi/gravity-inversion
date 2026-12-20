@@ -6,6 +6,7 @@ conditions a store or write runs under (docs/flowgraph.md).
 """
 
 import argparse
+import functools
 import json
 import pathlib
 import re
@@ -67,20 +68,30 @@ def units_of(c_paths, header=None):
     return [pathlib.Path(c) for c in c_paths], pathlib.Path(header)
 
 
-def graph(
-    c_paths, labels=None, entries=None, split=False, header=None
-):  # pylint: disable=too-many-locals
+def graph(c_paths, labels=None, entries=None, split=False, header=None):
     """``(networkx.MultiDiGraph, summary)`` of the generated C at ``c_paths`` (:func:`units_of`):
     every store, read and ``io_write`` traced to the loads its value, address and branch
     conditions derive from;
     with ``entries`` only those of the functions they reach; ``split`` names a cell's def-use
     webs apart, all but the one the first entry's calls keep by ``cell@line``.
     """
+    return project(*analyze(c_paths, header), labels, entries, split)
+
+
+def analyze(c_paths, header=None):
+    """Lower the translation units once for all graph views."""
     c_paths, header = units_of(c_paths, header)
     origins = eventlog.origins(header.read_text(encoding="utf-8"))
     inc = [header.parent, DRIVER]
     text = irmodule.lower(c_paths, inc, ["CGEN_HOST"], passes=True)
     flow = irflow.Flow(irflow.sroa(text), re.compile(irmodule.HELPERS))
+    return flow, origins
+
+
+def project(
+    flow, origins, labels=None, entries=None, split=False
+):  # pylint: disable=too-many-locals
+    """Build a graph and summary from the flow and cell origins returned by analyze."""
     fns = reach(flow, entries) if entries else None
     webs = irflow.Webs(flow, entries[0]) if entries and split else None
 
@@ -100,6 +111,7 @@ def graph(
             return name
         return f"{name}@{flow.where[root[1]][1][0]}" if root[0] == "st" else f"{name}@?"
 
+    @functools.cache
     def read(d):
         name = node(*flow.reads[d][2:], ident=d)
         kinds.setdefault(name, "cell" if flow.reads[d][2] in stored else "song")
@@ -118,8 +130,9 @@ def graph(
     for ident, (fn, _, key, addr) in flow.reads.items():
         if not kept(fn):
             continue
-        g.add_node(read(ident), kind="cell" if key in stored else "song")
-        link(addr, read(ident), "address")
+        src = read(ident)
+        g.add_node(src, kind="cell" if key in stored else "song")
+        link(addr, src, "address")
     for i, (key, val) in enumerate(flow.stores):
         if not kept(flow.where[i][0]):
             continue

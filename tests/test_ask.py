@@ -4,6 +4,7 @@ stand-in synth results for the questions that read what the installed awhbitahl 
 
 import json
 import pickle
+import shlex
 import sys
 from types import SimpleNamespace
 
@@ -94,7 +95,7 @@ def test_a_question_the_tune_or_stack_cannot_answer_is_unasked(tune):
     )
     stuck = bytearray(psid)
     for name in ("seq", "s3"):
-        stuck[len(psid) - (0x1000 + len(psid) - 126 - syms[name])] = 0xFF
+        stuck[126 + syms[name] - 0x1000] = 0xFF
     assert status(ask.Stack(bytes(stuck)), "open:100")[0] == ask.UNASKED
     assert status(ask.Stack(b"junk"), "open")[0] == ask.UNASKED
 
@@ -327,37 +328,44 @@ def test_lift_counts_and_missing_stack_parts():
     assert ask.hexes(range(8), 2) == "$0000 $0001 and 6 more"
 
 
-def test_command_line_prints_one_line_and_a_cost(tune, tmp_path, capsys):
+def stack_command():
+    """Run the tool with the same Python and import paths as pytest."""
+    return shlex.join(["env", f"PYTHONPATH={':'.join(sys.path)}", sys.executable])
+
+
+def test_command_line_prints_one_line_and_a_cost(tune, tmp_path, capfd):
     """The exit status is the answer; ``--stack`` runs the question under a command."""
-    psid, _, _ = tune
+    psid, _, stack = tune
     sid = tmp_path / "t.sid"
     sid.write_bytes(psid)
-    assert ask.main([str(sid), "open:10", "--cost"]) == ask.YES
+    short = [str(sid), "open:10"]
+    assert ask.main([*short, "--stack", stack_command(), "--cost"]) == ask.YES
     assert (
-        capsys.readouterr().out
+        capfd.readouterr().out
         == "yes open:10: 22 calls over 2 states; scope forever (default)\n"
         "reduce-cost: 22\n"
     )
-    assert (
-        ask.main([str(sid), "open:4096", "--snapshot", str(tmp_path / "snap")])
-        == ask.NO
-    )
-    facts = pickle.loads((tmp_path / "snap" / "facts.pkl").read_bytes())
-    assert facts.executed == ask.Stack(psid).song.executed
-    assert pickle.loads((tmp_path / "snap" / "synth.pkl").read_bytes()).sides
+    snapshot = tmp_path / "snap"
+    args = [str(sid), "open:4096", "--snapshot", str(snapshot)]
+    assert ask.main([*args, "--unlike", "exit 2;"]) == ask.NO
+    facts = pickle.loads((snapshot / "facts.pkl").read_bytes())
+    assert facts.executed == stack.song.executed
+    assert pickle.loads((snapshot / "synth.pkl").read_bytes()).sides
     (tmp_path / "junk.sid").write_bytes(b"junk")
     assert (
         ask.main([str(tmp_path / "junk.sid"), "open", "--snapshot", str(tmp_path)]) == 2
     )
-    env = f"PYTHONPATH={':'.join(sys.path)} {sys.executable}"
-    assert ask.main([str(sid), "open:10", "--stack", env, "--cost"]) == ask.YES
-    assert ask.main([str(sid), "open:10", "--unlike", env]) == ask.NO
-    assert ask.main([str(sid), "open:10", "--unlike", "false"]) == ask.YES
-    assert ask.main([str(sid), "open:10", "--unlike", "exit 2;"]) == ask.UNASKED
-    assert ask.main([str(sid), "open:4096", "--unlike", "false"]) == ask.NO
+    for command, expected in (
+        ("true", ask.NO),
+        ("false", ask.YES),
+        ("exit 2;", ask.UNASKED),
+    ):
+        assert ask.main([*short, "--unlike", command]) == expected
     there = str(tmp_path / "there")
     assert (
-        ask.main([str(sid), "nonsense", "--stack", env, "--snapshot", there])
+        ask.main(
+            [str(sid), "nonsense", "--stack", stack_command(), "--snapshot", there]
+        )
         == ask.UNASKED
     )
     assert (tmp_path / "there" / "synth.pkl").exists()
@@ -386,13 +394,8 @@ def test_reprocheck_reports_each_property_and_fails_while_one_is_present(
     assert out[2].startswith("gone: unasked (")
     config.write_text(json.dumps(rows[:2]), "utf-8")
     assert reprocheck.main([str(config)]) == 0
+    assert reprocheck.main([str(config), "--stack", f"here={stack_command()}"]) == 0
+    assert reprocheck.main([str(config), "--stack", "false", "--stack", "true"]) == 1
     config.write_text(json.dumps([{**rows[1], "informational": False}]), "utf-8")
     assert reprocheck.main([str(config)]) == 1
-    config.write_text(json.dumps(rows[:2]), "utf-8")
-    env = f"PYTHONPATH={':'.join(sys.path)} {sys.executable}"
-    assert (
-        reprocheck.main([str(config), "--stack", f"here={env}", "--stack", "false"])
-        == 1
-    )
-    assert reprocheck.main([str(config), "--stack", f"here={env}"]) == 0
     assert reprocheck.AWSTACK.format("DIR").endswith("tools/awstack.sh DIR python3")
