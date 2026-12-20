@@ -40,7 +40,7 @@ counts of defect classes and `cognitive-complexity`, is exact.
 The `prg` metric holds the bytes of each generated tune's `build/gen.prg` (tunes setting
 `GEN := 1`) to `budgets/prg.json`, through the `command` adapter running
 `tools/prgsize.py` (`{tune: bytes}` as JSON; a tune not built is an error). Bytes are
-compiler output, judged only for large growth: tolerance 0.10 on every key.
+compiler output and are information only: the merge gate holds the code metrics instead.
 
     make prg                  # build, then virtuous-cycles -m prg check
     make prg AGAINST=origin/main
@@ -51,7 +51,7 @@ compiler noise, are the `codemetrics` metric ([codemetrics.md](codemetrics.md)).
 
 ## CI
 
-CI runs `make readability AGAINST=origin/main` and `make prg AGAINST=origin/main`
+CI runs `make readability AGAINST=origin/main` and `make codemetrics AGAINST=origin/main`
 (`virtuous-cycles check --against origin/main` of each metric): no value may exceed its
 budget beyond its tolerance, and no budget may loosen unless the loosening is accepted. An
 approved loosening is listed in `budgets/readability.accepted.json` (`{key: {"from", "to",

@@ -1,7 +1,7 @@
 #!/bin/sh
 # The merge gate: lint, check (every tune's and song's replay), tablecompare, test (song
 # variants replayed in their song set), liftcheck of each curated tune (no unbounded access),
-# and the readability and PRG budgets against AGAINST (default origin/main). The lifter is the
+# and the readability and code-metrics budgets against AGAINST (default origin/main). The lifter is the
 # one installed, its versions and sources in out/gate-lifter.log; each step's log in
 # out/gate-STEP.log.
 A=${1:-origin/main}
@@ -20,5 +20,5 @@ for t in $TUNES; do
   tail -n 20 out/gate-liftcheck-$t.log | grep -E "^unbounded|^unmirrored"
 done
 step read make readability AGAINST=$A
-step prg make prg AGAINST=$A
+step codemetrics make codemetrics AGAINST=$A
 exit $fail

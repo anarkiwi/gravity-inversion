@@ -66,12 +66,12 @@ jobs:
           docker run --rm -e C64_ROMS=/roms -e VAGRANT_MOSES_ROMCACHE=/roms
           -e OMP_NUM_THREADS=2 -e MKL_NUM_THREADS=2 -e OPENBLAS_NUM_THREADS=2
           -v "$VAGRANT_MOSES_ROMCACHE:/roms:ro" gravity-inversion-test make test
-      - name: Readability and PRG ratchets
+      - name: Readability and code-metrics ratchets
         run: >-
           docker run --rm -v "$PWD:/src" -w /src gravity-inversion-deps
           sh -c 'git config --global --add safe.directory /src
           && make readability AGAINST=origin/main
-          && make prg AGAINST=origin/main'
+          && make codemetrics AGAINST=origin/main'
   vtools-integration:
     # SIDId, sidreloc and GoatTracker 2's gt2reloc (docker/vtools.Dockerfile, one cached stage per
     # tool) against each other on GoatTracker ground truth, tests/test_vtools_docker.py.
