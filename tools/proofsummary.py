@@ -14,7 +14,6 @@ import numpy as np
 
 from proofsurvey import (
     AFTER,
-    DEPENDENT,
     EXAMPLES,
     FUNNEL,
     SIZE_LABELS,
@@ -27,8 +26,6 @@ from proofsurvey import (
 PERCENTILES = (50, 90, 99)
 #: The I/O addresses each table shows at most.
 TOP = 20
-#: The words of each hardware outcome of a certified tune.
-HARDWARE = {"none": "no hardware load", "independent": "input-independent"}
 
 
 def percent(k, n):
@@ -87,27 +84,26 @@ def spread(values):
 
 
 def certificates(records):
-    """``(calls, seconds, forms)`` of the certified records: per tune the calls and
-    seconds its certificates took, summed over its states, and the forms counted."""
-    calls, seconds, forms = [], [], collections.Counter()
+    """``(calls, seconds, forms, scopes)`` of the certified records: per tune the calls
+    and seconds its states' facts took, summed over its states, and the forms and the
+    scopes held counted."""
+    calls, seconds, forms, scopes = [], [], collections.Counter(), collections.Counter()
     for r in records:
         if "certified" not in r["reached"]:
             continue
-        cert = r["stages"]["certificate"]["certify"]
-        calls.append(sum(c["calls"] for c in cert))
-        seconds.append(r["stages"]["certificate"]["seconds"])
-        forms.update(c.get("form", "?") for c in cert)
-    return calls, seconds, forms
+        stage = r["stages"]["certificate"]
+        calls.append(sum(c["calls"] for c in stage["certify"]))
+        seconds.append(stage["seconds"])
+        forms.update(c.get("form", "?") for c in stage["certify"])
+        scopes[stage.get("scope", {}).get("mode", "?")] += 1
+    return calls, seconds, forms, scopes
 
 
 def reason(r):
-    """The reason of record `r`: its outcome, with the stage and why for a kill, and the
-    kind of search that found no cover point."""
+    """The reason of record `r`: its outcome, with the stage and why for a kill."""
     k = r.get("killed")
     if k is not None:
         return f"{r['outcome']}: {k['why']} in {k['stage']}"
-    if r["outcome"] == "no cover point" and ":" in r.get("detail", ""):
-        return f"{r['outcome']}: {r['detail'].split(':', 1)[0]}"
     return r["outcome"]
 
 
@@ -121,35 +117,6 @@ def reasons(records):
             n, ex = out.get(why, (0, []))
             out[why] = (n + 1, ex if len(ex) >= EXAMPLES else [*ex, r["path"]])
     return dict(sorted(out.items(), key=lambda kv: (-kv[1][0], kv[0])))
-
-
-def hardware(records):
-    """{hardware outcome: tunes} of the certified records: ``none`` (no load of I/O) and
-    ``independent`` (hardware read, reaching only hardware writes)."""
-    count = collections.Counter(
-        r.get("hardware", "?") for r in records if "certified" in r["reached"]
-    )
-    return dict(sorted(count.items()))
-
-
-def dependence(records):
-    """[(register, what it steers, tunes, sites, an example path, its site's words)] of the
-    dependent sites of the records refused as dependent on input, the most tunes first.
-    """
-    rows = {}
-    for r in sorted(records, key=lambda r: r["path"]):
-        sites = r["stages"].get("certificate", {}).get("dependent", ())
-        for key in {(d["register"], d["steers"]) for d in sites}:
-            n, k, ex = rows.get(key, (0, 0, None))
-            mine = [d for d in sites if (d["register"], d["steers"]) == key]
-            ex = ex or (r["path"], mine[0]["detail"])
-            rows[key] = (n + 1, k + len(mine), ex)
-    return [
-        (f"${reg:04X}", steers, n, k, *ex)
-        for (reg, steers), (n, k, ex) in sorted(
-            rows.items(), key=lambda kv: (-kv[1][0], kv[0])
-        )
-    ]
 
 
 def io_table(records, certified):
@@ -235,10 +202,6 @@ def _funnels(records):
     """Lines of the funnel and its breakdown by each stratum."""
     out = ["## Funnel", ""]
     out += table(("milestone", "tunes", "% sampled", "% previous"), funnel(records))
-    out += [
-        f"  certified, {HARDWARE.get(h, h)}: {k} ({percent(k, len(records))}% sampled)"
-        for h, k in hardware(records).items()
-    ]
     after = funnel(records, ("certified", *AFTER))[2:]
     out += [f"  then {s}: {k} ({p}% sampled)" for s, k, p, _ in after]
     for key in (*STRATA, "multispeed"):
@@ -253,13 +216,14 @@ def _funnels(records):
 
 def _certificates(records):
     """Lines of the certificate calls and seconds and the ledger distributions."""
-    calls, seconds, forms = certificates(records)
+    calls, seconds, forms, scopes = certificates(records)
     untouched, unexplained = ledger_fractions(records)
     sides = collections.Counter()
     for r in records:
         sides.update(r["stages"].get("ledger", {}).get("sides", {}))
     out = ["", "## Certified tunes", ""]
     out.append("forms: " + ", ".join(f"{k} {n}" for k, n in sorted(forms.items())))
+    out.append("scopes: " + ", ".join(f"{k} {n}" for k, n in sorted(scopes.items())))
     out.append("sides: " + ", ".join(f"{k} {n}" for k, n in sorted(sides.items())))
     out += table(
         SPREAD,
@@ -289,11 +253,6 @@ def _reasons(records):
     for why, (n, ex) in reasons(records).items():
         out.append(f"{n:5}  {why}")
         out += [f"         {p}" for p in ex]
-    out += ["", f"## Sites of tunes {DEPENDENT}", ""]
-    out += table(
-        ("register", "steers", "tunes", "sites", "example", "site"),
-        dependence(records),
-    )
     for label, certified in (("refused", False), ("certified", True)):
         rows = [(f"${a:04X}", n) for a, n in io_table(records, certified)[:TOP]]
         out += ["", f"## I/O play loads, {label} tunes", ""]

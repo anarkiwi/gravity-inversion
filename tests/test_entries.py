@@ -12,6 +12,7 @@ import entries
 import fuzzplayer
 import ledger
 import liftcheck
+import runscope
 
 PLAYER = """
     jmp init
@@ -96,12 +97,13 @@ def test_run(tune):
     psid, syms, _ = tune
     play, states = liftcheck.song_states(psid)
     executed = set(runfacts.certify(states, play, VOLATILE).executed)
-    got = entries.run(states, entries.found(psid, executed), executed)
+    scope = runscope.Held(runscope.FOREVER)
+    got = entries.run(states, entries.found(psid, executed), scope, executed)
     assert set(got) == {syms[k] for k in ("sfx", "mode", "hang", "bogus")}
     assert syms["start"] in got[syms["sfx"]]["ran"]
     assert syms["setmode"] in got[syms["mode"]]["ran"]
     assert syms["high"] not in got[syms["mode"]]["ran"]
-    assert "not certified" in got[syms["hang"]]["unproven"]
+    assert got[syms["hang"]]["unproven"].endswith(": call 0 ends Cycles")
     assert syms["play"] not in got[syms["bogus"]]["ran"]
 
 

@@ -17,10 +17,10 @@ import sys  # noqa: E402
 from collections import Counter  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from awhbitahl import runfacts  # noqa: E402
 from cloudchaymber.masks import mask, runs, within  # noqa: E402
 from darc_cyty import extents  # noqa: E402
 
+import runscope  # noqa: E402
 from smclabel import sidfile  # noqa: E402
 from wpcorpus import flat_init, header, volatile_of  # noqa: E402
 
@@ -159,18 +159,20 @@ def regions(dc, image, stored, volatile):
     return out
 
 
-def song_layout(data, song=1, max_cycles=2_000_000):
+def song_layout(data, song=1, max_cycles=2_000_000, scope=None):
     """The layout map of a PSID file's play routine for ``song``: darc-cyty's layout of play's
-    certified run facts from the state init leaves, as ``regions``, with the ``tune`` header
-    fields, the init's ``init_halt``, and play's executed ``starts`` and ``accessed`` data
-    addresses."""
+    certified run facts from the state init leaves over ``scope`` (a
+    :class:`runscope.Asked`), as ``regions``, with the ``tune`` header fields, the ``scope``
+    held, the init's ``init_halt``, and play's executed ``starts`` and ``accessed`` addresses.
+    """
     hdr, tune = header(data), sidfile(data)
     if hdr is None or tune is None or hdr["kind"] != "PSID" or not hdr["play"]:
         raise ValueError("not a PSID tune with a play routine")
     row = hdr | {"song": song, "init": tune[2]}
     state, r = flat_init(tune[1], row, max_cycles)
     vol, play, mem = volatile_of(row), hdr["play"], bytes(state)
-    facts = runfacts.certify([mem], play, vol)
+    held = runscope.held(scope, [(data, song - 1)])
+    facts = runscope.certify([mem], play, vol, held)
     dc = extents.layout(facts, [mem], [play], vol, None, {}).json()
     stored = mask(at=[a for (_, st), at in facts.accesses.items() if st for a in at])
     tune = {k: hdr[k] for k in ("init", "play", "songs")} | {"song": song}
@@ -178,6 +180,7 @@ def song_layout(data, song=1, max_cycles=2_000_000):
         "regions": regions(dc, mem, stored, vol),
         "conflicts": [],
         "tune": tune,
+        "scope": held.json(),
         "init_halt": r["halt"],
         "starts": sorted(facts.executed),
         "accessed": accessed(facts),
@@ -251,13 +254,19 @@ def main(argv=None):
     ap.add_argument("--song", type=int, default=1)
     ap.add_argument("--max-cycles", type=int, default=2_000_000)
     ap.add_argument("--json", help="write the layout map here")
+    runscope.arguments(ap)
     args = ap.parse_args(argv)
-    m = song_layout(Path(args.sidfile).read_bytes(), args.song, args.max_cycles)
+    m = song_layout(
+        Path(args.sidfile).read_bytes(),
+        args.song,
+        args.max_cycles,
+        runscope.asked(args),
+    )
     for r in m["regions"]:
         print(describe(r))
     for c in m["conflicts"]:
         print("conflict", json.dumps(c))
-    print(json.dumps(summary(m)))
+    print(json.dumps(summary(m) | {"scope": runscope.spell(m["scope"])}))
     if args.json:
         Path(args.json).write_text(json.dumps(m), encoding="utf-8")
     return 0

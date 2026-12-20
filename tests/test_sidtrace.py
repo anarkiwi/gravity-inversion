@@ -192,8 +192,10 @@ def test_overrun_sources():
     assert (
         sidtrace.overrun_sources({**site, "last": 0x2002})[0x2006:0x2010] == 0x2002
     ).all()
-    io = sidtrace.overrun_sources({"pc": 1, "addr": [0xCFFF, 0xD001], "ok": []})
-    assert io[0xCFFF] == -2 and io[0xD000] == -1
+    io = {"pc": 1, "addr": [0xCFFF, 0xD001], "ok": []}
+    assert sidtrace.overrun_sources(io)[0xCFFF] == -2
+    assert sidtrace.overrun_sources(io)[0xD000] == -1
+    assert sidtrace.overrun_zeros(io)[0xD000] == -2
 
 
 CAPTURES = pathlib.Path("/scratch/datasets/hvsc/C64Music")
@@ -236,3 +238,12 @@ def test_patched():
     for embed in (False, True):
         data = sidtrace.patched(_code_psid([1, 2, 3], embed_load=embed), {0x1001: 9})
         assert sidtrace.psid_parts(data)[3] == bytes([1, 9, 3])
+
+
+def test_orbit_spans():
+    """The state an orbit hashes is every byte outside the volatile spans, which it keeps
+    apart."""
+    keep, vol = sidtrace.orbit_spans([(0xD000, 0xE000), (0x10, 0x12)])
+    assert keep == [range(0, 0x10), range(0x12, 0xD000), range(0xE000, 0x10000)]
+    assert vol == [range(0x10, 0x12), range(0xD000, 0xE000)]
+    assert sidtrace.orbit_spans(()) == ([range(0, 0x10000)], [])

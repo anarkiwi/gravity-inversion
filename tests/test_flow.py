@@ -5,11 +5,11 @@ and the per-family runs."""
 import json
 import pathlib
 
+import networkx as nx
 import pytest
 
 import condition
 import irflow
-import orbitflow
 import tunetest
 import flowgraph
 import flowsegment
@@ -128,7 +128,12 @@ def test_segment(player):
 
 
 def _g(edges, kinds):
-    return orbitflow.multigraph(kinds, [((u, v, k), [k]) for u, v, k in edges])
+    g = nx.MultiDiGraph()
+    for n, k in kinds.items():
+        g.add_node(n, kind=k)
+    for u, v, k in edges:
+        g.add_edge(u, v, key=k, kind=k, weight=1, witness=[k])
+    return g
 
 
 KINDS = {

@@ -9,6 +9,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from awhbitahl import provenance, runfacts
 from deity_informant.cgen import harness
 from deity_informant.cgen.__main__ import addr_range
 from pysidtracker.image import SidImage
@@ -25,6 +26,15 @@ def program(data):
     image[load : load + len(tune.image)] = tune.image
     entries = [(h.init_address or load, "init"), (h.play_address, "play")]
     return image, entries, (load, load + len(tune.image)), max(h.start_song - 1, 0)
+
+
+def start_states(image, entries, volatile, calls):
+    """The :class:`~awhbitahl.provenance.State` init (the first of `entries`) leaves on
+    `image` for the one argument `calls` give it (0 where they give none)."""
+    accs = sorted({a for name, a in calls if name == "init"})
+    if len(accs) > 1:
+        raise ValueError(f"one init argument per replay: init is called with {accs}")
+    return provenance.starts(bytes(image), entries[0][0], volatile, accs or None)
 
 
 def main(argv=None):
@@ -53,21 +63,30 @@ def main(argv=None):
     )
     args = ap.parse_args(argv)
     image, entries, loaded, start = program(Path(args.file).read_bytes())
-    calls = args.calls or f"init:{start},play:0*{args.n}"
+    calls = harness.parse_calls(
+        args.calls or f"init:{start},play:0*{args.n}", {name for _, name in entries}
+    )
+    volatile = args.volatile or list(VOLATILE)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     try:
+        states = start_states(image, entries, volatile, calls)
         r = harness.translate_and_replay(
             image,
             entries,
-            args.volatile or list(VOLATILE),
-            harness.parse_calls(calls, {name for _, name in entries}),
+            volatile,
+            calls,
             out / Path(args.file).stem,
             init="init",
             sensitive=args.sensitive,
             loaded=loaded,
             overrun=args.overrun,
-            proof=args.proof,
+            states=states,
+            proof=(
+                runfacts.certify([s.memory for s in states], entries[1][0], volatile)
+                if args.proof
+                else None
+            ),
             devices=MODEL,
         )
     except ValueError as e:

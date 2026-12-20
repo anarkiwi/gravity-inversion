@@ -1,8 +1,9 @@
 """Write every stage's product of a PSID's lift to a directory (docs/triage-tools.md).
 
-stages.py SID --out DIR [--song N] [--no-synth] [--tables T]: one lift as
-tools/transliterate.py does it; the certified facts, the synth result, darc-cyty's layout and
-cells, the lift's info and construct records and the C. Exits 2 where the tune does not lift.
+stages.py SID --out DIR [--song N] [--no-synth] [--tables T] [--scope S] [--calls N]: one
+lift as tools/transliterate.py does it, over the calls asked for (tools/runscope.py); the
+certified facts, the synth result, darc-cyty's layout and cells, the lift's info and
+construct records and the C. Exits 2 where the tune does not lift.
 """
 
 import argparse
@@ -20,15 +21,14 @@ from tqdm import tqdm
 
 import ask
 import lifterstamp
+import runscope
 import transliterate
 
 SCHEMA = 1
 #: The header name of a snapshot's C, and so its files' stem.
 HEADER = "lift.h"
-#: The kinds of fact element, as awhbitahl's ``facts.KINDS`` orders them.
-KINDS = ("executed", "edge", "access", "slot", "base", "cell", "fetch", "scratch")
 #: The certificate record fields of a snapshot's summary.
-RECORD = ("entry", "form", "closed", "calls", "claim", "cost", "exact")
+RECORD = ("entry", "form", "kind", "closed", "calls", "scope", "claim", "cost", "exact")
 #: The files of a snapshot that hold a stage's product as JSON.
 STAMP, STATES, FACTS, LAYOUT, CELLS = (
     "stamp.json",
@@ -55,37 +55,13 @@ def has(module, name=None):
     return got if name is None else getattr(got, name, None)
 
 
-def _keyed(placed, wide):
-    return {
-        (*k, *(x if wide else (x,))) for k, got in (placed or {}).items() for x in got
-    }
-
-
-def elements(facts):
-    """``{kind: set of element keys}`` of `facts`: awhbitahl's ``facts.elements`` where the
-    stack has it, else the same keys from the fields."""
-    given = getattr(awfacts, "elements", None)
-    if given is not None:
-        return given(facts)
-    return {
-        "executed": {(pc,) for pc in facts.executed},
-        "edge": set(facts.edges),
-        "access": {(pc, s, a) for (pc, s), at in facts.accesses.items() for a in at},
-        "slot": _keyed(facts.slots, False),
-        "base": _keyed(facts.bases, True),
-        "cell": {(a, v) for a, vs in (facts.cells or {}).items() for v in vs},
-        "fetch": {(a, v) for a, vs in (facts.fetches or {}).items() for v in vs},
-        "scratch": {(a,) for a in facts.scratch or ()},
-    }
-
-
 def listed(facts):
-    """`elements` of `facts` as sorted lists; None where there are none."""
+    """awhbitahl's ``facts.elements`` of `facts` as sorted lists; None where there are none."""
     if facts is None:
         return None
     return {
         kind: sorted([int(x) for x in key] for key in keys)
-        for kind, keys in elements(facts).items()
+        for kind, keys in awfacts.elements(facts).items()
     }
 
 
@@ -93,8 +69,8 @@ class Lifted(ask.Stack):
     """`ask.Stack` filled by one lift of the PSID (`transliterate.transliterate`), the lift
     writing its info to `info_path` and its construct records beside it."""
 
-    def __init__(self, psid, info_path, synthetic=True, tables=None):
-        super().__init__(psid)
+    def __init__(self, psid, info_path, synthetic=True, tables=None, scope=None):
+        super().__init__(psid, scope)
         keep = {}
         self.c, self.h, info = transliterate.transliterate(
             psid,
@@ -103,10 +79,12 @@ class Lifted(ask.Stack):
             synthetic=synthetic,
             info_path=info_path,
             keep=keep,
+            scope=scope,
         )
         self.layout = keep.get("layout")
         vars(self).update(
             states=keep["states"],
+            held=keep["scope"],
             facts=keep["facts"],
             info=info,
             synthesized=(keep.get("synth"), keep.get("bounds", {}), []),
@@ -115,13 +93,14 @@ class Lifted(ask.Stack):
 
 def facts_summary(stack):
     """The JSON summary of `stack`'s facts: the song set's, the synthetic runs' and the
-    joined elements by kind, each certificate record's `RECORD` fields, synth's sides and
-    the stores its join leaves out."""
+    joined elements by kind, the scope held, each certificate record's `RECORD` fields,
+    synth's sides and the stores its join leaves out."""
     song, got = stack.song, stack.synthesized[0]
     unproven = has("awhbitahl.synth", "unproven")
     left = {} if got is None or unproven is None else unproven(song, got)
     return {
         "schema": SCHEMA,
+        "scope": stack.held.json(),
         "song": listed(song),
         "synthetic": None if got is None else listed(got.facts),
         "joined": None if got is None else listed(synth.join(song, got)),
@@ -185,20 +164,21 @@ def states_summary(stack):
     ]
 
 
-def snapshot(psid, out, song=None, synthetic=True, tables=None):
+def snapshot(psid, out, song=None, synthetic=True, tables=None, *, scope=None):
     """Lift `psid` once and write its stages into directory `out`: the names written. `song`
-    (0-based, default the start song) picks the header; `synthetic` and `tables` as
+    (0-based, default the start song) picks the header; `synthetic`, `tables` and `scope` as
     `transliterate.transliterate` takes them."""
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
     with tqdm(total=3, desc="stages", unit="stage") as steps:
-        stack = Lifted(psid, out / INFO, synthetic, tables)
+        stack = Lifted(psid, out / INFO, synthetic, tables, scope)
         steps.update()
         headers = stack.info["headers"]
         if song is not None and song not in headers:
             raise Bad(f"no song {song}: the header has {sorted(headers)}")
         done = ask.snapshot(stack, out)
         options = {"song": song, "synthetic": synthetic, "tables": tables}
+        options["scope"] = stack.held.json()
         files = {
             STAMP: json.dumps(stamp(psid, options)),
             STATES: json.dumps(states_summary(stack)),
@@ -261,18 +241,23 @@ def main(argv=None):
     p.add_argument(
         "--tables", help="detected (default), none, or a declared layout's path"
     )
+    runscope.arguments(p)
     args = p.parse_args(argv)
     try:
         psid = args.sid.read_bytes()
         tables = transliterate.tables_arg(args.tables)
-        names = snapshot(psid, args.out, args.song, not args.no_synth, tables)
+        scope = runscope.asked(args)
+        names = snapshot(
+            psid, args.out, args.song, not args.no_synth, tables, scope=scope
+        )
     except Bad as e:
         print(f"stages.py: {e}", file=sys.stderr)
         return 2
     except Exception as e:  # pylint: disable=broad-exception-caught
         print(f"stages.py: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
-    print(f"{args.out}: {' '.join(names)}")
+    held = runscope.spell(json.loads((args.out / FACTS).read_text("utf-8"))["scope"])
+    print(f"{args.out}: {' '.join(names)}\nscope {held}")
     return 0
 
 

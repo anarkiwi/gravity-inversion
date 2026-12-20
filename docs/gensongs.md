@@ -104,19 +104,18 @@ several entries and restarts, and programs that stop or loop to a later row.
 `DIR/manifest.json` lists each song's name, size, build, seed, index, features, the features
 read back, and its playroutine's SHA-256, and the distinct playroutines.
 
-## Check A: certificate against brute force
+## Check A: run facts against brute force
 
-For each song state (`liftcheck.song_states`), play is certified and verified
-(`awhbitahl.certificate.certify` excluding the stack and `transliterate.VOLATILE`, then
-`verify`), within the size class's calls
-(`songchecks.CALLS`) and CPU seconds (`songchecks.SECONDS`, `setitimer(ITIMER_PROF)`). The
-plain orbit runs independently of it: `jennings.memo.orbit` with the registers, the stack page
-and the addresses calls store to as the state, those found by rerunning until no call stores to
-a new address, to the whole state's first repeat (`songchecks.ORBIT` calls at most). A certified
-state is equal where the certificate's access keys (`pc`, load or store, address) and edges are
-exactly the orbit's. Each state reports the certificate's form (`Certificate`, `Segmented`,
-`Open` or `timeout`), its calls, the verdict, the orbit's end and calls, and the seconds of
-each. An unequal state writes the song's seed and the differences to
+For each song state (`liftcheck.song_states`), play's run facts are taken
+(`awhbitahl.runfacts.certify`, `transliterate.VOLATILE` volatile) within the size class's CPU
+seconds (`songchecks.SECONDS`, `setitimer(ITIMER_PROF)`): of every call, or with `--calls N`
+of `N` calls played, a generated song having no documented length ([scope.md](scope.md)). The
+plain orbit runs independently of them: awhbitahl's `MPU.orbit` over every byte outside the
+volatile ranges (`sidtrace.orbit_spans`), to its first repeat (`songchecks.ORBIT` calls at most), or over the same `N`
+calls. A state is equal where the facts' access keys (`pc`, load or store, address) and edges
+are exactly the orbit's. Each state reports the scope, the record's form (`certificate`,
+`segmented`, `composed` or `played`; `refused` with the reason, or `timeout`), its calls and
+`exact`, whether it is verified, the orbit's end and calls, and the seconds of each. An unequal state writes the song's seed and the differences to
 `DIR/findings/<song>.<state>.json`.
 
 ## Check B: coverage against the songs
@@ -124,7 +123,8 @@ each. An unequal state writes the song's seed and the differences to
 Over the songs of one playroutine (a full-build sweep holds it constant; otherwise songs are
 grouped by their playroutine's SHA-256 and checked per group), the union of the instructions
 the songs' plain orbits run is what that player does. From the group's first song, the plain
-one, play's instructions are counted certified (`awhbitahl.runfacts.certify`) and with the
+one, play's instructions are counted certified (`awhbitahl.runfacts.certify`, over `--calls`
+calls where given) and with the
 synthetic facts of its frontier (`awhbitahl.synth.synth`). The result lists both differences
 with addresses and their nearest `player.s` label: `tools_only`, code the tools reach that no
 song runs, and `songs_only`, code songs run that the tools miss, and `synth`, the frontier
@@ -134,7 +134,8 @@ sides by outcome (`synth.report`).
 
 `certify` runs check A's certification alone over the songs of one or more directories and
 tabulates, per size class, the states, the forms, the calls and seconds (median and most) of
-those certified and the states not certified within the class's limits, with their seeds.
+those certified and the states refused or not certified within the class's CPU seconds,
+with their seeds.
 Check A's results give the same table. Each result records the host's load averages before
 and after.
 
