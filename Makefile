@@ -30,9 +30,12 @@ gate:
 prg: all
 	virtuous-cycles -m prg check $(if $(AGAINST),--against $(AGAINST))
 
+codemetrics: psid
+	$(if $(HAND),CODEMETRICS_HAND=$(abspath $(HAND)) )virtuous-cycles -m codemetrics check $(if $(AGAINST),--against $(AGAINST))
+
 lint:
 	clang-format --style=LLVM --dry-run -Werror $(wildcard tunes/*/src/*.[ch])
 	black --check tools tests tunes
 	pylint tools tests tunes
 
-.PHONY: all check fixture clean psid liftcheck test lint readability prg songs-smoke gate
+.PHONY: all check fixture clean psid liftcheck test lint readability prg codemetrics songs-smoke gate

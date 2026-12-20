@@ -46,6 +46,8 @@ compiler output, judged only for large growth: tolerance 0.10 on every key.
     make prg AGAINST=origin/main
 
 Whether a PRG fits the C64 memory map is the link's ([diagnostics.md](diagnostics.md)).
+The code's information, redundancy and lift bytes per instruction, each within its measured
+compiler noise, are the `codemetrics` metric ([codemetrics.md](codemetrics.md)).
 
 ## CI
 

@@ -141,12 +141,13 @@ class Checker:
         return [e for a in c.get("pcs", []) for e in self.at(a)]
 
 
-def run(tune, jobs=1):
-    """(map, PSID, coverage of init and play, instruction starts) of a tune's original."""
+def run(tune, jobs=1, init=True):
+    """(map, PSID, coverage of init (with `init`) and play, instruction starts) of a tune's
+    original."""
     m = load(tune)
     data = (ROOT / m["psid"]).read_bytes()
     songs = m.get("songs", [0])
-    cov = coverage(data, [m["frames"]] * len(songs), songs, jobs, init=True)
+    cov = coverage(data, [m["frames"]] * len(songs), songs, jobs, init=init)
     return m, data, cov, set(listing(data, 0, cov=cov).primary())
 
 

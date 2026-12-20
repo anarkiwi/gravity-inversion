@@ -21,6 +21,7 @@ or, with `mos-c64-clang` and `requirements-dev.txt` installed:
     make test lint
     make readability          # readability defects of the generated C against budgets/
     make prg                  # generated PRG bytes against budgets/prg.json
+    make codemetrics [HAND=DIR]   # code information, redundancy, lift bytes per instruction
     make liftcheck            # each tune's lift: no unbounded access or unmirrored store, replay, orbit
     make gate AGAINST=origin/main   # the merge gate: every step above, logs in out/gate-*.log
 
@@ -81,6 +82,7 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/residue.py` | residue census: each site where generated C keeps the 6502's machine model, against `tests/residue_manifest.json` ([docs/residue.md](docs/residue.md)) |
 | `tools/readability.py` | the generated C whose readability defects (wayward-eagle's census) `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md)) |
 | `tools/prgsize.py` | each generated tune's PRG bytes, the `prg` metric `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md#prg-bytes)) |
+| `tools/codemetrics.py` | each generated tune's code information (LZMA bytes, alone and over a hand rewrite's), redundancy and lift bytes per executed instruction, the `codemetrics` metric `virtuous-cycles.toml` ratchets, and their spread over compilers ([docs/codemetrics.md](docs/codemetrics.md)) |
 | `tools/costs.py` | constructs in generated C that cost code size ([docs/costs.md](docs/costs.md)) |
 | `tools/ledger.py`, `tools/entries.py` | every byte of a tune's image by what play's and init's runs do with it: certified, synthetic (awhbitahl's `synth` over play's frontier), entry (host API slots beside init and play), song data, state, init's code, state and data, fill; the rest untouched, with the frontier sides by outcome ([docs/ledger.md](docs/ledger.md)) |
 | `tools/proofsurvey.py`, `tools/proofsummary.py` | how far HVSC tunes get through init, play, the run facts of their scope and the ledger: a seeded stratified sample, each tune contained under CPU limits, and its summary ([docs/proofsurvey.md](docs/proofsurvey.md)) |
