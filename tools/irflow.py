@@ -690,52 +690,69 @@ class Webs:  # pylint: disable=too-few-public-methods
         return rep
 
 
+def _users(dependencies):
+    """Reverse (target, sources) pairs into the targets reached by each source."""
+    users = {}
+    for target, sources in dependencies:
+        for source in sources:
+            users.setdefault(source, set()).add(target)
+    return users
+
+
+def _propagator(roots, stores, at):
+    """Index loads used as addresses directly or through one stored cell."""
+    users = _users(roots.items())
+    written = _users(stores)
+    indirect = _users(at.items())
+
+    def spread(kind, seeds, label):
+        pending, expanded = list(seeds), set()
+        while pending:
+            source = pending.pop()
+            targets = set(users.get(source, ()))
+            for cell in written.get(source, ()):
+                if cell not in expanded:
+                    expanded.add(cell)
+                    targets.update(indirect.get(cell, ()))
+            for target in targets:
+                if target not in kind:
+                    kind[target] = label
+                    pending.append(target)
+
+    return spread
+
+
 def classify(text, play="cgen_play"):
     """``{(function, line, column): "event" | "lookup" | "machine"}`` of the reads in IR
     ``text`` by what their addresses derive from: positions ``play`` advances, machine
     positions, or the values read at them (docs/eventlog.md, *Kinds*)."""
     flow = Flow(sroa(text), re.compile(irmodule.HELPERS))
     memo = {}
+    stores = [(key, flow.loads(deps)) for key, deps in flow.stores]
     positions = {
         key
-        for key, deps in flow.stores
+        for key, deps in stores
         if key[0]
-        and any(flow.reads[n][2] == key for n in flow.loads(deps) if n in flow.reads)
+        and any(flow.reads[n][2] == key for n in deps if n in flow.reads)
         and flow.first(play, key, memo) == "load"
     }
     roots = {n: flow.loads(r[3]) for n, r in flow.reads.items()}
     at = {
         n: {flow.reads[d][2] for d in ds if d in flow.reads} for n, ds in roots.items()
     }
-    kept, of = [(key, flow.loads(deps)) for key, deps in flow.stores], {}
-    for n, r in flow.reads.items():
-        of.setdefault(r[2], set()).add(n)
-
-    def carried(src):
-        """``src`` with the loads of the cells a store writes a value of ``src`` to."""
-        return set(src).union(*(of.get(key, ()) for key, deps in kept if deps & src))
-
-    def spread(kind, src, to):
-        grew = True
-        while grew:
-            new = {
-                n for n, d in roots.items() if n not in kind and d & carried(src(kind))
-            }
-            kind.update(dict.fromkeys(new, to))
-            grew = bool(new)
-        return kind
-
-    score = spread(
-        {n: "event" for n in at if at[n] & positions}, lambda k: k.keys(), "lookup"
-    )
+    spread = _propagator(roots, stores, at)
+    score = {n: "event" for n in at if at[n] & positions}
+    spread(score, score, "lookup")
     machines = {
         key
-        for key, deps in flow.stores
-        if key in positions
-        and any(n in score and key not in at[n] for n in flow.loads(deps))
+        for key, deps in stores
+        if key in positions and any(n in score and key not in at[n] for n in deps)
     }
-    kind = {n: "event" for n in at if at[n] & (positions - machines)}
-    kind.update({n: "machine" for n in at if n not in kind and at[n] & machines})
-    spread(kind, lambda k: {n for n, v in k.items() if v != "machine"}, "lookup")
-    spread(kind, lambda k: {n for n, v in k.items() if v == "machine"}, "machine")
+    events = positions - machines
+    kind = {n: "event" for n in at if at[n] & events}
+    machine_reads = {n for n in at if n not in kind and at[n] & machines}
+    seeds = list(kind)
+    kind.update(dict.fromkeys(machine_reads, "machine"))
+    spread(kind, seeds, "lookup")
+    spread(kind, machine_reads, "machine")
     return {(flow.reads[n][0], *flow.reads[n][1]): k for n, k in kind.items()}

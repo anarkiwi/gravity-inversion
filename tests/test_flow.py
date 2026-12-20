@@ -87,11 +87,9 @@ def test_webs(player):
     t = sorted(n for n in g if n.startswith("t+0"))
     assert t[0] == "t+0" and len(t) == 2
     assert lines[int(t[1].split("@")[1]) - 1].strip() == "t = tab[pos & 3];"
-    assert g.has_edge("pos+0", "pos+0") and "pos+0" in g
+    assert g.has_edge("pos+0", "pos+0")
     assert {n for n, k in g.nodes(data="kind") if k == "sid"} == {"SID+$00", "SID+$18"}
     assert not s["residual_calls"]
-    whole, _ = flowgraph.graph(player)
-    assert "t+0" in whole and not any("@" in n for n in whole)
 
 
 def test_units_link(player):
@@ -106,6 +104,7 @@ def test_units_link(player):
         "void cgen_init(uint8_t song) { pos = song; }\n"
     )
     whole, _ = flowgraph.graph(player)
+    assert "t+0" in whole and not any("@" in n for n in whole)
     linked, _ = flowgraph.graph([play, init], header=player.with_suffix(".h"))
     assert set(linked.edges(data="kind")) == set(whole.edges(data="kind"))
     assert set(linked) == set(whole)
@@ -208,23 +207,12 @@ def test_tune_path():
     assert condition.tune_path("DEMOS/x.sid") == condition.HVSC / "DEMOS/x.sid"
 
 
-@pytest.fixture(scope="module", name="sidwizard")
-def fixture_sidwizard(tmp_path_factory):
-    """(out dir, row.json) of `condition` on the SID-Wizard fixture over 50 frames."""
-    out = tmp_path_factory.mktemp("condition")
+def test_main(tmp_path, capsys):
+    """Lift SID-Wizard without residual dispatch and render both graph views."""
+    out = tmp_path / "condition"
     assert condition.main(["sidwizard", "--out", str(out), "--frames", "50"]) == 0
-    return out, json.loads((out / "sidwizard" / "row.json").read_text(encoding="utf-8"))
-
-
-def test_no_dispatch(sidwizard):
-    """No access of the SID-Wizard fixture's translation goes through `wr` or `codechk`."""
-    assert not {"wr", "codechk"} & set(sidwizard[1]["residual"])
-
-
-def test_main(sidwizard, tmp_path, capsys):
-    """The SID-Wizard fixture lifted and traced exactly; its graphs written by each tool's
-    CLI."""
-    out, row = sidwizard
+    row = json.loads((out / "sidwizard" / "row.json").read_text(encoding="utf-8"))
+    assert not {"wr", "codechk"} & set(row["residual"])
     assert row["trace"] == "exact 50"
     assert (out / "sidwizard" / "machines.png").stat().st_size
     with pytest.raises(SystemExit):

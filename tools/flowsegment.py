@@ -242,8 +242,20 @@ def segment(c_paths, entry="cgen_play", header=None):
     (:func:`flowgraph.units_of`), cells split by def-use web, register cells contracted,
     classes contracted."""
     g, _ = flowgraph.graph(c_paths, entries=[entry], split=True, header=header)
+    return _segment(g)
+
+
+def _segment(g):
     g = machines(registers(g))
     return quotient(g, classes(g))
+
+
+def graphs(units, header):
+    """Whole graph, its summary and play's state machines from one IR analysis."""
+    analysis = flowgraph.analyze(units, header)
+    whole, summary_data = flowgraph.project(*analysis)
+    play, _ = flowgraph.project(*analysis, entries=["cgen_play"], split=True)
+    return whole, summary_data, _segment(play)
 
 
 def main(argv=None):
