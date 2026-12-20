@@ -44,7 +44,7 @@ def run(family, out, frames=None):
     psid = tune_path(tune).read_bytes()
     d = pathlib.Path(out) / family
     d.mkdir(parents=True, exist_ok=True)
-    c, h, info = transliterate.transliterate(psid, "gen.h", split=True)
+    c, h, info = transliterate.transliterate(psid, "gen.h", compact=True, split=True)
     row = {"family": family, "tune": tune}
     units = transliterate.write(d, c, h, "gen.h")
     prg = transliterate.compile_prg(units)

@@ -93,7 +93,9 @@ def translation(tune):
         subprocess.run(
             ["make", "-s", "-C", str(where), str(path.relative_to(where))], check=True
         )
-    c, h, info = transliterate(path.read_bytes(), "gen.h", lines=True, split=True)
+    c, h, info = transliterate(
+        path.read_bytes(), "gen.h", lines=True, compact=True, split=True
+    )
     return {k: INLINE_MARK.sub("", v) for k, v in c.items()}, h, info
 
 

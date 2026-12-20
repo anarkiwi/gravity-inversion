@@ -50,6 +50,7 @@ what the lift did, `because.json` what the memory model says.
 | Query | Answers |
 |---|---|
 | `ADDR`, `addr:ADDR` | what the byte is (a constant, a variable, a region byte, a code cell), its construct records, darc-cyty's class, object and mirrors, each dispatch table holding it (the transfer, the load, the operand it feeds, its entry), and every access of it |
+| `stride:ADDR` | all addresses of the layout field holding this byte, their spacing, promoted variables or exclusion reasons, signed word pairs and access origins |
 | `end:ADDR` | why the object holding the byte ends where it does: the proof, the overrun entry, the highest access of each site behind the end |
 | `pc:PC` | the constructs made from the instruction, its function, its executed fact and its facts in those constructs; synth's outcome of every side at the instruction (for a deopt its untaken edge among them); for a patched transfer its dispatch tables and their targets, the index range darc-cyty's layout bounds each table load to with its guards (and any entry outside it), the targets the lift gives it, and each operand byte play or synth stores (of the two after the instruction, up to one a fact executes) with what synth varies there and the stores that write it |
 | `line:N` | the constructs named on line `N` of `lift.c` and the lifted function holding it |
@@ -82,6 +83,32 @@ answered, 1 where `--expect` names another origin kind than the chain ends in, 2
 line where the query names nothing or the directory is no snapshot. As a reducer test:
 
     python3 tools/stages.py {} --out out/t && python3 tools/why.py out/t 0x1209 --expect synthetic
+
+### Strided state and signed updates
+
+    make psid
+    python3 tools/stages.py fixtures/Emomyst.sid --out out/emomyst
+    python3 tools/why.py out/emomyst stride:0x1026
+    python3 tools/why.py out/emomyst stride:0x1050
+    python3 tools/why.py out/emomyst f1_write_sid_v_pw_hi
+    python3 tools/why.py out/emomyst 0x185E
+
+The first query follows the pulse-width low byte through the three voices.
+The addresses are `$1026`, `$102D` and `$1034`. Their seven-byte spacing
+comes from the memory model. The lift records which C fields hold them
+and which high byte participates in the signed sweep. The second query
+shows the pitch field, including the load through the stored selector.
+
+A function query reports normalized arguments, their original byte offsets,
+and whether some uses still require a byte offset. An address query at
+either anchor reports a shared indexed table view. These records come
+from the printer. Older snapshots still show the field addresses, storage
+and access facts where available. A missing variable alone gives no reason
+for exclusion.
+
+The S4 section of `stagediff.py --json` includes both versions of changed
+`indices`, `signed_words` and `shared_views` records. Compare the earlier
+stages first to distinguish changed evidence from a new use of that evidence.
 
 ### Worked questions
 
@@ -205,3 +232,7 @@ The handler boots a C64 for init, including tunes that wait on the raster.
 The lift uses its PSID power-on state. Those starting states can cause different
 synthesis paths, as on Ghouls. For evidence about generated C, use the lift's
 snapshot and its `line:`, NAME and `fold:` queries.
+
+Readable snapshots use deity-informant's default rendering. C64 builds request
+`compact=True` to preserve byte offsets, byte-wise carry operations and separate
+table bases on the 8-bit target. Use the same rendering when comparing snapshots.

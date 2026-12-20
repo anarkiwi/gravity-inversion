@@ -671,3 +671,49 @@ def test_deopt_explains_store_omitted_from_join(tmp_path):
         (store,) = [f for f in links(rec, "fact") if f["kind"] == "access"]
         assert store["element"] == {"pc": STORE, "store": True, "addr": FIELD}
         assert store["left_out"] == "unproven store" and not store["joined"]
+
+
+def test_stride_traces_field_storage_and_word_use(tmp_path):
+    """Layout members can be promoted, excluded, or absent from old lift metadata."""
+    prov = {
+        "indices": [
+            {
+                "function": "f1_piece",
+                "parameter": 0,
+                "index": "index_v1",
+                "stride": 7,
+                "inputs": [0, 7, 14],
+                "raw": True,
+            }
+        ],
+        "signed_words": [{"low": "V0_f02", "high": "V0_f03"}],
+        "shared_views": [{"base": TABLE + 1, "anchor": TABLE, "name": "table0"}],
+        "field_reasons": {str(FIELD + 1): "pointer"},
+    }
+    info = {
+        "state": {"vars": {"V0_f02[0]": FIELD, "V0_f02[1]": FIELD + 7}},
+        "provenance": prov,
+    }
+    for name, data in (
+        (stages.INFO, info),
+        (stages.CELLS, {"structs": [[[FIELD, FIELD + 7], [0, 1]]]}),
+        (stages.FACTS, {"song": {"access": [[STORE, 1, FIELD + 7]]}}),
+    ):
+        (tmp_path / name).write_text(json.dumps(data), "utf-8")
+    got = why.Why(stages.Snapshot(tmp_path))
+    rec = got.answer(f"stride:{FIELD}")
+    assert rec["origin"] == "song"
+    assert [x["variable"] for x in links(rec, "field")] == ["V0_f02[0]", "V0_f02[1]"]
+    assert links(rec, "word")[0]["high"] == "V0_f03"
+    other = links(got.answer(f"stride:{FIELD+1}"), "field")
+    assert other[0]["reason"] == "pointer" and other[1]["variable"] is None
+    with pytest.raises(stages.Bad, match="no record field"):
+        got.answer("stride:1")
+    assert links(got.answer("f1_piece"), "index_parameter")[0]["inputs"] == [0, 7, 14]
+    assert links(got.answer(hex(TABLE)), "view")[0]["base"] == TABLE + 1
+    (tmp_path / stages.INFO).write_text("{}", "utf-8")
+    old = stages.Snapshot(tmp_path)
+    change = stagediff.compare(old, got.snap)
+    assert change["first"] == "S4"
+    assert change["stages"]["S4"]["indices"]["to"] == prov["indices"]
+    assert "  signed_words: 0 -> 1 records" in stagediff.text(change)
