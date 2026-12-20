@@ -7,7 +7,6 @@ The song is packed by pygoattracker's ``pack.pack_song`` (the song data laid out
 """
 
 import functools
-import io
 import zipfile
 from dataclasses import replace
 
@@ -17,12 +16,9 @@ from pygoattracker.pack import pack_song
 from pygoattracker.packed import orderlist_bytes, pattern_bytes
 from pygoattracker.songimage import BASE
 from pygoattracker.typed import packed_rows, raw_rows, rows_of
-from pysidtracker.testing import fetch_verified
 
-from constructs import ROOT
+from gtfixture import release
 
-#: The release archive and member of the playroutine source.
-SOURCE = ("gt2_276.zip", "src/player.s")
 #: The instrument columns, the table columns and the pointer tables play reads.
 INSTRUMENT = (
     "mt_insad",
@@ -55,13 +51,9 @@ DATA = (*INSTRUMENT, *(n for pair in TABLES.values() for n in pair), *POINTERS)
 @functools.cache
 def source():
     """The playroutine source parsed (`pygoattracker.gt2sources.parse`) from the pinned
-    release archive (`make fixture` fetches it into fixtures/; SHA-256 checked)."""
-    archive, member = SOURCE
-    path, sha256 = gt2sources.ARCHIVES[archive]
-    url = f"https://csdb.dk/getinternalfile.php/{path}"
-    data = fetch_verified(url, sha256, cache_dir=ROOT / "fixtures", name=archive)
-    with zipfile.ZipFile(io.BytesIO(data.read_bytes())) as z:
-        return gt2sources.parse(z.read(member).decode("latin-1"))
+    release archive (`make fixture` fetches it into .fixturecache/; SHA-256 checked)."""
+    with zipfile.ZipFile(release()) as archive:
+        return gt2sources.parse(archive.read("src/player.s").decode("latin-1"))
 
 
 def pack(song, defines=None):
