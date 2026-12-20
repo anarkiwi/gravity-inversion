@@ -1,6 +1,6 @@
 jennings==0.51.2
 awhbitahl==0.8.13
-cloudchaymber==0.16.1
+cloudchaymber==0.16.2
 darc-cyty==0.8.0
 dejennings==0.4.0
 jennings-handler[sid]==0.24.0

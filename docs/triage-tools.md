@@ -108,8 +108,14 @@ only statement calls `trap`, and pass their names in that set too.
 Use the function bodies as proof, independent of which songs ran.
 Keep functions with a returning branch out of the set.
 
-To test the proposal, compare the same lift with and without the extra
-names. Expect the four unreachable path checks at `$1ACC`, `$1AD5`,
+An isolated check with wayward-eagle 0.7.4 reduced the same C twice,
+adding the `noreturn` attribute only to those two helper definitions
+in the second input. The census counted 691 statements in the control
+and 687 in the annotated output, with unchanged cognitive complexity.
+This measures generated source. It does not establish a smaller PRG.
+
+To test the change in the lifter, compare the same lift with and
+without the extra names. Expect the four unreachable path checks at `$1ACC`, `$1AD5`,
 `$1AE0` and `$1B40` to disappear from the C and its construct records.
 Keep both entry traps and their store evidence. Check that S1 through
 S3 agree with `stagediff.py`, then verify every song's SID replay and
