@@ -24,7 +24,9 @@ Bytes; deity-informant 0.40.12, jennings 0.14.1, llvm-mos SDK v23.4.0, `-Os`.
 | Ghouls | 3043 | 4106 | 5482 | 22901 | 24262 | 30500 | `$773C` | `$94E3` |
 | Emomyst | 2323 | 6179 | 10111 | 2961 | 2864 | 5625 | `$2BA9` | `$45AA` |
 
-Where the generated PRGs' bytes go is measured by ablation in [ablate.md](ablate.md).
+Where the generated PRGs' bytes go is measured by ablation in [ablate.md](ablate.md). The code's
+information, redundancy and lift bytes per executed instruction are in
+[codemetrics.md](codemetrics.md).
 
 ## Byte ownership
 

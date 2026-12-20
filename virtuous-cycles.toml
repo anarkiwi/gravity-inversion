@@ -23,3 +23,48 @@ budget = "budgets/prg.json"
 tolerance = {"*" = 0.10}
 [metric.options]
 run = "python3 tools/prgsize.py"
+
+[[metric]]
+name = "codemetrics"
+adapter = "command"
+budget = "budgets/codemetrics.json"
+[metric.options]
+run = "python3 tools/codemetrics.py"
+[metric.tolerance]
+"automatas:compressed" = 0.01
+"automatas:information" = 0.015
+"automatas:insn" = 0.025
+"automatas:lift" = 0.01
+"automatas:lift:frame" = 0.005
+"automatas:lift:trap" = 0.005
+"automatas:lift:unmarked" = 0.02
+"automatas:redundancy" = 0.02
+"commando:compressed" = 0.005
+"commando:information" = 0.005
+"commando:insn" = 0.01
+"commando:lift" = 0.015
+"commando:lift:unmarked" = 0.015
+"commando:redundancy" = 0.005
+"emomyst:compressed" = 0.01
+"emomyst:information" = 0.005
+"emomyst:insn" = 0.01
+"emomyst:lift" = 0.015
+"emomyst:lift:frame" = 0.005
+"emomyst:lift:trap" = 0.005
+"emomyst:lift:unmarked" = 0.03
+"emomyst:redundancy" = 0.005
+"ghouls:compressed" = 0.015
+"ghouls:information" = 0.025
+"ghouls:insn" = 0.015
+"ghouls:lift" = 0.015
+"ghouls:lift:frame" = 0.005
+"ghouls:lift:unmarked" = 0.015
+"ghouls:redundancy" = 0.03
+"incoherent:compressed" = 0.01
+"incoherent:information" = 0.01
+"incoherent:insn" = 0.025
+"incoherent:lift" = 0.025
+"incoherent:lift:frame" = 0.04
+"incoherent:lift:trap" = 0.005
+"incoherent:lift:unmarked" = 0.005
+"incoherent:redundancy" = 0.075

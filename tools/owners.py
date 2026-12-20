@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import pathlib
+import re
 import subprocess
 from collections import Counter
 
@@ -31,6 +32,8 @@ ALU = frozenset(
 )
 ARTIFACTS = ("check", "trap", "access", "copy", "frame", "runtime")
 OUT = ROOT / "out" / "owners"
+#: A `#line` marker printed inside a statement (after `__attribute__((fallthrough))`).
+INLINE_MARK = re.compile(r'[ \t]+#line \d+ "[^"\n]*"(?=;)')
 #: The artifact sources listed by size.
 TOP = 10
 
@@ -82,27 +85,38 @@ def hand_bytes(tune, out):
     return sum(n for (f, _), n in own.items() if f == f"{tune}.c")
 
 
-def build(tune, out):
-    """(info, {(file, line): bytes} of the translation) of `tune` built under `out` with its
-    `#line` markers and `-g`."""
-    out = pathlib.Path(out)
-    out.mkdir(parents=True, exist_ok=True)
+def translation(tune):
+    """(units by name, header, info) of `tune`'s translation with its `#line` markers, less
+    those printed inside a statement, which do not compile."""
     path, where = ROOT / load(tune)["psid"], ROOT / "tunes" / tune
     if not path.exists():
         subprocess.run(
             ["make", "-s", "-C", str(where), str(path.relative_to(where))], check=True
         )
     c, h, info = transliterate(path.read_bytes(), "gen.h", lines=True, split=True)
+    return {k: INLINE_MARK.sub("", v) for k, v in c.items()}, h, info
+
+
+def build(tune, out, flags=("-g",), lifted=None):
+    """(info, {(file, line): bytes} of the translation, its ELF) of `tune` built under `out`
+    with its `#line` markers and `flags` (`-g` among them); `lifted` its `translation`.
+    """
+    out = pathlib.Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    c, h, info = lifted or translation(tune)
     units = write(out, c, h, "gen.h")
-    own = owners(pathlib.Path(f"{compile_prg(units, 'gen', ('-g',))}.elf"))
-    return info, Counter(
-        {k: n for k, n in own.items() if k[0] in marks.FILES or k[0] in c}
+    elf = pathlib.Path(f"{compile_prg(units, 'gen', flags)}.elf")
+    own = owners(elf)
+    return (
+        info,
+        Counter({k: n for k, n in own.items() if k[0] in marks.FILES or k[0] in c}),
+        elf,
     )
 
 
 def ownership(tune, out):
     """The byte ownership of `tune`'s translation built under `out` (docs/sizes.md)."""
-    info, own = build(tune, out)
+    info, own, _ = build(tune, out)
     mem, e = memory((ROOT / load(tune)["psid"]).read_bytes()), info["emission"]
     found = {"classes": {k: [0, 0] for k in CLASSES}, "artifacts": Counter()}
     redundant, checks = set(cost.redundant(e)), Counter()
