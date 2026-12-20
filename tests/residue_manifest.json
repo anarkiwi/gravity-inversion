@@ -1,11 +1,11 @@
 {
  "pins": {
   "deity-informant": "0.85.0",
-  "vagrant-moses": "0.40.2",
+  "vagrant-moses": "0.42.0",
   "levytayshun": "0.3.2",
   "jennings": "0.51.0",
   "cloudchaymber": "0.16.0",
-  "awhbitahl": "0.8.1",
+  "awhbitahl": "0.8.7",
   "pysidtracker": "0.74.0"
  },
  "causes": {
