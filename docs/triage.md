@@ -614,7 +614,7 @@ Checked at step 2 of every run; each failure is a Y10 finding owned by gravity-i
 | main's CI is green | `gh run list --branch main --workflow ci --limit 1` |
 | No budget has slack | `python3 tools/readability.py --report`, `virtuous-cycles -m prg report`: no key better than its budget |
 | No accepted loosening is left on main | `budgets/readability.accepted.json` is `{}` |
-| No code duplicates a dependency's | `pysayme` as `pyproject.toml` configures it. **GAP**: no `make` target or CI step runs it |
+| No code duplicates a dependency's | `make lint` runs `pysayme check --behaviour` locally and in CI with the roots and exceptions in `pyproject.toml` |
 | Documents name what exists | every `tools/` path in `README.md` and `docs/` exists and every tool has a row. **GAP**: no check (deity-informant's `tools/doclinks.py` checks links only) |
 | The pins are the dependencies' latest releases, or a finding says why not | `gh pr list --author 'app/dependabot'`: none open without a finding |
 

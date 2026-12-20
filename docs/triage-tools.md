@@ -85,6 +85,38 @@ line where the query names nothing or the directory is no snapshot. As a reducer
 
 ### Worked questions
 
+Why does Emomyst have a deopt at a function entry with no recorded incoming
+edge from the reported source?
+
+    make psid
+    python3 tools/stages.py fixtures/Emomyst.sid --out out/emomyst
+    python3 tools/why.py out/emomyst pc:0x19EB --expect synthetic
+    python3 tools/why.py out/emomyst pc:0x1B2D --expect synthetic
+
+The synthetic paths reach stores at `$19EB` and `$1B2D`. The first writes
+`$19F0`, the second writes `$2439` or `$243B`. The certified songs never
+write those bytes. The join excludes the stores and the lift deoptimizes
+at each site. The edge alone misses this evidence.
+
+**Proposed S4 improvement**
+
+In deity-informant 0.85.1, Emomyst's `f10` and `f11` each contain only a
+call to `trap`. Four call sites still emit a second trap after the
+call. The printer passes only `trap` in the nonreturning set to
+wayward-eagle's `reduce_function`. Start with internal functions whose
+only statement calls `trap`, and pass their names in that set too.
+Use the function bodies as proof, independent of which songs ran.
+Keep functions with a returning branch out of the set.
+
+To test the proposal, compare the same lift with and without the extra
+names. Expect the four unreachable path checks at `$1ACC`, `$1AD5`,
+`$1AE0` and `$1B40` to disappear from the C and its construct records.
+Keep both entry traps and their store evidence. Check that S1 through
+S3 agree with `stagediff.py`, then verify every song's SID replay and
+the size and readability budgets.
+
+**Other queries**
+
 Why is `$1209` of emomyst a variable? In a snapshot taken before awhbitahl 0.8.0, no fact takes it:
 
     $1209 is constant
