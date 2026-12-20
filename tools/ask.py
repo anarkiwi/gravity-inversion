@@ -232,6 +232,8 @@ def snapshot(stack, out):
     if stack.synthesized[0] is not None:
         (out / "synth.pkl").write_bytes(pickle.dumps(stack.synthesized[0]))
         done.append("synth.pkl")
+    else:
+        (out / "synth.pkl").unlink(missing_ok=True)
     info_json = getattr(transliterate.cgen, "info_json", None)
     if info_json is not None:
         (out / "info.json").write_text(json.dumps(info_json(stack.info)), "utf-8")

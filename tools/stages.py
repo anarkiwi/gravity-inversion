@@ -13,6 +13,7 @@ import json
 import pathlib
 import pickle
 import sys
+from functools import cached_property
 
 from jennings_handler import triage
 from tqdm import tqdm
@@ -174,6 +175,11 @@ class Snapshot:
         self.path = pathlib.Path(path)
         if not (self.path / INFO).is_file():
             raise Bad(f"{path}: no snapshot ({INFO} missing)")
+
+    @cached_property
+    def info(self):
+        """Lift metadata shared by construct, fold and function comparisons."""
+        return self.json(INFO)
 
     def json(self, name, default=None):
         """The JSON of file `name`; `default` where the snapshot lacks it."""

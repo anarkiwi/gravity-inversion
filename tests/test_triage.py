@@ -108,6 +108,15 @@ def test_snapshot_without_synth_holds_the_song_facts_alone(snaps):
     assert snap.json("because.json")["records"][str(FIELD)]["class"] == "field"
 
 
+def test_replacing_snapshot_without_synth_drops_old_origins(snaps, tmp_path):
+    """Reusing an output directory must give the same origins as a fresh lift."""
+    path = shutil.copytree(snaps[SKIP][1], tmp_path / "reused")
+    stages.snapshot(snaps[SKIP][0], path, synthetic=False)
+    assert not (path / stages.SYNTH_PKL).exists()
+    rec = why.Why(stages.Snapshot(path)).answer(f"pc:{BLOCK}")
+    assert rec["origin"] == "none"
+
+
 def test_stages_cli_writes_a_snapshot_or_says_why_not(snaps, tmp_path, capsys):
     """Exit 0 with the names written; 2 with one line for a song or file it cannot lift."""
     sid = tmp_path / "t.sid"
@@ -586,6 +595,7 @@ def test_function_keys_count_sites_by_class_per_function():
         "g": {"lines": 2},
     }
     assert why.owner({"f1": {}, "f10": {}}, "f10_update") == "f10"
+    assert why.owner({"f": {}, "f_x": {}}, "f_x_update_part") == "f_x"
     assert why.owner({"f1": {}}, "g") is None
 
 
@@ -609,3 +619,55 @@ def test_lifted_keeps_what_ask_reads(snaps, tmp_path):
         song=stack.song, synthesized=(None, {}, []), held=stack.held
     )
     assert stages.facts_summary(plain)["joined"] is None
+
+
+@pytest.mark.parametrize("pc", [0, 1])
+def test_pc_filters_access_by_instruction_only(tmp_path, pc):
+    """An access flag can equal a zero-page PC belonging to a different access."""
+    got = transfers(tmp_path / "snap")
+    got.constructs.append(
+        {
+            "construct": "variable",
+            "c": "shared",
+            "lines": [1],
+            "pcs": [pc, STORE],
+            "rule": "held",
+            "from": "facts",
+            "facts": [
+                {"kind": "access", "pc": STORE, "store": pc, "addr": FIELD},
+                {"kind": "access", "pc": pc, "store": 1 - pc, "addr": FIELD},
+            ],
+        }
+    )
+    facts = links(got.answer(f"pc:{pc}"), "fact")
+    assert [f["element"]["pc"] for f in facts if f["kind"] == "access"] == [pc]
+
+
+def test_deopt_explains_store_omitted_from_join(tmp_path):
+    """A synthetic-only store can deopt even when its incoming edge has no evidence."""
+    trap = {
+        "construct": "deopt",
+        "c": "trap(1)",
+        "lines": [7],
+        "pcs": [STORE],
+        "edge": [0, STORE],
+        "rule": "unrun",
+        "from": "facts",
+        "facts": [{"kind": "edge", "pc": 0, "to": STORE}],
+    }
+    (tmp_path / "info.json").write_text(
+        json.dumps({"provenance": {"constructs": [trap]}}), "utf-8"
+    )
+    summary = {
+        "synthetic": {"access": [[STORE, 1, FIELD]], "executed": [[STORE]]},
+        "joined": {"executed": [[STORE]]},
+        "left_out": {str(STORE): [FIELD]},
+    }
+    (tmp_path / "facts.json").write_text(json.dumps(summary), "utf-8")
+    got = why.Why(stages.Snapshot(tmp_path))
+    for query in ("trap(1)", "line:7", f"pc:{STORE}"):
+        rec = got.answer(query)
+        assert rec["origin"] == "synthetic"
+        (store,) = [f for f in links(rec, "fact") if f["kind"] == "access"]
+        assert store["element"] == {"pc": STORE, "store": True, "addr": FIELD}
+        assert store["left_out"] == "unproven store" and not store["joined"]

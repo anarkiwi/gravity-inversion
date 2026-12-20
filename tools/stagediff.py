@@ -72,7 +72,7 @@ def construct_key(rec):
 
 def constructs(snap):
     """``{key: record}`` of a snapshot's construct records."""
-    info = snap.json(stages.INFO)
+    info = snap.info
     prov = info.get("provenance", {})
     got = snap.json(stages.PROV, {}).get("constructs", prov.get("constructs")) or []
     return {construct_key(r): r for r in got}
@@ -97,7 +97,7 @@ def lift_diff(a, b):
                     "record": y or x,
                 }
             )
-    ia, ib = a.json(stages.INFO), b.json(stages.INFO)
+    ia, ib = a.info, b.info
     fixed = sorted(set(ia.get("fixed", ())) ^ set(ib.get("fixed", ())))
     out = {"constructs": changed, "fixed": fixed}
     diff = stages.has("deity_informant.cgen.folds", "diff")
@@ -143,7 +143,7 @@ def measured(snap):
     function it is or is a piece of, its census keys and its lines."""
     spans = stages.has("deity_informant.cgen.constructs", "functions")
     where = spans(snap.text(stages.C)) if spans else {}
-    fns = snap.json(stages.INFO).get("provenance", {}).get("functions", {})
+    fns = snap.info.get("provenance", {}).get("functions", {})
     out = {}
     for name, keys in function_keys(census(snap)).items():
         own = why.owner(fns, name)
