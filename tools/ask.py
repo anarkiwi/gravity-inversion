@@ -42,10 +42,6 @@ class Unasked(Exception):
     """A question that could not be asked of the tune."""
 
 
-class _Synthesized(Exception):
-    """Carries synth's arguments and result out of the lift that called it."""
-
-
 @dataclass(frozen=True)
 class Asked:
     """A parsed question: its `name`, `args`, `origin`, `least` and `value`."""
@@ -128,31 +124,53 @@ class Stack:
         return self.facts
 
     @cached_property
-    def synthesized(self):
-        """``(got, kwargs, closings)``: synth's result as the lift calls it, its bounds and
-        the :class:`~awhbitahl.synthcopies.Closing` of each side a run closed that the
-        result holds closed (:func:`closed_closings`); the lift stops there."""
-        real, closing, closings = synth.synth, getattr(synth, "Closing", None), []
+    def lifted(self):
+        """``(synthesized, info, error)`` of one lift: synth's call recorded as it runs
+        (:attr:`synthesized`), the lift's `info`, and what the lift raised after synth ran.
+        """
+        real, closing, closings, seen = (
+            synth.synth,
+            getattr(synth, "Closing", None),
+            [],
+            [],
+        )
 
-        def grab(*args, **kw):
-            raise _Synthesized(real(*args, **kw), kw)
+        def record(*args, **kw):
+            seen.append((real(*args, **kw), kw))
+            return seen[-1][0]
 
         def note(*args):
             closings.append(closing(*args))
             return closings[-1]
 
-        synth.synth = grab
+        synth.synth = record
         if closing is not None:
             synth.Closing = note
+        info = error = None
         try:
-            transliterate.transliterate(self.psid, "ask.h", scope=self.scope)
-        except _Synthesized as e:
-            return (*e.args, closed_closings(e.args[0], closings))
+            info = transliterate.transliterate(self.psid, "ask.h", scope=self.scope)[2]
+        except Exception as e:  # pylint: disable=broad-exception-caught
+            if not seen:
+                raise
+            error = e
         finally:
             synth.synth = real
             if closing is not None:
                 synth.Closing = closing
-        raise Unasked("the lift ran no synth")
+        if not seen:
+            return None, info, error
+        got, kw = seen[0]
+        return (got, kw, closed_closings(got, closings)), info, error
+
+    @cached_property
+    def synthesized(self):
+        """``(got, kwargs, closings)``: synth's result as the lift calls it, its bounds and
+        the :class:`~awhbitahl.synthcopies.Closing` of each side a run closed that the
+        result holds closed (:func:`closed_closings`)."""
+        found = self.lifted[0]
+        if found is None:
+            raise Unasked("the lift ran no synth")
+        return found
 
     @cached_property
     def domain(self):
@@ -166,15 +184,11 @@ class Stack:
 
     @cached_property
     def info(self):
-        """The lift's `info`; its call of synth answers with :attr:`synthesized`'s result,
-        the same lift of the same tune and scope, so synth runs once per stack."""
-        got = self.synthesized[0]
-        real = synth.synth
-        synth.synth = lambda *args, **kw: got
-        try:
-            return transliterate.transliterate(self.psid, "ask.h", scope=self.scope)[2]
-        finally:
-            synth.synth = real
+        """The lift's `info`, from the same lift as :attr:`synthesized`."""
+        _, info, error = self.lifted
+        if error is not None:
+            raise error
+        return info
 
 
 def closed_closings(got, closings):
@@ -296,9 +310,10 @@ def ask_varied_unproven(stack, q):
 
 def ask_stray_read(stack, q):
     """A ``(zp),Y`` load of the synthetic facts reads outside the song set's reads:
-    ``pointer`` (the default) through a pointer value no song uses at that load, the
-    other levels at an address outside what songs read (reads past a terminator through
-    a song's own pointer are the original's and count there only)."""
+    ``pointer`` (the default) at an address outside what songs read through that pointer
+    and through a pointer value no song uses at that load (a pointer that advances through
+    song data, or a read past a terminator through a song's own pointer, is the
+    original's); ``reach``, ``base`` and ``site`` hold the address or base alone."""
     level, only = q.arg(0, LEVELS[0]), q.addresses(1)
     if level not in LEVELS:
         raise Unasked(f"no such level: {level}")
@@ -308,21 +323,27 @@ def ask_stray_read(stack, q):
         indirect = OPCODES.get(image[pc], ("", ""))[1] == "indy"
         if store or not indirect or (only is not None and pc not in only):
             continue
+        reach = stack.domain.reach.get(synthdomain.base_key(image, pc), frozenset())
         if level == "pointer":
-            reach = {
+            used = {
                 base & 0xFFFF
-                for (at, stored, _), used in song.bases.items()
+                for (at, stored, _), seen in song.bases.items()
                 if at == pc and not stored
-                for base, _ in used
+                for base, _ in seen
             }
-        elif level == "site":
-            reach = song.accesses.get((pc, False), frozenset())
+            read = {
+                (base + y) & 0xFFFF
+                for base, y in pairs
+                if (base + y) & 0xFFFF not in reach and base & 0xFFFF not in used
+            }
+            reach = frozenset()
         else:
-            reach = stack.domain.reach.get(synthdomain.base_key(image, pc), frozenset())
-        read = {
-            base & 0xFFFF if level in ("pointer", "base") else (base + y) & 0xFFFF
-            for base, y in pairs
-        }
+            if level == "site":
+                reach = song.accesses.get((pc, False), frozenset())
+            read = {
+                base & 0xFFFF if level == "base" else (base + y) & 0xFFFF
+                for base, y in pairs
+            }
         if read - reach:
             hit[pc] = read - reach
     text = "; ".join(
