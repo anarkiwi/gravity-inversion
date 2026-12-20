@@ -1,11 +1,11 @@
 {
  "pins": {
   "deity-informant": "0.85.0",
-  "vagrant-moses": "0.42.0",
+  "vagrant-moses": "0.46.0",
   "levytayshun": "0.3.2",
   "jennings": "0.51.0",
   "cloudchaymber": "0.16.0",
-  "awhbitahl": "0.8.7",
+  "awhbitahl": "0.8.10",
   "pysidtracker": "0.74.0"
  },
  "causes": {
@@ -158,11 +158,11 @@
    "code-as-data": [
     [
      "$1015",
-     "R2 $1015-$101B (7 B): O0_10@$124D, O0_20@$124D, O0_30@$124D, array12@$124D, array12@$19AB, array13@$124D, array14@$124D, array3@$124D, array3@$19AB, array3@$1A00, array4@$124D, array8@$124D, array9@$124D, table10@$1802"
+     "R2 $1015-$101B (7 B): O0_10@$124D, O0_20@$124D, O0_30@$124D, O0_35@$124D, array12@$124D, array12@$19AB, array13@$124D, array14@$124D, array3@$124D, array3@$19AB, array3@$1A00, array4@$124D, array8@$124D, array9@$124D, table9@$1802"
     ],
     [
      "$1939",
-     "C2 $1939-$1946 (14 B): O0_0@$124D, O0_10@$124D, O0_11@$124D, O0_12@$124D, O0_13@$124D, O0_14@$124D, O0_15@$124D, O0_16@$124D, O0_17@$124D, O0_18@$124D, O0_19@$124D, O0_1@$124D, O0_20@$124D, O0_21@$124D, O0_22@$124D, O0_23@$124D, O0_24@$124D, O0_25@$124D, O0_26@$124D, O0_27@$124D, O0_28@$124D, O0_29@$124D, O0_2@$124D, O0_30@$124D, O0_31@$124D, O0_32@$124D, O0_33@$124D, O0_34@$124D, O0_35@$124D, O0_37@$124D, O0_38@$124D, O0_39@$124D, O0_3@$124D, O0_40@$124D, O0_41@$124D, O0_42@$19D3, O0_43@$19DB, O0_44@$1AC1, O0_4@$124D, O0_5@$124D, O0_6@$124D, O0_7@$124D, O0_8@$124D, O0_9@$124D, table10@$1802"
+     "C2 $1939-$1953 (27 B): O0_0@$124D, O0_10@$124D, O0_11@$124D, O0_12@$124D, O0_13@$124D, O0_14@$124D, O0_15@$124D, O0_16@$124D, O0_17@$124D, O0_18@$124D, O0_19@$124D, O0_1@$124D, O0_20@$124D, O0_21@$124D, O0_22@$124D, O0_23@$124D, O0_24@$124D, O0_25@$124D, O0_26@$124D, O0_27@$124D, O0_28@$124D, O0_29@$124D, O0_2@$124D, O0_30@$124D, O0_31@$124D, O0_32@$124D, O0_33@$124D, O0_34@$124D, O0_35@$124D, O0_36@$124D, O0_38@$124D, O0_39@$124D, O0_3@$124D, O0_40@$124D, O0_41@$124D, O0_42@$124D, O0_43@$19D3, O0_44@$19DB, O0_45@$1AC1, O0_4@$124D, O0_5@$124D, O0_6@$124D, O0_7@$124D, O0_8@$124D, O0_9@$124D, table9@$1802"
     ]
    ],
    "replayed-init": [
@@ -173,76 +173,48 @@
    ],
    "deopt": [
     [
-     "$11DD",
-     "trap(2) unrun"
-    ],
-    [
-     "$11E8",
-     "trap(1) unrun"
-    ],
-    [
-     "$1296",
-     "trap(3) unrun"
-    ],
-    [
-     "$12F4",
-     "trap(10) unrun"
-    ],
-    [
-     "$14B1",
-     "trap(33) unrun"
-    ],
-    [
-     "$14DA",
-     "trap(36) unrun"
-    ],
-    [
-     "$16FF",
-     "trap(29) unrun"
-    ],
-    [
-     "$1738",
-     "trap(35) unrun"
-    ],
-    [
-     "$19BE",
-     "trap(43) ind"
-    ],
-    [
      "$19EB",
-     "trap(53) unrun"
+     "trap(46) unrun"
     ],
     [
      "$1A00",
-     "trap(54) ind"
+     "trap(47) ind"
     ],
     [
      "$1ACC",
-     "trap(46) path"
+     "trap(38) path"
     ],
     [
      "$1AD5",
-     "trap(47) path"
+     "trap(39) path"
     ],
     [
      "$1AE0",
-     "trap(48) path"
+     "trap(40) path"
     ],
     [
      "$1AF8",
-     "trap(44) unrun"
+     "trap(36) unrun"
+    ],
+    [
+     "$1B06",
+     "trap(41) unrun"
     ],
     [
      "$1B15",
-     "trap(45) unrun"
+     "trap(37) unrun"
+    ],
+    [
+     "$1B2D",
+     "trap(49) unrun"
     ],
     [
      "$1B31",
-     "trap(50) unrun"
+     "trap(42) unrun"
     ],
     [
-     "$1B54",
-     "trap(49) unrun"
+     "$1B40",
+     "trap(43) path"
     ]
    ],
    "constant-voice": [
@@ -396,7 +368,7 @@
    "invalid-input-guard": [
     [
      "$1947",
-     "trap(40) index"
+     "trap(33) index"
     ]
    ]
   },
