@@ -18,6 +18,7 @@ PACKAGES = (
     ("deity-informant", "deity_informant"),
     ("wayward-eagle", "wayward_eagle"),
     ("jennings", "jennings"),
+    ("jennings-handler", "jennings_handler"),
     ("cloudchaymber", "cloudchaymber"),
     ("awhbitahl", "awhbitahl"),
     ("darc-cyty", "darc_cyty"),

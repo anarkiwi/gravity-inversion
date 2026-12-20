@@ -1,4 +1,4 @@
-"""Tests for tools/disasm.py, tools/survey.py, tools/sizes.py, tools/owners.py and
+"""Tests for play coverage, tools/survey.py, tools/sizes.py, tools/owners.py and
 tools/lifterstamp.py."""
 
 import hashlib
@@ -11,7 +11,7 @@ import shutil
 import dejennings as dj
 import pytest
 
-import disasm
+from jennings_handler import playcoverage as disasm
 import lifterstamp
 import mutate
 import owners
@@ -39,7 +39,7 @@ def _listing_bytes(text):
 
 
 def test_disasm_covers_image(sample_psid):
-    """The listing decodes every executed PC and shows every payload byte as loaded."""
+    """The listing includes the entire payload and all executed PCs."""
     load, _, play, image = sidtrace.psid_parts(sample_psid)
     lst = disasm.listing(sample_psid, 200)
     shown = _listing_bytes(dj.text(lst))
@@ -75,12 +75,12 @@ def test_survey_hvsc(sample_psid, tmp_path):
 
 
 def test_disasm_songs(sample_psid):
-    """Coverage of several subtunes merges."""
+    """The merged listing covers both shorter and longer observations."""
 
     def code(text):
         return set(re.findall(r"^([0-9A-F]{4})  (?!.*\.byte)", text, re.M))
 
-    merged = code(dj.text(disasm.listing(sample_psid, 100, [0])))
+    merged = code(dj.text(disasm.listing(sample_psid, 100, 0)))
     assert code(dj.text(disasm.listing(sample_psid, 50, 0))) <= merged
     assert merged == code(dj.text(disasm.listing(sample_psid, [50, 100], [0, 0])))
 

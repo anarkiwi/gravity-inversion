@@ -1,6 +1,6 @@
 """Entry points of a player beyond init and play, certified as a host calls them.
 
-The ``JMP abs`` slots at the image's load address (:func:`image`) name the player's
+The ``JMP abs`` slots at the image's load address (:func:`sid_image`) name the player's
 other entries (stop, sound effect, volume, tempo); each is certified from every song state with
 ``A = 0`` (awhbitahl's ``runfacts.certify``), what it runs beyond play its own code.
 """
@@ -10,27 +10,15 @@ from awhbitahl import runfacts
 
 import runscope
 from jennings_handler.load import sid_image
-from pysidtracker.slots import slot_entries
 from tqdm import tqdm
-from vagrant_moses.c64 import psid_iomap
 from vagrant_moses.memmap import VOLATILE
-
-
-def image(psid):
-    """The dejennings ``Image`` of `psid` (jennings-handler's ``sid_image``: init and play), with
-    an entry ``slot`` for each ``JMP abs`` of the run at the load address whose target is
-    loaded."""
-    img = sid_image(psid)
-    for at, why in slot_entries(img.mem, img.header["load"], img.loaded()).items():
-        img.entry(at, why, img.ports.get(at, psid_iomap(at)))
-    return img
 
 
 def found(psid, executed=frozenset()):
     """``[{slot, target, kind}]`` of the ``JMP abs`` slots at the load address of `psid`
-    (:func:`image`), ascending: `kind` ``init`` or ``play`` (the header's), ``code`` (a start of
+    (:func:`sid_image`), ascending: `kind` ``init`` or ``play`` (the header's), ``code`` (a start of
     `executed`) or ``unrun``."""
-    img = image(psid)
+    img = sid_image(psid)
     named = {}
     for addr, why in img.entries.items():
         for w in ("init", "play"):

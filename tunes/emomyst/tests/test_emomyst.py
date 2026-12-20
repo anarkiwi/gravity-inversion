@@ -3,7 +3,7 @@
 import pytest
 from pysidtracker.reglog import first_divergence
 
-import disasm
+from jennings_handler import playcoverage as disasm
 import footprint
 import sidtrace
 import survey
