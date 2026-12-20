@@ -4,6 +4,7 @@ semantics-preserving permutations of its code and a relocation."""
 import json
 import pathlib
 import re
+from functools import cache
 
 import pytest
 from jennings.acme import assemble
@@ -30,7 +31,13 @@ RELOCATE = [["ADDR    = $1000", "ADDR    = $2345"]]
 @pytest.fixture(scope="module", name="generated")
 def fixture_generated(ref_psid):
     """(units, .h, info) of the original."""
-    return transliterate.transliterate(ref_psid, "commando.h", split=True)
+    return _compiled(bytes(ref_psid))
+
+
+@cache
+def _compiled(psid):
+    """Reference units shared by variants of the same unpatched player."""
+    return transliterate.transliterate(psid, "commando.h", split=True, compact=True)
 
 
 @pytest.fixture(scope="module", name="wrap")
@@ -47,11 +54,7 @@ def _permuted(perm, extra=()):
 
 def _plain(perm, psid, generated):
     """(units, .h) generated from the unpatched `psid` of permutation `perm`."""
-    return (
-        generated[:2]
-        if perm is None
-        else transliterate.transliterate(psid, "commando.h", split=True)[:2]
-    )
+    return generated[:2] if perm is None else _compiled(bytes(psid))[:2]
 
 
 def test_generated_shape(generated):

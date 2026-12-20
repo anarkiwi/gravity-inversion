@@ -4,7 +4,7 @@ all check fixture clean psid liftcheck:
 	for t in $(TUNES); do $(MAKE) -C $$t $@ || exit 1; done
 
 test: all
-	python3 -m pytest -n auto --cov=tools --cov=tunes --cov-report=term-missing
+	python3 -m pytest -n auto --durations=25 --cov=tools --cov=tunes --cov-report=term-missing
 
 fixture songs-smoke: gt2
 
