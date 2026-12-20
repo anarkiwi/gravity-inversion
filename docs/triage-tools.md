@@ -63,6 +63,11 @@ transfer, operand, varied, fact), then
 `synthetic` before `none`, then `scope ...`: the calls the snapshot's facts hold over. For an address those are its stores where it has any, else its
 loads. `needs ...` lines name what the stack that runs `why.py` lacks.
 
+For a deopt, a name, line or instruction query also shows stores at the deopt
+site that the join excluded. An edge with no recorded origin can still lead
+to a store that only synthetic runs made. The store link gives its address,
+origin and reason for exclusion.
+
 With readable pickles, awhbitahl's `factsources.Sources` identifies the
 song state with its route and claim, or the
 synthetic run with its side, source state, call, the bytes it changed and who stores them,

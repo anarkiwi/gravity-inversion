@@ -108,6 +108,7 @@ class Origins(triage.Evidence):
         summary = snap.json(stages.FACTS, {})
         super().__init__(summary)
         self.scope = summary.get("scope")
+        self.left_out = summary.get("left_out", {})
         self.needs = None
         song = snap.pickle(stages.FACTS_PKL)
         self.states = getattr(song, "states", ())
@@ -231,8 +232,11 @@ class Origins(triage.Evidence):
 def owner(functions, name):
     """The lifted function of the provenance `functions` that C function `name` is, or is
     a piece of; None where none."""
-    held = [f for f in functions if name == f or name.startswith(f"{f}_")]
-    return max(held, key=len, default=None)
+    while name:
+        if name in functions:
+            return name
+        name = name.rpartition("_")[0]
+    return None
 
 
 def construct_link(rec):
@@ -267,7 +271,7 @@ class Why:
 
     def __init__(self, snap):
         self.snap = snap
-        self.info = snap.json(stages.INFO)
+        self.info = snap.info
         self.origins = Origins(snap)
         self.needs = []
         if self.origins.needs:
@@ -383,14 +387,28 @@ class Why:
             facts,
         )
 
-    def of_constructs(self, what, recs, more=()):
-        """The answer over construct records `recs` and links `more`: their facts, and for a
-        deopt synth's outcome of its side."""
+    def construct_chain(self, recs, more):
+        """Link constructs and the synthetic outcomes of their edges."""
         chain = [*more, *(construct_link(r) for r in recs)]
         for r in recs:
             side = self.origins.side(*r["edge"]) if r.get("edge") else None
             chain += [side] if side else []
-        facts = self.facts([k for r in recs for k in fact_keys(r)])
+        return chain
+
+    def evidence_keys(self, recs):
+        """Include stores the join omitted at a deoptimization site."""
+        for rec in recs:
+            yield from fact_keys(rec)
+            if rec["construct"] == "deopt":
+                for pc in rec["pcs"]:
+                    for addr in self.origins.left_out.get(str(pc), ()):
+                        yield "access", (pc, True, addr)
+
+    def of_constructs(self, what, recs, more=()):
+        """The answer over construct records `recs` and links `more`: their facts, and for a
+        deopt synth's outcome of its side."""
+        chain = self.construct_chain(recs, more)
+        facts = self.facts(self.evidence_keys(recs))
         return what, chain, facts, facts
 
     def function_link(self, name):
@@ -417,14 +435,14 @@ class Why:
             for n, f in self.functions.items()
             if pc in f.get("pcs", ()) or pc == f.get("entry") or n in named
         ]
-        what, chain, _, _ = self.of_constructs(hx(pc), recs, more)
+        chain = self.construct_chain(recs, more)
         shown = {tuple(x["side"]) for x in chain if x["link"] == "side"}
         chain += [x for x in self.origins.sides_at(pc) if tuple(x["side"]) not in shown]
         links, stores = self.transfer(pc)
         chain += links
-        keys = [k for r in recs for k in fact_keys(r) if pc in k[1][: len(k[1]) - 1]]
+        keys = [k for k in self.evidence_keys(recs) if k[1][0] == pc]
         facts = self.facts([("executed", (pc,)), *keys])
-        return what, chain, facts + self.facts(stores, "operand"), facts
+        return hx(pc), chain, facts + self.facts(stores, "operand"), facts
 
     def index_ranges(self, dispatch):
         """The links of the index range darc-cyty's layout bounds each load of a dispatch
