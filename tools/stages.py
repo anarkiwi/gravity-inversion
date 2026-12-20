@@ -94,7 +94,8 @@ class Lifted(ask.Stack):
 def facts_summary(stack):
     """The JSON summary of `stack`'s facts: the song set's, the synthetic runs' and the
     joined elements by kind, the scope held, each certificate record's `RECORD` fields,
-    synth's sides and the stores its join leaves out."""
+    synth's sides, the stores its join leaves out and the dispatch tables synth was given
+    (darc-cyty's ``Layout.dispatch``)."""
     song, got = stack.song, stack.synthesized[0]
     unproven = has("awhbitahl.synth", "unproven")
     left = {} if got is None or unproven is None else unproven(song, got)
@@ -111,6 +112,7 @@ def facts_summary(stack):
             [s.branch, s.target, s.outcome, s.why] for s in getattr(got, "sides", ())
         ],
         "left_out": {str(pc): sorted(at) for pc, at in sorted(left.items())},
+        "dispatch": json.loads(json.dumps(stack.synthesized[1].get("dispatch", []))),
     }
 
 

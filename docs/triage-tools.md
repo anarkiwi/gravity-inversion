@@ -21,7 +21,7 @@ One lift, as `tools/transliterate.py` does it (`transliterate.transliterate` wit
 | `stamp.json` | the PSID's SHA-256, the options, the scope held ([scope.md](scope.md)), each lifting package's version and source digest (`tools/lifterstamp.py`) |
 | `states.json` | each start state in the facts' order: index, label (the song), digest of its RAM |
 | `facts.pkl`, `synth.pkl` | the certified `Facts` and the `Synthesized`, as `tools/ask.py --snapshot` writes them and awhbitahl's `tools/facts_where.py`, `facts_diff.py` and `facts_cost.py` read them |
-| `facts.json` | `song`, `synthetic` and `joined`: the element keys by kind (awhbitahl docs/factsources.md) of the song set's facts, of the synthetic runs' and of `synth.join`; the `scope` held; each certificate record's `entry`, `form`, `kind`, `closed`, `calls`, `scope`, `claim`, `cost`, `exact` where the stack gives them; synth's `sides` (`[branch, target, outcome, why]`); `left_out`, the stores the join drops (`synth.unproven`, awhbitahl 0.8.0) |
+| `facts.json` | `song`, `synthetic` and `joined`: the element keys by kind (awhbitahl docs/factsources.md) of the song set's facts, of the synthetic runs' and of `synth.join`; the `scope` held; each certificate record's `entry`, `form`, `kind`, `closed`, `calls`, `scope`, `claim`, `cost`, `exact` where the stack gives them; synth's `sides` (`[branch, target, outcome, why]`); `left_out`, the stores the join drops (`synth.unproven`, awhbitahl 0.8.0); `dispatch`, the dispatch tables synth was given (darc-cyty's `Layout.dispatch`: `pc`, `operands`, `loads` as `[pc, base, start, end]`, `entries`, `targets`) |
 | `layout.json`, `cells.json` | darc-cyty's `Layout.json()` as the lift took it, and `Cells.json()` of `cells.cells(layout)`: its decision from the facts alone, over the bytes the runs store |
 | `because.json` | darc-cyty's `because` record of each byte of the image and each address a certified access takes (darc-cyty docs/because.md) |
 | `info.json`, `info.prov.json` | the lift's whole `info` and its construct records (deity-informant docs/folds.md) |
@@ -43,15 +43,16 @@ what the lift did, `because.json` what the memory model says.
 
 | Query | Answers |
 |---|---|
-| `ADDR`, `addr:ADDR` | what the byte is (a constant, a variable, a region byte, a code cell), its construct records, darc-cyty's class, object and mirrors, and every access of it |
+| `ADDR`, `addr:ADDR` | what the byte is (a constant, a variable, a region byte, a code cell), its construct records, darc-cyty's class, object and mirrors, each dispatch table holding it (the transfer, the load, the operand it feeds, its entry), and every access of it |
 | `end:ADDR` | why the object holding the byte ends where it does: the proof, the overrun entry, the highest access of each site behind the end |
-| `pc:PC` | the constructs made from the instruction, its function, its executed fact and its facts in those constructs; for a deopt the untaken edge and synth's outcome of that side |
+| `pc:PC` | the constructs made from the instruction, its function, its executed fact and its facts in those constructs; synth's outcome of every side at the instruction (for a deopt its untaken edge among them); for a patched transfer its dispatch tables and their targets, the index range darc-cyty's layout bounds each table load to with its guards (and any entry outside it), the targets the lift gives it, and each operand byte play or synth stores (of the two after the instruction, up to one a fact executes) with what synth varies there and the stores that write it |
 | `line:N` | the constructs named on line `N` of `lift.c` and the lifted function holding it |
 | `NAME`, `name:NAME` | a C variable, `trap(K)` or function |
 | `fold:ENTRY` | each set of copies with that entry: folded or apart, the rule, and each element one copy has and a sibling lacks |
 
 Numbers are decimal, `0x` or `$` hexadecimal. The output is what the thing is, one line per
-link (construct, memory, mirror, end, entry, function, fold, side, varied, fact), then
+link (construct, memory, mirror, end, entry, function, fold, side, dispatch, index,
+transfer, operand, varied, fact), then
 `origin KIND`: the strongest origin among the facts the chain ends in, `song` before
 `synthetic` before `none`, then `scope ...`: the calls the snapshot's facts hold over. For an address those are its stores where it has any, else its
 loads. `needs ...` lines name what the stack that runs `why.py` lacks.
@@ -97,6 +98,24 @@ element once:
     copy $1051 only: fact executed $1051: synthetic (run and changed bytes: needs awhbitahl 0.8.0)
     copy $1061 only: fact executed $1061: song (route: needs awhbitahl 0.8.0)
     origin song
+
+What selects the targets of incoherent's patched `JSR` at `$0A65` (`pc:0x0A65`)? Each side
+synth has there, the targets the lift gives it, and the operand byte play stores
+(sides and facts abridged):
+
+    side $0A65->$0828: closed, 0#18: $0C79&08=07
+    side $0A65->$084B: unread, needs $1351, $1369
+    dispatch $0A65: operands $0A66 from $0C4F-$0C5E at $09B8, targets $0809 $080F ... $085C
+    patched transfer $0A65: lifted targets $0809 $080F $0816 $0820 ... $084B $085C
+    operand $0A66 scalar (smc): stored by $09BB
+    synth varies $0A66: stores $09BB song; changed by no run
+    fact store $09BB of $0A66: song state 0 (certificate exact); 2 more synthetic runs
+
+A byte a run changed names the kind the domain gave it, and a byte of a dispatch table says
+which entry it is (`0x0C54`):
+
+    dispatch table of $0C49: $0C54 is an entry (5) of $0C4F-$0C5E, loaded at $0C41 into operand $0C4A
+    synth varies $0C54: stores - none; changed by run 3, run 4, ... run 13 as song data
 
 ## Stage diff
 

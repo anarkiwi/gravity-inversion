@@ -32,8 +32,10 @@ QUESTION = re.compile(
 )
 #: The calls of play ``open`` runs unless the question names a number.
 OPEN_CALLS = 1 << 18
+#: The outcomes of a side that are no asymmetry: taken, or proven not to be.
+PROVEN = ("closed", "unreachable")
 #: The strictness levels of ``stray-read``: what is tested, against which reads.
-LEVELS = ("reach", "base", "site")
+LEVELS = ("pointer", "reach", "base", "site")
 
 
 class Unasked(Exception):
@@ -128,8 +130,8 @@ class Stack:
     @cached_property
     def synthesized(self):
         """``(got, kwargs, closings)``: synth's result as the lift calls it, its bounds and
-        the :class:`~awhbitahl.synthcopies.Closing` of each side a run closed; the lift
-        stops there."""
+        the :class:`~awhbitahl.synthcopies.Closing` of each side a run closed that the
+        result holds closed (:func:`closed_closings`); the lift stops there."""
         real, closing, closings = synth.synth, getattr(synth, "Closing", None), []
 
         def grab(*args, **kw):
@@ -145,7 +147,7 @@ class Stack:
         try:
             transliterate.transliterate(self.psid, "ask.h", scope=self.scope)
         except _Synthesized as e:
-            return (*e.args, closings)
+            return (*e.args, closed_closings(e.args[0], closings))
         finally:
             synth.synth = real
             if closing is not None:
@@ -164,8 +166,40 @@ class Stack:
 
     @cached_property
     def info(self):
-        """The lift's `info`."""
-        return transliterate.transliterate(self.psid, "ask.h", scope=self.scope)[2]
+        """The lift's `info`; its call of synth answers with :attr:`synthesized`'s result,
+        the same lift of the same tune and scope, so synth runs once per stack."""
+        got = self.synthesized[0]
+        real = synth.synth
+        synth.synth = lambda *args, **kw: got
+        try:
+            return transliterate.transliterate(self.psid, "ask.h", scope=self.scope)[2]
+        finally:
+            synth.synth = real
+
+
+def closed_closings(got, closings):
+    """The `closings` of the sides synth's result `got` holds closed, the last built of
+    each: synth keeps only its last pass's sides, a closing of an earlier pass is gone.
+    """
+    if got is None:
+        return []
+    closed = {(s.branch, s.target) for s in got.sides if s.outcome == "closed"}
+    last = {tuple(c.side): c for c in closings if tuple(c.side) in closed}
+    return list(last.values())
+
+
+def counterpart(image, closed, side):
+    """The side to ask :func:`~awhbitahl.synthcopies.copy_of` for where `side` (``(branch,
+    target)``) of another branch is the copy's side corresponding to `closed`: of a relative
+    branch the one the same displacement on, of a transfer with an absolute or indirect
+    operand (several targets from one site) the one to the same target, asked at the closed
+    side's displacement; None where `side` does not correspond."""
+    (b0, t0), (b1, t1) = closed, side
+    if b0 == b1 or image[b0] != image[b1]:
+        return None
+    if OPCODES.get(image[b0], ("", ""))[1] == "rel":
+        return side if (t1 - b1) & 0xFFFF == (t0 - b0) & 0xFFFF else None
+    return (b1, (b1 + t0 - b0) & 0xFFFF) if t1 == t0 else None
 
 
 def snapshot(stack, out):
@@ -261,7 +295,10 @@ def ask_varied_unproven(stack, q):
 
 
 def ask_stray_read(stack, q):
-    """A ``(zp),Y`` load of the synthetic facts reads outside the song set's reads."""
+    """A ``(zp),Y`` load of the synthetic facts reads outside the song set's reads:
+    ``pointer`` (the default) through a pointer value no song uses at that load, the
+    other levels at an address outside what songs read (reads past a terminator through
+    a song's own pointer are the original's and count there only)."""
     level, only = q.arg(0, LEVELS[0]), q.addresses(1)
     if level not in LEVELS:
         raise Unasked(f"no such level: {level}")
@@ -271,12 +308,19 @@ def ask_stray_read(stack, q):
         indirect = OPCODES.get(image[pc], ("", ""))[1] == "indy"
         if store or not indirect or (only is not None and pc not in only):
             continue
-        if level == "site":
+        if level == "pointer":
+            reach = {
+                base & 0xFFFF
+                for (at, stored, _), used in song.bases.items()
+                if at == pc and not stored
+                for base, _ in used
+            }
+        elif level == "site":
             reach = song.accesses.get((pc, False), frozenset())
         else:
             reach = stack.domain.reach.get(synthdomain.base_key(image, pc), frozenset())
         read = {
-            base & 0xFFFF if level == "base" else (base + y) & 0xFFFF
+            base & 0xFFFF if level in ("pointer", "base") else (base + y) & 0xFFFF
             for base, y in pairs
         }
         if read - reach:
@@ -288,8 +332,10 @@ def ask_stray_read(stack, q):
 
 
 def ask_copy_asymmetry(stack, q):
-    """A side a run closed has a copy that is not closed, whatever the copy's target; with
-    sides named (``BRANCH-TARGET``, or a branch for any target), both are among them."""
+    """A side a run closed has a copy whose corresponding side (:func:`counterpart`) is
+    neither closed nor proven unreachable, said with the chain's instructions the copy
+    repeats; with sides named (``BRANCH-TARGET``, or a branch for any target), both are
+    among them."""
     copy_of = stack_has("synthcopies", "copy_of")
     got, _, closings = stack.synthesized
     image = stack.states[0].memory
@@ -303,14 +349,18 @@ def ask_copy_asymmetry(stack, q):
     for closing in closings:
         for side in got.sides:
             other = (side.branch, side.target)
-            if side.outcome == "closed" or not (named(closing.side) and named(other)):
+            if side.outcome in PROVEN or not (named(closing.side) and named(other)):
                 continue
-            there = (side.branch + closing.side[1] - closing.side[0]) & 0xFFFF
-            if copy_of(image, closing, (side.branch, there)) is not None:
-                hit.add((*closing.side, *other, side.outcome))
+            asked = counterpart(image, tuple(closing.side), other)
+            copy = None if asked is None else copy_of(image, closing, asked)
+            if copy is not None:
+                span = copy[1]
+                n = sum(p in span for p in closing.path)
+                hit.add((*closing.side, *other, side.outcome, n, span.start))
     text = "; ".join(
-        f"${a:04X}-${b:04X} closed, ${c:04X}-${d:04X} {how}"
-        for a, b, c, d, how in sorted(hit)[:4]
+        f"${a:04X}-${b:04X} closed, ${c:04X}-${d:04X} {how} "
+        f"(copy of {n} instruction{'s' * (n != 1)} from ${lo:04X})"
+        for a, b, c, d, how, n, lo in sorted(hit)[:4]
     )
     return bool(hit), text or "none", len(got.sides)
 

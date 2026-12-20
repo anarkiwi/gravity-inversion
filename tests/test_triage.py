@@ -309,7 +309,7 @@ class Sources:
         if addr != FIELD:
             return {"stores": [{"pc": None, "origin": "none"}], "runs": []}
         store = {"pc": STORE, "origin": "synthetic", "unproven": True}
-        return {"stores": [store], "runs": [{"run": 3}]}
+        return {"stores": [store], "runs": [{"run": 3, "kind": "song data"}]}
 
 
 def test_awhbitahl_origins_name_the_state_and_the_run(snaps, monkeypatch):
@@ -334,7 +334,7 @@ def test_awhbitahl_origins_name_the_state_and_the_run(snaps, monkeypatch):
         "1 more synthetic runs"
     )
     assert links(rec, "varied")[0]["text"] == (
-        "synth varies $3040: stores $1057 synthetic unproven; changed by run 3"
+        "synth varies $3040: stores $1057 synthetic unproven; changed by run 3 as song data"
     )
     assert links(answer(snaps, SKIP, str(TABLE)), "varied") == []
     (snaps["plain"][1] / "facts.pkl").rename(snaps["plain"][1] / "kept.pkl")
@@ -343,6 +343,102 @@ def test_awhbitahl_origins_name_the_state_and_the_run(snaps, monkeypatch):
     finally:
         (snaps["plain"][1] / "kept.pkl").rename(snaps["plain"][1] / "facts.pkl")
     assert rec["needs"] == ["awhbitahl 0.8.0 facts (ValueError: nothing to source)"]
+
+
+def transfers(root):
+    """A snapshot of a ``JSR`` at $0C49 whose low operand byte $0C4A play stores at $0C44,
+    its high byte constant, and a ``BCC`` at $1951 with a patched offset whose next
+    instruction $1953 a fact executes; synth's sides at both."""
+    root.mkdir()
+    sides = [
+        [0x0C49, 0x0809, "closed", "0#5517: $0C54&FF=09"],
+        [0x0C49, 0x084B, "closed", "0#5517: $0C54&FF=4B"],
+        [0x0A65, 0x084B, "unread", "needs $1351, $1369"],
+        [0x1951, 0x1953, "closed", "0#44: $1937&FF=00"],
+    ]
+    executed = [[0x0C44], [0x0C49], [0x1951], [0x1953]]
+    access = [[0x0C44, 1, 0x0C4A], [0x194A, 1, 0x1952], [0x1947, 0, 0x1953]]
+    dispatch = [
+        {
+            "pc": 0x0C49,
+            "operands": [0x0C4A],
+            "loads": [[0x0C41, 0x0C4F, 0x0C4F, 0x0C5F]],
+            "entries": [4, 5, 6],
+            "targets": [0x0820, 0x084B],
+        }
+    ]
+    summary = {
+        "song": {"executed": executed, "access": access},
+        "sides": sides,
+        "dispatch": dispatch,
+    }
+    info = {
+        "jumps": {str(0x0C49): [0x0820, 0x084B]},
+        "provenance": {"cells": [0x0C4A, 0x1952, 0x1953]},
+    }
+    because = {
+        str(0x0C4A): {"class": "scalar", "kind": "smc"},
+        str(0x1952): {"class": "scalar", "kind": "smc"},
+    }
+    ranges = [
+        {"pc": 0x0C41, "store": False, "lo": 5, "hi": 15, "why": ["$0C2F compares Y"]},
+        {"pc": 0x0C44, "store": True, "lo": 0, "hi": 0, "why": []},
+    ]
+    for name, data in (
+        ("layout.json", {"ranges": ranges}),
+        ("facts.json", summary),
+        ("info.json", info),
+        ("because.json", {"records": because}),
+    ):
+        (root / name).write_text(json.dumps(data), "utf-8")
+    return why.Why(stages.Snapshot(root))
+
+
+def test_a_patched_transfer_names_its_sides_targets_and_operand_stores(tmp_path):
+    """Every side synth has at the pc, the lift's targets, and each operand byte play
+    stores with its stores; an operand ends at an instruction a fact executes."""
+    got = transfers(tmp_path / "snap")
+    rec = got.answer("pc:0x0C49")
+    assert [x["side"] for x in links(rec, "side")] == [
+        [0x0C49, 0x0809],
+        [0x0C49, 0x084B],
+    ]
+    assert links(rec, "side")[0]["text"] == (
+        "side $0C49->$0809: closed, 0#5517: $0C54&FF=09"
+    )
+    assert links(rec, "transfer")[0]["text"] == (
+        "patched transfer $0C49: lifted targets $0820 $084B"
+    )
+    operand = links(rec, "operand")
+    assert [x["text"] for x in operand] == [
+        "operand $0C4A scalar (smc): stored by $0C44"
+    ]
+    stores = [f for f in links(rec, "fact") if f["role"] == "operand"]
+    assert [f["element"] for f in stores] == [
+        {"pc": 0x0C44, "store": True, "addr": 0x0C4A}
+    ]
+    assert links(rec, "dispatch")[0]["text"] == (
+        "dispatch $0C49: operands $0C4A from $0C4F-$0C5E at $0C41, targets $0820 $084B"
+    )
+    assert [x["text"] for x in links(rec, "index")] == [
+        "index of $0C41: 5-15 ($0C2F compares Y); entries outside it: 4"
+    ]
+    table = links(got.answer("0x0C54"), "dispatch")
+    assert [x["text"] for x in table] == [
+        "dispatch table of $0C49: $0C54 is an entry (5) of $0C4F-$0C5E, loaded at $0C41 "
+        "into operand $0C4A"
+    ]
+    assert (
+        "outside the entries (0)" in links(got.answer("0x0C4F"), "dispatch")[0]["text"]
+    )
+    assert links(got.answer("0x0C5F"), "dispatch") == []
+    rec = got.answer("pc:0x1951")
+    assert [x["addr"] for x in links(rec, "operand")] == [0x1952]
+    assert links(rec, "transfer") == [] and len(links(rec, "side")) == 1
+    assert links(rec, "dispatch") == []
+    rec = got.answer("pc:0x0A65")
+    assert links(rec, "side")[0]["outcome"] == "unread"
+    assert links(rec, "operand") == [] and links(rec, "transfer") == []
 
 
 def test_a_snapshot_does_not_differ_from_itself(snaps, capsys):
