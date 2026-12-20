@@ -26,7 +26,7 @@ pygoattracker's `songimage.song_image` lays a `TypedSong` out as GoatTracker's r
 second byte), the frequency table, the orderlist and pattern pointer tables, then the
 orderlists and the packed patterns. `tools/gtpack.py` packs it with pygoattracker's
 `pack.pack_song`, which assembles `src/player.s` from the pinned GoatTracker 2.76 release
-archive (`make fixture` fetches it into `fixtures/`, SHA-256 checked; `gt2sources.parse`) at
+archive (`make fixture` fetches it into `.fixturecache/`, SHA-256 checked; `gt2sources.parse`) at
 `$8000` with those data labels and the relocator defines. The bytes before the first table,
 which `song_image` fills for pygoattracker's playspec, are zeroed. Init is `mt_init` (A the
 subtune), play `mt_play`; the PSID declares one song per subtune.
@@ -148,3 +148,16 @@ image (instrument columns, speed and pulse rows, orderlists and patterns read ba
 pygoattracker's decoders), every load of play inside the layout or the playroutine, and runs the
 smoke run; a slow test runs check B over a `small` full-build sweep, whose songs play packed
 rests and every command, and requires both differences empty.
+
+## Local GoatTracker archive
+
+Install the dependencies in `requirements.txt` before running `make fixture`.
+`make gt2` resolves just the GoatTracker archive in `fixtures.toml`. It accepts a
+cached `fixtures/gt2_276.zip` or a local tree containing the pinned release under
+any filename. From the repository root, run
+
+    fixturecache prime fixtures.toml --from-dir /path/to/local/backup
+    FIXTURECACHE_OFFLINE=1 make gt2
+
+The separate MD5-pinned tune downloads in `common.mk` still require their named
+files under `fixtures/` for offline builds.

@@ -1,7 +1,4 @@
 TUNES := $(sort $(dir $(wildcard tunes/*/Makefile)))
-GT2 := fixtures/gt2_276.zip
-GT2_URL := https://csdb.dk/getinternalfile.php/213485/GoatTracker_2.76.zip
-GT2_SHA256 := c1b6b159ec0d37ae68599ac83be8934a71cd543e480eb5225f844b62151cea34
 
 all check fixture clean psid liftcheck:
 	for t in $(TUNES); do $(MAKE) -C $$t $@ || exit 1; done
@@ -9,15 +6,12 @@ all check fixture clean psid liftcheck:
 test: all
 	python3 -m pytest -n auto --cov=tools --cov=tunes --cov-report=term-missing
 
-fixture: $(GT2)
+fixture songs-smoke: gt2
 
-$(GT2):
-	mkdir -p $(dir $@)
-	curl -fsSL -o $@.tmp '$(GT2_URL)'
-	echo '$(GT2_SHA256)  $@.tmp' | sha256sum -c --quiet
-	mv $@.tmp $@
+gt2:
+	python3 tools/gtfixture.py
 
-songs-smoke: $(GT2)
+songs-smoke:
 	PYTHONPATH=tools python3 tools/gensongs.py smoke out/songs-smoke
 
 readability: psid
@@ -39,4 +33,4 @@ lint:
 	pylint tools tests tunes
 	pysayme check --behaviour
 
-.PHONY: all check fixture clean psid liftcheck test lint readability prg codemetrics songs-smoke gate
+.PHONY: gt2 all check fixture clean psid liftcheck test lint readability prg codemetrics songs-smoke gate

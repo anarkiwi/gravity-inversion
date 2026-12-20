@@ -1,0 +1,4 @@
+[fixtures.gt2]
+filename = "gt2_276.zip"
+sha256 = "c1b6b159ec0d37ae68599ac83be8934a71cd543e480eb5225f844b62151cea34"
+sources = ["https://csdb.dk/getinternalfile.php/213485/GoatTracker_2.76.zip"]
