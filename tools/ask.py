@@ -166,8 +166,15 @@ class Stack:
 
     @cached_property
     def info(self):
-        """The lift's `info`."""
-        return transliterate.transliterate(self.psid, "ask.h", scope=self.scope)[2]
+        """The lift's `info`; its call of synth answers with :attr:`synthesized`'s result,
+        the same lift of the same tune and scope, so synth runs once per stack."""
+        got = self.synthesized[0]
+        real = synth.synth
+        synth.synth = lambda *args, **kw: got
+        try:
+            return transliterate.transliterate(self.psid, "ask.h", scope=self.scope)[2]
+        finally:
+            synth.synth = real
 
 
 def closed_closings(got, closings):

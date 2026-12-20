@@ -268,6 +268,26 @@ def test_closings_are_the_last_passes_of_the_sides_it_holds_closed(monkeypatch):
     assert not ask.closed_closings(None, closings)
 
 
+def test_info_lifts_with_the_synth_result_already_found(monkeypatch):
+    """`info`'s lift answers its synth call with `synthesized`'s result: synth runs once."""
+    runs, result = [], SimpleNamespace(sides=())
+
+    def counted(*_args, **_kw):
+        runs.append(1)
+        return result
+
+    def lift(*_args, **_kw):
+        got = synth.synth([], 0, (), None, quiet=True)
+        return None, None, {"got": got}
+
+    monkeypatch.setattr(synth, "synth", counted)
+    monkeypatch.setattr(ask.transliterate, "transliterate", lift)
+    stack = ask.Stack(b"")
+    stack.__dict__["synthesized"] = (result, {}, [])
+    assert stack.info == {"got": result}
+    assert not runs and synth.synth is counted
+
+
 def test_lift_counts_and_missing_stack_parts():
     """`info` counts against the threshold; a part the stack lacks leaves a question unasked."""
     stack = synthetic(info={"unbounded": [1, 2], "unmirrored": 0})
