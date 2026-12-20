@@ -7,7 +7,8 @@ they lack is added there, not written in this repository (deity-informant `docs/
 
 | Need | Use |
 |---|---|
-| Listing of init and play, with computed transfers resolved | `jennings-handler dis PSID --run --songlengths ROOT/DOCUMENTS/Songlengths.md5 > OUT`. Select subtunes with repeated one-based `--song N`. For a fixed observation window use `--frames N`. |
+| Listing of init and play, with computed transfers resolved | `jennings-handler dis PSID --run --songlengths ROOT/DOCUMENTS/Songlengths.md5 > OUT`. Select subtunes with repeated one-based `--song N`. For a fixed observation window use `--frames N`. Add `--synth` for synthetic sides or `--no-prune` to retain untaken sides. |
+| PSID listing from play coverage in Python | `jennings_handler.playcoverage.listing(data, frames, song)` uses a zero-based song index and counts play calls. Pass `cov=` to reuse an existing coverage map. |
 | A listing, cross-references, byte search or a trace from the command line | `dejennings dis`, `dejennings xref`, `dejennings find`, `dejennings info`, `dejennings trace` |
 | A recursive descent of a memory image from entries | `dejennings.descend(mem, entries, oracle=, extents=)` (a `dejennings.Listing`: instructions, byte classes, labels, rows, resolutions, unreachable sides) |
 | A linear sweep of an address range | `dejennings.linear(mem, lo, hi, names=)` |
