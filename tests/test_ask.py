@@ -133,6 +133,8 @@ def test_stray_read_levels_differ_in_what_they_hold_a_read_against():
     past = synthetic(bases={(0x10, False, 0): {(0x8E, 9)}})
     assert ask.ask_stray_read(past, ask.Asked("stray-read"))[0] is False
     assert ask.ask_stray_read(past, ask.Asked("stray-read", ("reach",)))[0] is True
+    advanced = synthetic(bases={(0x10, False, 0): {(0x90, 0)}})
+    assert ask.ask_stray_read(advanced, ask.Asked("stray-read"))[0] is False
     elsewhere = synthetic(bases={(0x10, False, 0): {(0x70, 0)}})
     yes, found, _ = ask.ask_stray_read(elsewhere, ask.Asked("stray-read"))
     assert yes and "$0010 reads $0070" in found
@@ -278,8 +280,10 @@ def test_closings_are_the_last_passes_of_the_sides_it_holds_closed(monkeypatch):
     assert not ask.closed_closings(None, closings)
 
 
-def test_info_lifts_with_the_synth_result_already_found(monkeypatch):
-    """`info`'s lift answers its synth call with `synthesized`'s result: synth runs once."""
+def test_one_lift_gives_synth_and_info(monkeypatch):
+    """synth's result and the lift's `info` come from one lift: synth runs once; a lift
+    that fails after synth still answers the synth questions, and one with no synth none.
+    """
     runs, result = [], SimpleNamespace(sides=())
 
     def counted(*_args, **_kw):
@@ -293,9 +297,21 @@ def test_info_lifts_with_the_synth_result_already_found(monkeypatch):
     monkeypatch.setattr(synth, "synth", counted)
     monkeypatch.setattr(ask.transliterate, "transliterate", lift)
     stack = ask.Stack(b"")
-    stack.__dict__["synthesized"] = (result, {}, [])
-    assert stack.info == {"got": result}
-    assert not runs and synth.synth is counted
+    assert stack.synthesized[0] is result and stack.info == {"got": result}
+    assert runs == [1] and synth.synth is counted
+
+    def failing(*_args, **_kw):
+        synth.synth([], 0, (), None)
+        raise ValueError("after synth")
+
+    monkeypatch.setattr(ask.transliterate, "transliterate", failing)
+    stack = ask.Stack(b"")
+    assert stack.synthesized[0] is result
+    with pytest.raises(ValueError, match="after synth"):
+        _ = stack.info
+    monkeypatch.setattr(ask.transliterate, "transliterate", lambda *a, **k: (0, 0, {}))
+    with pytest.raises(ask.Unasked, match="no synth"):
+        _ = ask.Stack(b"").synthesized
 
 
 def test_lift_counts_and_missing_stack_parts():
