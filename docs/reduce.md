@@ -1,98 +1,51 @@
 # Reduction
 
-`tools/reduce.py` turns a PSID that shows a problem into a cheaper PSID that still shows it.
-The problem is whatever a test command says it is; `tools/ask.py` asks the narrow questions
-tests are made of, and `tools/reprocheck.py` asks a set of them of their reduced tunes.
-
-Reduced tunes hold tune data: write them under `out/`, which is ignored, and never commit them.
+Use `jennings-handler reduce` to minimize a PSID while keeping a particular
+property of the gravity-inversion lift. `tools/ask.py` tests that property
+and `tools/reprocheck.py` runs a set of questions against their reduced tunes.
+Keep the outputs under the ignored `out/` directory because they contain tune data.
 
 ## Use
 
-    python3 tools/reduce.py PSID out/reduce/NAME.sid --test CMD
-        [--metric] [--calls N] [--max-cycles N] [--mean-cycles N] [--passes A,B,...]
-        [--voices N]
-        [--timeout S] [--seed N]
-    python3 tools/reduce.py PSID OUT.sid --replay out/reduce/NAME.json
+From the repository root, check the question on the input before reducing.
+For example, to preserve a lift with at least one unbounded access, run
 
-It writes `NAME.sid`, the manifest `NAME.json` and the last candidate tested under
-`NAME.work/`. SIGINT or SIGTERM stops the reduction and writes the best tune so far, the
-manifest marked `interrupted`.
+```sh
+mkdir -p out/reduce
+python3 tools/ask.py INPUT.sid 'unbounded>=1'
+jennings-handler reduce INPUT.sid out/reduce/small.sid \
+  --test 'python3 tools/ask.py {} unbounded>=1' --calls 2000
+python3 tools/ask.py out/reduce/small.sid 'unbounded>=1'
+jennings-handler reduce INPUT.sid out/reduce/replay.sid --replay out/reduce/small.json
+```
 
-## The test command
+The reducer splits the test command into arguments with shell quoting and
+replaces `{}` with the candidate path. Without a placeholder it appends the
+path. Exit 0 means the candidate still has the property. A timeout or any
+other exit status fails the test. Use a script for pipelines or redirections.
+When the test fails on the input the reducer can return the original tune.
+Check the manifest's `before` and `after` costs and the final question.
 
-`CMD` is a shell command. The candidate's path replaces `{}` in it, or is appended where it
-has none. It exits 0 while the problem shows and anything else where it does not. It runs in
-the directory `reduce.py` runs in, so it may name any interpreter, virtual environment,
-branch checkout or Docker image; the reducer needs none of them. A run longer than
-`--timeout` seconds counts as failed; this is the one input that is not deterministic.
+The reducer's `--calls` bounds play per distinct post-init state. To bound
+the lift as well, include `--calls` inside the test command. With `--metric`,
+include `--cost` in an ask command that prints a numeric cost. This number
+leads the comparison, followed by the sum of play calls (cap plus one for
+each open state), touched image bytes, byte sum and image length.
 
-With `--metric` the test also prints a line `reduce-cost: NUMBER`, which leads the cost.
-
-A test names one construct, fact or count, not a class of them, so that the reduction cannot
-swap the problem for another of the same class.
-
-## Cost
-
-A candidate is measured in process before the test runs: init per song, then play called
-from each distinct start state until its memory outside the volatile ranges repeats, with
-awhbitahl's `MPU.orbit`.
-`--calls` bounds the calls per state, `--max-cycles` the cycles of one call and `--mean-cycles`
-the cycles of a call on average, checked over the first 64 and 2048 calls before all are run.
-A candidate whose init fails, or whose play jams, loads a volatile address, does not return
-within the cycle cap or exceeds the average, is rejected there.
-
-The cost is compared field by field:
-
-| Field | Value |
-|---|---|
-| `metric` | the test's `reduce-cost` with `--metric`, else 0 |
-| `calls` | calls of play to the whole state's repeat, summed over the start states; the cap plus one for a state still open at the cap |
-| `touched` | image bytes play loads, stores or executes over those calls |
-| `weight` | sum of the image's bytes |
-| `size` | image bytes |
-
-A candidate is accepted where the test passes and its cost is lower. Without `--metric` the
-test runs only on candidates that already cost less. Where the problem needs an orbit longer
-than the cap, `calls` stays at the cap and the later fields carry the reduction; a test that
-prints the number that makes the problem expensive gives it a better lead.
-
-## Passes
-
-A pass reads the current tune's measurement and proposes candidates; the driver searches each
-proposal as a set halved on failure (delta debugging), as ordered alternatives, or by
-bisection from the largest cut. The passes run in order, again until a round accepts nothing.
-`reducepasses.PASSES` maps names to passes and `DEFAULT` orders them; a new pass is an entry.
-
-| Pass | Candidates |
-|---|---|
-| `one_song` | the header's song count bisected down; then, where at most 8 songs are left, one song alone, another than the first reached through a five-byte stub appended to the image that loads its number and jumps to init |
-| `inert` | image bytes neither play nor init touches become 0: all at once, else in halves down to a 32nd of them |
-| `voices` | one voice takes another's entries of every per-voice song data table (a table one load site reads at `--voices` evenly spaced bytes) |
-| `sequences` | the end marker of a song data table, the last one or two bytes a load site reads of a contiguous run, written earlier in each sequence it ends: all sequences emptied at once, then each bisected |
-| `counters` | the bytes counters are reloaded from take smaller values: for a store to a cell some `DEC` counts down, the operand of the immediate load before it, else the song data byte loaded last before it |
-| `trim` | trailing zero bytes neither play nor init touches leave the image |
-| `slice` | experimental, not in the default order: executed instructions become NOPs, each call, then the others in halves down to a 32nd of them, with no dependence information; it needs `--metric`, or a cut that lowers the bytes touched |
-
-Song data is the image bytes play loads and neither stores nor executes, init's stores
-excluded; a table is the song data one load site reads. A byte is only rewritten to a value
-its table already holds, or to a smaller counter value.
-
-`--seed` other than 0 shuffles the order of set searches; a reduction is a function of the
-input, the test's answers, the caps, the passes and the seed.
-
-## Manifest
-
-`NAME.json` holds the input path, test command, caps, passes, seed, cost `before` and `after`,
-whether the final orbit is `closed`, the candidates measured and tests run, the output's
-SHA-256 and each accepted change in order: its `pass`, the cost reached, `header`
-(`{field: [old, new]}`) and `bytes` (`[address, old, new]`, `null` for a byte one image
-lacks). `--replay` applies a manifest to its input and fails where a byte differs.
+The reducer records verified edits in `small.json`. Replay takes the original
+input and the jennings-handler manifest. For the pass list, banked measurement,
+cycle limits and search options see the
+[jennings-handler reduction guide](https://github.com/anarkiwi/jennings-handler/blob/main/docs/ask-reduce.md).
 
 ## Questions
 
+`tools/ask.py` delegates orbit, certificate, fact and side queries to
+`jennings_handler.predicates`. It supplies the lift's own song facts, synth
+result and scope. The `open` question runs the reducer's C64 measurement.
+
     python3 tools/ask.py SID QUESTION [--stack CMD] [--cost] [--scope S] [--calls N[,N...]]
 
-exits 0 for yes, 1 for no and 2 where the question could not be asked (init or the lift
+The command exits 0 for yes, 1 for no and 2 where the question could not be asked (init or the lift
 fails, the stack lacks what the question reads), and prints one line with what it found,
 ending `; scope ...`: the calls its facts hold over ([scope.md](scope.md)). A reduced tune
 has no documented length: `--calls` gives its count, and reaches the other stack too.
@@ -125,22 +78,19 @@ other stage's product ([triage-tools.md](triage-tools.md)).
 | `copy-asymmetry[:BRANCH,...]` | a side a run closed (of synth's last pass) has a copy (`synthcopies.copy_of` of its chain) whose corresponding side is `open` or `unread` (neither closed nor proven `unreachable`): of a relative branch the side the same displacement on, of a transfer through an absolute or indirect operand the side to the same target |
 | `unbounded[>=N]`, `unmirrored[>=N]` | the lift's `info` holds that many |
 
-Numbers are decimal or `0x` hexadecimal. The synth questions lift as
-`tools/transliterate.py` does and stop at the lift's call of `synth.synth`.
+Numbers are decimal or `0x` hexadecimal. The synth questions use the result of
+`synth.synth` recorded during the same lift that supplies `info`. A later failure
+in the lift leaves that synth result available.
 
 ### In jennings-handler
 
 `jennings-handler ask SID QUESTION` asks `open`, `count`, `form`, `refused`, `fact` and `side` of
 its own run, and also `origin:QUERY=KIND`. Its exit statuses mean the same, and so do
 `--stack`, `--unlike`, `--cost` and `--calls`; a documented length comes from
-`--songlengths FILE`. Two questions differ: a bare `fact:` asks only the certified facts, and
-`@synthetic` asks whether the synthetic facts hold the fact, not whether only they do.
-`jennings-handler reduce SID OUT --test CMD` is the reducer with the default passes and a
-manifest that `--replay` replays. It has no `slice` pass and no `--voices`. Both start
-init on a flat machine, so they refuse a tune whose init waits on the raster
-(jennings-handler#51). Until that is fixed, `tools/ask.py` and `tools/reduce.py` keep these
-questions and the reducer. The synth-defect questions (`varied-unproven`, `stray-read`,
-`copy-asymmetry`) and the lift's counts (`unbounded`, `unmirrored`) are asked only here.
+`--songlengths FILE`. A bare `fact:` queries certified facts. The handler's
+`@synthetic` checks for membership in the synthetic facts. The lift tool's
+`@synthetic` also checks that the song facts omit it. Use `tools/ask.py` for
+`varied-unproven`, `stray-read`, `copy-asymmetry`, `unbounded` and `unmirrored`.
 
 ## Reproduction sets
 

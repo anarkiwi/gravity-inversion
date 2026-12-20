@@ -12,11 +12,7 @@ import pathlib
 import shlex
 import subprocess
 import sys
-import time
 
-#: The word printed for each exit status of tools/ask.py, and the status of yes.
-WORDS = ("present", "absent", "unasked")
-ABSENT = 1
 #: The command that runs Python on an awhbitahl checkout, as ``--stack`` takes it.
 AWSTACK = f"sh {pathlib.Path(__file__).with_name('awstack.sh')} {{}} python3"
 
@@ -48,24 +44,12 @@ def check(config, label=""):
     """Ask each entry of `config` on the installed stack, tunes shared between questions
     lifted once; a line each. Whether every judged property is absent."""
     ask, runscope = (importlib.import_module(m) for m in ("ask", "runscope"))
-    stacks, clean = {}, True
-    for name, sid, question, informational, scope in entries(config):
-        start = time.monotonic()
-        try:
-            if (sid, scope) not in stacks:
-                stacks[sid, scope] = ask.Stack(sid.read_bytes(), runscope.Asked(*scope))
-            stack = stacks[sid, scope]
-            status, line, _ = ask.answer(stack, question)
-            line += f"; scope {ask.scope_of(stack)}"
-        except OSError as e:
-            status, line = ask.UNASKED, f"unasked {question}: {e}"
-        taken = time.monotonic() - start
-        clean &= informational or status == ABSENT
-        name += " [informational]" if informational else ""
-        found = line.split(": ", 1)[-1]
-        text = f"{label}{name}: {WORDS[status]} ({taken:.1f}s) {question}: {found}"
-        print(text, flush=True)
-    return clean
+    predicates = importlib.import_module("jennings_handler.predicates")
+
+    def load(path, scope):
+        return ask.Stack(path.read_bytes(), runscope.Asked(*scope))
+
+    return predicates.check(entries(config), load, ask.answer, ask.scope_of, label)
 
 
 def main(argv=None):

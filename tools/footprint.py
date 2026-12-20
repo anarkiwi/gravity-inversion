@@ -19,7 +19,7 @@ from vagrant_moses import memmap
 from jennings.acme import read_symbol_list
 
 from constructs import ROOT, load
-from disasm import code_bytes, coverage
+from jennings_handler.playcoverage import code_bytes, coverage
 from sidtrace import psid_parts, songs
 
 IO, STACK, ZP = (memmap.IO_BASE, memmap.IO_LAST + 1), (0x100, 0x200), (0, 0x100)

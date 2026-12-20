@@ -204,7 +204,7 @@ With a fact and its provenance (`tools/why.py`), the stage is decided in this or
 | G8 exactness evidence | Is each certificate's fact set exact, an upper bound or sampled, and by what check? | awhbitahl | Y2, Y3, rule 2 of *Owner of a fact* | awhbitahl 0.8.0 (`exact` on each record), copied into `facts.json` |
 | G9 triage report | All of the above for a fixture, variant or tune, ranked, against the previous run | gravity-inversion | the loop | open |
 | G10 ask | Does this `.sid` on this stack show this one thing? Answered by exit code | gravity-inversion | every interestingness test | `tools/ask.py SID QUESTION [--stack CMD] [--unlike CMD]` ([reduce.md](reduce.md#questions)), `tools/reprocheck.py`. Open: the questions below that `ask.py` does not list |
-| G11 fixture from a reduced tune | A tune-free synthetic fixture that shows what a reduced tune shows | gravity-inversion emits, the owner's repository keeps | [Fixture gaps](#fixture-gaps) | open; `tools/reduce.py` gives the reduced tune |
+| G11 fixture from a reduced tune | A tune-free synthetic fixture that shows what a reduced tune shows | gravity-inversion emits, the owner's repository keeps | [Fixture gaps](#fixture-gaps) | open; `jennings-handler reduce` gives the reduced tune |
 
 Records are JSON, addresses integers, one record per line where a file holds many. A tool in a
 dependency is specified here and built there (stack.md, *Tools follow capability*); the
@@ -453,9 +453,8 @@ not return exits 2.
 
 ### G11 fixture from a reduced tune
 
-A reduced tune is still the tune's code and data: it is kept in `out/` and never committed, so
-it cannot be a regression test. `tools/reduce.py --fixture OUT.asm` (planned with the reducer's
-code slicing) would emit ACME source that jennings assembles, holding only what the finding's
+Keep reduced tunes in `out/` and never commit them. They contain tune code and data.
+A proposed fixture generator would emit ACME source that jennings assembles, holding only what the finding's
 facts name: the instructions on the paths between the finding's stores, loads and branches,
 re-emitted at fresh addresses with fresh operand values and tables filled by rule (a ramp, a
 constant), and a start state written by a generated init. It takes: the code slicing pass; G2
@@ -463,7 +462,7 @@ and G4 to say which instructions and accesses the symptom rests on; a check that
 passes the finding's interestingness test and that the test fails once the fix is in; and a
 check that no run of its bytes longer than an instruction's is a run of the tune's image.
 Until then a fixture is written by hand from the reduced tune's listing
-(`tools/disasm.py`). Test: from a reduced fuzz player the emitted source assembles, passes the
+(`jennings-handler dis --run`). Test: from a reduced fuzz player the emitted source assembles, passes the
 test, and shares no such run with its source.
 
 ## Fixture gaps
@@ -524,7 +523,7 @@ done by hand. `cause: unattributed` is allowed only with `gaps` set.
 
 - Diagnosis and fixes iterate on a cut-down reproduction that runs in seconds: a fixture of
   [Fixture gaps](#fixture-gaps) where one shows the symptom, else the tune reduced by
-  `tools/reduce.py PSID OUT.sid --test CMD` ([reduce.md](reduce.md)). They never iterate on a
+  `jennings-handler reduce PSID OUT.sid --test CMD` ([reduce.md](reduce.md)). They never iterate on a
   curated tune's whole arc.
 - The reducer takes the `.sid` that shows the symptom and an interestingness test: a shell
   command given a candidate `.sid` path that exits 0 while the symptom is present. It keeps a

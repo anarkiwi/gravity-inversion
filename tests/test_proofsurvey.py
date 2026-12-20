@@ -5,6 +5,8 @@ calls; contained runs and resuming."""
 
 import json
 import os
+import sys
+from unittest.mock import patch
 
 import pytest
 from jennings.acme import assemble
@@ -261,13 +263,23 @@ def test_run_resume_summary(tmp_path, capsys):
     assert "scopes: forever 1" in text
 
 
+def child(conn, path, opts, limits):
+    """Exercise the real CPU limit inside certification, independent of solver speed."""
+
+    def workload(*_args):
+        return sum(range(sys.maxsize))
+
+    with patch.object(S.runscope, "certify", workload):
+        S.child(conn, path, opts, limits)
+
+
 def test_contained_limits(tmp_path):
     """A tune past its CPU limit or the wall clock is a timeout in the stage it was in."""
-    path = tmp_path / "counter.sid"
-    path.write_bytes(psid("counter"))
+    path = tmp_path / "ok.sid"
+    path.write_bytes(psid("ok"))
     ctx = S.context()
     lim = {"cpu": 1, "after": 1, "memory": 8, "wall": 120}
-    rec = S.contained(str(path), {"play": 4}, lim, ctx)
+    rec = S.contained(str(path), {"play": 4}, lim, ctx, module="test_proofsurvey")
     assert rec["outcome"] == "timeout" and rec["killed"] == {
         "stage": "certificate",
         "why": "cpu",

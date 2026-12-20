@@ -7,8 +7,8 @@ they lack is added there, not written in this repository (deity-informant `docs/
 
 | Need | Use |
 |---|---|
-| Listing of a PSID's init and play code, computed transfers resolved | `jennings-handler dis PSID --run [--song N] [--frames N \| --songlengths DOCUMENTS/Songlengths.md5] [--synth]`: the run's observed facts as the oracle, darc-cyty's extents of play's certified facts, `--synth` synth's sides; `--no-prune` keeps the sides the run never took. For a tune whose play runs several times a frame, give its documented length in frames with `--frames` (jennings-handler#58) |
-| The same listing inside a tool | `tools/disasm.py` `listing(data, frames, song)` (a `dejennings.descend` of init, play and their `JMP` slots, the coverage of the play calls, `coverage(...)`, as its oracle) |
+| Listing of init and play, with computed transfers resolved | `jennings-handler dis PSID --run --songlengths ROOT/DOCUMENTS/Songlengths.md5 > OUT`. Select subtunes with repeated one-based `--song N`. For a fixed observation window use `--frames N`. Add `--synth` for synthetic sides or `--no-prune` to retain untaken sides. |
+| PSID listing from play coverage in Python | `jennings_handler.playcoverage.listing(data, frames, song)` uses a zero-based song index and counts play calls. Pass `cov=` to reuse an existing coverage map. |
 | A listing, cross-references, byte search or a trace from the command line | `dejennings dis`, `dejennings xref`, `dejennings find`, `dejennings info`, `dejennings trace` |
 | A recursive descent of a memory image from entries | `dejennings.descend(mem, entries, oracle=, extents=)` (a `dejennings.Listing`: instructions, byte classes, labels, rows, resolutions, unreachable sides) |
 | A linear sweep of an address range | `dejennings.linear(mem, lo, hi, names=)` |
@@ -27,7 +27,7 @@ they lack is added there, not written in this repository (deity-informant `docs/
 | The words of a hand-written split jump table | `cloudchaymber.vsa.resolve.split_table(mem, lo, hi, n, stride=, high=)` |
 | Unrun code and the branch sides the code never takes | `cloudchaymber.frontier` (`frontier.unreachable`) |
 | A subroutine under coverage, a byte counting for polls | `awhbitahl.coverage.call(mpu, addr, a, max_steps=, counter=(address, steps))` |
-| Branches a coverage run saw go one way | `tools/disasm.py` `one_way(data, cov)` |
+| Branches a coverage run saw go one way | `jennings_handler.playcoverage.one_way(data, cov)` |
 | Play's certified run facts from every song's start state | `awhbitahl.runfacts.certify(states, pc, volatile)` (`tools/transliterate.py` `play_facts`) |
 | Synthetic facts for the code no song runs | `awhbitahl.synth.synth(states, pc, volatile, facts, **darc_cyty.cells.synth_bounds(layout))` (`tools/transliterate.py` `play_synthetic`) |
 | Table extents, overruns, song data and mirrors | `darc_cyty.extents.Layout` (the lift's `Program.extents`) |

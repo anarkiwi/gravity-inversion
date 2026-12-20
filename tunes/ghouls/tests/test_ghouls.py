@@ -3,7 +3,7 @@ songs."""
 
 import pytest
 
-import disasm
+from jennings_handler import playcoverage as disasm
 import gen_ghouls
 import sidtrace
 import tunetest

@@ -12,7 +12,7 @@ import ablate
 import cflow
 import fuzzplayer
 from costs import refs
-from disasm import coverage, listing
+from jennings_handler.playcoverage import coverage, listing
 from transliterate import transliterate
 
 HEADER = """#define R0_ORG 0x0002

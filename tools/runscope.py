@@ -76,7 +76,8 @@ def _listed(path, _mtime):
 def documented(psid, song, hvsc=None):
     """The calls of play over the documented length of 0-based `song` of the SID file
     `psid` (:func:`song_calls`); None where `hvsc` (default the fixtures) has no
-    Songlengths.md5 or it does not list the song."""
+    Songlengths.md5 or it does not list the song. With a lengths file present,
+    a song outside the tune raises ValueError."""
     path = pathlib.Path(FIXTURES if hvsc is None else hvsc) / LISTED
     if not path.is_file():
         return None

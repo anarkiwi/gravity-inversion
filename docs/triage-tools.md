@@ -6,6 +6,12 @@ their origins, darc-cyty's `because`, deity-informant's construct and fold recor
 procedure they serve is [triage.md](triage.md); the tests they are used in and the reducer
 are [reduce.md](reduce.md).
 
+`jennings_handler.triage` builds the fact summaries and memory records directly
+from the lift's analysis, compares their JSON for S1–S3, and indexes evidence
+for address, object-end and instruction queries. The tools here connect that
+evidence to the C constructs, folds and readability measures. Use the lift
+snapshot directory with all three commands below.
+
 A snapshot holds tune data: write it under `out/`, never commit it.
 
 ## Stage snapshot
@@ -57,12 +63,13 @@ transfer, operand, varied, fact), then
 `synthetic` before `none`, then `scope ...`: the calls the snapshot's facts hold over. For an address those are its stores where it has any, else its
 loads. `needs ...` lines name what the stack that runs `why.py` lacks.
 
-Each fact's origin comes from awhbitahl's `factsources.Sources` over the snapshot's pickles
-where the installed awhbitahl has it (0.8.0): the song state with its route and claim, or the
+With readable pickles, awhbitahl's `factsources.Sources` identifies the
+song state with its route and claim, or the
 synthetic run with its side, source state, call, the bytes it changed and who stores them,
 and whether the join left the fact out. Without it the origin kind comes from `facts.json`
 (an element of `song`, else of `synthetic` or `joined`, else `none`), the states of an access
-from `facts.pkl`, and the line says what needs awhbitahl 0.8.0.
+from `facts.pkl` when available. If a lift with synthetic runs lacks a usable
+`synth.pkl`, `why.py` uses the JSON for both sets and reports `needs synth.pkl`.
 
 `--json` prints one record: `query`, `is`, `chain` (each link with its `link` kind, its
 fields and its `text`), `origin`, `scope`, `needs`, and `expected` with `--expect`. Exit 0 where
@@ -73,7 +80,7 @@ line where the query names nothing or the directory is no snapshot. As a reducer
 
 ### Worked questions
 
-Why is `$1209` of emomyst a variable? On the pinned stack it is not, and no fact takes it:
+Why is `$1209` of emomyst a variable? In a snapshot taken before awhbitahl 0.8.0, no fact takes it:
 
     $1209 is constant
     memory $1209: class byte, kind code, no object
@@ -150,10 +157,8 @@ The generic queries also run in jennings-handler, which works from its own run o
 | `tools/why.py DIR ADDR`, `end:ADDR`, `pc:PC` | `jennings-handler why DIR\|SID ADDR`, `end:ADDR`, `pc:PC`, and `side:B-T`, `sides`, `cell:ADDR[@PC]`, `repeat` |
 | `tools/stagediff.py A B` (S1 to S3) | `jennings-handler diff A B` (facts, sides, layout, listing) |
 
-For a tune whose start states it can reach, jennings-handler's certified facts, synth's sides,
-objects and byte classes are the same as S1 to S3 here. It runs init on a flat machine, so it
-refuses a tune whose init waits on the raster, such as Automatas (jennings-handler#51). Until
-that is fixed, these tools keep S1 to S3 and the `ADDR`, `end:` and `pc:` queries. Its start
-states are not the lift's power-on ones, so on some tunes (Ghouls) synth's runs reach
-different code. The lift's own records (`info.json`, `lift.c`, constructs and folds; `line:`,
-NAME and `fold:`; S4 and S5) exist only here.
+Use the handler's own snapshot directory for the commands in the right column.
+The handler boots a C64 for init, including tunes that wait on the raster.
+The lift uses its PSID power-on state. Those starting states can cause different
+synthesis paths, as on Ghouls. For evidence about generated C, use the lift's
+snapshot and its `line:`, NAME and `fold:` queries.

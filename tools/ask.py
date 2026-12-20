@@ -19,8 +19,8 @@ from functools import cached_property
 
 from awhbitahl import runfacts, synth, synthdomain
 from cloudchaymber.isa import OPCODES
+from jennings_handler import predicates
 
-import reduce
 import runscope
 import transliterate
 
@@ -172,6 +172,11 @@ class Stack:
             raise Unasked("the lift ran no synth")
         return found
 
+    @property
+    def synthetic(self):
+        """The lift's synth result for the shared certificate questions."""
+        return self.synthesized[0]
+
     @cached_property
     def domain(self):
         """synth's :class:`~awhbitahl.synthdomain.Domain` of the song set."""
@@ -237,62 +242,7 @@ def snapshot(stack, out):
 def ask_open(stack, q):
     """No whole-state repeat of play within the calls named, from some song's state."""
     calls = int(q.arg(0, str(OPEN_CALLS)), 0)
-    run = reduce.measure(reduce.Tune.parse(stack.psid), reduce.Caps(calls=calls))
-    if run is None:
-        raise Unasked("the tune does not run")
-    return not run.closed, f"{run.calls} calls over {len(run.states)} states", run.calls
-
-
-def ask_count(stack, q):
-    """A count of some state's certificate record reaches the threshold."""
-    key = q.arg(0)
-    found = [c[key] for c in stack.song.certificates if key in c]
-    if not found:
-        raise Unasked(f"no certificate holds {key}")
-    most = max(v if isinstance(v, (int, float)) else len(v) for v in found)
-    return most >= q.least, f"{key} {most}", most
-
-
-def ask_form(stack, q):
-    """Some instruction is proven by the route named."""
-    routes = sorted(set(stack.song.proven.values()))
-    return q.arg(0) in routes, f"routes {' '.join(routes)}", None
-
-
-def ask_refused(stack, q):
-    """Certification refuses, with the reason named where one is."""
-    if not isinstance(stack.facts, runfacts.Unproven):
-        return False, "certified", None
-    return q.arg(0, "") in str(stack.facts), f"refused: {stack.facts}", None
-
-
-def ask_fact(stack, q):
-    """The facts hold an executed instruction, or a load or store of an address at one."""
-    kind, pc, addr = q.arg(0), int(q.arg(1), 0), q.arg(2)
-    song = stack.song
-    both = [song] if q.origin == "song" else [song, stack.synthesized[0].facts]
-    held = []
-    for facts in both:
-        if kind == "executed":
-            held.append(pc in facts.executed)
-        else:
-            at = facts.accesses.get((pc, kind == "store"), ())
-            held.append(bool(at) if addr is None else int(addr, 0) in at)
-    yes = held[-1] and not held[0] if q.origin == "synthetic" else any(held)
-    return (
-        yes,
-        f"song {held[0]}" + (f" synthetic {held[-1]}" if len(held) > 1 else ""),
-        None,
-    )
-
-
-def ask_side(stack, q):
-    """synth's outcome of the side named is the one given."""
-    branch, target = (int(a, 0) for a in q.arg(0).split("-"))
-    for side in stack.synthesized[0].sides:
-        if (side.branch, side.target) == (branch, target):
-            return side.outcome == q.value, f"{side.outcome}: {side.why[:80]}", None
-    raise Unasked(f"no side ${branch:04X}-${target:04X}")
+    return predicates.open_orbit(stack.psid, predicates.Caps(calls))
 
 
 def ask_varied_unproven(stack, q):
@@ -398,11 +348,11 @@ def ask_lift_count(stack, q):
 #: Every question by name; a new question is an entry here.
 QUESTIONS = {
     "open": ask_open,
-    "count": ask_count,
-    "form": ask_form,
-    "refused": ask_refused,
-    "fact": ask_fact,
-    "side": ask_side,
+    "count": predicates.query,
+    "form": predicates.query,
+    "refused": predicates.query,
+    "fact": predicates.query,
+    "side": predicates.query,
     "varied-unproven": ask_varied_unproven,
     "stray-read": ask_stray_read,
     "copy-asymmetry": ask_copy_asymmetry,

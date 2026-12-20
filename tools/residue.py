@@ -33,7 +33,7 @@ import costs
 import emission
 import fuzzplayer
 from constructs import JSR, OPCODE, ROOT, load, memory
-from disasm import coverage
+from jennings_handler.playcoverage import coverage
 from sidtrace import boot, psid_parts
 from procedures import shared_tails
 from trapclass import GUARD, trap_class

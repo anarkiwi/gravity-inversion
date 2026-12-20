@@ -10,7 +10,6 @@ import shutil
 from types import SimpleNamespace
 
 import pytest
-from awhbitahl import facts as awfacts
 
 import residue
 import stagediff
@@ -75,7 +74,12 @@ def test_snapshot_holds_every_stage_of_the_real_lift(snaps):
     assert {tuple(k) for k in summary["song"]["executed"]} == {
         (pc,) for pc in facts.executed
     }
-    assert len(summary["song"]["access"]) == sum(map(len, facts.accesses.values()))
+    assert summary["song"]["access"] == sorted(
+        [pc, int(store), addr]
+        for (pc, store), addrs in facts.accesses.items()
+        for addr in addrs
+    )
+    assert not any(isinstance(row[1], bool) for row in summary["song"]["access"])
     assert [BLOCK] in summary["joined"]["executed"]
     assert [BLOCK] not in summary["song"]["executed"]
     assert [BRANCH, BLOCK, "closed"] in [s[:3] for s in summary["sides"]]
@@ -120,21 +124,24 @@ def test_stages_cli_writes_a_snapshot_or_says_why_not(snaps, tmp_path, capsys):
     assert capsys.readouterr().err.splitlines()[-1].startswith("stages.py: ")
 
 
-def test_listed_elements_are_awhbitahls_sorted():
-    """The keys of each kind, as awhbitahl's ``facts.elements`` gives them, as sorted lists."""
-    facts = awfacts.Facts(
-        accesses={(1, True): frozenset({6, 5})},
-        executed=frozenset({1}),
-        edges=frozenset({(1, 2)}),
-        slots={(1, True, 0): frozenset({5})},
-        bases={(1, True, 0): frozenset({(4, 1)})},
-        cells={5: frozenset({7})},
-        scratch=frozenset({9}),
-    )
-    got = stages.listed(facts)
-    assert got["access"] == [[1, 1, 5], [1, 1, 6]]
-    assert got["base"] == [[1, 1, 0, 4, 1]] and got["fetch"] == []
-    assert stages.listed(None) is None
+@pytest.mark.parametrize("keep_song", [True, False])
+def test_lift_and_synthetic_origins_survive_missing_pickles(snaps, tmp_path, keep_song):
+    """A song-only cache cannot describe the side that reached the extra store."""
+    original = stages.Snapshot(snaps[SKIP][1])
+    path = shutil.copytree(original.path, tmp_path / "portable")
+    (path / stages.SYNTH_PKL).unlink()
+    if not keep_song:
+        (path / stages.FACTS_PKL).unlink()
+    saved = stages.Snapshot(path)
+    rec = why.Why(saved).answer(hex(FIELD))
+    assert links(rec, "construct")[0]["rule"] == "held"
+    stores = {
+        f["element"]["pc"]: f for f in links(rec, "fact") if f["element"].get("store")
+    }
+    assert stores[STORE]["origin"] == "synthetic" and stores[STORE]["joined"]
+    assert stores[0x1067]["origin"] == "song"
+    assert rec["needs"] == ["synth.pkl"]
+    assert stagediff.compare(original, saved)["first"] is None
 
 
 def test_a_snapshot_reads_back_what_it_can(tmp_path):

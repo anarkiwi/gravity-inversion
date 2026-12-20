@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 
-from awhbitahl import facts as awfacts
+from jennings_handler import triage
 from tqdm import tqdm
 
 import runscope
@@ -29,24 +29,6 @@ MEASURES = ("complexity", "lines", "locals", "statements")
 SHOWN = 12
 
 
-def keyed(lists):
-    """``{kind: set of keys}`` of a summary's element lists (None: no elements)."""
-    return {k: set(map(tuple, v)) for k, v in (lists or {}).items()}
-
-
-def elements_diff(a, b):
-    """``{kind: {"added", "removed"}}`` of two summaries' element lists `a` and `b`, the
-    kinds that differ."""
-    x, y = keyed(a), keyed(b)
-    out = {}
-    for kind in awfacts.KINDS:
-        added = sorted(y.get(kind, set()) - x.get(kind, set()))
-        removed = sorted(x.get(kind, set()) - y.get(kind, set()))
-        if added or removed:
-            out[kind] = {"added": added, "removed": removed}
-    return out
-
-
 def song_diff(a, b):
     """The difference of two snapshots' certified facts: awhbitahl's ``facts.diff`` of the
     pickles where the stack has it and reads both, else of the summaries' elements."""
@@ -57,72 +39,25 @@ def song_diff(a, b):
             kind: {k: [list(map(int, key)) for key in keys] for k, keys in d.items()}
             for kind, d in diff(x, y).items()
         }
-    fa, fb = a.json(stages.FACTS, {}), b.json(stages.FACTS, {})
-    return {
-        kind: {k: [list(key) for key in keys] for k, keys in d.items()}
-        for kind, d in elements_diff(fa.get("song"), fb.get("song")).items()
-    }
+    return triage.elements_diff(*(s.json(stages.FACTS, {}).get("song") for s in (a, b)))
 
 
 def synth_diff(a, b):
     """The difference of two snapshots' joined facts and synth sides."""
-    fa, fb = a.json(stages.FACTS, {}), b.json(stages.FACTS, {})
-    joined = elements_diff(
-        fa.get("joined") or fa.get("song"), fb.get("joined") or fb.get("song")
-    )
-    x = {(s[0], s[1]): s[2] for s in fa.get("sides", ())}
-    y = {(s[0], s[1]): s[2] for s in fb.get("sides", ())}
-    sides = [
-        {"side": list(k), "from": x.get(k), "to": y.get(k)}
-        for k in sorted(x.keys() | y.keys())
-        if x.get(k) != y.get(k)
-    ]
-    out = {
-        kind: {k: [list(key) for key in keys] for k, keys in d.items()}
-        for kind, d in joined.items()
-    }
-    return {**({"joined": out} if out else {}), **({"sides": sides} if sides else {})}
-
-
-def changes(x, y, name):
-    """``[{name, "from", "to"}]`` of the keys two mappings `x` and `y` hold differently."""
-    return [
-        {name: list(k) if isinstance(k, tuple) else k, "from": x.get(k), "to": y.get(k)}
-        for k in sorted(x.keys() | y.keys())
-        if x.get(k) != y.get(k)
-    ]
+    return triage.synth_diff(a.json(stages.FACTS, {}), b.json(stages.FACTS, {}))
 
 
 def memory_diff(a, b):
-    """The difference of two snapshots' memory model: objects by start (end and proof),
-    overrun sites, cell classes and mirrors."""
+    """Compare memory models from two lift snapshots."""
 
-    def objects(snap):
-        got = (snap.json(stages.LAYOUT) or {}).get("objects") or []
+    def model(snap):
         return {
-            o["start"]: [o["end"], (o.get("proof") or {}).get("kind")] for o in got
-        }, {
-            (r["pc"], int(r["store"]), r["reach"]): r["extent"]
-            for o in got
-            for r in o.get("overruns", ())
+            "layout": snap.json(stages.LAYOUT) or {},
+            "cells": snap.json(stages.CELLS) or {},
+            "because": (snap.json(stages.BECAUSE) or {}).get("records", {}),
         }
 
-    def classes(snap):
-        got = (snap.json(stages.BECAUSE) or {}).get("records", {})
-        return {int(k): [r["class"], r["kind"]] for k, r in got.items()}
-
-    def mirrors(snap):
-        got = (snap.json(stages.CELLS) or {}).get("mirrors", [])
-        return {(m["pc"], m["load"]): m["bytes"] for m in got}
-
-    (oa, ra), (ob, rb) = objects(a), objects(b)
-    out = {
-        "objects": changes(oa, ob, "start"),
-        "overruns": changes(ra, rb, "site"),
-        "cells": changes(classes(a), classes(b), "addr"),
-        "mirrors": changes(mirrors(a), mirrors(b), "store"),
-    }
-    return {k: v for k, v in out.items() if v}
+    return triage.memory_diff(model(a), model(b))
 
 
 def construct_key(rec):
@@ -229,11 +164,7 @@ def function_diff(a, b, changed):
     out = []
     for key in sorted(per["a"].keys() | per["b"].keys(), key=str):
         x, y = (per[side].get(key, {}).get("keys", {}) for side in "ab")
-        moved = {
-            k: [x.get(k), y.get(k)]
-            for k in sorted(x.keys() | y.keys())
-            if x.get(k) != y.get(k)
-        }
+        moved = {k: [old, new] for k, old, new in triage.deltas(x, y)}
         if not moved:
             continue
         mine = []

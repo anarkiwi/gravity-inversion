@@ -42,7 +42,7 @@ from cflow import (
 )
 from constructs import ROOT, load
 from costs import ast, callee, refs, walk
-from disasm import code_bytes, coverage
+from jennings_handler.playcoverage import code_bytes, coverage
 from sidtrace import (
     MAX_CYCLES,
     boot,

@@ -1,12 +1,1 @@
-{
- "emomyst:compressed": {
-  "from": 3507.0,
-  "to": 3602.0,
-  "reason": "awhbitahl 0.8.8+: emomyst's closed synth sides lift as code instead of traps; accepted by the user"
- },
- "emomyst:insn": {
-  "from": 5.9505,
-  "to": 6.1133,
-  "reason": "awhbitahl 0.8.8+: emomyst's closed synth sides lift as code instead of traps; accepted by the user"
- }
-}
+{}

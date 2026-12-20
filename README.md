@@ -69,8 +69,8 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tunes/<name>/` | one translation: C player, data generator, tests, notes |
 | `c64/driver.c` | shared C64 driver: `tune_init`, then `frame_wait` / `tune_play` per call; `trap(k)` for the hand C |
 | `common.mk` | shared make rules: fixtures, the C build; `GEN := 1` adds the generated translation |
-| `tools/sidtrace.py` | SID write tracer and comparator per subtune: the PSID on pysidtracker's PSID machine (`oracle.boot_flat`), the C build on its power-on RAM, both on the header's SID model; `--overruns` applies the translation's overrun rule to the reference |
-| `tools/disasm.py` | play-call coverage of a PSID and the dejennings listing it oracles, for the lift's tools; a listing from the command line is `jennings-handler dis PSID --run` |
+| `tools/sidtrace.py` | Compare C builds against the jennings-handler PSID reference, including per-song builds and overrun remapping |
+| `jennings-handler dis --run` | PSID listing with executed instructions and resolved transfers |
 | `tools/survey.py` | rank tunes by the playroutine code they execute; branch outcome gaps |
 | `tools/constructs.py` | validate `tunes/*/constructs.json`, each 6502 construct's hand-C form ([docs/constructs.md](docs/constructs.md)), against jennings coverage |
 | `tools/opclass.py` | every opcode's roles in the lift procedure, from deity-informant's P-code |
@@ -91,7 +91,7 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/ghidra_ref.py`, `tools/ghidra/` | Ghidra headless reference decompilation of each target, seeded at the PSID's and the lifter's entries; image `docker/ghidra.Dockerfile` ([docs/ghidra_ref.md](docs/ghidra_ref.md)) |
 | `tools/mutate.py` | mutation check: run a test command against source edits |
 | `tools/runscope.py`, `tools/playfacts.py`, `tools/stackimage.sh` | the scope play's run facts are held over; a tune's facts over a scope with their seconds and records; a stack image with an awhbitahl checkout installed ([docs/scope.md](docs/scope.md)) |
-| `tools/reduce.py`, `tools/reducepasses.py`, `tools/ask.py`, `tools/reprocheck.py`, `tools/awstack.sh` | a PSID reduced under a test command to a cheaper one that still passes it, with a manifest; one question of a PSID answered by exit status, on this or another stack; a set of questions checked on their reduced tunes ([docs/reduce.md](docs/reduce.md)) |
+| `jennings-handler reduce`, `tools/ask.py`, `tools/reprocheck.py`, `tools/awstack.sh` | [Reduce a PSID under a lift test and check recorded questions across stacks](docs/reduce.md) |
 | `tools/stages.py`, `tools/why.py`, `tools/stagediff.py` | every stage's product of one lift written to a directory; why an address, pc, line, C name or set of copies is what it is, down to the origin of its facts; the first stage at which two snapshots differ ([docs/triage-tools.md](docs/triage-tools.md)) |
 | `tools/transliterate.py` | PSID → translation units (or one `.c`) + `.h` with levytayshun's `cgen` (needs `mlir-opt` 22, `clang-format`) |
 | `tools/wpcorpus.py`, `tools/wpsong.py`, `tools/smclabel.py`, `tools/calldiff.py` | HVSC corpus run, one song in-process, the rows of self-modifying code labels, and the first differing call of a song ([docs/corpus.md](docs/corpus.md)) |
