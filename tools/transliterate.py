@@ -1,4 +1,4 @@
-"""Translate a PSID's playroutine to C with deity-informant's cgen and levytayshun's C64 model.
+"""Translate a SID player into C, using a timed machine for interrupt-driven tunes.
 
 Writes the player as deity-informant's translation units (the state's, each entry's, the
 shared functions') and the C64 host (`tune_init`/`tune_play` for c64/driver.c) as its own unit
@@ -29,6 +29,7 @@ from levytayshun.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP
 from levytayshun.devices import MODEL
 from vagrant_moses.memmap import VOLATILE
 
+import interrupt_lift
 import runscope
 from sidtrace import MAX_CYCLES, boot_ram, default_song, header_model, psid_parts
 
@@ -181,6 +182,15 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
     :class:`runscope.Asked`, None the default) the calls the facts hold over, the scope
     held in ``info["scope"]``.
     """
+    head = parse_sid_header(psid)
+    if not head.play_address:
+        if head.is_basic or variants or tables is not None or lines:
+            raise ValueError(
+                "machine-code SID required without variants, tables or line directives"
+            )
+        return interrupt_lift.translate(
+            psid, header, split, scope, keep, info_path=info_path
+        )
     load, _, play, image = psid_parts(psid)
     states = song_states(psid)
     start = default_song(psid)
@@ -284,6 +294,8 @@ def build(  # pylint: disable=too-many-arguments
     `song`'s header (default the start song's; ``(i, song)`` a song of the `i`-th of
     `variants`, as `transliterate` takes them), built for the C64 by `compile_prg`.
     """
+    if not parse_sid_header(psid).play_address:
+        raise ValueError("use the native interrupt translation for a SID without play")
     c, h, info = transliterate(psid, f"{name}.h", split=True, variants=variants)
     if song is not None:
         h = info["headers"][song]
@@ -342,6 +354,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("psid")
     ap.add_argument(
+        "--verify-interrupts",
+        action="store_true",
+        help="compile timed C and compare each song on the native C64",
+    )
+    ap.add_argument(
         "out", help="the start song's output directory (cgen_trap.c in it too)"
     )
     ap.add_argument("--header", required=True, help="the units' header name")
@@ -366,11 +383,34 @@ def main(argv=None):
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     psid = pathlib.Path(args.psid).read_bytes()
+    scope = runscope.asked(args)
+    if not parse_sid_header(psid).play_address and not scope.hvsc:
+        root = next(
+            (
+                p
+                for p in pathlib.Path(args.psid).resolve().parents
+                if (p / runscope.LISTED).is_file()
+            ),
+            None,
+        )
+        scope = replace(scope, hvsc=root)
     c, h, info = transliterate(
-        psid, args.header, split=True, tables=args.tables, scope=runscope.asked(args)
+        psid, args.header, split=True, tables=args.tables, scope=scope
     )
     paths = write(out, c, h, args.header)
-    trap_source(out)
+    if "cycles" in info:
+        (out / "interrupts.json").write_text(
+            json.dumps({"cycles": info["cycles"], "scope": info["scope"]}),
+            encoding="utf8",
+        )
+        if args.verify_interrupts:
+            counts = interrupt_lift.verify(psid, paths, info, out / "interrupts.so")
+            for song, n in counts.items():
+                print(f"song {song}: {n} timed SID writes matched")
+    elif args.verify_interrupts:
+        ap.error("--verify-interrupts needs an interrupt-driven SID")
+    else:
+        trap_source(out)
     if args.song_builds:
         song_builds(args.song_builds, psid, c, info, args.header)
     if args.list:

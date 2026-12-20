@@ -56,3 +56,38 @@ or `refused` with the reason (exit 1). `--json` writes each tune's record with e
 dependencies with the awhbitahl checkout `AWHBITAHL` built and installed over the pinned one
 (`docker/stack.Dockerfile`). `IMAGE=TAG tools/awstack.sh - CMD...` runs `CMD` in it
 ([reduce.md](reduce.md#questions)).
+
+## Interrupt-driven SIDs
+
+Use a non-BASIC RSID or a PSID with a zero play address. For example, to
+translate Soundmonitor's foreground sample loop and raster handler together,
+set `HVSC_ROOT` to the local `C64Music` directory and run
+
+```sh
+python tools/transliterate.py "$HVSC_ROOT/DEMOS/0-9/3_Oversample.sid" \
+    out/oversample --header player.h --verify-interrupts
+```
+
+The command searches the tune's ancestors for `DOCUMENTS/Songlengths.md5`.
+Supply `--hvsc ROOT` for a separate collection or `--calls N` for unlisted
+material. A comma-separated list sets a separate count for each song.
+The interrupt route defaults to the documented duration and requires a
+finite scope. The manifest `interrupts.json` records the scope and cycle
+endpoints indexed by one-based song number.
+
+Gravity Inversion uses jennings-handler to collect observed instruction
+sites under the SID driver. It emits C from cloudchaymber instruction
+templates for those sites. The program reads live operands and shares
+registers, the hardware stack and banked memory between handlers and
+foreground code. Execution outside the translated instruction set stops
+with a diagnostic. The hardware model supplies instruction timing,
+interrupt entry, bus stalls and device behavior.
+
+This output targets the vagrant-moses native host ABI. It uses the original
+SID file for its initial memory and does not produce a standalone C64 PRG.
+`--verify-interrupts` compiles the generated C with `CC` (default `cc`).
+A second machine runs that shared object while the reference runs the
+original CPU. The comparison covers every SID write including repeated
+values, cycle, writing PC and last data load, plus device events and
+canonical machine state at checkpoints through the final cycle.
+Use a trusted compiler and output directory.
