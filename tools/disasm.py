@@ -1,7 +1,8 @@
-"""Disassemble a PSID with dejennings: a recursive descent of init and play, the coverage of
-init and its play calls as its oracle."""
+"""Coverage of a PSID's play calls and the dejennings listing it oracles, for the lift's tools.
 
-import argparse
+The listing of a tune from the command line is `jennings-handler dis PSID --run`
+(docs/disassembly.md)."""
+
 import concurrent.futures
 import multiprocessing
 import os
@@ -23,8 +24,6 @@ from sidtrace import (
     boot_ram,
     default_song,
     psid_parts,
-    song_calls,
-    songs,
 )
 
 RASTER_STEPS = 64
@@ -117,31 +116,3 @@ def code_bytes(data, cov):
 def one_way(data, cov):
     """{(branch PC, target never taken)} of the branches `cov` saw go one way only."""
     return jcov.one_way(cov, _image(data)[0])
-
-
-def main(argv=None):
-    """CLI entry point: write the listing."""
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("psid")
-    ap.add_argument("out")
-    ap.add_argument("--frames", type=int, default=3000)
-    ap.add_argument(
-        "--song", help="1-based subtunes: all, or e.g. 1,3-5 (default: start)"
-    )
-    ap.add_argument(
-        "--hvsc", help="HVSC root (DOCUMENTS/Songlengths.md5): song lengths"
-    )
-    ap.add_argument("--jobs", type=int, default=os.cpu_count())
-    args = ap.parse_args(argv)
-    with open(args.psid, "rb") as f:
-        data = f.read()
-    picked = songs(args.song, data) if args.song else [default_song(data)]
-    frames = args.frames
-    if args.hvsc:
-        frames = [song_calls(data, s, args.hvsc) for s in picked]
-    with open(args.out, "w", encoding="utf-8") as f:
-        f.write(dj.text(listing(data, frames, picked, args.jobs)))
-
-
-if __name__ == "__main__":
-    main()

@@ -128,6 +128,20 @@ other stage's product ([triage-tools.md](triage-tools.md)).
 Numbers are decimal or `0x` hexadecimal. The synth questions lift as
 `tools/transliterate.py` does and stop at the lift's call of `synth.synth`.
 
+### In jennings-handler
+
+`jennings-handler ask SID QUESTION` asks `open`, `count`, `form`, `refused`, `fact` and `side` of
+its own run, and also `origin:QUERY=KIND`. Its exit statuses mean the same, and so do
+`--stack`, `--unlike`, `--cost` and `--calls`; a documented length comes from
+`--songlengths FILE`. Two questions differ: a bare `fact:` asks only the certified facts, and
+`@synthetic` asks whether the synthetic facts hold the fact, not whether only they do.
+`jennings-handler reduce SID OUT --test CMD` is the reducer with the default passes and a
+manifest that `--replay` replays. It has no `slice` pass and no `--voices`. Both start
+init on a flat machine, so they refuse a tune whose init waits on the raster
+(jennings-handler#51). Until that is fixed, `tools/ask.py` and `tools/reduce.py` keep these
+questions and the reducer. The synth-defect questions (`varied-unproven`, `stray-read`,
+`copy-asymmetry`) and the lift's counts (`unbounded`, `unmirrored`) are asked only here.
+
 ## Reproduction sets
 
     python3 tools/reprocheck.py out/repro/repro.json [--stack [LABEL=]CMD | --awhbitahl DIR]...

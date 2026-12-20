@@ -70,7 +70,7 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `c64/driver.c` | shared C64 driver: `tune_init`, then `frame_wait` / `tune_play` per call; `trap(k)` for the hand C |
 | `common.mk` | shared make rules: fixtures, the C build; `GEN := 1` adds the generated translation |
 | `tools/sidtrace.py` | SID write tracer and comparator per subtune: the PSID on pysidtracker's PSID machine (`oracle.boot_flat`), the C build on its power-on RAM, both on the header's SID model; `--overruns` applies the translation's overrun rule to the reference |
-| `tools/disasm.py` | jennings coverage-driven disassembly listing of a PSID, computed transfers resolved through constant tables |
+| `tools/disasm.py` | play-call coverage of a PSID and the dejennings listing it oracles, for the lift's tools; a listing from the command line is `jennings-handler dis PSID --run` |
 | `tools/survey.py` | rank tunes by the playroutine code they execute; branch outcome gaps |
 | `tools/constructs.py` | validate `tunes/*/constructs.json`, each 6502 construct's hand-C form ([docs/constructs.md](docs/constructs.md)), against jennings coverage |
 | `tools/opclass.py` | every opcode's roles in the lift procedure, from deity-informant's P-code |

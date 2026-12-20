@@ -38,15 +38,12 @@ def _listing_bytes(text):
     return out
 
 
-def test_disasm_covers_image(sample_psid, tmp_path):
+def test_disasm_covers_image(sample_psid):
     """The listing decodes every executed PC and shows every payload byte as loaded."""
     load, _, play, image = sidtrace.psid_parts(sample_psid)
-    sid, out = tmp_path / "t.sid", tmp_path / "t.s"
-    sid.write_bytes(sample_psid)
-    disasm.main([str(sid), str(out), "--frames", "200"])
-    shown = _listing_bytes(out.read_text(encoding="ascii"))
-    assert all(shown[load + k] == b for k, b in enumerate(image))
     lst = disasm.listing(sample_psid, 200)
+    shown = _listing_bytes(dj.text(lst))
+    assert all(shown[load + k] == b for k, b in enumerate(image))
     assert lst.line_of(play) is not None
     assert all(lst.line_of(pc) is not None for pc in survey.executed(sample_psid, 200))
 
@@ -77,20 +74,13 @@ def test_survey_hvsc(sample_psid, tmp_path):
     assert calls == sidtrace.song_calls(sample_psid, 0, tmp_path) == 50
 
 
-def test_disasm_songs(sample_psid, tmp_path):
-    """Coverage of several subtunes merges; lengths may come from Songlengths."""
-    sid, out = tmp_path / "t.sid", tmp_path / "t.s"
-    sid.write_bytes(sample_psid)
-    (tmp_path / "DOCUMENTS").mkdir()
-    (tmp_path / "DOCUMENTS" / "Songlengths.md5").write_text(
-        f"{hashlib.md5(sample_psid).hexdigest()}=0:02\n", encoding="latin-1"
-    )
-    disasm.main([str(sid), str(out), "--song", "1", "--hvsc", str(tmp_path)])
+def test_disasm_songs(sample_psid):
+    """Coverage of several subtunes merges."""
 
     def code(text):
         return set(re.findall(r"^([0-9A-F]{4})  (?!.*\.byte)", text, re.M))
 
-    merged = code(out.read_text(encoding="ascii"))
+    merged = code(dj.text(disasm.listing(sample_psid, 100, [0])))
     assert code(dj.text(disasm.listing(sample_psid, 50, 0))) <= merged
     assert merged == code(dj.text(disasm.listing(sample_psid, [50, 100], [0, 0])))
 

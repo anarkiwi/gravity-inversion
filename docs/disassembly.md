@@ -7,7 +7,8 @@ they lack is added there, not written in this repository (deity-informant `docs/
 
 | Need | Use |
 |---|---|
-| Listing of a PSID's init and play code, computed transfers resolved | `tools/disasm.py PSID OUT [--frames N \| --hvsc ROOT] [--song S]` (a `dejennings.descend` recursive descent of init and play, the coverage of init and its play calls as its oracle; writes `OUT` and its `.jcov` sidecar) |
+| Listing of a PSID's init and play code, computed transfers resolved | `jennings-handler dis PSID --run [--song N] [--frames N \| --songlengths DOCUMENTS/Songlengths.md5] [--synth]`: the run's observed facts as the oracle, darc-cyty's extents of play's certified facts, `--synth` synth's sides; `--no-prune` keeps the sides the run never took. For a tune whose play runs several times a frame, give its documented length in frames with `--frames` (jennings-handler#58) |
+| The same listing inside a tool | `tools/disasm.py` `listing(data, frames, song)` (a `dejennings.descend` of init, play and their `JMP` slots, the coverage of the play calls, `coverage(...)`, as its oracle) |
 | A listing, cross-references, byte search or a trace from the command line | `dejennings dis`, `dejennings xref`, `dejennings find`, `dejennings info`, `dejennings trace` |
 | A recursive descent of a memory image from entries | `dejennings.descend(mem, entries, oracle=, extents=)` (a `dejennings.Listing`: instructions, byte classes, labels, rows, resolutions, unreachable sides) |
 | A linear sweep of an address range | `dejennings.linear(mem, lo, hi, names=)` |

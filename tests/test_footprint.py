@@ -20,11 +20,9 @@ def _original(code=(), image=(), flags=None):
     return orig
 
 
-def test_runs_and_fmt():
-    """Runs are half-open and print inclusive."""
-    m = mask([(0x10, 0x12), (0x20, 0x21)])
-    assert footprint.runs(m) == [(0x10, 0x12), (0x20, 0x21)]
-    assert footprint.fmt(footprint.runs(m)) == "$0010-$0011 $0020-$0020"
+def test_fmt():
+    """Half-open runs print inclusive."""
+    assert footprint.fmt([(0x10, 0x12), (0x20, 0x21)]) == "$0010-$0011 $0020-$0020"
     assert footprint.fmt([]) == "none"
 
 
