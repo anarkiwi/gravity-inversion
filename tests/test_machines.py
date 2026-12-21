@@ -76,6 +76,7 @@ def test_outline(tmp_path):
     args = [
         str(tmp_path / "other"),
         str(source),
+        "--order",
         "--same-player",
         str(out / "machines.json"),
     ]
