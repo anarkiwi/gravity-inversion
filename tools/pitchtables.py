@@ -3,44 +3,12 @@
 from dataclasses import dataclass
 from functools import lru_cache
 
-import numpy as np
-from pysidtracker.notefreq import NoteFreqTable, is_octave_ramp
+from pysidtracker.notefreq import frequency_span
 
 import cflow
 import geometry
 
-OCTAVE = 12
-
-
-@lru_cache(maxsize=128)
-def pitch_run(lo, hi):
-    """Maximal ascending span with a rounded octave for every pitch class."""
-    table = NoteFreqTable(hi=list(hi), lo=list(lo))
-    values = np.fromiter((table.freq(i) for i in range(len(table))), dtype=np.int32)
-    if len(values) < 2 * OCTAVE:
-        return None
-    # Rounding two measurements of x and 2*x allows integer differences of -1, 0 or 1.
-    fits = np.abs(values[OCTAVE:] - 2 * values[:-OCTAVE]) <= 1
-    edges = np.flatnonzero(np.diff(fits, prepend=False, append=False))
-    spans = []
-    for start, end in edges.reshape(-1, 2):
-        if end - start < OCTAVE:
-            continue
-        stop = end + OCTAVE
-        data = values[start:stop]
-        if data[0] > 0 and np.all(np.diff(data) > 0):
-            spans.append(
-                (int(stop - start), int(start), is_octave_ramp(table.hi[start:stop]))
-            )
-    if not spans:
-        return None
-    count, start, ramp = max(spans)
-    return {
-        "count": count,
-        "start": start,
-        "octave_checks": count - OCTAVE,
-        "high_ramp": ramp,
-    }
+pitch_run = lru_cache(maxsize=128)(frequency_span)
 
 
 @dataclass
@@ -67,8 +35,7 @@ class Views:
             return None
         key, stride, offset = expr
         size = self.origins.get(self.unit.src(base).strip("() ") + "_LEN", len(data))
-        start = pointer[2] + offset % abs(stride)
-        return key, stride, offset, data[start : pointer[2] + size : abs(stride)]
+        return key, stride, offset, data[pointer[2] : pointer[2] + size]
 
     def pitch(self, pair):
         """Validate a common progression of indices through the two byte views."""
@@ -77,14 +44,21 @@ class Views:
             return None
         stride = abs(low[1])
         delta = high[2] // stride - low[2] // stride
-        lo, hi = low[3][max(-delta, 0) :], high[3][max(delta, 0) :]
-        n = min(len(lo), len(hi))
-        run = pitch_run(lo[:n], hi[:n])
+        lanes = [low[2] % stride, high[2] % stride]
+        starts = [
+            lane + stride * max(skip, 0) for lane, skip in zip(lanes, (-delta, delta))
+        ]
+        run = pitch_run(
+            low[3], high[3], stride=stride, low_offset=starts[0], high_offset=starts[1]
+        )
         if run:
-            lanes = [low[2] % stride, high[2] % stride]
-            offsets = [
-                lane + stride * (run["start"] + max(skip, 0))
-                for lane, skip in zip(lanes, (-delta, delta))
-            ]
-            return dict(run, stride=stride, lanes=lanes, offsets=offsets)
+            return {
+                "start": run.start,
+                "count": run.count,
+                "high_ramp": run.high_ramp,
+                "octave_checks": run.octave_checks,
+                "stride": stride,
+                "lanes": lanes,
+                "offsets": [offset + stride * run.start for offset in starts],
+            }
         return None

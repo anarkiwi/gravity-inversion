@@ -268,10 +268,23 @@ def _provenance(path):
     records = (
         json.loads(sidecar.read_text(encoding="utf-8")) if sidecar.exists() else prov
     )
+    loads = {}
     for record in records.get("constructs", ()):
         for line in record["lines"]:
             pcs[line].update(record.get("pcs", ()))
-    return info, functions, pcs
+            if record.get("construct") == "table-read":
+                loads[line, record["column"], record["c"]] = record["pcs"]
+    return info, functions, pcs, loads
+
+
+def _read_evidence(row, loads, reader):
+    if "columns" in row:
+        row["load_pcs"] = [
+            loads.get(key, [])
+            for key in zip(row["inputs"], row["columns"], row["arrays"])
+        ]
+        if reader and (ranges := list(lifttriage.spans(row))):
+            row["ranges"] = [reader(*interval) for interval in ranges]
 
 
 def scan(path):
@@ -283,7 +296,7 @@ def scan(path):
     tree = costs.ast(path, [path.parent, ROOT / "c64"])
     unit = cflow.Unit(path.read_text(), tree, cflow.regions(defs))
     values = definitions(unit)
-    info, functions, pcs = _provenance(path)
+    info, functions, pcs, loads = _provenance(path)
     facts = path.parent / stages.FACTS
     reader = (
         lifttriage.range_reader(facts)
@@ -297,8 +310,7 @@ def scan(path):
         sidwidth.findings(unit, values),
         sidfields.findings(unit, values),
     ):
-        if reader and (ranges := list(lifttriage.spans(row))):
-            row["ranges"] = [reader(*interval) for interval in ranges]
+        _read_evidence(row, loads, reader)
         if "write" in row and row["function"] == "cgen_init":
             row["shape"] = "init/" + row["shape"]
             row["init"] = True

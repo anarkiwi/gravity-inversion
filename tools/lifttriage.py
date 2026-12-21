@@ -84,6 +84,14 @@ def queries(site):
     """Evidence queries on a complete snapshot, retaining lines of input expressions."""
     directory = Path(site["path"]).parent
     keys = [f"line:{line}" for line in sorted({site["line"], *site.get("inputs", ())})]
+    if "load_pcs" in site:
+        keys.extend(
+            f"load:{line}:{column}"
+            for line, column, pcs in zip(
+                site["inputs"], site["columns"], site["load_pcs"]
+            )
+            if pcs
+        )
     if any((directory / f).exists() for f in (stages.BECAUSE, stages.FACTS)):
         keys.extend(
             f"addr:{addr:#x}" for addr in sorted(set(site.get("bases", ())) - {None})
@@ -105,6 +113,7 @@ def owner(site):
         "no-common-half-tags",
         "ambiguous-low-half",
         "different-word-pair",
+        "different-address-sinks",
         "unresolved-sink-pair",
     }:
         return "darc_cyty.extents.words"
@@ -160,6 +169,7 @@ def diagnosis(site):
         "Check their affine forms and ranges.",
         "one-array": "Check the lane offsets and record stride "
         "before treating this as a word array.",
+        "different-address-sinks": "Low and high bytes reach distinct address operands.",
         "no-common-half-tags": "Layout lacks a matching low and high sink tag.",
         "no-shared-record": "Layout has no common record for the two fields.",
     }.get(site["reason"], "Check the layout evidence at this use.")

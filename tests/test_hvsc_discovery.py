@@ -7,8 +7,11 @@ import pytest
 from jennings_handler import triage
 
 import discovery
+import hvsc_batch
+import hvsc_errors
 import hvsc_discovery as survey
 import residue
+import runscope
 
 
 def test_balance():
@@ -120,3 +123,67 @@ def test_interrupt_scope(tmp_path):
     assert survey.main([*args, "--interrupts", "--calls", "1"]) == 0
     with pytest.raises(ValueError, match="separate"):
         survey.main(args)
+
+
+def test_checkpoint(tmp_path):
+    """A failed digest stays visible and resuming a completed run never relifts it."""
+
+    sid = tmp_path / "ok.sid"
+    sid.write_bytes(residue.fuzz_psid("fuzz-loop-0"))
+    catalog = survey.catalog(tmp_path, [(sid, ["player"])])
+    catalog["files"]["bad"] = {"family": "other", "variants": [], "path": "missing.sid"}
+    source = tmp_path / "catalog.json"
+    source.write_text(json.dumps(catalog), encoding="utf-8")
+    out = tmp_path / "out"
+    args = [
+        str(tmp_path),
+        "--catalog",
+        str(source),
+        "--out",
+        str(out),
+        "--minimum",
+        "2",
+    ]
+    assert hvsc_batch.main(args) == 1
+    sid.unlink()
+    assert hvsc_batch.main(args) == 1
+    report = json.loads((out / "sample.json").read_text(encoding="utf-8"))
+    assert report["lifted"] == 1 and report["represented"] == {"player": 1}
+    assert report["selected"]["bad"]["error"] == "FileNotFoundError"
+    rows = json.loads((out / "triage.json").read_text(encoding="utf-8"))
+    assert rows and all(r["players"] == r["breadth"] == 1 for r in rows)
+    with pytest.raises(SystemExit):
+        hvsc_batch.main([*args, "--seed", "2"])
+
+
+def test_measure_scope_and_errors(tmp_path):
+    """Preserve a bounded lift and distinguish changed content from a failed scan."""
+    sid = tmp_path / "tiny.sid"
+    sid.write_bytes(residue.fuzz_psid("fuzz-loop-0"))
+    key, row = survey.catalog(tmp_path, [(sid, ["player"])])["files"].popitem()
+    scope = runscope.Asked(calls=4)
+    result = hvsc_batch.measure(tmp_path, tmp_path / key, row, scope)
+    assert result["scope"]["calls"] == [4]
+    assert not result["interrupt"] and result["sites"] > 0
+    sid.write_bytes(b"changed")
+    error = hvsc_batch.measure(tmp_path, tmp_path / "changed", row, scope)
+    assert error["stage"] == "hvsc_discovery.py.lift"
+    assert error["error"] == "ValueError"
+
+
+def test_compiler_diagnostics(tmp_path):
+    """Group malformed numerics across source positions and retain clean rechecks."""
+    rows = {}
+    for name, expr in (("a", "0x - 1"), ("b", "0x - 9"), ("c", "1")):
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "lift.c").write_text(f"int x = {expr};", encoding="utf-8")
+        rows[name] = {"error": "CalledProcessError", "family": "same"}
+    (tmp_path / "sample.json").write_text(
+        json.dumps({"selected": rows}), encoding="utf-8"
+    )
+    assert hvsc_errors.main([str(tmp_path)]) == 0
+    bad, good = json.loads((tmp_path / "diagnostics.json").read_text(encoding="utf-8"))
+    assert bad["rule"] == "err_invalid_suffix_constant"
+    assert bad["players"] == 1 and bad["targets"] == 2
+    assert good["rule"] == "not-reproduced"
