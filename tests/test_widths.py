@@ -106,6 +106,10 @@ def test_record_lanes(tmp_path):
         for i, j in zip(notefreq.PAL_FREQ_LO, notefreq.PAL_FREQ_HI)
         for v in (99, j, 74, i, 88)
     )
+    (tmp_path / "facts.json").write_text(
+        json.dumps({"song": {"access": [[42, 0, 24], [43, 0, 22], [44, 0, 23]]}}),
+        encoding="utf-8",
+    )
     rows = snapshot(
         tmp_path,
         """
@@ -113,10 +117,18 @@ const unsigned char bank[]={bank_INIT};
 unsigned read(byte i){unsigned k=i*5; return bank[k+3]|((unsigned)bank[k+1]<<8);}
 void direct(byte j){unsigned z=5*j; io_write(0xd400+j,bank[z+3]); io_write(0xd401+j,bank[z+1]);}
 """,
-        header="#define bank_INIT " + ",".join(map(str, data)) + "\n",
+        header="#define bank_ORG 16\n#define bank_INIT "
+        + ",".join(map(str, data))
+        + "\n",
     )
     pitched = [s for r in rows for s in r["sites"] if "pitch" in s]
     assert len(pitched) == 2
+    for site in pitched:
+        assert [r["readers"] for r in site["ranges"]] == [[42], [43]]
+        assert all(not r["first_read"] for r in site["ranges"])
+        assert sum("range:" in q for q in lifttriage.queries(site)) == 2
+        low, high = lifttriage.spans(site)
+        assert low[0] == 19 and high[0] == 17 and low[2] == high[2] == 5
     assert all(
         s["pitch"]["stride"] == 5 and s["pitch"]["lanes"] == [3, 1] and s["bits"] == 16
         for s in pitched
@@ -192,3 +204,23 @@ def test_init_expansion(tmp_path):
     parts = {r["reason"]: r for r in lifttriage.explain(rows)}
     assert parts["init/gate/constant"]["distinct_writes"] == 2
     assert parts["init/frequency/low/constant"]["example"]["write"] == 3
+
+
+def test_lane_evidence(tmp_path):
+    """Match pitch offsets against access facts independently of the declared base."""
+    facts = tmp_path / "facts.json"
+    facts.write_text(
+        json.dumps(
+            {
+                "song": {"access": [[10, 0, 19], [20, 0, 21], [30, 1, 19]]},
+                "synthetic": {"access": [[40, 0, 24]]},
+            }
+        ),
+        "utf-8",
+    )
+    read = lifttriage.range_reader(facts)
+    got = read(19, 28, 5)
+    assert got["first_read"] and got["bytes_read"] == 2
+    assert got["readers"] == [10, 40] and got["writers"] == [30]
+    assert got["origin"] == "song"
+    assert not read(16, 19, 1)["first_read"]

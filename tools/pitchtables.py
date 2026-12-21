@@ -81,5 +81,10 @@ class Views:
         n = min(len(lo), len(hi))
         run = pitch_run(lo[:n], hi[:n])
         if run:
-            return dict(run, stride=stride, lanes=[low[2] % stride, high[2] % stride])
+            lanes = [low[2] % stride, high[2] % stride]
+            offsets = [
+                lane + stride * (run["start"] + max(skip, 0))
+                for lane, skip in zip(lanes, (-delta, delta))
+            ]
+            return dict(run, stride=stride, lanes=lanes, offsets=offsets)
         return None

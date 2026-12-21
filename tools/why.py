@@ -51,9 +51,26 @@ def hxs(addrs):
     return " ".join(hx(a) for a in addrs)
 
 
+def bounds(query):
+    """Parse an increasing, half-open range in the machine address space."""
+    args = tuple(map(number, query.split(":")[1:]))
+    if len(args) == 2:
+        args += (1,)
+    if (
+        len(args) != 3
+        or None in args
+        or not (0 <= args[0] < args[1] <= 65536 and args[2] > 0)
+    ):
+        raise Bad("range:START:STOP[:STEP] needs increasing bounds and a positive step")
+    return args
+
+
 def parse(query):
     """``(form, value)`` of `query`: a number alone is an address, a name alone a C name."""
-    form, rest = QUERY.fullmatch(query.strip()).groups()
+    query = query.strip()
+    if query.startswith("range:"):
+        return "_span", bounds(query)
+    form, rest = QUERY.fullmatch(query).groups()
     n = number(rest)
     if form is None:
         return ("addr", n) if n is not None else ("name", rest)
@@ -191,12 +208,12 @@ class Origins(triage.Evidence):
         """The links of every side of synth's at `branch`, by target."""
         return [self.side(b, t) for b, t in sorted(self.sides) if b == branch]
 
-    def tables(self, addr):
+    def table_links(self, addr):
         """The links of each dispatch table synth was given that holds `addr`: the patched
         transfer, the operand byte its load stores, the table's extent and which entry
         `addr` is."""
         got = []
-        for row in super().tables(addr):
+        for row in self.tables(addr):
             used = "an entry" if row.pop("used") else "outside the entries"
             text = (
                 f"dispatch table of {hx(row['pc'])}: {hx(addr)} is {used} ({row['entry']}) of "
@@ -307,6 +324,29 @@ class Why:
         """The fact links of `keys` (``[(kind, key)]``), each once, ascending."""
         return [self.origins.record(k, key, role) for k, key in sorted(set(keys))]
 
+    def _span(self, interval):
+        """Group accessed bytes by instruction, preserving every fact and its origin."""
+        start, stop, step = interval
+        rows = self.origins.access_range(start, stop, step)
+        chain, facts = [], []
+        for row in rows:
+            action = "stores" if row["store"] else "loads"
+            n = len(row["addresses"])
+            text = f'{hx(row["pc"])} {action} {n} distinct bytes'
+            chain.append(
+                {
+                    "link": "access_range",
+                    "pc": row["pc"],
+                    "store": row["store"],
+                    "addresses": row["addresses"],
+                    "dispatch": row["dispatch"],
+                    "text": text,
+                }
+            )
+            facts.extend(self.facts(row["keys"]))
+        what = f"[{hx(start)}, {hx(stop)}) step {step}, {len(rows)} access groups"
+        return what, chain, facts, facts
+
     def memory(self, addr):
         """The links of darc-cyty's record of `addr`: its class and object, each mirror."""
         rec = self.because.get(str(addr))
@@ -408,7 +448,7 @@ class Why:
         keys += triage.by_keys(rec["by"]) if rec else []
         keys += self.origins.accesses(addr)
         chain = [construct_link(r) for r in recs] + links
-        chain += self.origins.tables(addr)
+        chain += self.origins.table_links(addr)
         varied = self.origins.varied(addr)
         chain += [varied] if varied else []
         facts = self.facts(keys)
@@ -717,7 +757,8 @@ def main(argv=None):
     p.add_argument("dir", type=pathlib.Path, help="a snapshot of tools/stages.py")
     p.add_argument(
         "query",
-        help="ADDR, addr:ADDR, end:ADDR, pc:PC, line:N, fold:ENTRY, a C name or name:NAME",
+        help="ADDR, addr:ADDR, range:START:STOP[:STEP], end:ADDR, pc:PC, line:N, "
+        "fold:ENTRY, name:NAME",
     )
     p.add_argument("--json", action="store_true", help="print the record as JSON")
     p.add_argument("--expect", choices=KINDS, help="exit 1 unless the chain ends in it")
