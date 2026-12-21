@@ -250,15 +250,7 @@ def expressions(unit, defs):
             }
 
 
-def scan(path):
-    """Read a stages.py lift or a standalone generated C/header pair."""
-    header = path.with_suffix(".h")
-    defs, initial = (
-        cflow.parse_header(header.read_text()) if header.exists() else ({}, {})
-    )
-    tree = costs.ast(path, [path.parent, ROOT / "c64"])
-    unit = cflow.Unit(path.read_text(), tree, cflow.regions(defs))
-    values = definitions(unit)
+def _provenance(path):
     pcs = defaultdict(set)
     meta = (
         path.parent / stages.INFO
@@ -279,6 +271,25 @@ def scan(path):
     for record in records.get("constructs", ()):
         for line in record["lines"]:
             pcs[line].update(record.get("pcs", ()))
+    return info, functions, pcs
+
+
+def scan(path):
+    """Read a stages.py lift or a standalone generated C/header pair."""
+    header = path.with_suffix(".h")
+    defs, initial = (
+        cflow.parse_header(header.read_text()) if header.exists() else ({}, {})
+    )
+    tree = costs.ast(path, [path.parent, ROOT / "c64"])
+    unit = cflow.Unit(path.read_text(), tree, cflow.regions(defs))
+    values = definitions(unit)
+    info, functions, pcs = _provenance(path)
+    facts = path.parent / stages.FACTS
+    reader = (
+        lifttriage.range_reader(facts)
+        if path.name == stages.C and facts.exists()
+        else None
+    )
     for row in chain(
         expressions(unit, values),
         geometry.findings(unit, values),
@@ -286,6 +297,8 @@ def scan(path):
         sidwidth.findings(unit, values),
         sidfields.findings(unit, values),
     ):
+        if reader and (ranges := list(lifttriage.spans(row))):
+            row["ranges"] = [reader(*interval) for interval in ranges]
         if "write" in row and row["function"] == "cgen_init":
             row["shape"] = "init/" + row["shape"]
             row["init"] = True

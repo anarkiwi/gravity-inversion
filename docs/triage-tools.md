@@ -50,6 +50,7 @@ what the lift did, `because.json` what the memory model says.
 | Query | Answers |
 |---|---|
 | `ADDR`, `addr:ADDR` | what the byte is (a constant, a variable, a region byte, a code cell), its construct records, darc-cyty's class, object and mirrors, each dispatch table holding it (the transfer, the load, the operand it feeds, its entry), and every access of it |
+| `range:START:STOP[:STEP]` | accesses grouped by instruction and direction for START inclusive to STOP exclusive, with positive STEP (default 1). JSON includes the exact addresses, dispatch entries and individual fact origins. |
 | `stride:ADDR` | all addresses of the layout field holding this byte, their spacing, promoted variables or exclusion reasons, signed word pairs and access origins |
 | `end:ADDR` | why the object holding the byte ends where it does: the proof, the overrun entry, the highest access of each site behind the end |
 | `pc:PC` | the constructs made from the instruction, its function, its executed fact and its facts in those constructs; synth's outcome of every side at the instruction (for a deopt its untaken edge among them); for a patched transfer its dispatch tables and their targets, the index range darc-cyty's layout bounds each table load to with its guards (and any entry outside it), the targets the lift gives it, and each operand byte play or synth stores (of the two after the instruction, up to one a fact executes) with what synth varies there and the stores that write it |
@@ -332,6 +333,15 @@ sequence of unsigned words for octave doubling over every pitch class.
 For integer values rounded independently, the octave differs from twice
 the lower frequency by at most one unit. `pitch` records the matched span,
 stride, lanes, octave checks and pysidtracker's high-byte ramp result.
+For runs with Jennings facts the report checks the matching lanes at
+the actual stride, including the pitch sequence's start and the alignment
+between arrays. For other typed pairs it uses each declared field extent.
+`ranges` records readers, writers, distinct bytes read, whether the first byte
+was read and the strongest read origin. The range command includes both
+reads and writes. Use the per-address evidence to distinguish synthetic
+from song reads. Range membership alone cannot identify which consumer
+accessed a byte.
+
 This is evidence of a frequency view. It does not certify the whole table,
 its bounds, or the absence of other byte consumers. Short, modified or
 non-octave tunings can lack this evidence.

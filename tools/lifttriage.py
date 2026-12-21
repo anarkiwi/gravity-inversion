@@ -2,9 +2,12 @@
 
 import argparse
 from collections import defaultdict
+from functools import cache
 import json
 from pathlib import Path
 import shlex
+
+from jennings_handler import triage
 
 import stages
 
@@ -31,6 +34,52 @@ def reason(site):
     )
 
 
+def spans(site):
+    """Half-open byte ranges of the matched pitch lanes or declared word fields."""
+    bases = site.get("bases", ())
+    if pitch := site.get("pitch"):
+        step = pitch["stride"]
+        for base, offset in zip(bases, pitch.get("offsets", ())):
+            if base is not None:
+                start = base + offset
+                stop = start + (pitch["count"] - 1) * step + 1
+                if 0 <= start < stop <= 65536:
+                    yield start, stop, step
+    else:
+        for start, last, _ in site.get("type", {}).get("fields", ()):
+            if start in bases:
+                yield start, last + 1, 1
+
+
+def range_reader(path):
+    """Index the portable facts only when a lift contains a table candidate."""
+
+    @cache
+    def evidence():
+        return triage.Evidence(json.loads(path.read_text(encoding="utf-8")))
+
+    @cache
+    def describe(start, stop, step):
+        model = evidence()
+        groups = model.access_range(start, stop, step)
+        reads = [row for row in groups if not row["store"]]
+        seen = {addr for row in reads for addr in row["addresses"]}
+        return {
+            "start": start,
+            "stop": stop,
+            "step": step,
+            "first_read": start in seen,
+            "bytes_read": len(seen),
+            "readers": [row["pc"] for row in reads],
+            "writers": [row["pc"] for row in groups if row["store"]],
+            "origin": triage.strongest(
+                model.record(*key)["origin"] for row in reads for key in row["keys"]
+            ),
+        }
+
+    return describe
+
+
 def queries(site):
     """Evidence queries on a complete snapshot, retaining lines of input expressions."""
     directory = Path(site["path"]).parent
@@ -39,6 +88,8 @@ def queries(site):
         keys.extend(
             f"addr:{addr:#x}" for addr in sorted(set(site.get("bases", ())) - {None})
         )
+    if (directory / stages.FACTS).exists():
+        keys.extend(f"range:{a:#x}:{b:#x}:{step}" for a, b, step in spans(site))
     if not (directory / stages.INFO).exists():
         return []
     return [
@@ -93,6 +144,12 @@ def diagnosis(site):
         f'{pitch["count"]} entries at stride {pitch["stride"]}, '
         f'{pitch["octave_checks"]} octave checks. '
     )
+    for view in site.get("ranges", ()):
+        first = "read" if view["first_read"] else "no read recorded"
+        evidence += (
+            f'At ${view["start"]:04X} ({first}), {view["bytes_read"]} distinct bytes '
+            f'read in the lane, strongest read evidence {view["origin"]}. '
+        )
     return evidence + {
         "ambiguous-low-half": "The low field also has high tags for every shared sink. "
         "Check the use before assigning a global word type.",

@@ -747,3 +747,23 @@ def test_split_helper_line(tmp_path):
     assert links(rec, "function") == links(got.answer("name:f1_update_5"), "function")
     assert links(rec, "function")[0]["function"] == "f1"
     assert rec["origin"] == "none" and rec["needs"] == [stages.FACTS]
+
+
+def test_range_evidence(tmp_path):
+    """A missed base, interleaved lanes and a dispatch entry have distinct evidence."""
+    path = tmp_path / "dispatch"
+    transfers(path)
+    facts = path / stages.FACTS
+    report = json.loads(facts.read_text("utf-8"))
+    report["song"]["access"].extend([[0xC41, 0, 0xC54], [0xC41, 0, 0xC55]])
+    facts.write_text(json.dumps(report), "utf-8")
+    got = why.Why(stages.Snapshot(path))
+    assert got.answer("addr:0xc50")["origin"] == "none"
+    rec = got.answer("range:0xc50:0xc56:2")
+    assert rec["origin"] == "song"
+    (row,) = links(rec, "access_range")
+    assert row["addresses"] == [0xC54] and row["dispatch"][0]["used"]
+    assert len(links(got.answer("range:0xc54:0xc56"), "fact")) == 2
+    for query in ("range:3:0", "range:0:65537", "range:a:4", "range:0:4:0"):
+        with pytest.raises(stages.Bad):
+            got.answer(query)
