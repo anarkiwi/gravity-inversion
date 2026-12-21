@@ -62,6 +62,7 @@ def test_snapshot_holds_every_stage_of_the_real_lift(snaps):
         "layout.json",
         "lift.c",
         "lift.h",
+        "lift.memory.json",
         "stamp.json",
         "states.json",
         "synth.pkl",

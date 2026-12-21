@@ -408,3 +408,28 @@ and column. An empty lane has no exact attribution. The broader `pcs`
 list can include unrelated constructs on the same lines. The matcher
 uses `pysidtracker.notefreq.frequency_span` for strided octave evidence
 and `darc_cyty.extents.word_reason` to explain the layout decision.
+
+### Certified memory reads
+
+The snapshot, readability fixtures and HVSC discovery runs save
+`<stem>.memory.json` from Jennings Handler's `memory.evidence` on the certified
+song layout used to bound synthesis. The report includes accesses, register
+aliases, value-flow sinks, split arrays, pointer targets, scratch bytes and
+written instructions. An interrupt lift without a play layout has no report.
+Older snapshots remain usable without one.
+
+Discovery ranks `semantic-read` findings by evidence. `load/` matches the
+emitter's line, column and array to certified load PCs. `address/` matches a
+constant region read to possible readers at that address. The latter does
+not attribute the C expression to a particular instruction. Bank-specific
+accesses stay in the report and are excluded from flat matches.
+
+The reason names the most specific evidence available for a reader, in order
+of shared voice index, split table, record stride and value flow. Readers with
+the same reason at one C access count once. A C access may have multiple
+reasons. A shared index requires the same reaching definitions and index set.
+It does not establish a temporal pairing or a safe rewrite.
+
+    python3 tools/lifttriage.py DIR/discovery.json --metric semantic-read --reason load/shared-voice-index
+    python3 tools/why.py DIR load:LINE:COLUMN --json
+    python3 tools/why.py DIR addr:ADDRESS --json

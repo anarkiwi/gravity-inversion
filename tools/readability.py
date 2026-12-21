@@ -13,6 +13,7 @@ import sys
 
 from tqdm import tqdm
 
+import memorysites
 from constructs import ROOT
 from residue import FUZZ, TUNES, target
 from transliterate import transliterate
@@ -25,12 +26,14 @@ def lift(name, out=OUT):
     translation's info."""
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
+    keep = {}
     c, h, info = transliterate(
-        target(name)[0], f"{name}.h", info_path=out / f"{name}.info.json"
+        target(name)[0], f"{name}.h", info_path=out / f"{name}.info.json", keep=keep
     )
     (out / f"{name}.h").write_text(h, encoding="utf-8")
     path = out / f"{name}.c"
     path.write_text(c, encoding="utf-8")
+    memorysites.save(path, keep.get("layout"))
     return path, info
 
 

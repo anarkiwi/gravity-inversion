@@ -84,6 +84,8 @@ def queries(site):
     """Evidence queries on a complete snapshot, retaining lines of input expressions."""
     directory = Path(site["path"]).parent
     keys = [f"line:{line}" for line in sorted({site["line"], *site.get("inputs", ())})]
+    if position := site.get("position"):
+        keys.append(f"load:{position[0]}:{position[1]}")
     if "load_pcs" in site:
         keys.extend(
             f"load:{line}:{column}"
@@ -133,6 +135,7 @@ def owner(site):
     ):
         return "deity_informant.cgen.arithmetic"
     return {
+        "semantic-read": "deity_informant.cgen.printer",
         "sid-field": "sidfields._trace",
         "stride": "deity_informant.cgen.indices",
     }.get(site["kind"], "unattributed")
@@ -140,6 +143,9 @@ def owner(site):
 
 def diagnosis(site):
     """Describe the observed layout or producer without asserting a missed rewrite."""
+    if site["kind"] == "semantic-read":
+        strength = "Exact load" if site["position"] else "Same address only"
+        return f'{strength}. {site["evidence"]}'
     if site["kind"] == "sid-field":
         source = str(site["value"]) if "value" in site else ", ".join(site["sources"])
         return f'{site["field"]} uses {site["bits"]} bit(s) at bit {site["shift"]} from {source}'

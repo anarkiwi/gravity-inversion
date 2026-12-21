@@ -15,6 +15,7 @@ from functools import cached_property
 
 from jennings_handler import triage
 
+import memorysites
 import runscope
 import stages
 from stages import Bad
@@ -313,6 +314,11 @@ class Why:
         return got or []
 
     @cached_property
+    def _semantic(self):
+        """Certified memory evidence from the original song runs."""
+        return self.snap.json(memorysites.sidecar(pathlib.Path(stages.C)), {})
+
+    @cached_property
     def because(self):
         """darc-cyty's ``because`` record of each address of the snapshot."""
         got = self.snap.json(stages.BECAUSE)
@@ -454,6 +460,7 @@ class Why:
         keys += self.origins.accesses(addr)
         chain = [construct_link(r) for r in recs] + links
         chain += self.origins.table_links(addr)
+        chain += memorysites.at_address(self._semantic, addr)
         varied = self.origins.varied(addr)
         chain += [varied] if varied else []
         facts = self.facts(keys)
@@ -662,7 +669,10 @@ class Why:
         ]
         if not records:
             raise Bad(f"no table read at {line}:{column}")
-        return self.of_constructs(f"load at {line}:{column}", records)
+        pcs = {pc for r in records for pc in r["pcs"]}
+        return self.of_constructs(
+            f"load at {line}:{column}", records, memorysites.links(self._semantic, pcs)
+        )
 
     def line(self, line):
         """Why line `line` of the C holds the constructs it does."""

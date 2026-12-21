@@ -17,6 +17,7 @@ from tqdm import tqdm
 import discovery
 import lifterstamp
 import lifttriage
+import memorysites
 import runscope
 import stages
 import transliterate
@@ -86,6 +87,7 @@ def lift(root, dest, row, scope, metadata=None):
     c, h, info = transliterate.transliterate(
         data, stages.HEADER, info_path=dest / stages.INFO, scope=scope, keep=keep
     )
+    memorysites.save(dest / stages.C, keep.get("layout"))
     if metadata is not None:
         metadata.update(info)
     if "facts" in keep:

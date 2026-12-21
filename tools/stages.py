@@ -20,6 +20,7 @@ from tqdm import tqdm
 
 import ask
 import lifterstamp
+import memorysites
 import runscope
 import transliterate
 
@@ -168,8 +169,10 @@ def snapshot(psid, out, song=None, synthetic=True, tables=None, *, scope=None):
         for name, text in files.items():
             (out / name).write_text(text, encoding="utf-8")
         steps.update()
+    memorysites.save(out / C, stack.layout)
+    semantic = [memorysites.sidecar(out / C).name] if stack.layout is not None else []
     prov = [PROV] if (out / PROV).exists() else []
-    return sorted({*done, *files, *prov})
+    return sorted({*done, *files, *prov, *semantic})
 
 
 class Snapshot:
