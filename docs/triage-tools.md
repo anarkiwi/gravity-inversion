@@ -243,3 +243,150 @@ and operand slot. The `base_group` link gives sorted bases and reads
 as `[offset, pc, slot]`. Variable spacing rules out treating the observed
 sequence as consecutive entries of one fixed stride. Matching sets alone
 do not prove the reads use the same pointer at the same time.
+
+## Discovery
+
+`make discovery` lifts the curated and generated players and writes
+`out/discovery.json`. `make readability` includes this step. Findings are
+advisory. Compare two stacks over the same targets, keeping their names stable.
+
+    python3 tools/discovery.py old/*/lift.c --json out/base.json
+    python3 tools/discovery.py new/*/lift.c --against out/base.json --json out/new.json
+    python3 tools/discovery.py new/Emomyst --expect SHAPE_ID
+
+Inputs can be stage directories or individual generated C files. The target
+is the parent directory of a `lift.c` or the stem of another C file. The last
+command exits 0 when the specified group survives and 1 when it disappears.
+Use this predicate after lifting a reduction candidate. A compiler error
+invalidates a run.
+
+The tool follows immutable locals from branches, calls, returns, assignments
+and array indices in clang's AST. Each sink has a numbered graph recording
+operators, types, use of shared values and equality of constants. Names,
+constant magnitudes and array bases are abstracted for grouping. Two sites
+in one group can compute different values. Graphs with multiple operations
+are included even when they belong to no known defect class.
+
+- `compound-carry-candidate` identifies linked overflow comparisons. It also
+  checks an immediately preceding assignment in the same block for a
+  branch-local sum. The SSA pass must prove widths and polarity before rewriting.
+- `stride` lists affine views by index declaration, scale and field offsets.
+  `mixed` means the same name has another index scale or an unresolved access.
+  Verify bounds, wrapping and aliases against layout and facts before changing storage.
+- `packed-value` and `comparison-arithmetic` classify graphs by the operations
+  they contain. Correct word reads and ordinary comparisons can appear here.
+
+Within each family, `frontier` marks groups for which no other group covers
+at least as many targets and operations with one strictly better. Operations
+are summed over sites, including overlapping slices. For stride groups the
+measure counts accesses. The report shows these groups first, then other
+groups, each ordered by operation count. Use `--limit` to adjust console
+examples. JSON retains every site, including input lines and temporary names
+for expression graphs. With stage snapshots, `pcs` lists candidate instructions
+from constructs on these lines, restricted to the owning function where known.
+Use `why.py DIR line:N` for each contributing line and `stagediff.py OLD NEW`
+for stage attribution. An empty list means no recorded match.
+
+`--against` with `--json out/new.json` writes `out/new.delta.json` by target
+and shape. A change can move a computation between groups. Inspect both sides
+and check the compiled replay, cycle counts, code metrics and readability
+before deciding whether the change improves the lift.
+
+## Typed word triage
+
+Discovery writes `NAME.triage.json` next to each `NAME.json` report. Each
+partition gives the metric, reason, count, distinct lifts, group ids, an
+example, the implementation to inspect and a command listing all sites.
+The partitions add up to the raw count for that metric. Run the following
+from the checkout that generated the report.
+
+    python3 tools/lifttriage.py out/discovery.json --metric split-word
+    python3 tools/lifttriage.py out/discovery.json --reason frequency/ambiguous-low-half
+    python3 tools/lifttriage.py out/discovery.json --metric sid-word --target emomyst
+    python3 tools/hvsc_discovery.py --out out/base --rescan
+
+`--rescan` reuses successful HVSC C and header files. Rescan both versions
+before comparing if the metrics have changed. For full fact chains, use
+stage snapshots as discovery inputs. The reason query prints `why.py`
+commands for the contributing lines and addresses. Ordinary readability
+lifts keep the layout and provenance alongside the C as `.info.json` and
+`.prov.json`. Refer to the complete snapshot for evidence beyond them.
+
+| Metric | Unit | Interpretation |
+|---|---|---|
+| `sid-word` | One resolved byte write of a logical SID word | Classifies scalar producers including branch alternatives. A comparison feeding a high-byte sum merits checking for lost carry. Constants and byte extractions also appear for context. |
+| `split-word` | One explicit assembly of two byte subscripts | Follows immutable copies. Shared field reader definitions are excluded when their provenance is present. |
+| `sid-byte-pair` | One inferred pair of reads | Follows direct calls, copies, returns and state stores from typed sinks. Also recognizes interleaved pitched records. Explicit assemblies take precedence. |
+
+The register model uses pysidtracker's offsets and vagrant-moses' voice and
+mirror mapping. Frequency is 16 bits split at bit 8, pulse width is 12 bits
+split at bit 8, filter cutoff is 11 bits split at bit 3. Classification
+preserves the independent physical writes. Value flow excludes index and
+branch-condition operands. It includes possible producers across assignments,
+so it cannot by itself prove that operations may be combined. An unresolved
+address has no assigned hardware type.
+
+For a common affine index, the analyzer reads the emitted initializer through
+the expanded macro base and observed field stride. It checks an ascending
+sequence of unsigned words for octave doubling over every pitch class.
+For integer values rounded independently, the octave differs from twice
+the lower frequency by at most one unit. `pitch` records the matched span,
+stride, lanes, octave checks and pysidtracker's high-byte ramp result.
+This is evidence of a frequency view. It does not certify the whole table,
+its bounds, or the absence of other byte consumers. Short, modified or
+non-octave tunings can lack this evidence.
+
+For parallel tables the report compares the observed low/high order with
+the layout's field tags and declared word pairs. `ambiguous-low-half`
+means the possible low half also carries the high tag for every shared
+sink. `layout-word-emitted-as-bytes` means the layout already paired the
+fields. Check C generation in that case. Unequal extents remain visible
+in the type record. `missing-origins` and `missing-layout` identify gaps in
+the available evidence. The implementation named by `inspect` is a place
+to investigate. A generic graph shape alone cannot establish a failed rule.
+
+### Striped words
+
+A pair of byte arrays can implement one logical table. The
+[6502 layout example](https://github.com/ilmenit/CC65-Advanced-Optimizations#05---replace-array-of-structs-to-struct-of-arrays---305-ticks-10-speedup-often-more-with-bigger-code)
+uses separate fields to avoid scaling an index. [Oscar64](https://github.com/drmortalwombat/oscar64/blob/main/oscar64.md)
+offers `__striped` for this layout. A portable read view for LLVM-MOS can
+use existing byte arrays at independent addresses.
+
+```c
+static inline uint16_t note_frequency(uint8_t i) {
+  return freq_lo[i] | ((uint16_t)freq_hi[i] << 8);
+}
+```
+
+Count the reconstruction at a consumer as evidence to investigate. A
+declared field reader encapsulates the layout and is excluded from
+`split-word`. Keep byte access when only one lane is in bounds or the
+lanes change between reads. Verify SID write order, linked code size
+and replay cycles independently. Inlining alone cannot guarantee that a
+word operation avoids register spills.
+
+### Packed SID fields
+
+`sid-field` counts each named field at a resolved packed register write.
+Attack, decay, sustain, release, waveform, gate, sync, ring modulation,
+test, resonance, routing, filter mode, volume and voice 3 mute have
+independent producers. A single register write may contribute several
+fields. These counts describe coverage and expression structure.
+
+    python3 tools/lifttriage.py out/discovery.json --metric sid-field
+    python3 tools/lifttriage.py out/discovery.json --reason sustain/arithmetic
+
+The analyzer follows immutable locals and tracks the low eight bits through
+constant shifts and bitwise masks. It reports a field constant, a scalar,
+a table read, arithmetic, mixed contributors or an opaque expression.
+Arithmetic stops the trace because carries can cross field boundaries.
+A scalar may hold saved state. Its identity alone cannot prove the stored
+bits match a previous SID write. Each reason query prints the contributing
+expressions or decoded constant and the bit range.
+
+Writes directly in `cgen_init` have the `init/` reason prefix. For a
+distinct write count across fields, use the tuple of target, function and
+`write` (one-based ordinal of the `io_write` call in AST order). This
+distinguishes macro expansions sharing one line. Counts are static sites,
+independent of execution frequency.

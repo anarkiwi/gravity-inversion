@@ -23,7 +23,7 @@ jobs:
           path: |
             fixtures
             .fixturecache/objects
-          key: fixtures-${{ hashFiles('fixtures.toml', 'Makefile', 'tunes/*/Makefile') }}
+          key: fixtures-${{ hashFiles('fixtures.toml', 'requirements.txt', 'Makefile', 'tunes/*/Makefile') }}
           restore-keys: fixtures-
       - uses: actions/setup-python@v7
         with:
@@ -70,6 +70,7 @@ jobs:
       - name: Test
         run: >-
           docker run --rm -e C64_ROMS=/roms -e VAGRANT_MOSES_ROMCACHE=/roms
+          -e FIXTURECACHE_DIR=/fixturecache -v "$PWD/.fixturecache:/fixturecache"
           -e OMP_NUM_THREADS=2 -e MKL_NUM_THREADS=2 -e OPENBLAS_NUM_THREADS=2
           -v "$VAGRANT_MOSES_ROMCACHE:/roms:ro" gravity-inversion-test make test
       - name: Readability and code-metrics ratchets
