@@ -82,9 +82,15 @@ def lift(root, dest, row, scope):
     if hashlib.sha256(data).hexdigest() != dest.name:
         raise ValueError("SID changed since catalog")
     dest.mkdir(parents=True, exist_ok=True)
+    keep = {}
     c, h, _ = transliterate.transliterate(
-        data, stages.HEADER, info_path=dest / stages.INFO, scope=scope
+        data, stages.HEADER, info_path=dest / stages.INFO, scope=scope, keep=keep
     )
+    if "facts" in keep:
+        summary = stages.portable_facts(
+            keep["facts"], keep.get("synth"), keep["scope"], keep.get("bounds", {})
+        )
+        (dest / stages.FACTS).write_text(json.dumps(summary), encoding="utf-8")
     (dest / stages.C).write_text(c, encoding="utf-8")
     (dest / stages.HEADER).write_text(h, encoding="utf-8")
     return list(discovery.scan(dest / stages.C))

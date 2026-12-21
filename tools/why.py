@@ -118,6 +118,9 @@ class Origins(triage.Evidence):
             self.needs = AWHBITAHL
             return
         synthetic = snap.pickle(stages.SYNTH_PKL)
+        if not summary and synthetic is None and song is None:
+            self.needs = stages.FACTS
+            return
         if synthetic is None and summary.get("synthetic") is not None:
             self.needs = stages.SYNTH_PKL
             return
@@ -610,9 +613,9 @@ class Why:
         if spans is not None:
             got = spans(self.snap.text(stages.C))
             more = [
-                self.function_link(n)
+                self.function_link(own)
                 for n, (a, b) in got.items()
-                if a <= line <= b and n in self.functions
+                if a <= line <= b and (own := owner(self.functions, n))
             ]
         if not recs and not more:
             raise Bad(f"line {line}: no construct or lifted function")

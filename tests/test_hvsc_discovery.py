@@ -4,6 +4,7 @@ import json
 import shutil
 
 import pytest
+from jennings_handler import triage
 
 import discovery
 import hvsc_discovery as survey
@@ -64,6 +65,11 @@ def test_survey(tmp_path):
     rows = json.loads((out / "discovery.json").read_text(encoding="utf-8"))
     assert rows and all(row["breadth"] == 1 for row in rows)
     assert (out / key / "lift.c").exists()
+    facts = json.loads((out / key / "facts.json").read_text(encoding="utf-8"))
+    evidence = triage.Evidence(facts)
+    pc, store, addr = facts["song"]["access"][0]
+    assert ("access", (pc, store, addr)) in evidence.accesses(addr)
+    assert evidence.record("access", (pc, store, addr))["origin"] == "song"
     (tmp_path / report["selected"][key]["path"]).write_bytes(b"changed")
     assert survey.main(args) == 1
     failed = json.loads((out / "sample.json").read_text(encoding="utf-8"))
