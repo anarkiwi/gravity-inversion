@@ -733,3 +733,17 @@ def test_song_bases(tmp_path, last, stride):
     assert group["bases"] == [100, 110, last] and group["stride"] == stride
     assert group["reads"] == [(1, 1, 2), (2, 2, 2)]
     assert not links(got.answer("pc:3"), "base_group")
+
+
+def test_split_helper_line(tmp_path):
+    """A split helper has its parent's scope without attributing any exact PCs."""
+    info = {"provenance": {"functions": {"f1": {"entry": 4096}}, "constructs": []}}
+    (tmp_path / stages.INFO).write_text(json.dumps(info), "utf-8")
+    (tmp_path / stages.C).write_text(
+        "static void f1_update_5(void) {\n  return;\n}\n", "utf-8"
+    )
+    got = why.Why(stages.Snapshot(tmp_path))
+    rec = got.answer("line:2")
+    assert links(rec, "function") == links(got.answer("name:f1_update_5"), "function")
+    assert links(rec, "function")[0]["function"] == "f1"
+    assert rec["origin"] == "none" and rec["needs"] == [stages.FACTS]

@@ -35,7 +35,7 @@ def queries(site):
     """Evidence queries on a complete snapshot, retaining lines of input expressions."""
     directory = Path(site["path"]).parent
     keys = [f"line:{line}" for line in sorted({site["line"], *site.get("inputs", ())})]
-    if (directory / stages.BECAUSE).exists():
+    if any((directory / f).exists() for f in (stages.BECAUSE, stages.FACTS)):
         keys.extend(
             f"addr:{addr:#x}" for addr in sorted(set(site.get("bases", ())) - {None})
         )

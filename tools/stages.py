@@ -81,12 +81,17 @@ class Lifted(ask.Stack):
 def facts_summary(stack):
     """Attach the lift's scope, dispatch tables and schema to its fact summary."""
     synthetic, bounds, _ = stack.synthesized
+    return portable_facts(stack.song, synthetic, stack.held, bounds)
+
+
+def portable_facts(song, synthetic, held, bounds):
+    """Serialize the Jennings evidence shared by snapshots and corpus runs."""
     return {
         "schema": SCHEMA,
         **triage.summary(
-            stack.song,
+            song,
             synthetic,
-            scope=stack.held.json(),
+            scope=held.json(),
             dispatch=bounds.get("dispatch", ()),
         ),
     }

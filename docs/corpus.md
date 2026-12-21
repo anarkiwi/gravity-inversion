@@ -227,6 +227,12 @@ and its scan in seconds.
 - `sample.json` records selected content, stack identity, scope, failures and
   successful counts per group. There is no replacement for a failed lift.
 - Each successful digest directory contains C, a header and provenance.
+  Certified play routines also save `facts.json` using
+  `jennings_handler.triage.summary`. This records song and synthetic facts,
+  dispatch entries, omissions and the join. Use the generated address
+  queries to inspect evidence with `why.py`. Interrupt captures have
+  observations only. A full stage snapshot adds per-run sources and
+  layout decisions. Rescanning old C cannot supply missing facts.
 - `discovery.json` keeps the raw sites, target counts and operation counts.
   In the ranking each successful tune has weight one divided by the number
   of successful tunes of its group. `breadth` sums weights once per affected
