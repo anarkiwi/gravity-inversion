@@ -12,8 +12,6 @@ COPY requirements.txt requirements-dev.txt /tmp/
 RUN python3 -m venv /venv && pip install --no-cache-dir -r /tmp/requirements-dev.txt
 
 FROM deps AS discovery
-COPY requirements-discovery.txt /tmp/
-RUN pip install --no-cache-dir -r /tmp/requirements-discovery.txt && pip check
 WORKDIR /src
 ENV PYTHONPATH=/src/tools
 

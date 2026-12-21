@@ -10,7 +10,7 @@ pypsid==0.1.1
 pysidtracker[survey]==0.78.0
 pyfixturecache==0.1.0
 pygoattracker==0.15.0
-deity-informant==0.88.0
+deity-informant==0.90.1
 levytayshun==0.3.2
 vagrant-moses[cpu]==0.52.0
 tqdm==4.70.2
