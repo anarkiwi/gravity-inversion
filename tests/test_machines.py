@@ -187,3 +187,28 @@ void cgen_play(uint8_t a) { flags[a+1]=flags[a+1]^1; }
     assert len(report["steps"]) == 1
     step = next(iter(report["steps"].values()))
     assert step["transitions"][0]["kind"] == "update"
+
+
+@pytest.mark.parametrize("name", ["table", "O0_1"])
+def test_packed_song_origins(tmp_path, name):
+    """A song-specific packed offset must resolve to the original address."""
+    code = """#include <stdint.h>
+#include "gen.h"
+uint8_t pos;
+const uint8_t B0[8]={2,0,3,1,2,0,3,1};
+void cgen_play(void) { pos=table[pos&3]; }
+"""
+    source = tunetest.write_c(tmp_path, code.replace("table", name))
+    reports = []
+    for pos, size in ((0, 4), (4, 4), (0, 0)):
+        addr = 0x2100 + (pos if name == "O0_1" else 0)
+        source.with_suffix(".h").write_text(
+            f"#define B0_ORG 0x1000\n#define {name}_LEN {size}\n"
+            f"#define {name}_ORG 0x{addr:X}\n#define {name} (B0 + {pos})\n",
+            encoding="ascii",
+        )
+        reports.append(machines.extract(source, tmp_path)[0])
+    assert reports[0] == reports[1] == reports[2]
+    assert next(iter(reports[0]["families"].values()))["tables"] == [
+        "$2100" if name == "table" else name
+    ]

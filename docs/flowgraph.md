@@ -270,7 +270,11 @@ responses of that run. It provides no guarantee for other inputs.
   `reads` links
   IR read locations to the families using the value, index or guard.
   `--same-player` compares the complete structural report. Table contents
-  in the header are excluded. A differently specialized lift, relocated
+  in the header are excluded. Packed offsets resolve through each original
+  range. Empty views have no storage at the placeholder offset, so static
+  analysis keeps them separate. Indexed song objects use their header
+  symbols, with the song-specific addresses in `trace.json` under
+  `objects` and aliases joined by `|`. A differently specialized lift, relocated
   cell or changed source layout can give a different report.
 * `statements` counts individual, shared and unknown sites. `assigned`
   counts individual and explicit shared sets once each. `total` adds
@@ -323,7 +327,7 @@ song. The whole-player graph above groups more of the wavetable with
 the score.
 
 For defMON, `V1_f3C` and `V2_f0F` are the sequencers. The first indexes
-data at `$1BD6` and the second at `$1800` and `$1900`. The timer `S_F8`
+objects `O0_0` and `O0_1` at `$1F00` and `$1F09`, and the second at `$1800` and `$1900`. The timer `S_F8`
 gates both, while `V0_f05` gates the two pulse modulators `V0_f0A`
 and `V0_f0C`. The latter three arrays all have three entries. An array
 extent is a count of stored elements, which can also include multiple

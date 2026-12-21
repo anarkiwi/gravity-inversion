@@ -6,6 +6,7 @@ conditions a store or write runs under (docs/flowgraph.md).
 """
 
 import argparse
+import bisect
 import functools
 import json
 import pathlib
@@ -41,7 +42,11 @@ def _name(key, origins, labels):
         return f"{g}[ptr]"
     if g not in origins:
         return f"{g}+{off}"
-    a = (origins[g] + off) & 0xFFFF
+    origin = origins[g]
+    if isinstance(origin, tuple):
+        pos, origin = origin[max(0, bisect.bisect_right(origin, (off, 65536)) - 1)]
+        off -= pos
+    a = (origin + off) & 0xFFFF
     return labels.get(a, f"${a:04X}")
 
 
@@ -88,7 +93,11 @@ def analyze(c_paths, header=None):
 def lowered(text, header):
     """Analyze pre-SROA IR, with symbol origins from the source header."""
     flow = irflow.Flow(irflow.sroa(text), re.compile(irmodule.HELPERS))
-    return flow, eventlog.origins(header)
+    origins = eventlog.origins(header)
+    for block, runs in eventlog.block_views(header).items():
+        if block in origins:
+            origins[block] = tuple(sorted(({0: origins[block]} | runs).items()))
+    return flow, origins
 
 
 def project(

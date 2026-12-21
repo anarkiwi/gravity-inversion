@@ -115,6 +115,7 @@ def check(psid, out, frames):
     report, users = extract(source, out)
     row = machinecheck.verify(out, psid, info, frames, report["steps"], users=users)
     row["certified"] = bool(info["certified"])
+    row["objects"] = {name: a for a, name in machineflow.song_labels(h).items()}
     row["variables"] = info["state"].get("vars", {})
     trace.write_text(json.dumps(row, indent=2, sort_keys=True) + "\n", encoding="utf8")
     return report

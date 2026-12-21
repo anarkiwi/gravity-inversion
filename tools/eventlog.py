@@ -180,14 +180,16 @@ def unfold(h_text):
     return head + decl + end + tail
 
 
-def unfolded(c_path, out):
+def unfolded(c_path, out, *, view=None):
     """Lower one source with named constant reads unfolded for native site tracking."""
     h_text = c_path.with_suffix(".h").read_text(encoding="utf-8")
     c_text = c_path.read_text(encoding="utf-8")
     src = out / "unfolded" / c_path.name
     src.parent.mkdir(exist_ok=True)
     src.write_text(c_text, encoding="utf-8")
-    src.with_suffix(".h").write_text(unfold(h_text), encoding="utf-8")
+    src.with_suffix(".h").write_text(
+        unfold(h_text if view is None else view(h_text)), encoding="utf-8"
+    )
     text = irmodule.lower(src, [c_path.parent, DRIVER], ["CGEN_HOST"], passes=True)
     return text, h_text, c_text
 

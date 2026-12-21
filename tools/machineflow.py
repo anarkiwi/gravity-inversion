@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from pathlib import Path
+import re
 import tempfile
 
 import eventlog
@@ -133,14 +134,47 @@ def _partition(graph, families, sites, flow):
     return effects, {site: owner(names) for site, names in reads.items()}
 
 
+def song_labels(header):
+    """Header symbols for indexed objects placed separately for each song."""
+    objects = defaultdict(list)
+    for name, base in eventlog.ORG.findall(header):
+        if re.fullmatch(r"O\d+_\d+", name):
+            objects[int(base, 16)].append(name)
+    return {a: "|".join(sorted(names)) for a, names in objects.items()}
+
+
+def _unpacked(header):
+    """Empty views have a placeholder position, no storage to alias in that block."""
+    empty = {n for n, length in eventlog.LEN.findall(header) if length == "0"}
+
+    def replace(m):
+        if m[1] not in empty:
+            return m[0]
+        symbol = f"detached_{m[1]}"
+        view = m[0].replace(f"({m[2]} + {m[3]})", symbol)
+        return f"extern unsigned char {symbol}[];\n{view}"
+
+    return eventlog.VIEW.sub(replace, header)
+
+
 def analyze(source):
     """Families, effect records and users of IR read locations in one translation unit."""
     with tempfile.TemporaryDirectory() as tmp:
-        text, header, _ = eventlog.unfolded(Path(source).resolve(), Path(tmp))
+        text, header, _ = eventlog.unfolded(
+            Path(source).resolve(), Path(tmp), view=_unpacked
+        )
     flow, origins = flowgraph.lowered(text, header)
+    origins.update(
+        {f"detached_{n}": int(a, 16) for n, a in eventlog.ORG.findall(header)}
+    )
     sites = {}
     graph, _ = flowgraph.project(
-        flow, origins, entries=["cgen_play"], split=True, sites=sites
+        flow,
+        origins,
+        labels=song_labels(header),
+        entries=["cgen_play"],
+        split=True,
+        sites=sites,
     )
     families = _families(flowsegment.segment_graph(graph))
     effects, reads = _partition(graph, families, sites, flow)
