@@ -288,3 +288,10 @@ This pass does not perform compiled replay.
   one divided by the number of successful tunes of its primary group to
   breadth. Each partition includes a command for examining an example.
   Use the per-tune file to inspect other occurrences of the same reason.
+
+    python3 tools/hvsc_errors.py out/run
+
+Recheck failed compiler invocations that left a C file. The resulting
+`diagnostics.json` groups each file by its first Clang SARIF error ID.
+Inspect the saved message and location for each digest. Timeouts, missing
+SARIF reports and failures that no longer reproduce have distinct groups.

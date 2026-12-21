@@ -8,6 +8,7 @@ from jennings_handler import triage
 
 import discovery
 import hvsc_batch
+import hvsc_errors
 import hvsc_discovery as survey
 import residue
 import runscope
@@ -168,3 +169,21 @@ def test_measure_scope_and_errors(tmp_path):
     error = hvsc_batch.measure(tmp_path, tmp_path / "changed", row, scope)
     assert error["stage"] == "hvsc_discovery.py.lift"
     assert error["error"] == "ValueError"
+
+
+def test_compiler_diagnostics(tmp_path):
+    """Group malformed numerics across source positions and retain clean rechecks."""
+    rows = {}
+    for name, expr in (("a", "0x - 1"), ("b", "0x - 9"), ("c", "1")):
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "lift.c").write_text(f"int x = {expr};", encoding="utf-8")
+        rows[name] = {"error": "CalledProcessError", "family": "same"}
+    (tmp_path / "sample.json").write_text(
+        json.dumps({"selected": rows}), encoding="utf-8"
+    )
+    assert hvsc_errors.main([str(tmp_path)]) == 0
+    bad, good = json.loads((tmp_path / "diagnostics.json").read_text(encoding="utf-8"))
+    assert bad["rule"] == "err_invalid_suffix_constant"
+    assert bad["players"] == 1 and bad["targets"] == 2
+    assert good["rule"] == "not-reproduced"
