@@ -248,3 +248,43 @@ To compare saved lifts after updating metrics, rescan both runs in order.
 
     python3 tools/hvsc_discovery.py --out out/base --rescan
     python3 tools/hvsc_discovery.py --out out/new --rescan --against out/base
+
+### Large discovery runs
+
+Build the discovery target to include exact instruction positions from
+the analysis lifter. The curated build uses the version in `requirements.txt`.
+Mount the checkout at `/src` and your read-only HVSC tree at `/hvsc`.
+
+    docker build --target discovery -t gi-discovery .
+    docker run --rm -it -v "$PWD:/src" -v "$HVSC:/hvsc:ro" -e HVSC=/hvsc gi-discovery bash
+
+Use a catalog with interrupts enabled and the matching Songlengths.md5.
+The directory below must persist for restarts. Use the same working
+directory to keep report paths valid.
+
+    python3 tools/hvsc_discovery.py "$HVSC" --catalog out/all.json --interrupts \
+        --scope length --plan --sample 10000 --jobs 8 --seed 1 --out out/plan
+    python3 tools/hvsc_batch.py "$HVSC" --catalog out/all.json --scope length \
+        --seed 1 --minimum 10000 --jobs 60 --timeout 300 --out out/run
+
+The batch runner consumes the same player-balanced order as the plan.
+It continues until at least the requested number of distinct inputs have
+generated C, passed Clang syntax checking and completed discovery, or
+the catalog runs out. It finishes a final batch of at least one job per
+worker when enough candidates remain. Failed attempts remain in the
+sample. A nonzero exit signals a shortfall or a runner error.
+This pass does not perform compiled replay.
+
+- Each digest directory has an atomic `status.json` checkpoint. A successful
+  lift also has `discovery.json`, `discovery.triage.json` and the ordinary
+  lift files. Rerunning resumes completed attempts, including failures.
+  Use a fresh directory after changing the catalog, seed, scope, analysis
+  code, timeout or installed stack.
+- `sample.json` records the attempted prefix, results and input identities.
+  `failures.json` groups exceptions by stage and class and retains an example
+  key for looking up the full diagnostic. Inspect individual messages
+  before concluding that a group has a single cause.
+- `triage.json` aggregates by metric and reason. Each affected tune adds
+  one divided by the number of successful tunes of its primary group to
+  breadth. Each partition includes a command for examining an example.
+  Use the per-tune file to inspect other occurrences of the same reason.

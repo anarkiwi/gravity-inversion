@@ -55,6 +55,7 @@ what the lift did, `because.json` what the memory model says.
 | `end:ADDR` | why the object holding the byte ends where it does: the proof, the overrun entry, the highest access of each site behind the end |
 | `pc:PC` | the constructs made from the instruction, its function, its executed fact and its facts in those constructs; synth's outcome of every side at the instruction (for a deopt its untaken edge among them); for a patched transfer its dispatch tables and their targets, the index range darc-cyty's layout bounds each table load to with its guards (and any entry outside it), the targets the lift gives it, and each operand byte play or synth stores (of the two after the instruction, up to one a fact executes) with what synth varies there and the stores that write it |
 | `line:N` | the constructs named on line `N` of `lift.c` and the lifted function holding it |
+| `load:LINE:COLUMN` | the specific indexed table read beginning at this one-based position and the load instructions contributing to it |
 | `NAME`, `name:NAME` | a C variable, `trap(K)` or function |
 | `fold:ENTRY` | each set of copies with that entry: folded or apart, the rule, and each element one copy has and a sibling lacks |
 
@@ -400,3 +401,10 @@ distinct write count across fields, use the tuple of target, function and
 `write` (one-based ordinal of the `io_write` call in AST order). This
 distinguishes macro expansions sharing one line. Counts are static sites,
 independent of execution frequency.
+
+For paired reads, `load_pcs` identifies the instructions of the low and
+high subscripts separately using the emitter's table identifier, line
+and column. An empty lane has no exact attribution. The broader `pcs`
+list can include unrelated constructs on the same lines. The matcher
+uses `pysidtracker.notefreq.frequency_span` for strided octave evidence
+and `darc_cyty.extents.word_reason` to explain the layout decision.

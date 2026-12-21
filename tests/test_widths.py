@@ -9,6 +9,8 @@ import discovery
 import lifttriage
 import pitchtables
 import sidwidth
+import stages
+import why
 
 PRELUDE = """#include "lift.h"
 typedef unsigned char byte;
@@ -224,3 +226,35 @@ def test_lane_evidence(tmp_path):
     assert got["readers"] == [10, 40] and got["writers"] == [30]
     assert got["origin"] == "song"
     assert not read(16, 19, 1)["first_read"]
+
+
+def test_same_line_loads(tmp_path):
+    """A second load on a shared line must not contaminate the first load's PCs."""
+    body = "unsigned word(byte i){return a[i] | ((unsigned)b[i]<<8);}"
+    line = PRELUDE.count("\n") + 1
+    records = [
+        {
+            "construct": "table-read",
+            "c": name,
+            "lines": [line],
+            "column": body.index(name + "[") + 1,
+            "pcs": [pc],
+            "rule": "indexed",
+            "from": "instruction",
+            "facts": [],
+        }
+        for name, pc in [("a", 42), ("b", 77)]
+    ]
+    (tmp_path / "info.prov.json").write_text(
+        json.dumps({"constructs": records}), encoding="utf-8"
+    )
+    rows = snapshot(tmp_path, body)
+    (pair,) = [s for r in rows for s in r["sites"] if s["kind"] == "split-word"]
+    assert pair["load_pcs"] == [[42], [77]]
+    assert sum("load:" in q for q in lifttriage.queries(pair)) == 2
+    snap = why.Why(stages.Snapshot(tmp_path))
+    assert snap.answer(f'load:{line}:{records[0]["column"]}')["chain"][0]["pcs"] == [42]
+    with pytest.raises(stages.Bad):
+        snap.answer("load:0:1")
+    with pytest.raises(stages.Bad):
+        snap.answer("load:1:2")

@@ -76,16 +76,18 @@ def sample(files, seed, fold=0, folds=1):
     return rounds(buckets, rng)
 
 
-def lift(root, dest, row, scope):
+def lift(root, dest, row, scope, metadata=None):
     """Write a single translation with construct evidence, checking its content identity."""
     data = (root / row["path"]).read_bytes()
     if hashlib.sha256(data).hexdigest() != dest.name:
         raise ValueError("SID changed since catalog")
     dest.mkdir(parents=True, exist_ok=True)
     keep = {}
-    c, h, _ = transliterate.transliterate(
+    c, h, info = transliterate.transliterate(
         data, stages.HEADER, info_path=dest / stages.INFO, scope=scope, keep=keep
     )
+    if metadata is not None:
+        metadata.update(info)
     if "facts" in keep:
         summary = stages.portable_facts(
             keep["facts"], keep.get("synth"), keep["scope"], keep.get("bounds", {})
@@ -104,6 +106,21 @@ def replay(out, report):
     return discovery.group([out / k / stages.C for k in players], players)
 
 
+def failure(result):
+    """Keep compiler diagnostics and distinguish worker timeouts."""
+    if isinstance(result, subprocess.CalledProcessError) and result.stderr:
+        return (
+            result.stderr.decode(errors="replace")
+            if isinstance(result.stderr, bytes)
+            else str(result.stderr)
+        )
+    if result is None:
+        return "timeout"
+    if isinstance(result, Exception):
+        return repr(result)
+    return None
+
+
 def run(args, selected):
     """Keep each sampled failure in the denominator of the coverage report."""
     scope = runscope.Asked(args.scope, args.calls, args.root)
@@ -112,14 +129,8 @@ def run(args, selected):
 
     def record(job, result):
         _, dest, row, _ = job
-        if isinstance(result, subprocess.CalledProcessError) and result.stderr:
-            row["failure"] = str(
-                result.stderr.decode(errors="replace")
-                if isinstance(result.stderr, bytes)
-                else result.stderr
-            )
-        elif result is None or isinstance(result, Exception):
-            row["failure"] = "timeout" if result is None else repr(result)
+        if error := failure(result):
+            row["failure"] = error
         else:
             for site in result:
                 groups[site["kind"], site.pop("shape")].append(

@@ -2,7 +2,7 @@
 
 from collections import Counter, defaultdict
 from itertools import permutations
-from darc_cyty.extents import stem
+from darc_cyty.extents import word_reason
 
 import cflow
 import costs
@@ -53,26 +53,12 @@ def _decision(layout, bases):
     if None in bases:
         return "missing-origins", {}
     for record in layout.get("types", ()):
-        fields = {a: (end, tags) for a, end, tags in record["fields"]}
-        if not all(base in fields for base in bases):
-            continue
-        return _pair_reason(record, fields, bases), {"type": record}
+        reason = word_reason(record, *bases)
+        if reason == "paired":
+            reason = "layout-word-emitted-as-bytes"
+        if reason != "no-shared-record":
+            return reason, {"type": record}
     return "no-shared-record", {}
-
-
-def _pair_reason(record, fields, bases):
-    """Apply the layout's half-tag exclusivity condition to its serialized fields."""
-    if list(bases) in record["words"]:
-        return "layout-word-emitted-as-bytes"
-    if any(base in pair for pair in record["words"] for base in bases):
-        return "different-word-pair"
-    low, high = ({stem(t) for t in fields[base][1]} for base in bases)
-    shared = {name for name, bit in low - {None} if not bit and (name, 1) in high}
-    if not shared:
-        return "no-common-half-tags"
-    if all((name, 1) in low for name in shared):
-        return "ambiguous-low-half"
-    return "unresolved-sink-pair"
 
 
 def _typed(views, body, roles, used):
@@ -132,6 +118,10 @@ def _record(views, info, pair):
         "bases": bases,
         "operations": 1,
         "inputs": [unit.text.count("\n", 0, unit.span(n)[0]) + 1 for n in pair],
+        "columns": [
+            offset - unit.text.rfind("\n", 0, offset)
+            for offset in (unit.span(n)[0] for n in pair)
+        ],
         **evidence,
     }
 

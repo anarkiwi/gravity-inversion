@@ -68,6 +68,11 @@ def bounds(query):
 def parse(query):
     """``(form, value)`` of `query`: a number alone is an address, a name alone a C name."""
     query = query.strip()
+    if query.startswith("load:"):
+        pair = tuple(map(number, query.split(":")[1:]))
+        if len(pair) != 2 or None in pair or min(pair) < 1:
+            raise Bad("load:LINE:COLUMN needs two positive positions")
+        return "_load", pair
     if query.startswith("range:"):
         return "_span", bounds(query)
     form, rest = QUERY.fullmatch(query).groups()
@@ -645,6 +650,20 @@ class Why:
             keys += [("access", k) for k in stored]
         return links, keys
 
+    def _load(self, position):
+        """The exact table read at a one-based source position."""
+        line, column = position
+        records = [
+            r
+            for r in self.constructs
+            if r["construct"] == "table-read"
+            and line in r["lines"]
+            and r["column"] == column
+        ]
+        if not records:
+            raise Bad(f"no table read at {line}:{column}")
+        return self.of_constructs(f"load at {line}:{column}", records)
+
     def line(self, line):
         """Why line `line` of the C holds the constructs it does."""
         recs = [r for r in self.constructs if line in r["lines"]]
@@ -757,7 +776,7 @@ def main(argv=None):
     p.add_argument("dir", type=pathlib.Path, help="a snapshot of tools/stages.py")
     p.add_argument(
         "query",
-        help="ADDR, addr:ADDR, range:START:STOP[:STEP], end:ADDR, pc:PC, line:N, "
+        help="ADDR, addr:ADDR, range:START:STOP[:STEP], end:ADDR, pc:PC, line:N, load:N:COLUMN, "
         "fold:ENTRY, name:NAME",
     )
     p.add_argument("--json", action="store_true", help="print the record as JSON")
