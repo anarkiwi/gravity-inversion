@@ -332,3 +332,45 @@ gates both, while `V0_f05` gates the two pulse modulators `V0_f0A`
 and `V0_f0C`. The latter three arrays all have three entries. An array
 extent is a count of stored elements, which can also include multiple
 elements per voice.
+
+### Full-duration checks
+
+The eight family examples and the five hand-player inputs share
+Emomyst. Each row uses the documented default song length, except
+assembled Commando which uses two loops. Both native event logs matched
+in order, including interleaving. Native and C64 SID writes matched the
+reference on every row. Every logged play read and write had one owner,
+including explicit shared steps. Reads are logged song bytes during play.
+Writes include initialization.
+
+| Player | Calls | Reads | Writes | Individual | Shared | Unknown | Assigned / total |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| GoatTracker | 3860 | 43755 | 65346 | 76 | 139 | 3 | 215/218 (98.6%) |
+| defMON | 11830 | 140178 | 283948 | 77 | 298 | 6 | 375/381 (98.4%) |
+| DMC | 10376 | 220948 | 169847 | 75 | 160 | 3 | 235/238 (98.7%) |
+| JCH | 2306 | 70107 | 49465 | 119 | 151 | 2 | 270/272 (99.3%) |
+| Future Composer | 3860 | 144311 | 73820 | 148 | 256 | 6 | 404/410 (98.5%) |
+| SID-Wizard (Emomyst) | 5564 | 174637 | 102677 | 234 | 324 | 10 | 558/568 (98.2%) |
+| Music Assembler | 8449 | 163392 | 103051 | 75 | 133 | 1 | 208/209 (99.5%) |
+| Soundmonitor | 2052 | 21835 | 19184 | 120 | 382 | 30 | 502/532 (94.4%) |
+| Automatas | 129522 | 1973397 | 3108556 | 80 | 200 | 1 | 280/281 (99.6%) |
+| Commando | 23618 | 507786 | 267006 | 50 | 153 | 4 | 203/207 (98.1%) |
+| Ghouls | 12996 | 7730 | 86306 | 171 | 482 | 20 | 653/673 (97.0%) |
+| Incoherent | 13083 | 251097 | 313972 | 104 | 308 | 6 | 412/418 (98.6%) |
+
+GoatTracker leaves two initialization stores and an unused input cast
+unassigned. defMON leaves five breaks and an unused input cast.
+Soundmonitor leaves 16 stores and 14 other statements, including branches
+and trap calls. Unassigned operations still execute at their source sites.
+
+For a data-only check, toggling bit 4 of GoatTracker's five instrument
+bytes at `$1361–$1365` changed 676 write values across the three
+sustain/release registers. Both versions produced byte-identical
+`machines.json` files over 3,860 calls.
+
+Setting the Ghouls PSID start song to 7 instead of 1 selects another tune
+with the same player. At 12,996 calls for each, the two independent
+lifts produced byte-identical `machines.json` files. Both songs matched
+their own native and C64 reference traces, with 86,306 writes for song 1
+and 101,237 for song 7. This covers the documented 8,577 calls for song 7
+and repeats playback to the comparison horizon.
