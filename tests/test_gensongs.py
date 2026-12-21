@@ -40,12 +40,13 @@ def test_songs_use_their_features(size, build):
         assert gensongs.uses(spec.song()) == spec.features
 
 
-def test_sweep_adds_one_feature_a_step():
-    """The sweep starts plain and adds one feature (with what it needs) per step."""
-    steps = gensongs.sweep()
-    assert steps[0] == () and set(steps[-1]) == set(gensongs.FEATURES)
-    for a, b in zip(steps, steps[1:]):
-        assert set(a) <= set(b) and len(set(b) - set(a)) <= 1
+def test_sweep_assigns_independent_streams_per_step():
+    """Each step receives its full count of consecutive, distinct manifest indices."""
+    specs = gensongs.specs(7, 2, "tiny", "sweep")
+    assert [spec.index for spec in specs] == list(range(len(specs)))
+    assert [spec.features for spec in specs] == [
+        step for step in gensongs.sweep() for _ in range(2)
+    ]
 
 
 def test_fixed_features_share_one_playroutine():
