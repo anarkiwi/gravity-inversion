@@ -291,3 +291,56 @@ for stage attribution. An empty list means no recorded match.
 and shape. A change can move a computation between groups. Inspect both sides
 and check the compiled replay, cycle counts, code metrics and readability
 before deciding whether the change improves the lift.
+
+## Typed word triage
+
+Discovery writes `NAME.triage.json` next to each `NAME.json` report. Each
+partition gives the metric, reason, count, distinct lifts, group ids, an
+example, the implementation to inspect and a command listing all sites.
+The partitions add up to the raw count for that metric. Run the following
+from the checkout that generated the report.
+
+    python3 tools/lifttriage.py out/discovery.json --metric split-word
+    python3 tools/lifttriage.py out/discovery.json --reason frequency/ambiguous-low-half
+    python3 tools/lifttriage.py out/discovery.json --metric sid-word --target emomyst
+    python3 tools/hvsc_discovery.py --out out/base --rescan
+
+`--rescan` reuses successful HVSC C and header files. Rescan both versions
+before comparing if the metrics have changed. For full fact chains, use
+stage snapshots as discovery inputs. The reason query prints `why.py`
+commands for the contributing lines and addresses. Ordinary readability
+lifts keep the layout and provenance alongside the C as `.info.json` and
+`.prov.json`. Refer to the complete snapshot for evidence beyond them.
+
+| Metric | Unit | Interpretation |
+|---|---|---|
+| `sid-word` | One resolved byte write of a logical SID word | Classifies scalar producers including branch alternatives. A comparison feeding a high-byte sum merits checking for lost carry. Constants and byte extractions also appear for context. |
+| `split-word` | One explicit assembly of two byte subscripts | Follows immutable copies. Shared field reader definitions are excluded when their provenance is present. |
+| `sid-byte-pair` | One inferred pair of reads | Follows direct calls, copies, returns and state stores from typed sinks. Also recognizes interleaved pitched records. Explicit assemblies take precedence. |
+
+The register model uses pysidtracker's offsets and vagrant-moses' voice and
+mirror mapping. Frequency is 16 bits split at bit 8, pulse width is 12 bits
+split at bit 8, filter cutoff is 11 bits split at bit 3. Classification
+preserves the independent physical writes. Value flow excludes index and
+branch-condition operands. It includes possible producers across assignments,
+so it cannot by itself prove that operations may be combined. An unresolved
+address has no assigned hardware type.
+
+For a common affine index, the analyzer reads the emitted initializer through
+the expanded macro base and observed field stride. It checks an ascending
+sequence of unsigned words for octave doubling over every pitch class.
+For integer values rounded independently, the octave differs from twice
+the lower frequency by at most one unit. `pitch` records the matched span,
+stride, lanes, octave checks and pysidtracker's high-byte ramp result.
+This is evidence of a frequency view. It does not certify the whole table,
+its bounds, or the absence of other byte consumers. Short, modified or
+non-octave tunings can lack this evidence.
+
+For parallel tables the report compares the observed low/high order with
+the layout's field tags and declared word pairs. `ambiguous-low-half`
+means the possible low half also carries the high tag for every shared
+sink. `layout-word-emitted-as-bytes` means the layout already paired the
+fields. Check C generation in that case. Unequal extents remain visible
+in the type record. `missing-origins` and `missing-layout` identify gaps in
+the available evidence. The implementation named by `inspect` is a place
+to investigate. A generic graph shape alone cannot establish a failed rule.

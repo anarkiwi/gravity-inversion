@@ -184,3 +184,61 @@ or `RTI` can have the flag set, and a PSID song with a play routine that does is
 core call by call with a trace of every instruction and its flags (a banked one on flat RAM). The
 records go to `--out`, the paths of the songs that ran decimal arithmetic to `--paths`, which
 `tools/wpcorpus.py --paths` re-runs.
+
+## Playroutine-balanced discovery
+
+Run [discovery](triage-tools.md#discovery) on a read-only HVSC tree. Keep the
+catalog and all results local under `out/`. The catalog records paths relative
+to the HVSC root. Rebuild it when the collection or signature database changes.
+
+    python3 tools/hvsc_discovery.py "$HVSC" --catalog out/hvsc.json \
+        --sample 100 --seed 1 --folds 5 --fold 0 --jobs 4 --out out/base
+    python3 tools/hvsc_discovery.py "$HVSC" --catalog out/hvsc.json \
+        --sample 100 --seed 1 --folds 5 --fold 0 --jobs 4 --out out/new --against out/base
+
+The first invocation indexes files using `pysidtracker.sidid`. To reuse a
+`pysidid -m` scan with the same absolute paths, pass `--sidid FILE` when building
+the catalog. Identical SHA-256 content gets one entry. The default C analysis takes PSIDs with a play
+address. To include machine-code interrupt players, build a separate catalog
+with `--interrupts` and pass `--scope length` or `--calls N`. BASIC players
+remain unsupported. The manifest counts excluded files by reason.
+
+A group is the first SIDId match in configuration order. Remaining matches
+form a variant profile. All unidentified files share one group. These are
+proxies for player diversity. Different builds may share a label and one
+routine may have several labels.
+
+The sampler draws without replacement in shuffled rounds, one file per
+nonempty group before revisiting any. Within each group it rotates through
+unseen profiles by the same rule. A given sample size therefore covers the
+maximum possible number of primary groups. The first draw weights each
+group equally, each profile within its group equally, and each tune within
+its profile equally. Increasing the sample size preserves the prefix.
+`--plan` writes just the selection. To cover every group once, use the group
+count as the sample size and omit the fold options.
+
+Each group belongs to one fold by SHA-256 of its label modulo `--folds`.
+Reserve a whole fold for validation and keep the fold count fixed across
+experiments. Changing the seed alone can repeat players. Use separate output
+directories for each run. `--scope` and `--calls` have the stage snapshot
+semantics. The default holds over every call. `--timeout` bounds each lift
+and its scan in seconds.
+
+- `sample.json` records selected content, stack identity, scope, failures and
+  successful counts per group. There is no replacement for a failed lift.
+- Each successful digest directory contains C, a header and provenance.
+- `discovery.json` keeps the raw sites, target counts and operation counts.
+  In the ranking each successful tune has weight one divided by the number
+  of successful tunes of its group. `breadth` sums weights once per affected
+  tune. `work` sums weighted operations across sites. These describe the
+  represented groups. They do not estimate how often a randomly chosen HVSC
+  file has the finding.
+- `delta.json` compares shapes only on common successes. Lost and gained
+  lifts are reported separately. Both runs must use identical content and
+  scope. A scan measures generated structure. Verify rewrites separately
+  through compilation and replay.
+
+To compare saved lifts after updating metrics, rescan both runs in order.
+
+    python3 tools/hvsc_discovery.py --out out/base --rescan
+    python3 tools/hvsc_discovery.py --out out/new --rescan --against out/base

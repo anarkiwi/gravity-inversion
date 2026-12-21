@@ -4,6 +4,7 @@ import argparse
 from collections import ChainMap, Counter, defaultdict
 import hashlib
 from itertools import chain
+from math import fsum
 from bisect import bisect_right
 import json
 from pathlib import Path
@@ -13,8 +14,11 @@ from tqdm import tqdm
 import cflow
 import costs
 import geometry
+import lifttriage
 import stages
+import sidwidth
 import why
+import wordreads
 from constructs import ROOT
 
 COMPARE = {"<", ">", "<=", ">=", "==", "!="}
@@ -248,20 +252,38 @@ def expressions(unit, defs):
 def scan(path):
     """Read a stages.py lift or a standalone generated C/header pair."""
     header = path.with_suffix(".h")
-    defs, _ = cflow.parse_header(header.read_text()) if header.exists() else ({}, {})
+    defs, initial = (
+        cflow.parse_header(header.read_text()) if header.exists() else ({}, {})
+    )
     tree = costs.ast(path, [path.parent, ROOT / "c64"])
     unit = cflow.Unit(path.read_text(), tree, cflow.regions(defs))
     values = definitions(unit)
     pcs = defaultdict(set)
-    functions = {}
-    if path.name == stages.C and (path.parent / stages.INFO).exists():
-        snap = stages.Snapshot(path.parent)
-        functions = snap.info.get("provenance", {}).get("functions", {})
-        prov = snap.json(stages.PROV, snap.info.get("provenance", {}))
-        for record in prov.get("constructs", ()):
-            for line in record["lines"]:
-                pcs[line].update(record.get("pcs", ()))
-    for row in chain(expressions(unit, values), geometry.findings(unit, values)):
+    meta = (
+        path.parent / stages.INFO
+        if path.name == stages.C
+        else path.with_suffix(".info.json")
+    )
+    info = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() else {}
+    prov = info.get("provenance", {})
+    functions = prov.get("functions", {})
+    sidecar = (
+        path.parent / stages.PROV
+        if path.name == stages.C
+        else path.with_suffix(".prov.json")
+    )
+    records = (
+        json.loads(sidecar.read_text(encoding="utf-8")) if sidecar.exists() else prov
+    )
+    for record in records.get("constructs", ()):
+        for line in record["lines"]:
+            pcs[line].update(record.get("pcs", ()))
+    for row in chain(
+        expressions(unit, values),
+        geometry.findings(unit, values),
+        wordreads.findings(unit, values, defs, info, initial),
+        sidwidth.findings(unit, values),
+    ):
         candidate = set().union(
             *(pcs[n] for n in (row["line"], *row.get("inputs", ())))
         )
@@ -271,7 +293,7 @@ def scan(path):
         yield dict(row, pcs=sorted(candidate))
 
 
-def group(paths):
+def group(paths, players=None):
     """Rank independent occurrences by breadth and total operations exposed."""
     groups = defaultdict(list)
     for path in tqdm(paths, desc="discovery", unit="lift"):
@@ -281,39 +303,59 @@ def group(paths):
             groups[row["kind"], signature].append(
                 dict(row, target=target, path=str(path))
             )
+    return rank(groups, players)
+
+
+def rank(groups, players=None):
+    """Give each represented playroutine one unit of weight across its lifts."""
+    populations = Counter(players.values()) if players else {}
     results = []
     for (kind, shape), rows in groups.items():
+        rows.sort(key=lambda r: r["target"])
         key = hashlib.sha256((kind + "\n" + shape).encode()).hexdigest()
+        targets = {r["target"] for r in rows}
+        breadth = len(targets)
+        work = sum(r["operations"] for r in rows)
+        if players:
+            breadth = fsum(1 / populations[players[t]] for t in sorted(targets))
+            work = fsum(
+                r["operations"] / populations[players[r["target"]]] for r in rows
+            )
         results.append(
             {
                 "id": key,
                 "kind": kind,
                 "shape": shape,
                 "sites": rows,
-                "targets": len({r["target"] for r in rows}),
+                "targets": len(targets),
+                "breadth": breadth,
+                "work": work,
                 "operations": sum(r["operations"] for r in rows),
             }
         )
     # For each family, retain every trade-off between breadth and work.
     best = {}
-    ordered = sorted(results, key=lambda r: (-r["targets"], -r["operations"], r["id"]))
+    ordered = sorted(results, key=lambda r: (-r["breadth"], -r["work"], r["id"]))
     for row in ordered:
         kind = row["kind"]
-        point = row["operations"], row["targets"]
+        point = row["work"], row["breadth"]
         row["frontier"] = (
             kind not in best or point[0] > best[kind][0] or point == best[kind]
         )
         if row["frontier"]:
             best[kind] = point
-    return sorted(ordered, key=lambda r: (not r["frontier"], -r["operations"]))
+    return sorted(ordered, key=lambda r: (not r["frontier"], -r["work"]))
 
 
-def compare(old, new):
+def compare(old, new, targets=None):
     """Match by structural identity per target across source and local renumbering."""
 
     def counts(rows):
         return Counter(
-            (r["kind"], r["id"], site["target"]) for r in rows for site in r["sites"]
+            (r["kind"], r["id"], site["target"])
+            for r in rows
+            for site in r["sites"]
+            if targets is None or site["target"] in targets
         )
 
     a, b = counts(old), counts(new)
@@ -349,7 +391,7 @@ def main(argv=None):
     if args.expect and not any(r["id"] == args.expect for r in rows):
         return 1
     if args.json:
-        args.json.write_text(json.dumps(rows, indent=1) + "\n")
+        lifttriage.save(rows, args.json)
     seen = defaultdict(int)
     for row in rows:
         kind = row["kind"]

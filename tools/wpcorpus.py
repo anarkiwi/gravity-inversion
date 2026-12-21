@@ -916,7 +916,8 @@ def markdown(s):
 
 
 # pylint: disable-next=too-many-positional-arguments
-def _pool_map(pool, fn, jobs, timeouts, desc, on_result):
+def pool_map(pool, fn, jobs, timeouts, desc, on_result):
+    """Deliver each bounded task result, exception or timeout to the caller."""
     futs = {pool.schedule(fn, args=a, timeout=t): a for a, t in zip(jobs, timeouts)}
     for f in tqdm(
         as_completed(futs), total=len(futs), desc=desc, unit="job", smoothing=0.02
@@ -998,7 +999,7 @@ def main(argv=None):  # pylint: disable=too-many-locals,too-many-statements
     ) as pool:
         jobs = [(str(p), str(p.relative_to(root)), args.default_length, args.max_cycles)
                 for p in paths]  # fmt: skip
-        _pool_map(pool, plan, jobs, [args.timeout] * len(jobs), "plan", planned)
+        pool_map(pool, plan, jobs, [args.timeout] * len(jobs), "plan", planned)
         todo = sorted(
             ((p, r) for p, r in plans if (r["path"], r["song"]) not in done),
             key=lambda pr: -pr[1]["calls"],
@@ -1035,7 +1036,7 @@ def main(argv=None):  # pylint: disable=too-many-locals,too-many-statements
             jobs = [
                 (p, r, args.max_cycles, args.label_calls, args.defer) for p, r in todo
             ]
-            _pool_map(pool, run_song, jobs, timeouts, "corpus", ran)
+            pool_map(pool, run_song, jobs, timeouts, "corpus", ran)
     s = summary(list(rows.values()))
     s["wall_s"] = time.perf_counter() - t0
     (out / "summary.json").write_text(json.dumps(s, indent=1), encoding="utf-8")

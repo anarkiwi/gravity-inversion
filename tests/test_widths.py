@@ -1,0 +1,140 @@
+"""Typed register sinks, split source pairs and evidence in discovery reports."""
+
+import json
+
+import pytest
+from pysidtracker import notefreq
+
+import discovery
+import lifttriage
+import pitchtables
+import sidwidth
+
+PRELUDE = """#include "lift.h"
+typedef unsigned char byte;
+void io_write(unsigned address,byte value);
+byte a[256],b[256],save[3];
+"""
+TAGS = ["SID_V_FREQ_LO", "SID_V_FREQ_HI"]
+
+
+def snapshot(root, body, types=(), header="", helpers=()):
+    """Create an AST fixture with the sidecar layout exported by the lifter."""
+    (root / "lift.h").write_text(
+        "#define a_ORG 16\n#define b_ORG 272\n" + header, encoding="utf-8"
+    )
+    path = root / "lift.c"
+    path.write_text(PRELUDE + body, encoding="utf-8")
+    info = {"extents": {"types": types}, "provenance": {"field_words": helpers}}
+    (root / "info.json").write_text(json.dumps(info), encoding="utf-8")
+    return discovery.group([path])
+
+
+def test_typed_sources(tmp_path):
+    """Trace register bytes through copies and calls, excluding address arithmetic."""
+    rows = snapshot(
+        tmp_path,
+        """
+static byte pick(byte x){return x;}
+static void high(byte i,byte v){save[i]=v;}
+void play(byte i,byte n,unsigned w) {
+    byte t = a[n];
+    high(i,b[n]);
+    io_write(0xd400+i*7,pick(t));
+    io_write(0xd401+i*7,save[i]);
+    io_write(0xd403,w>>8);
+    io_write(0xd415,w&7);
+    io_write(0xd416,w>>3);
+    io_write(0xd40a,b[n]+(i<n));
+    io_write(0xd404,1);
+    io_write(0xd400+i*n,n);
+    io_write(0xd400,1);
+    io_write(0xd401,i?i:n);
+}
+""",
+        [{"fields": [[16, 271, TAGS], [272, 527, TAGS]], "words": [], "unequal": []}],
+    )
+    sites = [s for r in rows for s in r["sites"] if s["kind"] == "sid-word"]
+    assert len(sites) == 8
+    assert {(s["word"], s["shift"], s["part_bits"]) for s in sites} >= {
+        ("pulse-width", 8, 4),
+        ("frequency", 8, 8),
+        ("filter-cutoff", 0, 3),
+        ("filter-cutoff", 3, 8),
+    }
+    assert sum(s["reason"] == "word-extract" for s in sites) == 2
+    assert any(s["reason"] == "high-arithmetic-with-comparison" for s in sites)
+    pairs = [s for r in rows for s in r["sites"] if s["kind"] == "sid-byte-pair"]
+    assert len(pairs) == 1 and pairs[0]["arrays"] == ["a", "b"]
+    assert pairs[0]["reason"] == "ambiguous-low-half"
+    assert sidwidth.field(0x1000) is None
+    assert sidwidth.field(0xD40E)[0].bits == 16
+
+
+@pytest.mark.parametrize(
+    "tags,words,reason",
+    [
+        ([TAGS[:1], TAGS[1:]], [[16, 272]], "layout-word-emitted-as-bytes"),
+        ([TAGS[:1], TAGS[1:]], [[272, 16]], "different-word-pair"),
+        ([[], []], [], "no-common-half-tags"),
+        ([["alo"], ["ahi"]], [], "unresolved-sink-pair"),
+    ],
+)
+def test_pairing_reason(tmp_path, tags, words, reason):
+    """The measured word's order must agree with the layout's pairing."""
+    rows = snapshot(
+        tmp_path,
+        """
+unsigned word(byte n){byte v=a[n]; return ((unsigned)b[n]<<8)|v;}
+unsigned helper(byte i){return a[i]|((unsigned)b[i]<<8);}
+""",
+        [{"fields": [[16, 271, tags[0]], [272, 527, tags[1]]], "words": words}],
+        helpers=[{"function": "helper"}],
+    )
+    (pair,) = [s for r in rows for s in r["sites"] if s["kind"] == "split-word"]
+    assert pair["reason"] == reason and pair["function"] == "word"
+    assert pair["bases"] == [16, 272]
+    assert not any("addr:" in q for q in lifttriage.queries(pair))
+    (tmp_path / "because.json").write_text("{}", encoding="utf-8")
+    assert any("addr:0x110" in q for q in lifttriage.queries(pair))
+
+
+def test_record_lanes(tmp_path):
+    """Check a pitched word inside a record with additional unrelated fields."""
+    data = bytes(
+        v
+        for i, j in zip(notefreq.PAL_FREQ_LO, notefreq.PAL_FREQ_HI)
+        for v in (99, j, 74, i, 88)
+    )
+    rows = snapshot(
+        tmp_path,
+        """
+const unsigned char bank[]={bank_INIT};
+unsigned read(byte i){unsigned k=i*5; return bank[k+3]|((unsigned)bank[k+1]<<8);}
+void direct(byte j){unsigned z=5*j; io_write(0xd400+j,bank[z+3]); io_write(0xd401+j,bank[z+1]);}
+""",
+        header="#define bank_INIT " + ",".join(map(str, data)) + "\n",
+    )
+    pitched = [s for r in rows for s in r["sites"] if "pitch" in s]
+    assert len(pitched) == 2
+    assert all(
+        s["pitch"]["stride"] == 5 and s["pitch"]["lanes"] == [3, 1] and s["bits"] == 16
+        for s in pitched
+    )
+    assert pitchtables.pitch_run(bytes(96), bytes(96)) is None
+    assert pitchtables.pitch_run(notefreq.PAL_FREQ_HI, notefreq.PAL_FREQ_LO) is None
+    assert pitchtables.pitch_run(bytes(10), bytes(10)) is None
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps(rows), encoding="utf-8")
+    out = tmp_path / "causes.json"
+    assert lifttriage.main([str(path), "--json", str(out)]) == 0
+    causes = json.loads(out.read_text(encoding="utf-8"))
+    assert sum(c["count"] for c in causes) == sum(len(r["sites"]) for r in rows)
+    assert any("line:" in q for c in causes for q in c["queries"])
+    assert (
+        lifttriage.main(
+            [str(path), "--metric", "split-word", "--reason", "frequency/one-array"]
+        )
+        == 0
+    )
+    assert lifttriage.main([str(path), "--target", "missing"]) == 1

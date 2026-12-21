@@ -28,7 +28,7 @@ def _combine(op, left, right):
     return None
 
 
-def _affine(definitions):
+def affine(definitions):
     """Use a non-affine initializer as an opaque index."""
 
     @cache
@@ -65,7 +65,7 @@ def findings(unit, definitions):
     """Collect fields by base, shared index declaration and signed stride."""
     views = defaultdict(set)
     groups = defaultdict(list)
-    for name, base, expr, node in _accesses(unit, _affine(definitions)):
+    for name, base, expr, node in _accesses(unit, affine(definitions)):
         if expr:
             index, scale, offset = expr
             if not scale:

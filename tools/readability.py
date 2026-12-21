@@ -25,7 +25,9 @@ def lift(name, out=OUT):
     translation's info."""
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    c, h, info = transliterate(target(name)[0], f"{name}.h")
+    c, h, info = transliterate(
+        target(name)[0], f"{name}.h", info_path=out / f"{name}.info.json"
+    )
     (out / f"{name}.h").write_text(h, encoding="utf-8")
     path = out / f"{name}.c"
     path.write_text(c, encoding="utf-8")
