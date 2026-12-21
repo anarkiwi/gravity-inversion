@@ -1,4 +1,4 @@
-"""The ``gi-vtools`` image (SIDId, sidreloc, gt2reloc): build, availability and runs.
+"""The ``gi-vtools`` image (sidreloc, gt2reloc): build, availability and runs.
 
 ``python tools/vtools.py build|check`` builds the image or reports whether it exists.
 Bind mounts must come from a host path the Docker socket proxy allows (``/scratch``, not

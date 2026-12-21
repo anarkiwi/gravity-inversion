@@ -10,7 +10,6 @@ fetched at build time and verified (git commit, sha256), never committed:
 
 | Tool | Source | Pin |
 | --- | --- | --- |
-| `sidid`, `sidid.cfg` | Cadaver's SIDId, github.com/cadaver/sidid | commit `SIDID_COMMIT` |
 | `sidreloc` | Linus Akesson's sidreloc 1.0, linusakesson.net/software/sidreloc | `SIDRELOC_SHA256` |
 | `gt2reloc`, `examples/*.sng` | GoatTracker 2.77, sourceforge.net/projects/goattracker2 | `GT2_SHA256` |
 
@@ -25,11 +24,12 @@ allows (`/scratch`); the tools mount the inputs' common parent read-only and wri
 
 ## SIDId
 
-`python tools/sidid.py PATH... [--json OUT] [--cfg CFG] [--jobs J]` prints `path<TAB>players` for
-every `.sid` named or found under a directory; `sidid.identify(paths)` returns `{path: [players]}`.
-It runs `pysidtracker.sidid` (SIDId's semantics over its bundled `sidid.cfg`, no Docker). All
-matching signatures are listed (`sidid -m`), SIDId's own pick first; versioned sub-signatures keep
-their `sidid.cfg` names (`(JCH_NewPlayer_V17)`), and an unidentified file has no names. Tunes of one
+`pysidid -m PATH... [--json OUT] [--cfg CFG] [--jobs J]` prints
+`path<TAB>player` for each match. Use the JSON file for layout scoring.
+It maps resolved paths to lists of player names in signature order and
+keeps unidentified files as empty lists. The scanner and bundled
+`sidid.cfg` come from `pysidtracker.sidid`. Versioned sub-signatures keep
+their configured names such as `(JCH_NewPlayer_V17)`. Tunes of one
 player should yield one layout modulo relocation.
 
 ## sidreloc
@@ -171,7 +171,7 @@ maps cached by file md5 under `out/layoutscore`) and validates the maps three wa
 
 ```bash
 python tools/vtools.py build && python tools/gtruth.py           # out/gtruth fixtures
-python tools/sidid.py "$HVSC" --json out/hvsc.sidid.json         # player groups
+pysidid -m "$HVSC" --json out/hvsc.sidid.json         # player groups
 python tools/layoutscore.py truth [--json OUT]                   # vs ground truth
 python tools/layoutscore.py consistency [--sidid out/hvsc.sidid.json] [--players P...]
 python tools/layoutscore.py sidreloc [--sidid out/hvsc.sidid.json]

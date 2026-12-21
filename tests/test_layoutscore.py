@@ -9,6 +9,7 @@ import pytest
 from deity_informant import NATIVE
 from deity_informant.smc.asm import assemble
 from pypsid import write_psid
+from pysidtracker import sidid
 
 import layoutscore as ls
 from test_layout import SPLIT
@@ -162,7 +163,7 @@ def test_agree():
 
 def test_player_groups(tmp_path):
     """Tunes grouped by the player SIDId names, those with no play apart."""
-    names = {}
+    signatures = {}
     for name, hdr, ids in (
         ("a", (0x1000, 0x1003), ["GoatTracker_V2.x"]),
         ("b", (0x1000, 0x1003), ["JCH_NewPlayer", "(JCH_NewPlayer_V20)"]),
@@ -170,9 +171,27 @@ def test_player_groups(tmp_path):
         ("d", (0x1000, 0x1003), ["Other"]),
     ):
         p = tmp_path / f"{name}.sid"
-        p.write_bytes(_psid(b"\x60" * 4, *hdr))
-        names[str(p)] = ids
-    (tmp_path / "ids.json").write_text(json.dumps(names), encoding="utf-8")
+        code = b"\x60" * 4 + name.encode()
+        p.write_bytes(_psid(code, *hdr))
+        for player in ids:
+            signatures.setdefault(player, []).append(code.hex(" ") + " END")
+    cfg = tmp_path / "sidid.cfg"
+    cfg.write_text("\n".join(k + " " + " ".join(v) for k, v in signatures.items()))
+    assert (
+        sidid.main(
+            [
+                str(tmp_path),
+                "-m",
+                "--cfg",
+                str(cfg),
+                "--jobs",
+                "1",
+                "--json",
+                str(tmp_path / "ids.json"),
+            ]
+        )
+        == 0
+    )
     got = ls.player_groups(tmp_path / "ids.json", ["GoatTracker_V2", "JCH_NewPlayer"])
     assert got == {
         "GoatTracker_V2.x": [(tmp_path / "a.sid", 1)],

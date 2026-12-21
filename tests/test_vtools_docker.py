@@ -8,10 +8,10 @@ import os
 import shutil
 
 import pytest
+from pysidtracker import sidid
 
 
 import gtruth
-import sidid
 import sidreloc
 import vtools
 
@@ -91,5 +91,5 @@ def test_sidreloc_high_bytes_are_truth(fixtures):
 def test_sidid_names_goattracker(fixtures):
     """SIDId names every packed song GoatTracker's."""
     out, _ = fixtures
-    got = sidid.identify(sorted(out.glob("*/*.sid")), progress=False)
+    got = dict(sidid.scan(sorted(out.glob("*/*.sid")), jobs=2, multi=True))
     assert len(got) == 4 and all(v[:1] == ["GoatTracker_V2.x"] for v in got.values())

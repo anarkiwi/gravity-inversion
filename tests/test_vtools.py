@@ -1,4 +1,4 @@
-"""tools/vtools.py, sidid.py, sidreloc.py, gtruth.py: parsing and derivation without Docker."""
+"""tools/vtools.py, sidreloc.py, gtruth.py: parsing and derivation without Docker."""
 
 import json
 import subprocess
@@ -10,7 +10,6 @@ from pypsid import write_psid
 
 
 import gtruth
-import sidid
 import sidreloc
 import vtools
 
@@ -239,42 +238,6 @@ def test_pack_and_produce(monkeypatch, tmp_path):
     )
     with pytest.raises(RuntimeError):
         gtruth.pack("/x/other.sng", tmp_path)
-
-
-SIDID_CFG = """Goat
-A9 ?? 8D 00 D4 END
-(Goat_V2)
-A9 ?? 8D AND 60 END
-JCH
-EE 20 D0 END
-"""
-
-
-def test_sidid_identify(tmp_path, capsys):
-    """SIDId names each file's player from its config; files without a match have none."""
-    files = [tmp_path / "a" / f"{n}.sid" for n in "xyz"] + [tmp_path / "b" / "w.sid"]
-    bodies = ["a9018d00d460", "ee20d0", "ea", "a9058d01d4ea60"]
-    for f, body in zip(files, bodies):
-        f.parent.mkdir(exist_ok=True)
-        f.write_bytes(bytes.fromhex(body))
-    cfg = tmp_path / "sidid.cfg"
-    cfg.write_text(SIDID_CFG)
-    paths = sidid.expand([tmp_path / "a", files[3]])
-    assert paths == [f.resolve() for f in files]
-    got = sidid.identify(paths, cfg, jobs=2, progress=False)
-    assert list(got.values()) == [["Goat", "(Goat_V2)"], ["JCH"], [], ["(Goat_V2)"]]
-    assert not sidid.identify([], cfg)
-    out = tmp_path / "r.json"
-    assert (
-        sidid.main(
-            [str(files[0]), "--cfg", str(cfg), "--jobs", "1", "--json", str(out)]
-        )
-        == 0
-    )
-    assert json.loads(out.read_text()) == {
-        str(files[0].resolve()): ["Goat", "(Goat_V2)"]
-    }
-    assert capsys.readouterr().out == f"{files[0].resolve()}\tGoat,(Goat_V2)\n"
 
 
 RELOC_ERR = """Relocating from $1000-$13ff to $1100-$14ff

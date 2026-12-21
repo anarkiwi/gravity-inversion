@@ -7,7 +7,7 @@ jennings-handler[sid]==0.31.0
 llvmlite==0.50.0
 pyelftools==0.33
 pypsid==0.1.1
-pysidtracker[survey]==0.76.0
+pysidtracker[survey]==0.77.0
 pyfixturecache==0.1.0
 pygoattracker==0.14.0
 deity-informant==0.86.0
