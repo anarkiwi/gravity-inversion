@@ -56,7 +56,7 @@ program's meaning: the accesses through it count where they are printed as resid
 |---|---|---|---|
 | `code-as-data`: code held as data | the held array bytes that are instruction bytes: of the lift's instructions or of those jennings sees init execute for any song; one site per array and set of accesses whose interval meets a run of them | the first byte | array, runs, bytes, the accesses |
 | `unwritten-held`: unwritten memory held | the held array bytes outside the loaded image and the I/O page that init writes for no song and no store's interval meets; one site per array and set of accesses | the first byte | array, runs, bytes, the accesses |
-| `hull-gap`: hull gaps | not detectable (*Attribution `info` lacks*) | | |
+| `hull-gap`: hull gaps | held bytes between the first and last certified addresses that a table access skips | instruction PC | direction, array, inclusive runs and byte count |
 | `replayed-init`: replayed init | a non-empty `CGEN_IO`, `CGEN_LIT` or `CGEN_CP` table: init's effect replayed, not translated | init's entry | entry count |
 | `address-dispatch`: address dispatch | a call of `rd`, `wr`, `rdCj`, `oob_rd`, `oob_wr`, `codechk` or `cgen_rd`; a subscript by a machine address; a cell reached by address of an instruction with no transfer operand cell | function entry, or each instruction whose address operand cells the call's address reads; the cell | the call or subscript; `cell reached by address` |
 | `address-value`: machine addresses as values | a literal spelled `CODE_ORG` or `IMG_ORG`: one site per switch whose condition or case labels hold one, else per (function, use, address) of the `+`/`-` expression around it; each instruction with a transfer operand cell and no such switch | a switch: the printed switch (`info["provenance"]["switches"]`) whose computed jump's targets (`info["jumps"]`) hold the cases with the fewest others, if one; else function entry; the instruction | `switch over n code addresses`, `compared`/`stored`/`argument`/`value` and the address, or `transfer operand of $pc: cells` |
@@ -65,11 +65,25 @@ program's meaning: the accesses through it count where they are printed as resid
 | `implied-guard`: redundant guard | a trap whose `trap_info` has `implied_by` set to more than the entry guard or is `proven` | the trap's pc | `trap(k)`, kind, what implies it |
 | `goto`: unstructured control | a goto edge of `info["provenance"]["gotos"]` that is no edge of the tune's construct map (`tunes/<tune>/constructs.json` `goto` entries from lifted code; any goto for a PSID or fuzz player) | the edge's source | `goto` target |
 | `stray-function`: unstructured control | a function of no procedure nor shared tail of the original (below) | the function's entry | function |
-| `constant-voice`: unstructured control | an `io_write` whose address starts with a constant voice register of the tune (`VOICE_REGS`) | function entry | register |
+| `constant-voice`: unstructured control | an `io_write` at a constant SID address belonging to a proven voice family at that PC | instruction PC | register |
 | `extra-decisions`: lift complexity | decision points that are no original branch: an atom of a condition naming an opcode cell that is no flag; and per function, the atoms beyond its original branches | the cell; function entry | the cell; `n decision points, m original branches` |
 | `duplicate-code`: duplicate emission | each printed copy of an original instruction past its first (`info["emission"]["copies"]`: a tail the structuring prints in place, a callee inlined at several sites, an instruction several lift nodes hold); separate instructions of the original are no copies | the instruction | `copy i of n` |
 | `duplicate-check`: redundant check | each check past one per pointer definition whose region the lift leaves unproven, and each trap path past one per check (`cost.redundant` over `info["emission"]["checks"]`) | the check's instruction | the check's kind and the definitions it checks |
 | `invalid-input-guard`: guard on invalid input (informational) | a trap every guard of which traps input the original's meaning does not define, or that only the entry guard implies (below) | the trap's pc (for a check hoisted to a pointer's definition, the store completing the pointer, `Program.slack`) | `trap(k)` and its kind |
+
+The hull census uses single-PC `table-read` and `table-write` constructs
+with `exact_runs` in cgen provenance. It intersects the gaps with the named
+region and held arrays, excluding block padding. A site lacking exact
+attribution contributes no gaps. Static bounds and synthetic witnesses
+cannot establish which bytes a certified song access skips. Other sites
+can use those same bytes, so a gap alone gives no licence to delete data.
+
+For `constant-voice`, Jennings Handler groups stores using the certified
+play facts and post-init image retained by the lift. The census joins each
+`io-write` to its C call by line and column, and requires a matching
+instruction PC and physical register in a voice family. Computed addresses,
+init replay, ambiguous PCs and bank-dependent mappings are excluded.
+This applies to arbitrary PSIDs and generated players as well as named tunes.
 
 A **subscript by a machine address** is a subscript of held array `X` (a slice's macro
 resolved; a block or region slice is none) whose index (with the offset of a pointer base `X +
@@ -169,8 +183,7 @@ the rest, which are lift residue.
   (`rdC0(R3_ORG + 0x52B, v)`) is one address-dispatch site as a call.
 - A computed device register address (`io_write(0xD402 + v, ...)`, a register of a voice
   indexed by the voice) is accepted: the 6502 writes the SID through indexed addressing and
-  the C keeps one I/O write per original store. Only a voice register written at a constant
-  address in a voice function (constant-voice, `VOICE_REGS`) counts.
+  the C keeps one I/O write per original store.
 - A redundant guard trap_info does not find implied is invalid-input-guard.
 
 ## Attribution `info` lacks
@@ -181,11 +194,9 @@ the rest, which are lift residue.
   whose instructions all lie in another's (`pcs`) is inlined there; the other's address-dispatch and
   flags-value sites equal to its own up to the names of locals (`v<n>`) are its copies, counted once.
   Equal calls within one function may be one instruction duplicated or several; each counts.
-- Each access's address set and the instruction of each C access (`Program.addr_sets`,
-  `reach`, `proven`, `bounded`; `info["ptr_sets"]` gives pointer word sets by instruction,
-  with no C access to join them to): code-as-data and unwritten-held name the C accesses whose type-bounded intervals
-  meet a run, unwritten-held counts a byte unwritten only when no such interval meets it, and hull-gap (held
-  bytes inside an access's hull that its address set lacks) is not detected.
+- Accesses without an exact PC and slot, including indirect reads with multiple
+  address sources. The code-as-data and unwritten-held checks retain their
+  type-bounded intervals for all accesses.
 - Each folded copy's instructions (`copy_pcs`): extra-decisions compares a folded function's atoms with
   all its copies' branches.
 - Which instruction consumes a pushed status byte (a push to pull pairing of the stack, and
