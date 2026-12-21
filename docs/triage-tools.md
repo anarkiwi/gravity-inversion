@@ -365,3 +365,28 @@ declared field reader encapsulates the layout and is excluded from
 lanes change between reads. Verify SID write order, linked code size
 and replay cycles independently. Inlining alone cannot guarantee that a
 word operation avoids register spills.
+
+### Packed SID fields
+
+`sid-field` counts each named field at a resolved packed register write.
+Attack, decay, sustain, release, waveform, gate, sync, ring modulation,
+test, resonance, routing, filter mode, volume and voice 3 mute have
+independent producers. A single register write may contribute several
+fields. These counts describe coverage and expression structure.
+
+    python3 tools/lifttriage.py out/discovery.json --metric sid-field
+    python3 tools/lifttriage.py out/discovery.json --reason sustain/arithmetic
+
+The analyzer follows immutable locals and tracks the low eight bits through
+constant shifts and bitwise masks. It reports a field constant, a scalar,
+a table read, arithmetic, mixed contributors or an opaque expression.
+Arithmetic stops the trace because carries can cross field boundaries.
+A scalar may hold saved state. Its identity alone cannot prove the stored
+bits match a previous SID write. Each reason query prints the contributing
+expressions or decoded constant and the bit range.
+
+Writes directly in `cgen_init` have the `init/` reason prefix. For a
+distinct write count across fields, use the tuple of target, function and
+`write` (one-based ordinal of the `io_write` call in AST order). This
+distinguishes macro expansions sharing one line. Counts are static sites,
+independent of execution frequency.

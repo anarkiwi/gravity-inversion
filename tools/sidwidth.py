@@ -27,36 +27,50 @@ WORDS = {
 VOICE = regnames.SID.groups[0]
 
 
-def field(address):
+def _offset(address):
     """Return a logical word and byte position for a resolved physical address."""
     reg = regnames.lookup(address)
     if reg is None:
         return None
-    offset = reg.canonical - memmap.SID_BASE - (reg.index or 0) * VOICE.stride
+    return reg.canonical - memmap.SID_BASE - (reg.index or 0) * VOICE.stride
+
+
+def field(address):
+    """Return the logical word and lane at a physical address."""
+    offset = _offset(address)
     for low, word in WORDS.items():
         if offset in (low, low + 1):
             return word, offset - low
     return None
 
 
-def _writes(body, form):
+def writes(body, form):
+    """Resolved SID register offsets, including affine voice selection."""
+    ordinal = 0
     for call, _ in costs.walk(body):
         if call.get("kind") != "CallExpr" or costs.callee(call) != "io_write":
             continue
+        ordinal += 1
         _, address, value = call["inner"]
         expr = form(address)
         if expr is None:
             continue
         _, stride, base = expr
-        info = field(base)
-        if info and (
+        offset = _offset(base)
+        if offset is not None and (
             not stride
             or (
                 stride == VOICE.stride
                 and VOICE.base <= base < VOICE.base + VOICE.stride
             )
         ):
-            yield call, value, *info
+            yield ordinal, call, value, offset
+
+
+def _writes(body, form):
+    for ordinal, call, value, offset in writes(body, form):
+        if info := field(memmap.SID_BASE + offset):
+            yield ordinal, call, value, *info
 
 
 def _sources(body):
@@ -113,7 +127,7 @@ def findings(unit, defs):
     for name in unit.fns:
         body = unit.body(name)
         sources = _sources(body)
-        for call, value, word, high in _writes(body, form):
+        for ordinal, call, value, word, high in _writes(body, form):
             nodes = list(_walk(value, sources))
             reason = _reason(nodes, word, high)
             part = "high" if high else "low"
@@ -121,6 +135,7 @@ def findings(unit, defs):
             inputs = {unit.text.count("\n", 0, unit.span(n)[0]) + 1 for n in nodes}
             yield {
                 "kind": "sid-word",
+                "write": ordinal,
                 "shape": f"{word.name}/{part}/{reason}",
                 "reason": reason,
                 "word": word.name,
@@ -169,7 +184,9 @@ def roles(unit, defs):
     result = defaultdict(set)
     form = geometry.affine(defs)
     pending = [
-        (v, w, h) for name in unit.fns for _, v, w, h in _writes(unit.body(name), form)
+        (v, w, h)
+        for name in unit.fns
+        for _, _, v, w, h in _writes(unit.body(name), form)
     ]
     seen = set()
     while pending:

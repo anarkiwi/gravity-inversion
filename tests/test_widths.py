@@ -138,3 +138,57 @@ void direct(byte j){unsigned z=5*j; io_write(0xd400+j,bank[z+3]); io_write(0xd40
         == 0
     )
     assert lifttriage.main([str(path), "--target", "missing"]) == 1
+
+
+def test_packed_fields(tmp_path):
+    """Only contributing bits of each input reach a named field."""
+    rows = snapshot(
+        tmp_path,
+        """
+void play(byte i,byte x){
+    byte env = ((a[i] + 1) & 15) | (b[i] << 4);
+    io_write(0xd405 + 7*i, env);
+    io_write(0xd406, (a[i] & 0xf0) | 5);
+    io_write(0xd404, (x & 0xfe) | 1);
+    io_write(0xd417, ((x >> 4) & 15) ^ 1);
+    io_write(0xd418, (x & 7) | 0x98);
+}
+""",
+    )
+    fields = {
+        s["field"]: s for row in rows for s in row["sites"] if s["kind"] == "sid-field"
+    }
+    assert len(fields) == 14
+    assert fields["attack"]["sources"] == ["b[i]"]
+    assert fields["decay"]["reason"] == "arithmetic"
+    assert fields["release"]["value"] == 5
+    assert fields["sustain"]["sources"] == ["a[i]"]
+    assert fields["gate"]["value"] == 1
+    assert fields["waveform"]["sources"] == ["x"]
+    assert fields["routing"]["reason"] == "mixed"
+    assert fields["resonance"]["value"] == 0
+    assert fields["volume"]["reason"] == "mixed"
+    assert fields["filter-mode"]["value"] == 1
+    assert fields["mute-voice-3"]["value"] == 1
+    assert lifttriage.reason(fields["attack"]) == "attack/table-read"
+    assert "b[i]" in lifttriage.diagnosis(fields["attack"])
+
+
+def test_boolean_field(tmp_path):
+    """Conversion to a flag cannot propagate the upper input bits."""
+    rows = snapshot(tmp_path, "void f(byte i){io_write(0xd404, (_Bool)(i | 128));}")
+    sites = [s for r in rows for s in r["sites"] if s["kind"] == "sid-field"]
+    assert all(s["value"] == 0 for s in sites if s["field"] != "gate")
+    assert next(s for s in sites if s["field"] == "gate")["reason"] == "expression"
+
+
+def test_init_expansion(tmp_path):
+    """One physical source line may expand to multiple distinct register writes."""
+    rows = snapshot(
+        tmp_path,
+        "void cgen_init(void){RESET;}",
+        header="#define RESET io_write(0xd404,1); io_write(0xd404,0); io_write(0xd400,3)\n",
+    )
+    parts = {r["reason"]: r for r in lifttriage.explain(rows)}
+    assert parts["init/gate/constant"]["distinct_writes"] == 2
+    assert parts["init/frequency/low/constant"]["example"]["write"] == 3

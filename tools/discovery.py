@@ -17,6 +17,7 @@ import geometry
 import lifttriage
 import stages
 import sidwidth
+import sidfields
 import why
 import wordreads
 from constructs import ROOT
@@ -283,7 +284,11 @@ def scan(path):
         geometry.findings(unit, values),
         wordreads.findings(unit, values, defs, info, initial),
         sidwidth.findings(unit, values),
+        sidfields.findings(unit, values),
     ):
+        if "write" in row and row["function"] == "cgen_init":
+            row["shape"] = "init/" + row["shape"]
+            row["init"] = True
         candidate = set().union(
             *(pcs[n] for n in (row["line"], *row.get("inputs", ())))
         )

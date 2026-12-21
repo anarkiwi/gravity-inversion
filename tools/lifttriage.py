@@ -13,8 +13,11 @@ def reason(site):
     """Return the measured cause or identify the unclassified evidence."""
     if site["kind"] == "stride":
         return "mixed-indexing" if site["mixed"] else "affine-indexing"
+    prefix = "init/" if site.get("init") else ""
+    if site["kind"] == "sid-field":
+        return prefix + site["field"] + "/" + site["reason"]
     if site["kind"] == "sid-word":
-        return "/".join((site["word"], site["part"], site["reason"]))
+        return prefix + "/".join((site["word"], site["part"], site["reason"]))
     if site.get("pitch"):
         return "frequency/" + site["reason"]
     return site.get(
@@ -69,9 +72,40 @@ def owner(site):
         or code == "high-arithmetic-with-comparison"
     ):
         return "deity_informant.cgen.arithmetic"
-    return (
-        "deity_informant.cgen.indices" if site["kind"] == "stride" else "unattributed"
+    return {
+        "sid-field": "sidfields._trace",
+        "stride": "deity_informant.cgen.indices",
+    }.get(site["kind"], "unattributed")
+
+
+def diagnosis(site):
+    """Describe the observed layout or producer without asserting a missed rewrite."""
+    if site["kind"] == "sid-field":
+        source = str(site["value"]) if "value" in site else ", ".join(site["sources"])
+        return f'{site["field"]} uses {site["bits"]} bit(s) at bit {site["shift"]} from {source}'
+    if "pitch" not in site:
+        return ""
+    pitch = site["pitch"]
+    lo, hi = site["arrays"]
+    layout = "parallel byte views" if lo != hi else "shared array"
+    evidence = (
+        f"16-bit frequency from {layout} ({lo} low, {hi} high), "
+        f'{pitch["count"]} entries at stride {pitch["stride"]}, '
+        f'{pitch["octave_checks"]} octave checks. '
     )
+    return evidence + {
+        "ambiguous-low-half": "The low field also has high tags for every shared sink. "
+        "Check the use before assigning a global word type.",
+        "layout-word-emitted-as-bytes": "Layout pairs these fields. "
+        "Check why this consumer uses separate bytes. "
+        "Parallel storage can be intentional.",
+        "different-index-expressions": "The indices differ in C. "
+        "Check their affine forms and ranges.",
+        "one-array": "Check the lane offsets and record stride "
+        "before treating this as a word array.",
+        "no-common-half-tags": "Layout lacks a matching low and high sink tag.",
+        "no-shared-record": "Layout has no common record for the two fields.",
+    }.get(site["reason"], "Check the layout evidence at this use.")
 
 
 def save(rows, path):
@@ -109,8 +143,16 @@ def explain(rows, target=None):
             "reason": cause,
             "count": len(sites),
             "targets": len({s["target"] for _, s in sites}),
+            "distinct_writes": len(
+                {
+                    (s["target"], s["function"], s["write"])
+                    for _, s in sites
+                    if "write" in s
+                }
+            ),
             "groups": sorted({key for key, _ in sites}),
             "example": sites[0][1],
+            "example_explanation": diagnosis(sites[0][1]),
             "queries": queries(sites[0][1]),
         }
         for (kind, cause), sites in sorted(
@@ -159,9 +201,10 @@ def main(argv=None):
         )
         if args.reason:
             for s in _sites(rows, item, args.target):
-                print(f'  {s["path"]}:{s["line"]} {s["function"]} {s["detail"]}')
-                if pitch := s.get("pitch"):
-                    print("   ", s["word"], s["bits"], "bits", pitch)
+                label = f' write #{s["write"]}' if "write" in s else ""
+                print(f'  {s["path"]}:{s["line"]} {s["function"]}{label} {s["detail"]}')
+                if message := diagnosis(s):
+                    print("   ", message)
                 for query in queries(s):
                     print("   ", query)
     return 0 if summary else 1
