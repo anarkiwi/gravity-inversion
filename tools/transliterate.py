@@ -24,6 +24,7 @@ from darc_cyty import cells
 from deity_informant import cgen
 import numpy as np
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
+from pysidtracker.psid import psid_play_p
 from pypsid import parse_sid_header
 from levytayshun.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP
 from levytayshun.devices import MODEL
@@ -42,7 +43,7 @@ STORE = np.uint64(1 << 16)
 #: The stack page.
 STACK = range(0x100, 0x200)
 #: The prototypes of the entries the host calls: init replayed, play called with ``A = 0``.
-PROTOS = f"void {ENTRIES[0]}(void);\nvoid {ENTRIES[1]}(uint8_t a);\n"
+PROTOS = f"void {ENTRIES[0]}(void);\nvoid {ENTRIES[1]}(uint8_t a{{status}});\n"
 
 
 def c64_init(mem, pc, a, sid_model="6581", trace=None):
@@ -91,18 +92,24 @@ def play_facts(states, play, scope):
     return runscope.certify([s.memory for s in states], play, VOLATILE, scope)
 
 
+def _source(psid, variants, label):
+    """PSID bytes and zero-based song of a lifted state's label."""
+    return (variants[label[0]], label[1]) if isinstance(label, tuple) else (psid, label)
+
+
+def play_header(info, psid, variants=()):
+    """Set each song's driver status in its header and return the start song's."""
+    for label, text in info["headers"].items():
+        p = psid_play_p(*_source(psid, variants, label))
+        info["headers"][label] = text + f"\n#define CGEN_PLAY_P {p}\n"
+    return info["headers"][default_song(psid)]
+
+
 def play_scope(states, psid, variants=(), scope=None):
     """The :class:`runscope.Held` of `scope` (a :class:`runscope.Asked`, None the default)
     for `states` (`song_states` of `psid`, a state labelled ``(i, song)`` the `i`-th of
     `variants`')."""
-    of = [
-        (
-            (variants[s.label[0]], s.label[1])
-            if isinstance(s.label, tuple)
-            else (psid, s.label)
-        )
-        for s in states
-    ]
+    of = [_source(psid, variants, s.label) for s in states]
     return runscope.held(scope, of)
 
 
@@ -228,8 +235,11 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
         **({} if info_path is None else {"info_path": info_path}),
     )
     info["scope"] = held.json()
+    status = ENTRIES[1] in info.get("status", ())
+    if status:
+        h = play_header(info, psid, variants)
     if split:
-        return {**c, f"{stem(header)}_host.c": host_unit(header)}, h, info
+        return {**c, f"{stem(header)}_host.c": host_unit(header, status)}, h, info
     return c + HOST_REPLAYED, h, info
 
 
@@ -245,10 +255,11 @@ def stem(header):
     return pathlib.PurePath(header).stem
 
 
-def host_unit(header):
+def host_unit(header, status=False):
     """levytayshun's C64 host replaying init (`tune_init` ignores its song: each song builds
     with its own header) as a translation unit: the entries' prototypes before it."""
-    return f'#include "{header}"\n{PROTOS}{HOST_REPLAYED}'
+    protos = PROTOS.format(status=", uint8_t p" if status else "")
+    return f'#include "{header}"\n{protos}{HOST_REPLAYED}'
 
 
 def write(out_dir, c, h, header):

@@ -7,7 +7,6 @@ from pathlib import Path
 import re
 
 from awhbitahl import runfacts
-from deity_informant.cgen.harness import ENTRY_P
 
 import condition
 import machinecheck
@@ -101,6 +100,8 @@ def _lift(psid, frames):
         prologue=transliterate.ENTRIES[0],
         devices=transliterate.MODEL,
     )
+    if transliterate.ENTRIES[1] in info["status"]:
+        h = transliterate.play_header(info, psid)
     return c + transliterate.HOST_REPLAYED, h, info
 
 
@@ -110,8 +111,6 @@ def check(psid, out, frames):
     trace = out / "trace.json"
     trace.unlink(missing_ok=True)
     c, h, info = _lift(psid, frames)
-    if "cgen_play" in info["status"]:
-        h += f"\n#define CGEN_PLAY_P {ENTRY_P}\n"
     (source,) = transliterate.write(out, c, h, "gen.h")
     report, users = extract(source, out)
     row = machinecheck.verify(out, psid, info, frames, report["steps"], users=users)
