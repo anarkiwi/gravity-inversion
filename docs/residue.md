@@ -81,7 +81,8 @@ can use those same bytes, so a gap alone gives no licence to delete data.
 For `constant-voice`, Jennings Handler groups stores using the certified
 play facts and post-init image retained by the lift. The census joins each
 `io-write` to its C call by line and column, and requires a matching
-instruction PC and physical register in a voice family. Computed addresses,
+instruction PC and SID bus address in a voice family. A mirrored write must
+match its emitted mirror address. Computed addresses,
 init replay, ambiguous PCs and bank-dependent mappings are excluded.
 This applies to arbitrary PSIDs and generated players as well as named tunes.
 

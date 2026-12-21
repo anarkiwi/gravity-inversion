@@ -837,24 +837,30 @@ def test_voice_stores_are_pc_specific(lift):
     ]
 
 
-def test_replayed_voice_store(tmp_path):
+@pytest.mark.parametrize("base", (0xD400, 0xD420))
+def test_replayed_voice_store(tmp_path, base):
     """An indexed family and a replayed init constant can write the same register."""
-    psid, labels = assemble(fuzzplayer.HEADER + """init: lda #0
-        sta $d407
+    psid, labels = assemble(fuzzplayer.HEADER + f"""init: lda #0
+        sta ${base+7:04x}
         rts
 play:   ldx #14
 loop:   lda #$42
-send:   sta $d400,x
+send:   sta ${base:04x},x
         txa
         sec
         sbc #7
         tax
         bpl loop
         rts
-}
+}}
 """)
     lift = residue.generate(psid, tmp_path)
-    assert lift.voice_stores == {(labels["send"], a) for a in (0xD400, 0xD407, 0xD40E)}
+    assert base in {
+        cflow.leading(node["inner"][1])
+        for node, _ in costs.walk(lift.tree)
+        if node.get("kind") == "CallExpr" and costs.callee(node) == "io_write"
+    }
+    assert lift.voice_stores == {(labels["send"], base + v) for v in (0, 7, 14)}
     census = residue.Census(lift)
     assert not census.constant_voices()
     assert census.replayed_init() == [
