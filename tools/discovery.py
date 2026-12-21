@@ -15,6 +15,7 @@ import cflow
 import costs
 import geometry
 import lifttriage
+import memorysites
 import stages
 import sidwidth
 import sidfields
@@ -305,6 +306,7 @@ def scan(path):
     )
     for row in chain(
         expressions(unit, values),
+        memorysites.findings(unit, loads, path),
         geometry.findings(unit, values),
         wordreads.findings(unit, values, defs, info, initial),
         sidwidth.findings(unit, values),
