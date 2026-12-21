@@ -243,3 +243,51 @@ and operand slot. The `base_group` link gives sorted bases and reads
 as `[offset, pc, slot]`. Variable spacing rules out treating the observed
 sequence as consecutive entries of one fixed stride. Matching sets alone
 do not prove the reads use the same pointer at the same time.
+
+## Discovery
+
+`make discovery` lifts the curated and generated players and writes
+`out/discovery.json`. `make readability` includes this step. Findings are
+advisory. Compare two stacks over the same targets, keeping their names stable.
+
+    python3 tools/discovery.py old/*/lift.c --json out/base.json
+    python3 tools/discovery.py new/*/lift.c --against out/base.json --json out/new.json
+    python3 tools/discovery.py new/Emomyst --expect SHAPE_ID
+
+Inputs can be stage directories or individual generated C files. The target
+is the parent directory of a `lift.c` or the stem of another C file. The last
+command exits 0 when the specified group survives and 1 when it disappears.
+Use this predicate after lifting a reduction candidate. A compiler error
+invalidates a run.
+
+The tool follows immutable locals from branches, calls, returns, assignments
+and array indices in clang's AST. Each sink has a numbered graph recording
+operators, types, use of shared values and equality of constants. Names,
+constant magnitudes and array bases are abstracted for grouping. Two sites
+in one group can compute different values. Graphs with multiple operations
+are included even when they belong to no known defect class.
+
+- `compound-carry-candidate` identifies linked overflow comparisons. It also
+  checks an immediately preceding assignment in the same block for a
+  branch-local sum. The SSA pass must prove widths and polarity before rewriting.
+- `stride` lists affine views by index declaration, scale and field offsets.
+  `mixed` means the same name has another index scale or an unresolved access.
+  Verify bounds, wrapping and aliases against layout and facts before changing storage.
+- `packed-value` and `comparison-arithmetic` classify graphs by the operations
+  they contain. Correct word reads and ordinary comparisons can appear here.
+
+Within each family, `frontier` marks groups for which no other group covers
+at least as many targets and operations with one strictly better. Operations
+are summed over sites, including overlapping slices. For stride groups the
+measure counts accesses. The report shows these groups first, then other
+groups, each ordered by operation count. Use `--limit` to adjust console
+examples. JSON retains every site, including input lines and temporary names
+for expression graphs. With stage snapshots, `pcs` lists candidate instructions
+from constructs on these lines, restricted to the owning function where known.
+Use `why.py DIR line:N` for each contributing line and `stagediff.py OLD NEW`
+for stage attribution. An empty list means no recorded match.
+
+`--against` with `--json out/new.json` writes `out/new.delta.json` by target
+and shape. A change can move a computation between groups. Inspect both sides
+and check the compiled replay, cycle counts, code metrics and readability
+before deciding whether the change improves the lift.

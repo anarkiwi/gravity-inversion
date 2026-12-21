@@ -14,8 +14,11 @@ gt2:
 songs-smoke:
 	PYTHONPATH=tools python3 tools/gensongs.py smoke out/songs-smoke
 
-readability: psid
+discovery: psid
 	python3 tools/readability.py
+	python3 tools/discovery.py out/readability/*.c --json out/discovery.json
+
+readability: discovery
 	virtuous-cycles -m readability check $(if $(AGAINST),--against $(AGAINST))
 
 gate:
@@ -33,4 +36,4 @@ lint:
 	pylint tools tests tunes
 	pysayme check --behaviour
 
-.PHONY: gt2 all check fixture clean psid liftcheck test lint readability prg codemetrics songs-smoke gate
+.PHONY: discovery gt2 all check fixture clean psid liftcheck test lint readability prg codemetrics songs-smoke gate
