@@ -3,6 +3,14 @@
 import argparse
 import pathlib
 
+from sidtrace import psid_parts
+
+
+def image_tail(psid, start):
+    """Original addresses from start through the end of the PSID payload."""
+    load, _, _, image = psid_parts(psid)
+    return range(start, load + len(image))
+
 
 def c_bytes(data):
     """Format bytes as a C initializer list."""

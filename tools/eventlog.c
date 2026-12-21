@@ -8,8 +8,15 @@
 #include <setjmp.h>
 #include <stdint.h>
 
+#ifdef CGEN_DRIVER
+void tune_init(uint8_t a);
+void tune_play(void);
+#define cgen_init tune_init
+#define cgen_play(a) tune_play()
+#else
 void cgen_init(uint8_t a);
 void cgen_play(uint8_t a);
+#endif
 void cgen_regions(void);
 
 #define MAXE (1 << 18)
@@ -20,6 +27,7 @@ enum { READ, CELL, SIDW };
 
 uint8_t song[0x10000], cgen_copy;
 uint32_t ne, nio;
+int32_t cgen_output = -1;
 uint8_t ek[MAXE], ev[MAXE], eo[MAXE], ec[MAXE];
 uint16_t es[MAXE], ea[MAXE];
 uint16_t ioa[MAXIO];
@@ -90,7 +98,7 @@ uint8_t io_read(uint16_t a) {
 void io_write(uint16_t a, uint8_t v) {
   io[a & 0xfff] = v;
   if (a >= 0xd400 && a < 0xd800 && (a & 0x1f) < 0x19)
-    put(SIDW, a & 0x1f, a & 0x1f, v, v);
+    put(SIDW, cgen_output < 0 ? a & 0x1f : cgen_output, a & 0x1f, v, v);
 }
 
 void trap(uint16_t k) {

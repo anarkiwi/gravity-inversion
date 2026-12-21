@@ -1,6 +1,6 @@
 """Generate automatas_data.h from the original PSID: its data and the state it keeps in code."""
 
-from header import c_bytes, cli, defines
+from header import c_bytes, cli, defines, image_tail
 from sidtrace import psid_parts
 
 WORDS_ORG, CODE_ORG, TABLES_ORG = 0x1554, 0x168C, 0x177F
@@ -30,11 +30,10 @@ VOICE_STATE = {
 def held(psid):
     """{array: original addresses}: the word table, the code bytes read past it, and the
     tables and streams from TABLES_ORG to the image's end."""
-    load, _, _, image = psid_parts(psid)
     return {
         "words": range(WORDS_ORG, CODE_ORG),
         "code_read": CODE_READ,
-        "tables": range(TABLES_ORG, load + len(image)),
+        "tables": image_tail(psid, TABLES_ORG),
     }
 
 

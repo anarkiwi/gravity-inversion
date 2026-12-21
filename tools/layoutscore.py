@@ -490,7 +490,7 @@ def main(argv=None):
     ap.add_argument("command", choices=["truth", "consistency", "sidreloc"])
     ap.add_argument("--gtruth", type=Path, default=vtools.ROOT / "out" / "gtruth")
     ap.add_argument(
-        "--sidid", type=Path, help="tools/sidid.py --json output to group tunes by"
+        "--sidid", type=Path, help="pysidid -m --json output to group tunes by"
     )
     ap.add_argument("--players", nargs="*", default=["GoatTracker_V2", "JCH_NewPlayer"])
     ap.add_argument("--jobs", type=int, default=64)

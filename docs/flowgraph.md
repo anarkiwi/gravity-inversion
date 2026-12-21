@@ -216,3 +216,161 @@ component (GoatTracker's score holds its wavetable), and whether tables are reac
 - Hard restart, arpeggio and transposition are not machines of their own here: a hard
   restart is a delay or a toggle gating adsr and control, an arpeggio a program or a clock
   gating frequency, a transposition a value no call derives from its own.
+
+## Executable machines
+
+Use a single generated translation unit with its same-stem header, or pass a PSID
+to lift and verify its default song. A family name selects the corresponding
+`condition.FAMILIES` input. Set `HVSC` to the directory containing
+`DOCUMENTS/Songlengths.md5` and the collection.
+
+    python tools/machines.py build/set build/player/gen.c
+    python tools/machines.py build/gt goattracker
+    python tools/machines.py build/dm defmon
+    python tools/machines.py build/command tunes/commando/build/ref.sid --frames 23618
+    python tools/machines.py build/second build/variant/gen.c --same-player build/set/machines.json
+
+Use `--frames` for a known duration when the default song has no documented
+length. A PSID run uses a bounded lift of the original paths. For a volatile
+load such as Future Composer's BIT of the border register, the lift retains
+runtime guards. The trace check covers the requested calls and the device
+responses of that run. It provides no guarantee for other inputs.
+
+### Reading machines.json
+
+* `families` gives the state cells, dimensions of promoted voice arrays,
+  indexed tables, register groups, control gates and gated machines. The
+  graph keeps a table distinct from its position even if a row reloads that
+  position and places both in the same strongly connected component.
+* `steps` lists transitions and the fields used to access state. Match an
+  operation by step name and site number in `machines.c`. A transition
+  reports its destination, data and index sources, controlling cells by
+  function, lexical conditions and the original statement location.
+  A `step` advances a cell by arithmetic on its prior value, a `load`
+  uses a song table, a `restart` replaces state, a `modulate` combines
+  the prior value with another input, an `update` covers other feedback
+  and a `write` emits I/O. These describe the evidence at the store.
+* `effects` counts nonlocal stores and device writes reached from play.
+  A state store belongs to its family. A temporary follows its def-use web
+  to the first machine consumers. SID outputs follow direct drivers, then
+  value and index dependencies, with a preference for modulators and
+  programs. If these do not determine a driver, the score and then the
+  controlling state supply candidates. Operations with several
+  candidates have an explicit shared step keyed by the complete set of
+  family IDs. They execute once. Counts distinguish individual, shared and
+  scheduler effects. An unsupported embedded effect fails extraction.
+* `scheduler` lists the other statements by function, line, column and
+  Clang kind, including local calculations and control flow. Each has
+  a set of candidate machines. Before promoting locals, the analysis
+  follows SSA producers, reaching stack-slot stores along predecessors,
+  actual and formal parameters, returns and control dependence. It
+  propagates sets over the condensation of that dependency graph. A
+  control transfer without a produced value uses its controlling branch.
+  The same local can supply different machines at different stores.
+  `reads` links
+  IR read locations to the families using the value, index or guard.
+  `--same-player` compares the complete structural report. Table contents
+  in the header are excluded. Packed offsets resolve through each original
+  range. Empty views have no storage at the placeholder offset, so static
+  analysis keeps them separate. Indexed song objects use their header
+  symbols, with the song-specific addresses in `trace.json` under
+  `objects` and aliases joined by `|`. A differently specialized lift, relocated
+  cell or changed source layout can give a different report.
+* `statements` counts individual, shared and unknown sites. `assigned`
+  counts individual and explicit shared sets once each. `total` adds
+  unknowns. Each outlined effect counts once, even in a comma condition.
+  Remaining declarations, control statements and expressions count at
+  their scheduler positions. Empty statements, block delimiters and labels
+  are excluded. A scheduler position without dataflow evidence stays unknown.
+
+### Execution and comparison
+
+The original call tree schedules each step at its expression, preserving
+short-circuiting, conditionals and loops. A step takes the site and a union
+of typed references to the locals at that site. Its state struct points into the generated
+storage, including the original per-voice arrays. Shared region views and
+patched bytes retain their aliases and their header initializers.
+
+For a PSID the tool builds `machines.prg` with the C64 driver. It checks
+both native versions with the [event log](eventlog.md), comparing every
+logged song read and SID write in order, including their interleaving.
+Native and C64 SID writes must match the reference PSID under the lift's
+overrun rule. A successful check writes `trace.json`. The total includes
+init writes, while the per-owner counts cover play. Each event counts once
+at the executing step or the dependencies of a scheduled read. A read
+without a demonstrated machine dependency is reported under `scheduler`.
+A play write outside a step fails the check. The trace also maps promoted
+variables to original addresses for comparison to the hand-written C.
+
+### Comparing the hand players
+
+The correspondence is by state and SID group. A hand routine may advance
+several machines and a shared output may consume several state cells.
+
+| Player | Hand routines in `tunes/*/src` | Operations to locate in the machine report |
+|---|---|---|
+| Automatas | `arranger`, `rows`, `programs`, `pitch_pulse` | Row fetches and restarts, then frequency and pulse modulation |
+| Commando | `newnote`, `effects`, `putfreq` | Instrument loads, mutable pulse width and the two frequency outputs |
+| Emomyst | `wf_arp`, `pw_prg`, `filter_prg`, `vib_slide` | Indexed waveform, pulse and filter tables and pitch feedback |
+| Ghouls | `read_pattern`, `vibrato`, `pulse_sweep`, `filter_sweep` | Per-voice position and sweep cells, separate filter control |
+| Incoherent | `read_row`, `wave_step`, `pulse_step`, `filter_step`, `write_regs` | Program steps and their buffered SID writes, including the waveform and gate sharing control |
+
+### Tracker correspondence for executable steps
+
+In the default GoatTracker example, the score position at `$127C`
+addresses pattern data at `$1419`. The executable graph separates the
+wavetable (`$1291`, frequency and control), pulse program (`$1293`, pulse)
+and filter program (`S_4B`, cutoff, resonance and volume). The
+`sid_v_state1_f00` gate has three instances and gates all three programs
+and the score. This split uses promoted state and the bounded default
+song. The whole-player graph above groups more of the wavetable with
+the score.
+
+For defMON, `V1_f3C` and `V2_f0F` are the sequencers. The first indexes
+objects `O0_0` and `O0_1` at `$1F00` and `$1F09`, and the second at `$1800` and `$1900`. The timer `S_F8`
+gates both, while `V0_f05` gates the two pulse modulators `V0_f0A`
+and `V0_f0C`. The latter three arrays all have three entries. An array
+extent is a count of stored elements, which can also include multiple
+elements per voice.
+
+### Full-duration checks
+
+The eight family examples and the five hand-player inputs share
+Emomyst. Each row uses the documented default song length, except
+assembled Commando which uses two loops. Both native event logs matched
+in order, including interleaving. Native and C64 SID writes matched the
+reference on every row. Every logged play read and write had one owner,
+including explicit shared steps. Reads are logged song bytes during play.
+Writes include initialization.
+
+| Player | Calls | Reads | Writes | Individual | Shared | Unknown | Assigned / total |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| GoatTracker | 3860 | 43755 | 65346 | 76 | 139 | 3 | 215/218 (98.6%) |
+| defMON | 11830 | 140178 | 283948 | 77 | 298 | 6 | 375/381 (98.4%) |
+| DMC | 10376 | 220948 | 169847 | 75 | 160 | 3 | 235/238 (98.7%) |
+| JCH | 2306 | 70107 | 49465 | 119 | 151 | 2 | 270/272 (99.3%) |
+| Future Composer | 3860 | 144311 | 73820 | 148 | 256 | 6 | 404/410 (98.5%) |
+| SID-Wizard (Emomyst) | 5564 | 174637 | 102677 | 234 | 324 | 10 | 558/568 (98.2%) |
+| Music Assembler | 8449 | 163392 | 103051 | 75 | 133 | 1 | 208/209 (99.5%) |
+| Soundmonitor | 2052 | 21835 | 19184 | 120 | 382 | 30 | 502/532 (94.4%) |
+| Automatas | 129522 | 1973397 | 3108556 | 80 | 200 | 1 | 280/281 (99.6%) |
+| Commando | 23618 | 507786 | 267006 | 50 | 153 | 4 | 203/207 (98.1%) |
+| Ghouls | 12996 | 7730 | 86306 | 171 | 482 | 20 | 653/673 (97.0%) |
+| Incoherent | 13083 | 251097 | 313972 | 104 | 308 | 6 | 412/418 (98.6%) |
+
+GoatTracker leaves two initialization stores and an unused input cast
+unassigned. defMON leaves five breaks and an unused input cast.
+Soundmonitor leaves 16 stores and 14 other statements, including branches
+and trap calls. Unassigned operations still execute at their source sites.
+
+For a data-only check, toggling bit 4 of GoatTracker's five instrument
+bytes at `$1361–$1365` changed 676 write values across the three
+sustain/release registers. Both versions produced byte-identical
+`machines.json` files over 3,860 calls.
+
+Setting the Ghouls PSID start song to 7 instead of 1 selects another tune
+with the same player. At 12,996 calls for each, the two independent
+lifts produced byte-identical `machines.json` files. Both songs matched
+their own native and C64 reference traces, with 86,306 writes for song 1
+and 101,237 for song 7. This covers the documented 8,577 calls for song 7
+and repeats playback to the comparison horizon.
