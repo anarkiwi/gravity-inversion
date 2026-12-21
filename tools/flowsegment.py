@@ -152,7 +152,7 @@ def classes(g):
         if k == "control":
             ctl[comp[a]].add(("to", back[comp[b]] if comp[a] != comp[b] else "self"))
             ctl[comp[b]].add(("from", fwd[comp[a]] if comp[a] != comp[b] else "self"))
-    return {n: _h(fwd[comp[n]], sorted(ctl[comp[n]])) for n in g}
+    return {n: _h(g.nodes[n]["kind"], fwd[comp[n]], sorted(ctl[comp[n]])) for n in g}
 
 
 def quotient(g, cls):
@@ -242,10 +242,11 @@ def segment(c_paths, entry="cgen_play", header=None):
     (:func:`flowgraph.units_of`), cells split by def-use web, register cells contracted,
     classes contracted."""
     g, _ = flowgraph.graph(c_paths, entries=[entry], split=True, header=header)
-    return _segment(g)
+    return segment_graph(g)
 
 
-def _segment(g):
+def segment_graph(g):
+    """Contract register, scratch and structurally equivalent cells."""
     g = machines(registers(g))
     return quotient(g, classes(g))
 
@@ -255,7 +256,7 @@ def graphs(units, header):
     analysis = flowgraph.analyze(units, header)
     whole, summary_data = flowgraph.project(*analysis)
     play, _ = flowgraph.project(*analysis, entries=["cgen_play"], split=True)
-    return whole, summary_data, _segment(play)
+    return whole, summary_data, segment_graph(play)
 
 
 def main(argv=None):

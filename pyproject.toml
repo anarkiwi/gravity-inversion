@@ -17,11 +17,7 @@ markers = ["slow: whole-tune and permutation traces of generated C"]
 # A levytayshun MachineOracle hook overridden by its private name fails the tests.
 filterwarnings = ["error:.* is deprecated. override :DeprecationWarning"]
 
-# Code here must not duplicate code its dependencies already export (pysayme). A key in
-# `allow` is a deliberate duplicate; its value says why.
 [tool.pysayme]
+behaviour = true
 roots = ["tools", "tunes", "tests"]
 requirements = "requirements.txt"
-
-[tool.pysayme.allow]
-"tunes/automatas/gen_automatas.py:held -> tunes/incoherent/gen_incoherent.py:held" = "the per-tune footprint protocol (docs/footprint.md): each tune's own arrays and addresses"

@@ -180,6 +180,18 @@ def unfold(h_text):
     return head + decl + end + tail
 
 
+def unfolded(c_path, out):
+    """Lower one source with named constant reads unfolded for native site tracking."""
+    h_text = c_path.with_suffix(".h").read_text(encoding="utf-8")
+    c_text = c_path.read_text(encoding="utf-8")
+    src = out / "unfolded" / c_path.name
+    src.parent.mkdir(exist_ok=True)
+    src.write_text(c_text, encoding="utf-8")
+    src.with_suffix(".h").write_text(unfold(h_text), encoding="utf-8")
+    text = irmodule.lower(src, [c_path.parent, DRIVER], ["CGEN_HOST"], passes=True)
+    return text, h_text, c_text
+
+
 class Player:  # pylint: disable=too-few-public-methods
     """The generated C built natively with its song data read sites instrumented; ``cells``
     maps its promoted variables (``S_8``, ``V0[1].f13``) to their original addresses,
@@ -188,17 +200,21 @@ class Player:  # pylint: disable=too-few-public-methods
     """
 
     def __init__(
-        self, c_path, out_dir, song, copies=(), cells=None, arrays=None, tables=None
+        self,
+        c_path,
+        out_dir,
+        song,
+        copies=(),
+        cells=None,
+        arrays=None,
+        tables=None,
+        *,
+        outputs=None,
+        driver=False,
     ):  # pylint: disable=too-many-arguments,too-many-positional-arguments
         c_path = pathlib.Path(c_path).resolve()
         out = pathlib.Path(out_dir).resolve()
-        h_text = c_path.with_suffix(".h").read_text(encoding="utf-8")
-        c_text = c_path.read_text(encoding="utf-8")
-        src = out / "unfolded" / c_path.name
-        src.parent.mkdir(exist_ok=True)
-        src.write_text(c_text, encoding="utf-8")
-        src.with_suffix(".h").write_text(unfold(h_text), encoding="utf-8")
-        text = irmodule.lower(src, [c_path.parent, DRIVER], ["CGEN_HOST"], passes=True)
+        text, h_text, c_text = unfolded(c_path, out)
         helpers = set(re.findall(rf"^define [^@]*@({irmodule.HELPERS})\(", text, re.M))
         self.origins = origins(h_text)
         text, self.sites = irmodule.instrument(
@@ -208,12 +224,24 @@ class Player:  # pylint: disable=too-few-public-methods
             helpers,
             set(copies),
             {g: [b for _, b in parts] for g, parts in (tables or {}).items()},
+            outputs=outputs,
         )
         obj, lib = out / "eventlog.o", out / "eventlog.so"
         irmodule.compile_object(text, obj)
         cc = os.environ.get("HOSTCC", "cc")
         subprocess.run(
-            [cc, "-O1", "-fPIC", "-shared", "-o", lib, HARNESS, obj], check=True
+            [
+                cc,
+                *(["-DCGEN_DRIVER"] if driver else []),
+                "-O1",
+                "-fPIC",
+                "-shared",
+                "-o",
+                lib,
+                HARNESS,
+                obj,
+            ],
+            check=True,
         )
         self.lib = ctypes.CDLL(str(lib))
         self.lib.step.argtypes = [ctypes.c_int, ctypes.c_uint8]
@@ -237,6 +265,8 @@ class Player:  # pylint: disable=too-few-public-methods
             ioa[: len(reads)], iov[: len(reads)] = reads.T
             k = self.lib.step(int(f == 0), song if f == 0 else 0)
             assert k < 0, f"call {f}: trap {k}"
+            if ne.value >= MAXE:
+                raise OverflowError(f"call {f}: event log full")
             rec = np.zeros(ne.value, REC)
             rec["frame"] = f
             for n, col in cols:

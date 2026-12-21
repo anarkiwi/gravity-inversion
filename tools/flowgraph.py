@@ -81,19 +81,26 @@ def graph(c_paths, labels=None, entries=None, split=False, header=None):
 def analyze(c_paths, header=None):
     """Lower the translation units once for all graph views."""
     c_paths, header = units_of(c_paths, header)
-    origins = eventlog.origins(header.read_text(encoding="utf-8"))
-    inc = [header.parent, DRIVER]
-    text = irmodule.lower(c_paths, inc, ["CGEN_HOST"], passes=True)
+    text = irmodule.lower(c_paths, [header.parent, DRIVER], ["CGEN_HOST"], passes=True)
+    return lowered(text, header.read_text(encoding="utf-8"))
+
+
+def lowered(text, header):
+    """Analyze pre-SROA IR, with symbol origins from the source header."""
     flow = irflow.Flow(irflow.sroa(text), re.compile(irmodule.HELPERS))
-    return flow, origins
+    return flow, eventlog.origins(header)
 
 
 def project(
-    flow, origins, labels=None, entries=None, split=False
+    flow, origins, labels=None, entries=None, split=False, *, sites=None
 ):  # pylint: disable=too-many-locals
-    """Build a graph and summary from the flow and cell origins returned by analyze."""
+    """Build a graph and summary, optionally indexing IR loads and effects by node name."""
     fns = reach(flow, entries) if entries else None
     webs = irflow.Webs(flow, entries[0]) if entries and split else None
+
+    def record(ident, name):
+        if sites is not None:
+            sites[ident] = name
 
     def kept(fn):
         return fns is None or fn in fns
@@ -131,12 +138,14 @@ def project(
         if not kept(fn):
             continue
         src = read(ident)
+        record(ident, src)
         g.add_node(src, kind="cell" if key in stored else "song")
         link(addr, src, "address")
     for i, (key, val) in enumerate(flow.stores):
         if not kept(flow.where[i][0]):
             continue
         dst = node(key, ident=("st", i))
+        record(("st", i), dst)
         g.add_node(dst, kind="cell")
         link(val, dst, "value")
         link(flow.where[i][2], dst, "address")
@@ -146,6 +155,7 @@ def project(
             continue
         if callee == "io_write" and deps:
             reg = f"SID+${base - SID.start:02X}" if base in SID else f"IO ${base:04X}"
+            record(("io", j), reg)
             g.add_node(reg, kind="sid")
             link(deps[1], reg, "value")
             link(deps[0], reg, "address")

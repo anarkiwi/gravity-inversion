@@ -197,11 +197,12 @@ def shadow(table, part):
 
 
 def instrument(  # pylint: disable=too-many-arguments,too-many-positional-arguments
-    text, regions, kinds, helpers=(), copies=(), tables=None
+    text, regions, kinds, helpers=(), copies=(), tables=None, *, outputs=None
 ):  # pylint: disable=too-many-locals,too-many-branches,too-many-statements
     """``(IR text, [(function, line, column, kind)])``: ``text`` reporting each site's reads
     (``cgen_ld``), stores (``cgen_st``), ``regions`` (``{global: {byte offset: origin}}``, each
     run to the next) and copies for tools/eventlog.c; kinds from ``kinds``, else ``table``.
+    With outputs, record io_write source locations and tag each write with its site.
     A read of an element of a table of pointers ``tables`` (``{global: [bytes per element]
     per part]}``) reads its parts' bytes, arrays :func:`shadow` names.
     """
@@ -251,6 +252,9 @@ def instrument(  # pylint: disable=too-many-arguments,too-many-positional-argume
             b = LOCAL if m.group(2) == "alloca" else base(_operand(m.group(3)))
             bases[m.group(1)] = b if b in (None, LOCAL) else (b[0], None)
         ld, st, call = LOAD.match(line), STORE.match(line), CALL.match(line)
+        if outputs is not None and call and call.group(1) == "io_write":
+            out.append(f"  store i32 {len(outputs)}, ptr @cgen_output, align 4")
+            outputs.append(loc(line))
         if st and base(st.group(2)) != LOCAL:
             out.append(f"  call void @cgen_st(ptr {st.group(2)}, i8 {st.group(1)})")
         if call and call.group(1) in helpers and fn not in helpers:
@@ -306,5 +310,7 @@ def instrument(  # pylint: disable=too-many-arguments,too-many-positional-argume
         for g, parts in tables.items()
         for j, b in enumerate(parts)
     ]
+    if outputs is not None:
+        out.append("@cgen_output = external global i32")
     out += [HOOKS, "define void @cgen_regions() {", *reg, "  ret void", "}"]
     return "\n".join(out) + "\n", sites

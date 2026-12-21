@@ -24,11 +24,15 @@ def sroa(text):
     return mod
 
 
-def _locations(printed):
+def locations(printed):
     """``{function: [(line, column)]}`` of each instruction in the printed module's order."""
     locs = {int(a): (int(b), int(c)) for a, b, c in irmodule.LOC.findall(printed)}
     out, fn = {}, None
-    for line in printed.split("\n"):
+    # LLVM emits a switch's location on the closing bracket.
+    instructions = re.sub(
+        r"(?m)^  switch [^\n]*\[\n(?:    [^\n]*\n)*  \]", "  switch", printed
+    )
+    for line in instructions.split("\n"):
         d = irmodule.DEFINE.match(line)
         if d:
             fn = d.group(1)
@@ -151,6 +155,17 @@ class Gates:
 NEVER = ("never",)
 
 
+def control_graph(fn, *, exits=("ret",)):
+    """Terminators, successors and control dependence of an LLVM function."""
+    ends = {b.name: list(b.instructions)[-1] for b in fn.blocks}
+    succ = {b: re.findall(r"label %([\w.]+)", str(t)) for b, t in ends.items()}
+    gates = Gates(
+        {b: ((), s) for b, s in succ.items()},
+        [b for b, t in ends.items() if t.opcode in exits],
+    )
+    return ends, succ, gates
+
+
 def deciders(succ, cands, leaf):
     """The blocks of ``cands`` that decide which value a merge takes (gated SSA): those whose
     successors' gating expressions differ. A successor's expression is the value ``leaf(t,
@@ -193,7 +208,7 @@ class Flow:  # pylint: disable=too-many-instance-attributes
 
     def __init__(self, mod, helpers):
         printed = str(mod)
-        self.helpers, self.loc = helpers, _locations(printed)
+        self.helpers, self.loc = helpers, locations(printed)
         self.bases, self.named = bases(printed), irmodule.types(printed)
         self.reads, self.stores, self.args, self.rets, self.cfg = {}, [], {}, {}, {}
         self.where, self.calls, self.conds, self.exits = {}, [], {}, {}
@@ -268,12 +283,7 @@ class Flow:  # pylint: disable=too-many-instance-attributes
             return self._cell(fn.name, defs, params, op)
 
         memo, gmemo, where, blocks = {}, {}, iter(self.loc[fn.name]), {}
-        ends = {b.name: list(b.instructions)[-1] for b in fn.blocks}
-        succ = {b: re.findall(r"label %([\w.]+)", str(t)) for b, t in ends.items()}
-        gates = Gates(
-            {b: ((), s) for b, s in succ.items()},
-            [b for b, t in ends.items() if t.opcode == "ret"],
-        )
+        ends, succ, gates = control_graph(fn)
         branches = {b for b, t in ends.items() if len(succ[b]) > 1}
 
         def cond(a):

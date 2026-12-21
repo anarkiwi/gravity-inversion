@@ -1,7 +1,7 @@
 """Generate incoherent_data.h from the original PSID: the data image and the player
 state the original keeps in its image."""
 
-from header import c_bytes, cli, defines
+from header import c_bytes, cli, defines, image_tail
 from sidtrace import psid_parts
 
 DATA_ORG = 0x0CCF
@@ -50,8 +50,7 @@ SCALARS = {"INIT_SONG": 0x08FF, "INIT_TEMPO": 0x0923, "HR_LIMIT": 0x0BDB}
 
 def held(psid):
     """{array: original addresses}: the image from DATA_ORG to its end."""
-    load, _, _, image = psid_parts(psid)
-    return {"data": range(DATA_ORG, load + len(image))}
+    return {"data": image_tail(psid, DATA_ORG)}
 
 
 def named(_psid):

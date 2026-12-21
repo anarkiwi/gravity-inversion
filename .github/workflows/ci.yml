@@ -31,7 +31,7 @@ jobs:
       - run: pip install "$(grep '^pyfixturecache==' requirements.txt)"
       - run: make fixture
       - uses: docker/setup-buildx-action@v4
-      - name: Lint, build and compare
+      - name: Lint including pysayme behaviour, build and compare
         uses: docker/build-push-action@v7
         with:
           context: .

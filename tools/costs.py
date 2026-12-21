@@ -32,10 +32,11 @@ CONDITIONAL = frozenset(
 WRAP = frozenset(("ParenExpr", "ImplicitCastExpr", "CStyleCastExpr"))
 
 
-def ast(source, includes, cc=None):
+def ast(source, includes, cc=None, *, defines=()):
     """clang's JSON AST of a C file."""
     cc = cc or os.environ.get("CC", "mos-c64-clang")
     args = [cc, "-Xclang", "-ast-dump=json", "-fsyntax-only"]
+    args.extend(f"-D{d}" for d in defines)
     args += [f"-I{i}" for i in includes] + [str(source)]
     return json.loads(subprocess.run(args, capture_output=True, check=True).stdout)
 
