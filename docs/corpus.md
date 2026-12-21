@@ -251,8 +251,7 @@ To compare saved lifts after updating metrics, rescan both runs in order.
 
 ### Large discovery runs
 
-Build the discovery target to include exact instruction positions from
-the analysis lifter. The curated build uses the version in `requirements.txt`.
+The discovery target uses the same lifter as the curated build and includes exact instruction positions.
 Mount the checkout at `/src` and your read-only HVSC tree at `/hvsc`.
 
     docker build --target discovery -t gi-discovery .

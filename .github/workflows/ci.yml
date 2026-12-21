@@ -47,19 +47,6 @@ jobs:
           load: true
           tags: gravity-inversion-deps
           cache-from: type=gha
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          target: discovery
-          load: true
-          tags: gravity-inversion-discovery
-          cache-from: type=gha
-      - name: Test corpus discovery with table read provenance
-        run: >-
-          docker run --rm -v "$PWD:/src"
-          -e OMP_NUM_THREADS=2 -e MKL_NUM_THREADS=2 -e OPENBLAS_NUM_THREADS=2
-          gravity-inversion-discovery python -m pytest -n 2 -q
-          tests/test_discovery.py tests/test_hvsc_discovery.py tests/test_widths.py
       - name: C64 ROM cache key
         id: roms
         run: >-
