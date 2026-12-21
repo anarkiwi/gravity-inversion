@@ -10,6 +10,7 @@ import json
 import pathlib
 import re
 import sys
+from collections import defaultdict
 from functools import cached_property
 
 from jennings_handler import triage
@@ -21,7 +22,7 @@ from stages import Bad
 #: The origin kinds of a fact, strongest first: the chain ends in the first one found.
 KINDS = ("song", "synthetic", "none")
 #: A query: an optional form, then a number or a C name.
-QUERY = re.compile(r"(?:(addr|end|pc|line|fold|name):)?(.+)")
+QUERY = re.compile(r"(?:(addr|stride|end|pc|line|fold|name):)?(.+)")
 #: The facts of a group printed as text; ``--json`` holds them all.
 SHOWN = 12
 #: The synthetic runs of one fact printed as text.
@@ -327,11 +328,65 @@ class Why:
             )
         return rec, links
 
+    def stride(self, addr):
+        """Follow one layout field through the lift, including the other elements."""
+        for bases, offsets in self.snap.json(stages.CELLS, {}).get("structs", ()):
+            fields = set(offsets)
+            for base in bases:
+                offset = addr - base
+                if offset in fields:
+                    return self._field([start + offset for start in bases])
+        raise Bad(f"{hx(addr)}: no record field in the memory model")
+
+    def _field(self, members):
+        """The storage and access evidence for a group of corresponding bytes."""
+        steps = {b - a for a, b in zip(members, members[1:])}
+        stride = steps.pop() if len(steps) == 1 else None
+        prov = self.info.get("provenance", {})
+        names = {a: n for n, a in self.info.get("state", {}).get("vars", {}).items()}
+        reasons = prov.get("field_reasons", {})
+        chain = []
+        for a in members:
+            storage = names.get(a) or reasons.get(str(a), "no lifted variable")
+            chain.append(
+                {
+                    "link": "field",
+                    "addr": a,
+                    "variable": names.get(a),
+                    "reason": reasons.get(str(a)),
+                    "stride": stride,
+                    "text": f"field {hx(a)}: {storage}",
+                }
+            )
+        arrays = {names[a].split("[")[0] for a in members if a in names}
+        for pair in prov.get("signed_words", ()):
+            if arrays.intersection(pair.values()):
+                chain.append(
+                    {
+                        "link": "word",
+                        **pair,
+                        "text": f"signed byte into word: low {pair['low']}, high {pair['high']}",
+                    }
+                )
+        facts = self.facts(k for a in members for k in self.origins.accesses(a))
+        step = f"stride {stride}" if stride is not None else "no uniform stride"
+        return f"{hxs(members)}: {step}", chain, facts, facts
+
     def addr(self, addr):
         """Why the byte at `addr` is a variable, a constant or a table's."""
         recs = [r for r in self.constructs if addr in r["addrs"]]
         var = next((r for r in recs if r["construct"] == "variable"), None)
         rec, links = self.memory(addr)
+        for view in self.info.get("provenance", {}).get("shared_views", ()):
+            if addr in (view["base"], view["anchor"]):
+                links.append(
+                    {
+                        "link": "view",
+                        **view,
+                        "text": f"{hx(view['base'])} uses {view['name']} at {hx(view['anchor'])}"
+                        f" with offset {view['base'] - view['anchor']}",
+                    }
+                )
         region = next(
             (r for r in self.info.get("regions", ()) if r[0] <= addr < r[0] + r[1]),
             None,
@@ -424,6 +479,43 @@ class Why:
             f"instructions, copies {hxs(f.get('copies', ())) or '-'}",
         }
 
+    @cached_property
+    def _base_groups(self):
+        """Song reads with one displacement per site and identical sets of bases."""
+        sites = defaultdict(lambda: defaultdict(set))
+        song = self.snap.json(stages.FACTS, {}).get("song", {})
+        for pc, store, slot, base, offset in song.get("base", ()):
+            if not store:
+                sites[pc, slot][offset].add(base)
+        groups = defaultdict(list)
+        for (pc, slot), offsets in sites.items():
+            if len(offsets) == 1:
+                offset, bases = next(iter(offsets.items()))
+                if len(bases) > 1:
+                    groups[frozenset(bases)].append((offset, pc, slot))
+        links = defaultdict(list)
+        for bases, reads in groups.items():
+            if len({offset for offset, _, _ in reads}) < 2:
+                continue
+            starts = sorted(bases)
+            steps = {b - a for a, b in zip(starts, starts[1:])}
+            stride = steps.pop() if len(steps) == 1 else None
+            spacing = f"stride {stride}" if stride else "variable spacing"
+            reads.sort()
+            shown = ", ".join(f"{hx(at)} +{d}" for d, at, _ in reads[:SHOWN])
+            if len(reads) > SHOWN:
+                shown += f", ... and {len(reads) - SHOWN} more"
+            link = {
+                "link": "base_group",
+                "bases": starts,
+                "reads": reads,
+                "stride": stride,
+                "text": f"{len(starts)} shared song bases ({spacing}): {shown}",
+            }
+            for at in {at for _, at, _ in reads}:
+                links[at].append(link)
+        return links
+
     def pc(self, pc):
         """Why the instruction at `pc` is the C it is."""
         recs = [
@@ -438,6 +530,7 @@ class Why:
         chain = self.construct_chain(recs, more)
         shown = {tuple(x["side"]) for x in chain if x["link"] == "side"}
         chain += [x for x in self.origins.sides_at(pc) if tuple(x["side"]) not in shown]
+        chain.extend(self._base_groups.get(pc, ()))
         links, stores = self.transfer(pc)
         chain += links
         keys = [k for k in self.evidence_keys(recs) if k[1][0] == pc]
@@ -530,6 +623,18 @@ class Why:
         recs = [r for r in self.constructs if name in (r["c"], r["c"].split("[")[0])]
         own = owner(self.functions, name)
         more = [] if own is None else [self.function_link(own)]
+        for row in self.info.get("provenance", {}).get("indices", ()):
+            if row["function"] == name:
+                offsets = ", ".join(map(str, row["inputs"]))
+                raw = ", byte offset retained" if row["raw"] else ""
+                more.append(
+                    {
+                        "link": "index_parameter",
+                        **row,
+                        "text": f"{name} argument {row['parameter'] + 1}: {row['index']}"
+                        f" from offsets {offsets} divided by {row['stride']}{raw}",
+                    }
+                )
         if not recs and not more:
             raise Bad(f"{name}: no construct or function of the lift")
         return self.of_constructs(name, recs, more)

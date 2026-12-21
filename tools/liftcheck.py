@@ -293,7 +293,9 @@ def lift(psid, out, tables=None):
     does not report them."""
     out.mkdir(parents=True, exist_ok=True)
     header = "tune.h"
-    c, h, info = transliterate.transliterate(psid, header, split=True, tables=tables)
+    c, h, info = transliterate.transliterate(
+        psid, header, compact=True, split=True, tables=tables
+    )
     paths = transliterate.write(out, c, h, header)
     (out / "units").write_text("".join(f"{p}\n" for p in paths), "utf-8")
     (out / "overruns.json").write_text(json.dumps(info["overruns"]), "utf-8")

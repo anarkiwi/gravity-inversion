@@ -160,6 +160,7 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
     split=False,
     tables=None,
     *,
+    compact=False,
     variants=(),
     synthetic=True,
     info_path=None,
@@ -170,7 +171,8 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
     its boot RAM, with play's certified run facts from them (`play_facts`); the C includes
     `header`, `h` the start song's (each song's in ``info["headers"]`` by its 0-based
     number); `lines`: with deity-informant's `#line` markers (docs/sizes.md, *Byte
-    ownership*); `split`: `c` the translation units `{file: text}` with the host's
+    ownership*); `compact` retains byte operations for C64 builds; `split`: `c` the
+    translation units `{file: text}` with the host's
     (:func:`host_unit`), else one text; `tables` the proof's table layout (`tables_arg`:
     None detected, ``none`` or a declared layout); `variants` PSIDs of the same player with
     other song data, their songs' start states in the song set too, each song's header by
@@ -218,6 +220,7 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
         devices=MODEL,
         lines=lines,
         split=split,
+        compact=compact,
         overrun=OVERRUN,
         proof=facts,
         synthetic=paths,
@@ -296,7 +299,9 @@ def build(  # pylint: disable=too-many-arguments
     """
     if not parse_sid_header(psid).play_address:
         raise ValueError("use the native interrupt translation for a SID without play")
-    c, h, info = transliterate(psid, f"{name}.h", split=True, variants=variants)
+    c, h, info = transliterate(
+        psid, f"{name}.h", compact=True, split=True, variants=variants
+    )
     if song is not None:
         h = info["headers"][song]
     return compile_prg(write(out_dir, c, h, f"{name}.h"), name, flags), c, h
@@ -395,7 +400,12 @@ def main(argv=None):
         )
         scope = replace(scope, hvsc=root)
     c, h, info = transliterate(
-        psid, args.header, split=True, tables=args.tables, scope=scope
+        psid,
+        args.header,
+        compact=True,
+        split=True,
+        tables=args.tables,
+        scope=scope,
     )
     paths = write(out, c, h, args.header)
     if "cycles" in info:

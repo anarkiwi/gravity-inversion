@@ -100,6 +100,10 @@ def lift_diff(a, b):
     ia, ib = a.info, b.info
     fixed = sorted(set(ia.get("fixed", ())) ^ set(ib.get("fixed", ())))
     out = {"constructs": changed, "fixed": fixed}
+    for label in ("indices", "signed_words", "shared_views"):
+        old, new = (i.get("provenance", {}).get(label, []) for i in (ia, ib))
+        if old != new:
+            out[label] = {"from": old, "to": new}
     diff = stages.has("deity_informant.cgen.folds", "diff")
     ka, kb = (i.get("provenance", {}).get("classes") for i in (ia, ib))
     if diff is None or ka is None or kb is None:
@@ -290,6 +294,11 @@ def text(rec):
                 )
         if "constructs" in got:
             out += change_lines("constructs", got["constructs"], construct_line)
+        for key in ("indices", "signed_words", "shared_views"):
+            if key in got:
+                out.append(
+                    f"  {key}: {len(got[key]['from'])} -> {len(got[key]['to'])} records"
+                )
         if "fixed" in got:
             out.append(f"  constants changed: {why.hxs(got['fixed'][:SHOWN])}")
         if "folds" in got:
