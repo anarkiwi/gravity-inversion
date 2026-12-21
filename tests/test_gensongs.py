@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 from pygoattracker import Player
 from pygoattracker import typed as T
-from pygoattracker.model import Repeat, Transpose, entry_from_byte
-from pygoattracker.packed import pattern_rows
+from pygoattracker.model import Repeat, Transpose
+from pygoattracker.packed import packed_orderlist, pattern_rows
 from pygoattracker.songimage import BASE
 from pypsid import parse_sid_header
 from pysidtracker.oracle import grid_from_calls
@@ -40,12 +40,13 @@ def test_songs_use_their_features(size, build):
         assert gensongs.uses(spec.song()) == spec.features
 
 
-def test_sweep_adds_one_feature_a_step():
-    """The sweep starts plain and adds one feature (with what it needs) per step."""
-    steps = gensongs.sweep()
-    assert steps[0] == () and set(steps[-1]) == set(gensongs.FEATURES)
-    for a, b in zip(steps, steps[1:]):
-        assert set(a) <= set(b) and len(set(b) - set(a)) <= 1
+def test_sweep_assigns_independent_streams_per_step():
+    """Each step receives its full count of consecutive, distinct manifest indices."""
+    specs = gensongs.specs(7, 2, "tiny", "sweep")
+    assert [spec.index for spec in specs] == list(range(len(specs)))
+    assert [spec.features for spec in specs] == [
+        step for step in gensongs.sweep() for _ in range(2)
+    ]
 
 
 def test_fixed_features_share_one_playroutine():
@@ -130,12 +131,11 @@ def test_layout_holds_the_song():
     ]
     assert pulse == list(song.pulsetable)
     for o in lay["orderlists"]:
-        raw = mem[o["address"] : o["address"] + o["length"]].tolist()
-        assert raw[-2] == 0xFF
         want = song.subtunes[o["subtune"]].channels[o["channel"]]
-        assert raw[-1] == want.restart
-        got = _entries(raw[:-2])
-        assert got == list(want.entries)
+        got, end = packed_orderlist(mem, o["address"])
+        assert end == o["address"] + o["length"]
+        assert mem[end - 2] == 0xFF and mem[end - 1] == want.restart
+        assert got == want
     for k, p in enumerate(lay["patterns"]):
         rows, end = pattern_rows(mem, p["address"])
         assert end == p["address"] + p["length"]
@@ -143,18 +143,6 @@ def test_layout_holds_the_song():
     lo, hi = lay["code"]
     assert packed.image[lo - BASE : hi - BASE] == packed.playroutine()
     assert lo <= lay["init"] < hi and lo <= lay["play"] < hi
-
-
-def _entries(raw):
-    """Orderlist entries of packed bytes: a repeat trails the pattern it repeats."""
-    out = []
-    for b in raw:
-        e = entry_from_byte(b)
-        if isinstance(e, Repeat) and out:
-            out.insert(len(out) - 1, e)
-        else:
-            out.append(e)
-    return out
 
 
 def test_play_reads_only_the_layout():

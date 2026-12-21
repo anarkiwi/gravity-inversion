@@ -1,9 +1,9 @@
 # Generated songs
 
-`tools/gensongs.py` makes GoatTracker 2 songs from a seed, packs each with the real GoatTracker
-2.76 playroutine into a PSID, writes the packer's layout beside it, and runs two checks of GI's
-tools on them. The songs are generated, not tune data: the seed and the generator are the
-record, and the PSIDs are written only under `out/`.
+`tools/gensongs.py` uses `pygoattracker.gensongs` for seeded GoatTracker 2 songs
+and feature sweeps. Each manifest records the size, features, build, seed and
+stream index needed to regenerate a song. GI packs each song with the GoatTracker
+2.76 playroutine, writes the PSID and layout under `out/`, and runs two checks.
 
     gensongs.py generate DIR [--seed S] [--count N] [--size tiny small medium large]
                 [--mode fixed|sweep] [--features A,B,...] [--build tailored|full]
