@@ -348,3 +348,42 @@ def test_deciders_and_gates():
     gates = irflow.Gates(blocks, ["r"])
     assert gates.of(frozenset({"k"})) == {"s"}
     assert gates.of(frozenset({"s"})) == set()
+
+
+@pytest.mark.parametrize(
+    "child, body",
+    [
+        ("if (b) put();", "if (gate) child(); else child();"),
+        ("if (b) put();", "child(); put();"),
+        ("if (b) put();", "while (gate) { child(); gate--; }"),
+        ("put();", "if (gate) child(); else put();"),
+        ("if (b) put();", "if (gate) die(); child();"),
+    ],
+)
+def test_control_summary(tmp_path, child, body):
+    """Every copy of one effect shares a target, with a distinct continuation."""
+    code = f"""
+    static void put(void) {{ a++; io_write(0xD400, a); }}
+    static void die(void) {{ for (;;) {{}} }}
+    static void child(void) {{ {child} }}
+    void cgen_play(void) {{ {body} }}
+    """
+    flow, _ = flowgraph.analyze(tunetest.write_c(tmp_path, HEAD + code))
+    summaries = {}
+    for fn in ("put", "die", "child", "cgen_play"):
+        if fn in flow.cfg:
+            summaries[fn] = flow.control_summary(fn, summaries)
+    _, decisions = summaries["cgen_play"]
+    expanded = flow.expanded_control("cgen_play")
+    assert decisions == {t: gates for t, gates in expanded.items() if gates}
+
+
+def test_recursive_control(tmp_path):
+    """Recursive callees use the finite explicit context expansion."""
+    code = """
+    static void recurse(void) { if (gate) { a++; recurse(); } }
+    void cgen_play(void) { recurse(); }
+    """
+    flow, _ = flowgraph.analyze(tunetest.write_c(tmp_path, HEAD + code))
+    assert flow.control_summary("recurse", {}) is None
+    assert any("recurse" in deps for deps in flow.control.values())

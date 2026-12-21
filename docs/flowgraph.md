@@ -39,14 +39,25 @@ Edges: **value** (solid) from what a stored or written value derives from, **add
 (dashed) from what its address derives from, **control** (dotted) from what the condition of
 a branch it runs under derives from.
 
-Control dependence (`irflow.gating`) is per function from post-dominators (Ferrante,
+Control dependence (`irflow.Gates`) is per function from post-dominators (Ferrante,
 Ottenstein and Warren): block B depends on branch block A when B post-dominates a successor
 of A but not A, computed as the post-dominance frontier (`networkx.dominance_frontiers` on
 the reversed CFG from a virtual exit joined to every `ret` block; a block ending in a
 noreturn `trap` reaches no exit, so the lift's bounds checks gate nothing). Dependence is
 taken transitively (the iterated frontier), so a nested branch's stores are also under the
-outer branch, as a callee's are: a call under a branch puts every store and `io_write` its
-callee runs (transitively, once per function) under that branch. A loop's exit test gates
+outer branch.
+
+Control analysis summarizes callees before callers. Each summary records the effects
+required on every returning path and the branches deciding each effect. At a join,
+a target is required only when all returning alternatives require it. A branch
+decides the target when some returning alternatives require it and others can avoid it.
+A nested decision contributes its own branches and the caller's enclosing gates
+only if the remainder of the caller can avoid the same target. This accounts for
+multiple calls to one helper while retaining a single identity per store or SID write.
+Recursive calls and disconnected control flow that needs separate contexts use
+explicit expansion.
+
+A loop's exit test gates
 its body and latch, and the header is control dependent on itself; the test gates no store
 of its own, so a counter stored in the latch has a control self-loop and nothing more.
 Only branches in the functions the entries reach count.
