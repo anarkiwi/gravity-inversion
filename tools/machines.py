@@ -55,7 +55,7 @@ def extract(source, out):
     if result.resolve() == source.resolve():
         raise ValueError("source and output must differ")
     families, effects, users, consumers = machineflow.analyze(source)
-    text, steps, schedule = machinestep.outline(source, effects, consumers)
+    text, steps, schedule, order = machinestep.outline(source, effects, consumers)
     header = source.with_suffix(".h")
     if header.resolve() != (out / header.name).resolve():
         (out / header.name).write_bytes(header.read_bytes())
@@ -63,6 +63,7 @@ def extract(source, out):
     result.write_text(text, encoding="utf8")
     report = _report(families, effects, steps, text)
     report["scheduler"] = schedule
+    report["order"] = order
     counts = Counter(report["effects"])
     counts["unknown"] = counts.pop("scheduler", 0)
     for stmt in schedule:
@@ -129,6 +130,9 @@ def main(argv=None):
     parser.add_argument(
         "--frames", type=int, help="play calls (default documented length)"
     )
+    parser.add_argument(
+        "--order", action="store_true", help="include dependency layers and barriers"
+    )
     parser.add_argument("--same-player", type=Path, help="require this machines.json")
     args = parser.parse_args(argv)
     prior = (
@@ -157,11 +161,10 @@ def main(argv=None):
                 "a positive --frames count or documented song length is required"
             )
         report = check(psid, args.out, frames)
-    print(
-        json.dumps(
-            {k: report[k] for k in ("effects", "statements", "assigned", "total")}
-        )
-    )
+    summary = {k: report[k] for k in ("effects", "statements", "assigned", "total")}
+    if args.order:
+        summary["order"] = report["order"]
+    print(json.dumps(summary))
     if prior is not None and prior != report:
         parser.error("machine sets differ")
     return 0

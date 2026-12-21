@@ -259,6 +259,22 @@ responses of that run. It provides no guarantee for other inputs.
   candidates have an explicit shared step keyed by the complete set of
   family IDs. They execute once. Counts distinguish individual, shared and
   scheduler effects. An unsupported embedded effect fails extraction.
+* `order` gives a static dependency DAG for each run of consecutive
+  transitions in one compound statement. Pass `--order` to include it
+  in the command's JSON output. Each `owner:site` refers to a step in
+  `steps`. An edge `[before, after, objects]` orders a write against
+  a later read or write, or a read against the next write. The analysis
+  tracks the last writer and outstanding readers per declared object,
+  treating a whole array as one object. Each layer contains transitions
+  enabled together once all previous layers have executed. This gives
+  one representative of the equivalent orders without enumerating them.
+  Each layer and the edge list are sorted by stable transition IDs.
+  Runs have independent local numbering and no implied order across
+  control paths. Scheduler statements always split runs. `barriers`
+  explains excluded transitions, including device calls, indirect
+  accesses and macro expansions that may hide song reads. The proof
+  concerns direct storage in generated C. It uses no sampled trace and
+  never changes the emitted scheduler or the ordered replay checks.
 * `scheduler` lists the other statements by function, line, column and
   Clang kind, including local calculations and control flow. Each has
   a set of candidate machines. Before promoting locals, the analysis

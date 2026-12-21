@@ -9,6 +9,7 @@ import cflow
 import costs
 import flowgraph
 import machineflow
+import machineorder
 
 
 def _discarded(unit, n):
@@ -315,17 +316,24 @@ def outline(path, effects, users):
         {},
     )
     steps = {}
+    transitions = []
     changes = []
     for owner, b, end, node, es in _commands(unit, effects):
         step = steps.setdefault(owner, Step(owner))
         for e in es:
             e["site"] = len(step.cases)
+        transitions.append((node, f"{owner}:{len(step.cases)}"))
         call = step.add(unit, node, text[b:end])
         changes.append((b, end, call + "\n" * text.count("\n", b, end)))
     changes.sort()
     if any(b < prev_end for (_, prev_end, _), (b, _, _) in zip(changes, changes[1:])):
         raise ValueError("nested transition sites overlap")
-    return _emit(unit, steps, changes), steps, list(_schedule(unit, changes, users))
+    return (
+        _emit(unit, steps, changes),
+        steps,
+        list(_schedule(unit, changes, users)),
+        machineorder.order(unit, transitions),
+    )
 
 
 def _emit(unit, steps, changes):
