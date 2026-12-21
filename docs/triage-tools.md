@@ -344,3 +344,24 @@ fields. Check C generation in that case. Unequal extents remain visible
 in the type record. `missing-origins` and `missing-layout` identify gaps in
 the available evidence. The implementation named by `inspect` is a place
 to investigate. A generic graph shape alone cannot establish a failed rule.
+
+### Striped words
+
+A pair of byte arrays can implement one logical table. The
+[6502 layout example](https://github.com/ilmenit/CC65-Advanced-Optimizations#05---replace-array-of-structs-to-struct-of-arrays---305-ticks-10-speedup-often-more-with-bigger-code)
+uses separate fields to avoid scaling an index. [Oscar64](https://github.com/drmortalwombat/oscar64/blob/main/oscar64.md)
+offers `__striped` for this layout. A portable read view for LLVM-MOS can
+use existing byte arrays at independent addresses.
+
+```c
+static inline uint16_t note_frequency(uint8_t i) {
+  return freq_lo[i] | ((uint16_t)freq_hi[i] << 8);
+}
+```
+
+Count the reconstruction at a consumer as evidence to investigate. A
+declared field reader encapsulates the layout and is excluded from
+`split-word`. Keep byte access when only one lane is in bounds or the
+lanes change between reads. Verify SID write order, linked code size
+and replay cycles independently. Inlining alone cannot guarantee that a
+word operation avoids register spills.
