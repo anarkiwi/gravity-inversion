@@ -178,6 +178,7 @@ void cgen_play(uint8_t a) {
     break;
   }
   io_write(0xD400 + a, rd(0x3000 + v1));
+  io_write(0xD407, v1); io_write(0xD407, a);
   rd(0x3000);
   rd(S_3 | (S_4 << 8));
   R0[2] = C0[(uint16_t)((((uint16_t)C0[1] << 8) | v1) - C0_ORG)];
@@ -460,7 +461,7 @@ def test_intervals(lift):
 
 
 def test_report_and_manifest(tmp_path, monkeypatch, capsys):
-    """The CLI prints sites by kind, hull-gap as undetectable and invalid-input-guard as
+    """The CLI prints sites by kind, empty counts and invalid-input-guard as
     informational; the manifest keeps written causes, leaves a new kind's empty and records
     invalid-input-guard apart from the residue."""
     site = residue.Site("address-dispatch", 0x1006, "rd(0x3000)")
@@ -468,7 +469,7 @@ def test_report_and_manifest(tmp_path, monkeypatch, capsys):
     lines = residue.report("t", [site, guard], [])
     assert "  address-dispatch: 1" in lines and "    $1006 rd(0x3000)" in lines
     assert "  invalid-input-guard: 1 (informational, not residue)" in lines
-    assert any(line.startswith("  hull-gap: not detectable") for line in lines)
+    assert "  hull-gap: 0" in lines
     old = {"causes": {"fuzz-loop": {"address-dispatch": "why"}}}
     new = residue.manifest({"fuzz-loop-0": [site], "commando": [site, guard]}, old)
     assert new["causes"] == {
@@ -768,4 +769,100 @@ def test_block_sites(block):
     ]
     assert [(s.pc, s.detail) for s in sites if s.kind == residue.GUARD] == [
         (0x1004, "trap(9) objchk")
+    ]
+
+
+def test_sparse_table(tmp_path):
+    """An indexed read uses the even bytes of a contiguous held table."""
+    psid, labels = assemble(fuzzplayer.HEADER + """init: rts
+play: ldx #6
+loop: lda tab,x
+      sta $d400
+      dex
+      dex
+      bpl loop
+      rts
+tab:  !byte 2, 6, 12, 17, 23, 27, 31
+}
+""")
+    lift = residue.generate(psid, tmp_path)
+    census = residue.Census(lift)
+    (gap,) = [site for site in census.held_bytes() if site.kind == "hull-gap"]
+    assert gap.pc == labels["loop"]
+    assert gap.detail == "table-read table0 $100F, $1011, $1013 (3 B)"
+    assert not census.constant_voices()
+
+
+def test_hull_gaps(block):
+    """Certify one site of a slice, excluding padding, synthetic-only and ambiguous sites."""
+    record = {
+        "construct": "table-write",
+        "pcs": [0x100D],
+        "c": "C0",
+        "exact_runs": [[0x100B, 0x100C], [0x1012, 0x1012]],
+    }
+    info = block.lf.info
+    rows = [
+        record,
+        {**record, "pcs": [0x100A, 0x100B]},
+        {**record, "pcs": [0x100C], "exact_runs": []},
+        {**record, "pcs": [0x100E], "c": "R1"},
+    ]
+    info = {**info, "provenance": {**info["provenance"], "constructs": rows}}
+    found = _found(block.lf._replace(info=info))
+    assert found["hull-gap"] == [
+        (0x100D, "table-write C0 $100D-$100F, $1011 (4 B)"),
+        (0x100E, "table-write R1 $100E-$100F (2 B)"),
+    ]
+
+
+def test_voice_stores_are_pc_specific(lift):
+    """Only the constant store at the certified PC and register counts."""
+    line = SOURCE[: SOURCE.index("  io_write(0xD400")].count("\n") + 1
+    rows = [
+        {
+            "construct": "io-write",
+            "lines": [line + n],
+            "column": col,
+            "pcs": [pc],
+            "function": "cgen_play",
+        }
+        for n, col, pc in ((0, 3, 0x1006), (1, 3, 0x1008), (1, 25, 0x100B))
+    ]
+    info = {**INFO, "provenance": {**INFO["provenance"], "constructs": rows}}
+    stores = frozenset({(0x1006, 0xD400), (0x1008, 0xD40E), (0x100B, 0xD407)})
+    census = residue.Census(lift._replace(info=info, voice_stores=stores))
+    assert census.constant_voices() == [
+        residue.Site("constant-voice", 0x100B, "voice register $D407 constant")
+    ]
+
+
+@pytest.mark.parametrize("base", (0xD400, 0xD420))
+def test_replayed_voice_store(tmp_path, base):
+    """An indexed family and a replayed init constant can write the same register."""
+    psid, labels = assemble(fuzzplayer.HEADER + f"""init: lda #0
+        sta ${base+7:04x}
+        rts
+play:   ldx #14
+loop:   lda #$42
+send:   sta ${base:04x},x
+        txa
+        sec
+        sbc #7
+        tax
+        bpl loop
+        rts
+}}
+""")
+    lift = residue.generate(psid, tmp_path)
+    assert base in {
+        cflow.leading(node["inner"][1])
+        for node, _ in costs.walk(lift.tree)
+        if node.get("kind") == "CallExpr" and costs.callee(node) == "io_write"
+    }
+    assert lift.voice_stores == {(labels["send"], base + v) for v in (0, 7, 14)}
+    census = residue.Census(lift)
+    assert not census.constant_voices()
+    assert census.replayed_init() == [
+        residue.Site("replayed-init", labels["init"], "1 I/O writes")
     ]

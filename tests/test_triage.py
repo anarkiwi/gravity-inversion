@@ -478,7 +478,11 @@ def test_dropping_synth_first_differs_at_the_synthetic_stage(snaps, capsys):
     assert [BLOCK] in s2["joined"]["executed"]["removed"]
     assert s2["joined"]["access"]["removed"] == [[BLOCK, 0, FIELD], [STORE, 1, FIELD]]
     assert {"side": [BRANCH, BLOCK], "from": "closed", "to": None} in s2["sides"]
-    deopt = next(c for c in s4["constructs"] if c["record"]["pcs"] == [BLOCK])
+    deopt = next(
+        c
+        for c in s4["constructs"]
+        if c["construct"] == "deopt" and c["record"]["pcs"] == [BLOCK]
+    )
     assert (deopt["from"], deopt["to"]) == (None, ["unrun", "facts"])
     fold = next(f for f in s4["folds"] if f["class"] == [BLOCK, 0x1061, 0x1071])
     assert (fold["from"], fold["to"]) == ("apart", "absent")
@@ -557,9 +561,13 @@ def test_memory_and_lift_changes_are_reported_at_their_stages(snaps, tmp_path):
 
     def relit(info):
         info["fixed"].remove(TABLE)
-        info["provenance"]["constructs"][0]["rule"] = "cell"
-        info["provenance"]["constructs"][-1]["construct"] = "check"
-        info["provenance"]["constructs"][-1]["addrs"] = [[TABLE, TABLE + 1]]
+        variables = {
+            row["addrs"][0]: row
+            for row in info["provenance"]["constructs"]
+            if row["construct"] == "variable"
+        }
+        variables[TABLE]["rule"] = "cell"
+        variables[FIELD].update(construct="check", addrs=[[TABLE, TABLE + 1]])
         del info["provenance"]["classes"]
 
     c = edited(snaps, tmp_path, "info.json", relit)

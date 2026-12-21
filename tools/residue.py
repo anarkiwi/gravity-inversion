@@ -44,11 +44,6 @@ KINDS = tuple(
     "flags-value deopt implied-guard goto stray-function constant-voice extra-decisions "
     "duplicate-code duplicate-check".split()
 )
-#: Kinds no site of which the generated C and `info` let the census attribute.
-UNDETECTABLE = {
-    "hull-gap": "needs each access's address set and the instruction of each C access "
-    "(info has neither)",
-}
 #: The child holding a statement's condition, by statement kind.
 CONDITION = dict.fromkeys(("IfStmt", "WhileStmt", "ConditionalOperator"), 0)
 CONDITION.update(DoStmt=1, ForStmt=2)
@@ -56,19 +51,12 @@ CONDITION.update(DoStmt=1, ForStmt=2)
 TUNES = ("commando", "incoherent", "automatas", "ghouls", "emomyst")
 SEEDS = range(3)
 FUZZ = tuple(f"fuzz-{s}-{n}" for s in fuzzplayer.STYLES for n in SEEDS)
-#: SID registers each tune's voice code alone writes (written through the voice index).
-VOICE_REGS = {
-    "commando": (0xD407, 0xD40E),
-    "incoherent": (0xD40E, 0xD413, 0xD414),
-    "automatas": (0xD409, 0xD410),
-    "ghouls": (0xD407, 0xD40E),
-    "emomyst": (0xD407, 0xD40E),
-}
 DRIVER = ROOT / "c64"
 OUT = ROOT / "out" / "residue"
 MANIFEST = ROOT / "tests" / "residue_manifest.json"
 PINS = (
     "deity-informant",
+    "jennings-handler",
     "vagrant-moses",
     "levytayshun",
     "jennings",
@@ -139,18 +127,29 @@ class Lift(NamedTuple):
     tree: dict
     unit: cflow.Unit
     defs: dict
+    voice_stores: frozenset = frozenset()
 
 
 def generate(psid, out):
     """Lift of `psid`: its C and header written to out/gen.c and .h and parsed by clang."""
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    c, h, info = transliterate(psid, "gen.h")
+    keep = {}
+    c, h, info = transliterate(psid, "gen.h", keep=keep)
     (out / "gen.c").write_text(c, encoding="utf-8")
     (out / "gen.h").write_text(h, encoding="utf-8")
     defs, _ = cflow.parse_header(h)
     tree = costs.ast(out / "gen.c", [out, DRIVER])
-    return Lift(psid, c, h, info, tree, cflow.Unit(c, tree, cflow.regions(defs)), defs)
+    return Lift(
+        psid,
+        c,
+        h,
+        info,
+        tree,
+        cflow.Unit(c, tree, cflow.regions(defs)),
+        defs,
+        emission.voice_stores(keep),
+    )
 
 
 class Access(NamedTuple):
@@ -169,6 +168,7 @@ class Census:  # pylint: disable=too-many-instance-attributes
     def __init__(self, lf, tune=None):
         self.lf, self.tune, self.info = lf, tune, lf.info
         self.unit, self.defs = lf.unit, lf.defs
+        self.constructs = lf.info["provenance"].get("constructs", ())
         self.load, self.init, self.play, image = psid_parts(lf.psid)
         self.image = memory(lf.psid)
         self.inside = np.zeros(0x10000, bool)
@@ -347,7 +347,8 @@ class Census:  # pylint: disable=too-many-instance-attributes
         unwritten = ~self.inside & ~((cov.flags & WRITE) != 0) & ~stored
         unwritten[IO[0] : IO[1]] = False
         out = []
-        for name, m in self._held_mask().items():
+        masks = self._held_mask()
+        for name, m in masks.items():
             for kind, mask in (
                 ("code-as-data", m & code),
                 ("unwritten-held", m & unwritten),
@@ -363,7 +364,7 @@ class Census:  # pylint: disable=too-many-instance-attributes
                         for lo, hi in rs
                     )
                     out.append(Site(kind, rs[0][0], f"{name} {spans} ({n} B): {who}"))
-        return out
+        return out + emission.hull_gaps(self.constructs, self.unit.regs, masks, Site)
 
     def replayed_init(self):
         """Init's effect replayed from tables instead of translated."""
@@ -683,16 +684,10 @@ class Census:  # pylint: disable=too-many-instance-attributes
         ]
 
     def constant_voices(self):
-        """Voice registers written at constant addresses."""
-        regs = set() if self.tune is None else set(VOICE_REGS[self.tune])
-        return [
-            Site("constant-voice", self._at(fn), f"voice register ${a:04X} constant")
-            for fn, nodes in self.nodes.items()
-            for n, _ in nodes
-            if n.get("kind") == "CallExpr"
-            and costs.callee(n) == "io_write"
-            and (a := cflow.leading(n["inner"][1])) in regs
-        ]
+        """Constant addresses for the original's voice families."""
+        return emission.constant_voices(
+            self.lf, self.constructs, self.nodes.values(), Site
+        )
 
     def _procedures(self):
         """The original's procedure entries: init, play and every target of a JSR of the
@@ -924,9 +919,6 @@ def report(name, sites, kinds):
     per = by_kind(s for s in sites if not kinds or s.kind in kinds)
     for k in KINDS + (GUARD,):
         if kinds and k not in kinds:
-            continue
-        if k in UNDETECTABLE:
-            lines.append(f"  {k}: not detectable: {UNDETECTABLE[k]}")
             continue
         rows = per.get(k, [])
         note = " (informational, not residue)" if k == GUARD else ""
