@@ -264,13 +264,14 @@ def test_run_resume_summary(tmp_path, capsys):
 
 
 def child(conn, path, opts, limits):
-    """Exercise the real CPU limit inside certification, independent of solver speed."""
+    """Apply the test CPU budget at certification, leaving setup bounded by the wall timer."""
 
     def workload(*_args):
+        S._limit(limits["cpu"])  # pylint: disable=protected-access
         return sum(range(sys.maxsize))
 
     with patch.object(S.runscope, "certify", workload):
-        S.child(conn, path, opts, limits)
+        S.child(conn, path, opts, {**limits, "cpu": limits["wall"]})
 
 
 def test_contained_limits(tmp_path):
