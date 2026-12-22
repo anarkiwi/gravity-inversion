@@ -3,8 +3,19 @@ TUNES := $(sort $(dir $(wildcard tunes/*/Makefile)))
 all check fixture clean psid liftcheck:
 	for t in $(TUNES); do $(MAKE) -C $$t $@ || exit 1; done
 
+TEST = python3 -m pytest -n auto --dist loadgroup --durations=25 --cov=tools --cov=tunes
+AUDIT_DIR ?= out/strain
+REPLAY_SECONDS ?= 300
+
 test: all
-	python3 -m pytest -n auto --durations=25 --cov=tools --cov=tunes --cov-report=term-missing
+	$(TEST) --cov-report=term-missing
+
+test-audit: all
+	mkdir -p $(AUDIT_DIR)
+	$(TEST) --cov-branch --cov-context=test --strain --strain-warn-only \
+		--strain-cases=function --strain-compute --strain-compute-budget=$(REPLAY_SECONDS) \
+		--strain-summary=$(AUDIT_DIR)/review.md --strain-report=$(AUDIT_DIR)/strain.json \
+		--junitxml=$(AUDIT_DIR)/tests.xml
 
 fixture songs-smoke: gt2
 
@@ -36,4 +47,4 @@ lint:
 	pylint tools tests tunes
 	pysayme check --behaviour
 
-.PHONY: discovery gt2 all check fixture clean psid liftcheck test lint readability prg codemetrics songs-smoke gate
+.PHONY: discovery gt2 all check fixture clean psid liftcheck test test-audit lint readability prg codemetrics songs-smoke gate

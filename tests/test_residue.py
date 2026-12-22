@@ -2,7 +2,6 @@
 manifest (tests/residue_manifest.json, `python3 tools/residue.py --write-manifest`), and each
 detector finds exactly the sites of a small synthetic lift."""
 
-import functools
 import json
 
 import pytest
@@ -12,41 +11,40 @@ import cflow
 import costs
 import fuzzplayer
 import residue
+from _lifts import TUNES, case
 
 MANIFEST = residue.read_manifest()
 
 
-@functools.cache
-def _census(name, tmp):
-    psid, tune, _ = residue.target(name)
-    return residue.Census(residue.generate(psid, tmp / name), tune)
-
-
-@pytest.fixture(scope="module", name="tmp")
-def fixture_tmp(tmp_path_factory):
-    """A directory for the generated sources."""
-    return tmp_path_factory.mktemp("residue")
+@pytest.fixture(scope="session", name="census")
+def fixture_census(translation):
+    """Inspect the same generated C for all checks of a tune."""
+    name, unit = translation
+    return residue.Census(unit, name if name in residue.TUNES else None)
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("name", residue.TUNES + residue.FUZZ)
-def test_sites_match_manifest(name, tmp):
+@pytest.mark.parametrize(
+    "translation", TUNES + tuple(map(case, residue.FUZZ)), indirect=True
+)
+def test_sites_match_manifest(translation, census):
     """The detected sites are the manifest's: a new site is a regression, a removed one an
     improvement the manifest must record."""
-    got = residue.by_kind(_census(name, tmp).sites())
+    name, _ = translation
+    got = residue.by_kind(census.sites())
     missing, new = residue.diff(residue.recorded(MANIFEST, name), got)
     assert not missing and not new, {"removed": missing, "new": new}
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("name", residue.TUNES)
-def test_mapped_gotos_generated(name, tmp):
+@pytest.mark.parametrize("translation", TUNES, indirect=True)
+def test_mapped_gotos_generated(census):
     """Each goto edge of the construct map from the lifted code is a goto of the C, one the
     reduction expressed as a call of a tail or a return, one no certified run takes, a
     reported trap, or one the runs take that the structuring placed without a goto (the
     C's other gotos are goto sites); the runs are play's certified facts joined with its
     synthetic facts, as the lift joins them."""
-    c = _census(name, tmp)
+    c = census
     prov = c.info["provenance"]
     placed = {tuple(e) for e in prov["gotos"] + prov.get("reduced", [])}
     unrun = {(t[2], t[1]) for t in c.info["traps"].values() if t[0] == "unrun"}
@@ -774,7 +772,7 @@ def test_block_sites(block):
 
 def test_sparse_table(tmp_path):
     """An indexed read uses the even bytes of a contiguous held table."""
-    psid, labels = assemble(fuzzplayer.HEADER + """init: rts
+    body = """init: rts
 play: ldx #6
 loop: lda tab,x
       sta $d400
@@ -784,7 +782,8 @@ loop: lda tab,x
       rts
 tab:  !byte 2, 6, 12, 17, 23, 27, 31
 }
-""")
+"""
+    psid, labels = assemble(fuzzplayer.HEADER + body)
     lift = residue.generate(psid, tmp_path)
     census = residue.Census(lift)
     (gap,) = [site for site in census.held_bytes() if site.kind == "hull-gap"]
@@ -840,7 +839,7 @@ def test_voice_stores_are_pc_specific(lift):
 @pytest.mark.parametrize("base", (0xD400, 0xD420))
 def test_replayed_voice_store(tmp_path, base):
     """An indexed family and a replayed init constant can write the same register."""
-    psid, labels = assemble(fuzzplayer.HEADER + f"""init: lda #0
+    body = f"""init: lda #0
         sta ${base+7:04x}
         rts
 play:   ldx #14
@@ -853,7 +852,8 @@ send:   sta ${base:04x},x
         bpl loop
         rts
 }}
-""")
+"""
+    psid, labels = assemble(fuzzplayer.HEADER + body)
     lift = residue.generate(psid, tmp_path)
     assert base in {
         cflow.leading(node["inner"][1])

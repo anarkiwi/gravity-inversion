@@ -2,17 +2,16 @@
 each entry valid and covered as the map says, and translated as the hand C does (cgen's
 provenance)."""
 
-import functools
-
 import pytest
 from awhbitahl import runfacts
 from vagrant_moses.memmap import VOLATILE
 
 from sidtrace import default_song, psid_parts
-from transliterate import song_states, transliterate
+from transliterate import song_states
+from _lifts import case
+from residue import TUNES
 import constructs
 
-TUNES = ("commando", "incoherent", "automatas", "ghouls", "emomyst")
 UNCHECKED = {"region", "inline_repeat", "unrolled_stores", "per_voice_paths"}
 #: Why emomyst's shared tails past tick2 are not lifted as functions.
 _UNRUN_TICK2 = (
@@ -26,14 +25,8 @@ MISSED = {
 }
 
 
-@functools.cache
-def checked(tune):
-    """constructs.check of the tune's map."""
-    return constructs.check(tune, 4)
-
-
-@functools.cache
-def provenance(tune):
+@pytest.fixture(scope="session", name="provenance")
+def fixture_provenance(translation):
     """cgen's provenance of the tune's generated C, with the instructions the C translates
     (`starts`), the addresses of its promoted variables (`vars`), those its reads and
     pointer sets reach (`reads`, from play's certified facts from the start song's state),
@@ -41,9 +34,8 @@ def provenance(tune):
     the lift joins them, take (`ran`) and the instructions they execute (`executed`), and the
     transfers the C traps at as never run (`unrun`, ``(from, to)``).
     """
-    m = constructs.load(tune)
-    psid = (constructs.ROOT / m["psid"]).read_bytes()
-    _, _, info = transliterate(psid, "t.h")
+    _, unit = translation
+    psid, info = unit.psid, unit.info
     state = song_states(psid, [default_song(psid)])[0]
     facts = runfacts.certify([state.memory], psid_parts(psid)[2], VOLATILE)
     paths = info["paths"]
@@ -65,24 +57,17 @@ def provenance(tune):
 
 
 def _entries():
-    keys = [
-        f"{t}:{c['id']}"
-        for t in TUNES
-        for c in constructs.load(t)["constructs"]
-        if c["kind"] not in UNCHECKED
-    ]
-    return [
-        pytest.param(
-            *k.split(":"),
-            marks=(
-                [pytest.mark.xfail(strict=True, reason=MISSED[k])]
-                if k in MISSED
+    for tune in TUNES:
+        for item in constructs.load(tune)["constructs"]:
+            if item["kind"] in UNCHECKED:
+                continue
+            key = f"{tune}:{item['id']}"
+            marks = (
+                [pytest.mark.xfail(strict=True, reason=MISSED[key])]
+                if key in MISSED
                 else []
-            ),
-            id=k,
-        )
-        for k in keys
-    ]
+            )
+            yield case(tune, item["id"], marks=marks, id=key)
 
 
 def _calls(prov, target):
@@ -176,17 +161,20 @@ def lifted(c, prov):  # pylint: disable=too-many-return-statements
 def test_map(tune):
     """Every entry is valid in the original's listing and covered as the map says."""
     m = {c["id"]: c for c in constructs.load(tune)["constructs"]}
-    for cid, (errors, covered, _) in checked(tune).items():
+    for cid, (errors, covered, _) in constructs.check(tune, 4).items():
         assert not errors, (cid, errors)
         assert covered == m[cid].get("covered", True), cid
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("tune,cid", _entries())
-def test_lifted(tune, cid):
+@pytest.mark.parametrize(
+    "translation,cid", list(_entries()), indirect=["translation"], scope="session"
+)
+def test_lifted(translation, cid, provenance):
     """The generated C has the construct in the hand C's form."""
+    tune, _ = translation
     c = next(c for c in constructs.load(tune)["constructs"] if c["id"] == cid)
-    assert lifted(c, provenance(tune)), c["hand"]
+    assert lifted(c, provenance), c["hand"]
 
 
 def test_main(capsys):

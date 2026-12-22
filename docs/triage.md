@@ -644,3 +644,34 @@ changed, the function whose `copy-variable` moved); steps 4 and 5 are `python3 t
 0x1209` ([triage-tools.md](triage-tools.md#worked-questions)); step 9 is awhbitahl 0.8.0's
 `tools/facts_where.py B/synth.pkl --varied 0x1191`. The variant that diverged from the same cause (`vibrato_types`, `$D418` at
 call 2) is the same finding under a second `observable`.
+
+## Test runtime and repeated computation
+
+Run `make test` for normal coverage and the slowest setup, call and teardown
+phases. Run `make test-audit` in the same test image with the same fixtures
+and ROMs to collect branch coverage by test and replay selected pairs under
+PySayMe. Mount a writable directory at `/src/out/strain` to keep reports
+from a disposable container. Set `REPLAY_SECONDS` to bound the replay.
+The audit reports overlap as advice. Test failures still fail the run.
+To narrow replay while measuring the full suite, use
+`PYTEST_ADDOPTS='--strain-compute-include=tests/test_fuzz.py::*' make test-audit`.
+
+* `out/strain/tests.xml` records test durations including setup. Sum these
+  for worker time and compare the suite duration separately for wall time.
+* `out/strain/review.md` summarizes the coverage and computation review.
+* `out/strain/strain.json` records `case_groups`, differing parameters,
+  assertion fingerprints and `computations`. Check replay completion before
+  interpreting missing computation matches. Compare inputs and assertions
+  before combining tests that exercise the same branches.
+
+The translation fixture supplies one generated unit to each tune's header,
+construct and residue checks. Fuzz checks share the same fixture by player and seed. Use `-n auto --dist loadgroup` to keep those
+checks together. Keep compact, split and variant builds separate because
+their code generation options differ.
+
+For separate CI runners, assign complete tune groups together. Record
+each shard with `--cov-branch --cov-context=test --strain-record=FILE`
+and its own coverage file. Combine the coverage databases and run
+`pytest --collect-only --no-cov --strain --strain-merge='strain/*.json'`
+on the same revision for cross-shard findings. See
+[pyteastrainer sharding](https://github.com/anarkiwi/pyteastrainer/blob/main/docs/sharding.md).

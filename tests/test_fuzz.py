@@ -15,107 +15,73 @@ from jennings.acme import assemble
 
 import fuzzplayer
 import sidtrace
+from _lifts import FUZZ
 from transliterate import code, trap_source, transliterate
 
 DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
-SEEDS = range(3)
 FRAMES = 200
 IDEAL_FUNCTIONS = 3
 EXTRA_FUNCTIONS = {"brk": 1, "inlineargs": 1}
 VOICE_REGS = range(0xD407, 0xD415)
-MISSED = {}
-
-
-def _cases(check):
-    return [
-        (
-            pytest.param(
-                s,
-                seed,
-                marks=pytest.mark.xfail(strict=True, reason=MISSED[check, s, seed]),
-            )
-            if (check, s, seed) in MISSED
-            else (s, seed)
-        )
-        for s in fuzzplayer.STYLES
-        for seed in SEEDS
-    ]
-
-
-def _psid(style, seed):
-    return assemble(fuzzplayer.player(style, seed))[0]
-
-
 RELOC = 0x2000
 
 
-@pytest.fixture(scope="module", name="relocated")
-def fixture_relocated():
-    """{(style, seed): c} of each player assembled at RELOC, translated once."""
-    done = {}
-    for s in fuzzplayer.STYLES:
-        for seed in SEEDS:
-            text = fuzzplayer.player(s, seed)
-            psid = assemble(text.replace("ADDR = $1000", f"ADDR = ${RELOC:04x}"))[0]
-            done[s, seed] = transliterate(psid, "fuzz.h")[0]
-    return done
-
-
-@pytest.fixture(scope="module", name="translated")
-def fixture_translated():
-    """{(style, seed): (psid, c, h, info)}, translated once."""
-    done = {}
-    for s in fuzzplayer.STYLES:
-        for seed in SEEDS:
-            psid = _psid(s, seed)
-            done[s, seed] = (psid, *transliterate(psid, "fuzz.h"))
-    return done
+@pytest.fixture(name="player")
+def fixture_player(translation):
+    """Style, seed and generated code of one synthetic player."""
+    name, unit = translation
+    _, style, seed = name.split("-")
+    return style, int(seed), unit
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("style,seed", _cases("exact"))
-def test_exact(style, seed, translated, tmp_path):
+@pytest.mark.parametrize("translation", FUZZ, indirect=True)
+def test_exact(player, tmp_path):
     """The generated C, built for the C64, writes the SID as the original does."""
-    psid, c, h, _ = translated[style, seed]
-    (tmp_path / "fuzz.c").write_text(c, encoding="utf-8")
-    (tmp_path / "fuzz.h").write_text(h, encoding="utf-8")
+    _, _, unit = player
+    (tmp_path / "fuzz.c").write_text(unit.text, encoding="utf-8")
+    (tmp_path / "gen.h").write_text(unit.header, encoding="utf-8")
     prg = tmp_path / "fuzz.prg"
     subprocess.run(
         [os.environ.get("CC", "mos-c64-clang"), "-Os", f"-I{tmp_path}", f"-I{DRIVER}"]
         + ["-o", prg, tmp_path / "fuzz.c", trap_source(tmp_path), DRIVER / "driver.c"],
         check=True,
     )
-    _, writes, bad = sidtrace.compare(psid, str(prg), FRAMES, 0)
+    _, writes, bad = sidtrace.compare(unit.psid, str(prg), FRAMES, 0)
     assert bad is None and writes
 
 
-@pytest.mark.parametrize("style,seed", _cases("voice"))
-def test_voice_routine(style, seed, translated):
+@pytest.mark.parametrize("translation", FUZZ, indirect=True)
+def test_voice_routine(player):
     """Voice 2 and 3 registers are written through the voice index, never as constants."""
-    c = translated[style, seed][1]
-    found = {int(a, 16) for a in re.findall(r"io_write\(0x([0-9A-F]{4})\b", c)}
+    _, _, unit = player
+    found = {int(a, 16) for a in re.findall(r"io_write\(0x([0-9A-F]{4})\b", unit.text)}
     assert not found & set(VOICE_REGS)
 
 
-@pytest.mark.parametrize("style,seed", _cases("functions"))
-def test_functions(style, seed, translated):
+@pytest.mark.parametrize("translation", FUZZ, indirect=True)
+def test_functions(player):
     """No more functions than init, play and the voice routine."""
+    style, _, unit = player
     ideal = IDEAL_FUNCTIONS + EXTRA_FUNCTIONS.get(style, 0)
-    assert translated[style, seed][3]["structure"]["functions"] <= ideal
+    assert unit.info["structure"]["functions"] <= ideal
 
 
-@pytest.mark.parametrize("style,seed", _cases("edges"))
-def test_structured(style, seed, translated):
+@pytest.mark.parametrize("translation", FUZZ, indirect=True)
+def test_structured(player):
     """A structured body needs no gotos and no structuring flags."""
-    c, info = translated[style, seed][1], translated[style, seed][3]
-    assert c.count("goto ") + info["structure"].get("flags", 0) == 0
+    _, _, unit = player
+    assert unit.text.count("goto ") + unit.info["structure"].get("flags", 0) == 0
 
 
-@pytest.mark.parametrize("style,seed", _cases("reloc"))
-def test_relocated(style, seed, translated, relocated):
+@pytest.mark.parametrize("translation", FUZZ, indirect=True)
+def test_relocated(player):
     """The player assembled at another origin generates the same code
     (:func:`transliterate.code`)."""
-    assert code(relocated[style, seed]) == code(translated[style, seed][1])
+    style, seed, unit = player
+    text = fuzzplayer.player(style, seed)
+    psid = assemble(text.replace("ADDR = $1000", f"ADDR = ${RELOC:04x}"))[0]
+    assert code(transliterate(psid, "gen.h")[0]) == code(unit.text)
 
 
 def test_cli(tmp_path):
