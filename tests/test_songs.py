@@ -5,20 +5,18 @@ import pytest
 from pypsid import parse_sid_header, write_psid
 
 import sidtrace
-from constructs import ROOT, load
+from _lifts import TUNES
 from transliterate import compile_prg, transliterate, write
-
-TUNES = ("commando", "incoherent", "automatas", "ghouls", "emomyst")
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("tune", TUNES)
-def test_header_per_song(tune):
+@pytest.mark.parametrize("translation", TUNES, indirect=True)
+def test_header_per_song(translation):
     """The lift has a header per song the tune's own header declares, the start song's the
     one it returns."""
-    data = (ROOT / load(tune)["psid"]).read_bytes()
-    head = parse_sid_header(data)
-    _, h, info = transliterate(data, "gen.h")
+    _, unit = translation
+    head = parse_sid_header(unit.psid)
+    h, info = unit.header, unit.info
     assert sorted(info["headers"]) == list(range(head.songs))
     assert h == info["headers"][head.start_song - 1]
 

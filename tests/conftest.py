@@ -33,3 +33,13 @@ def fixture_real():
         except OSError:
             pytest.skip(f"real ROMs unavailable offline ({e})")
         raise
+
+
+@pytest.fixture(scope="session", name="translation")
+def fixture_translation(request, tmp_path_factory):
+    """One read-only generated translation per tune for header, construct and census tests."""
+    import residue  # pylint: disable=import-outside-toplevel
+
+    name = request.param
+    psid, _, _ = residue.target(name)
+    return name, residue.generate(psid, tmp_path_factory.mktemp(name))

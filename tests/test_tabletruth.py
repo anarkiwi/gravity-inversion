@@ -64,6 +64,7 @@ def _tables():
                     if (tune, s) in KNOWN
                     else []
                 )
+                mark.append(pytest.mark.xdist_group(f"layout-{tune}"))
                 out.append(pytest.param(tune, s, id=f"{tune}-{s:04X}", marks=mark))
     return out
 
@@ -95,7 +96,10 @@ def test_table_extent(tune, start):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("kind", ["false", "missed", "wrong"])
-@pytest.mark.parametrize("tune", TUNES)
+@pytest.mark.parametrize(
+    "tune",
+    [pytest.param(t, marks=pytest.mark.xdist_group(f"layout-{t}")) for t in TUNES],
+)
 def test_overruns(tune, kind, request):
     """No overrun inside its true table, no unreported read past one, and every overrun's
     reach covering the bytes it reads, their kinds the truth's."""
