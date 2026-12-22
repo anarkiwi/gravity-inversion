@@ -1,6 +1,7 @@
 """Value flow of a generated C's LLVM IR: what each load, store and call derives from, and
 the def-use webs of its cells (docs/flowgraph.md)."""
 
+from collections import defaultdict
 import re
 
 import llvmlite.binding as llvm
@@ -128,6 +129,16 @@ class Gates:
             self.memo[b] = got
         return self.memo[b]
 
+    def reachable(self, entry):
+        """Blocks reachable from the function entry."""
+        seen, todo = set(), [entry]
+        while todo:
+            b = todo.pop()
+            if b not in seen:
+                seen.add(b)
+                todo.extend(self.blocks[b][1])
+        return seen
+
     def _back(self, stop):
         seen, todo = set(), list(self.exits)
         while todo:
@@ -150,6 +161,46 @@ class Gates:
             and {t in avoid for t in succ if t in self.live} == {True, False}
         }
         return direct.union(*(self.under(b) for b in direct))
+
+
+def _mandatory(gates, effects):
+    """Effects common to every finite path from each live block to a return."""
+    local = {b: set().union(*(e for e, _ in seq)) for b, seq in effects.items()}
+    must = {b: local.get(b, set()) for b in gates.exits}
+    todo = list(must)
+    while todo:
+        b = todo.pop()
+        for p in gates.pred.get(b, ()):
+            required = must[b] | local.get(p, set())
+            if p in must:
+                if must[p] <= required:
+                    continue
+                required &= must[p]
+            must[p] = required
+            todo.append(p)
+    return must
+
+
+def _decisions(fn, entry, gates, effects):
+    """A branch decides a target if some live successors require it and others
+    can avoid it. Import nested decisions only where the rest of the caller can
+    avoid the same target. Include the caller's enclosing branches in both cases.
+    """
+    must = _mandatory(gates, effects)
+    decisions = defaultdict(set)
+    for b in gates.live:
+        paths = [must[t] for t in gates.blocks[b][1] if t in must]
+        suffix = set.intersection(*paths) if paths else set()
+        for target in set().union(*paths) - suffix:
+            decisions[target].add((fn, b))
+            decisions[target].update((fn, a) for a in gates.under(b))
+        for required, child in reversed(effects[b]):
+            for target, branches in child.items():
+                if target not in suffix:
+                    decisions[target].update(branches)
+                    decisions[target].update((fn, a) for a in gates.under(b))
+            suffix.update(required)
+    return must[entry], decisions
 
 
 NEVER = ("never",)
@@ -466,36 +517,86 @@ class Flow:  # pylint: disable=too-many-instance-attributes
         return self.actuals[call][k] if callee == g else ("via", callee, fn)
 
     def _control(self):
-        """``{target: {function: deps}}``: the condition sources, by the function branching,
-        of the branches each store (``("st", i)``) and ``io_write`` (``("io", j)``) runs
-        under, on each root's call graph inlined (:meth:`_inlined`), so of every copy of a
-        statement together."""
-        called = {
-            k
-            for _, bl in self.cfg.values()
-            for acc, _ in bl.values()
+        """Condition sources by effect and function across every copy of each statement."""
+        calls = nx.DiGraph()
+        calls.add_nodes_from(self.cfg)
+        calls.add_edges_from(
+            (fn, k)
+            for fn, (_, blocks) in self.cfg.items()
+            for acc, _ in blocks.values()
             for kind, k, _ in acc
-            if kind == "call"
-        }
-        out = {}
-        for root in sorted(f for f in self.cfg if f not in called):
-            blocks, exits, branch, at = self._inlined(root)
-            gates, sets = Gates(blocks, exits), {}
-            for t, ns in at.items():
-                sets.setdefault(frozenset(ns), []).append(t)
-            for ns, ts in sets.items():
-                deps = {}
-                for a in gates.of(ns):
-                    fn, b = branch[a]
-                    deps[fn] = deps.get(fn, frozenset()) | self.conds.get(
-                        (fn, b), frozenset()
-                    )
-                for t in ts:
-                    for fn, d in deps.items():
-                        if d:
-                            f = out.setdefault(t, {})
-                            f[fn] = f.get(fn, frozenset()) | d
+            if kind == "call" and k in self.cfg
+        )
+        summaries, out = {}, {}
+        for root in (f for f in calls if not calls.in_degree(f)):
+            for fn in nx.dfs_postorder_nodes(calls, root):
+                if fn not in summaries:
+                    summaries[fn] = self.control_summary(fn, summaries)
+            summary = summaries[root]
+            decisions = summary[1] if summary else self.expanded_control(root)
+            for target, branches in decisions.items():
+                for fn, b in branches:
+                    deps = self.conds.get((fn, b))
+                    if deps:
+                        f = out.setdefault(target, {})
+                        f[fn] = f.get(fn, frozenset()) | deps
         return out
+
+    def control_summary(self, fn, summaries):
+        """Mandatory effects and deciding branches for a call with a returning continuation.
+        Return None to expand recursive or disconnected control flow. A summary
+        with None for its mandatory effects represents a non-returning call.
+        For such calls preserve the detached continuation, redirect incoming
+        edges to a sink and discard effects preceding the call in the block.
+        """
+        entry, blocks = self.cfg[fn]
+        _, gates, _ = self.shape[fn]
+        if not gates.live:
+            return None, {}
+        effects, cuts = defaultdict(list), set()
+        for b in gates.live:
+            for kind, name, ident in blocks[b][0]:
+                if kind == "store" or name == "io_write":
+                    effects[b].append(
+                        ({("st" if kind == "store" else "io", ident)}, {})
+                    )
+                elif kind == "call" and name in self.cfg:
+                    child = summaries.get(name)
+                    if child is None:
+                        return None
+                    if child[0] is None:
+                        cuts.add(b)
+                        effects[b].clear()
+                    else:
+                        effects[b].append(child)
+        if cuts:
+            blocks = {
+                b: ((), [NEVER if t in cuts else t for t in succ])
+                for b, (_, succ) in blocks.items()
+            }
+            blocks[NEVER] = (), []
+            gates = Gates(blocks, gates.exits)
+        if entry in cuts or entry not in gates.live:
+            return None
+        if any(
+            len(blocks[b][1]) > 1 or effects[b]
+            for b in gates.live - gates.reachable(entry)
+        ):
+            return None
+        return _decisions(fn, entry, gates, effects)
+
+    def expanded_control(self, root):
+        """Deciding branches per effect with explicit call contexts."""
+        blocks, exits, branch, at = self._inlined(root)
+        gates, sets = Gates(blocks, exits), {}
+        for t, ns in at.items():
+            sets.setdefault(frozenset(ns), []).append(t)
+        decisions = {}
+        for ns, ts in sets.items():
+            branches = {branch[a] for a in gates.of(ns)}
+            for t in ts:
+                decisions[t] = branches
+        return decisions
 
     def _inlined(self, root):
         """``(nodes, exits, branch, at)`` of ``root`` with every call inlined (a recursive
