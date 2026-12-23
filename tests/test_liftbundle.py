@@ -1,11 +1,10 @@
 """Ledger decisions and native evidence for archived lift experiments."""
 
-from contextlib import closing
 from copy import deepcopy
 import json
 
 import pytest
-from stoneburner.ledger import Ledger
+from stoneburner import Ledger, bundle as write_bundle
 
 import liftbundle
 import liftplan
@@ -76,8 +75,7 @@ def test_direct(tmp_path, report, capsys):
     assert set(view["nominations"]) == {first, second}
     assert view["frontier"] == [first]
     assert set(view["verdict_frontier"]) == {first, second}
-    store = Ledger(out / "study.sqlite")
-    with closing(store.db):
+    with Ledger(out / "study.sqlite") as store:
         result = store.explain(view["study"], first, coordinate=("a", "lines"))
         assert result["row"]["delta"] == 4
         assert result["witnesses"]["/native/stages/a/edges"] == [{"edge": [2, 3]}]
@@ -122,8 +120,7 @@ def test_replay(tmp_path, report):
     view = archive(report, root)
     arm = view["arms_by_index"][1]
     assert view["arms"][arm]["decision"] == "quarantine"
-    store = Ledger(root / "study.sqlite")
-    with closing(store.db):
+    with Ledger(root / "study.sqlite") as store:
         result = store.explain(view["study"], arm, gate="replay")
         assert result["witnesses"]["/native/scores/1/a/replay"]["trap"] == 7
 
@@ -196,8 +193,7 @@ def test_campaign(tmp_path, report, capsys):
         liftbundle.main([str(native), str(path), "--plan", str(plan)])
         return path
 
-    ledger = Ledger(tmp_path / "campaign.sqlite")
-    with closing(ledger.db):
+    with Ledger(tmp_path / "campaign.sqlite") as ledger:
         plan, base = prepare("dev")
         study = ledger.register(plan, base)
         sample.write_text(json.dumps(report["manifests"][1]), encoding="utf8")
@@ -256,8 +252,7 @@ def test_repair(report, tmp_path, capsys, sacrifice):
     liftrepair.main([*args, "--options", str(path)])
     lease = json.loads(capsys.readouterr().out)["lease"]
     assert lease["proposal"]["preserve"] == ["b"]
-    ledger = Ledger(root / "study.sqlite")
-    with closing(ledger.db):
+    with Ledger(root / "study.sqlite") as ledger:
         with pytest.raises(ValueError, match="active lease"):
             liftrepair.schedule(ledger, study, [option], 60)
         report["scores"][1]["a"] = deepcopy(report["scores"][0]["a"])
@@ -298,6 +293,30 @@ def test_censored_repair(report, tmp_path):
     report["manifests"][1]["lifted"] -= 1
     del report["scores"][1]["b"]
     study = liftbundle.archive(report, tmp_path / "archive", 2)
-    ledger = Ledger(tmp_path / "archive/study.sqlite")
-    with closing(ledger.db), pytest.raises(ValueError, match="complete lift"):
+    with Ledger(tmp_path / "archive/study.sqlite") as ledger, pytest.raises(
+        ValueError, match="complete lift"
+    ):
         liftrepair.schedule(ledger, study, [], 60)
+
+
+def test_invalid_attempt(report, tmp_path):
+    """An invalid dispatch consumes budget without adding a replay observation."""
+    fail_replay(report["scores"][1], "a")
+    root = tmp_path / "archive"
+    study = liftbundle.archive(report, root, 2)
+    parent = liftbundle.identity(report["manifests"][1])
+    with Ledger(root / "study.sqlite") as ledger:
+        write_bundle(
+            root / "failed",
+            ledger.plan(study),
+            liftbundle.identity(report["manifests"][0]),
+            "failed",
+            [],
+            [],
+            {"error": "interrupted replay"},
+            status="invalid",
+        )
+        ledger.ingest(root / "failed")
+        result = liftrepair.schedule(ledger, study, [], 60)
+    assert result["stop"] == "budget"
+    assert result["unresolved"] == {parent: ["a"]}

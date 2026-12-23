@@ -1,14 +1,11 @@
 """Freeze, export or archive paired lift studies with Stoneburner."""
 
 import argparse
-from contextlib import closing
 from decimal import Decimal
 from pathlib import Path
 
 from jsonpointer import JsonPointer
-from stoneburner import exact_bundle
-from stoneburner.contract import decode, digest, encode
-from stoneburner.ledger import Ledger
+from stoneburner import Ledger, decode, digest, encode, exact_bundle
 from tqdm import tqdm
 from wayward_eagle.census import CLASSES, COGNITIVE
 
@@ -272,8 +269,7 @@ def archive(report, out, budget):
     for i in tqdm(range(1, len(report["scores"])), desc="pair", unit="arm"):
         paths.append(out / str(i))
         export(report, i, plan, paths[-1])
-    ledger = Ledger(out / "study.sqlite")
-    with closing(ledger.db):
+    with Ledger(out / "study.sqlite") as ledger:
         study = ledger.register(
             paths[0] / "plan.json", identity(report["manifests"][0])
         )
