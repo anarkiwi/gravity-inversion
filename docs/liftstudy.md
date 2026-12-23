@@ -199,6 +199,9 @@ Production pin changes remain separate.
 
 ## Schedule repairs across generations
 
+The [dispatch and I/O study](dispatch.md) applies two independent repairs
+and tests their combination on the same frozen cohort.
+
 With pystoneburner 0.2.0, inspect an imported development study before
 choosing interventions. Use a fresh export of older replay reports to
 include the paired case evidence. Keep the original ledger for its history.
