@@ -197,6 +197,11 @@ Stoneburner checks family separation and permits one confirmation read.
 Review any recommendation and curated build gates before explicit acceptance.
 Production pin changes remain separate.
 
+## Compare readability across families
+
+The [word reuse study](word-study.md) freezes a cohort with exact baseline
+replays and reports paired gains, regressions and mixed changes by family.
+
 ## Schedule repairs across generations
 
 The [dispatch and I/O study](dispatch.md) applies two independent repairs
