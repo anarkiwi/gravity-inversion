@@ -10,3 +10,4 @@ pyteastrainer==0.7.1
 pydefmon==0.18.0
 pysidwizard==0.8.0
 virtuous-cycles @ git+https://github.com/anarkiwi/virtuous-cycles@v0.8.0
+pystoneburner==0.1.0
