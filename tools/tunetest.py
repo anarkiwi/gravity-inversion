@@ -14,6 +14,15 @@ from pysidtracker.reglog import first_divergence
 TRAP = r"jam at \$[0-9a-f]+ \(trap {}\)"
 
 
+def variant_params(module, variants, builders):
+    """Keep consumers of one module-scoped variant together under xdist."""
+    return [
+        pytest.param(name, kind, marks=pytest.mark.xdist_group(f"{module}-{name}"))
+        for name in sorted(variants)
+        for kind in builders(name)
+    ]
+
+
 def define(header, name):
     """The value of macro `name` in generated header text."""
     return re.search(rf"#define {name} (.*)", header)[1]

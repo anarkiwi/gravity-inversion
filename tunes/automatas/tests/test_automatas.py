@@ -21,11 +21,17 @@ PRGS = {"hand": BUILD / "automatas.prg", "generated": BUILD / "gen.prg"}
 BUILDERS = {"hand": build_prg, "generated": gen_prg}
 
 
-def _wraps(psid, calls):
-    """Play calls at which the arranger position moves back."""
+@pytest.fixture(scope="module", name="loop_trace")
+def fixture_loop_trace(psid):
+    """Reference writes through the second arranger wrap and its tail."""
     pos = []
-    sidtrace.trace_psid(psid, calls, ARRANGER_POS, lambda f, _, v: pos.append((f, v)))
-    return [f for (_, a), (f, b) in zip(pos, pos[1:]) if b <= a]
+    trace = sidtrace.trace_psid(
+        psid, 300_000, ARRANGER_POS, lambda f, _, v: pos.append((f, v))
+    )
+    wraps = [f for (_, a), (f, b) in zip(pos, pos[1:]) if b <= a]
+    calls = wraps[1] + 1000
+    assert len(trace) > calls
+    return trace[: calls + 1]
 
 
 def test_cia_rate(psid):
@@ -40,13 +46,13 @@ def test_song_identical(capsys):
     assert "OK: 129521 frames" in capsys.readouterr().out
 
 
+@pytest.mark.xdist_group("automatas-loop")
 @pytest.mark.parametrize("kind", PRGS)
-def test_loop_identical(kind, psid):
+def test_loop_identical(kind, loop_trace):
     """Every SID write matches through the arranger loop, played twice."""
-    calls = _wraps(psid, 300_000)[1] + 1000
-    ref = sidtrace.trace_psid(psid, calls)
-    got = sidtrace.trace_prg(PRGS[kind], calls, sid_model=MODEL)
-    assert first_divergence(ref, got) is None
+    got = sidtrace.trace_prg(PRGS[kind], len(loop_trace) - 1, sid_model=MODEL)
+    assert len(got) == len(loop_trace)
+    assert first_divergence(loop_trace, got) is None
 
 
 MODEL = sidtrace.header_model(SID.read_bytes())
@@ -58,26 +64,34 @@ VARIANTS = {
 }
 
 
-def _variant_cases():
-    """(name, kind): the generated C on another chip is test_generated_model_probe's."""
-    return [
-        (n, k)
-        for n in sorted(VARIANTS)
-        for k in BUILDERS
-        if not (k == "generated" and VARIANTS[n][1])
-    ]
-
-
-@pytest.mark.parametrize("name,kind", _variant_cases())
-def test_variant_identical(name, kind, psid, tmp_path):
-    """Patched songs and an 8580 exercise paths the tune does not use."""
-    patches, machine = VARIANTS[name]
+@pytest.fixture(scope="module", name="reference")
+def fixture_reference(request, psid):
+    """Reference playback and chip selection for a patched song."""
+    patches, machine = VARIANTS[request.param]
     machine = {"sid_model": MODEL} | machine
     variant = sidtrace.patched(psid, patches)
-    prg = BUILDERS[kind](variant, tmp_path)
     ref = sidtrace.trace_psid(variant, VARIANT_CALLS, **machine)
     assert first_divergence(ref, sidtrace.trace_psid(psid, VARIANT_CALLS)) is not None
+    return variant, ref, machine
+
+
+def _builders(name):
+    """The model probe covers generated playback on the alternate chip."""
+    return ("hand",) if VARIANTS[name][1] else BUILDERS
+
+
+@pytest.mark.parametrize(
+    "reference,kind",
+    tunetest.variant_params(__name__, VARIANTS, _builders),
+    indirect=["reference"],
+    scope="module",
+)
+def test_variant_identical(reference, kind, tmp_path):
+    """Patched songs and an alternate chip exercise paths the tune does not use."""
+    variant, ref, machine = reference
+    prg = BUILDERS[kind](variant, tmp_path)
     got = sidtrace.trace_prg(prg, VARIANT_CALLS, **machine)
+    assert len(got) == len(ref)
     assert first_divergence(ref, got) is None
 
 
@@ -92,11 +106,12 @@ def _on_chip(psid, model):
 
 
 @functools.cache
-def _lift(psid, model=None):
-    """(c, h) of `psid` lifted from a header naming `model` (default its own header)."""
-    return transliterate(psid if model is None else _on_chip(psid, model), "gen.h")[:2]
+def _lift(psid):
+    """One translation per distinct PSID header and body."""
+    return transliterate(psid, "gen.h")[:2]
 
 
+@pytest.mark.xdist_group("automatas-chip")
 @pytest.mark.parametrize("model", sorted(MACHINES))
 def test_generated_model_probe(model, psid, tmp_path):
     """Init's SID model probe is answered once at lift time on the header's chip: the tune's
@@ -104,12 +119,12 @@ def test_generated_model_probe(model, psid, tmp_path):
     chip plays as the original does on that chip."""
     chip = _on_chip(psid, model)
     assert sidtrace.header_model(chip) == model
-    assert (_lift(psid) == _lift(psid, model)) == (model == MODEL)
+    assert (_lift(psid) == _lift(chip)) == (model == MODEL)
     ref = sidtrace.trace_psid(psid, VARIANT_CALLS, **MACHINES[model])
     for other in set(MACHINES) - {model}:
         alt = sidtrace.trace_psid(psid, VARIANT_CALLS, **MACHINES[other])
         assert first_divergence(ref, alt) is not None
-        assert _lift(psid, model) != _lift(psid, other)
+        assert _lift(chip) != _lift(_on_chip(psid, other))
     got = sidtrace.trace_prg(gen_prg(chip, tmp_path), VARIANT_CALLS, **MACHINES[model])
     assert first_divergence(ref, got) is None
 

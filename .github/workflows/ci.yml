@@ -40,17 +40,10 @@ jobs:
           tags: gravity-inversion-test
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          target: deps
-          load: true
-          tags: gravity-inversion-deps
-          cache-from: type=gha
       - name: C64 ROM cache key
         id: roms
         run: >-
-          docker run --rm gravity-inversion-deps python -c
+          docker run --rm gravity-inversion-test python -c
           "from vagrant_moses.roms import ASSETS, ROMS;
           print('key=c64-roms-' + '-'.join(r.sha256 for r in {**ROMS, **ASSETS}.values()))"
           >> "$GITHUB_OUTPUT"
@@ -63,7 +56,7 @@ jobs:
         run: >-
           mkdir -p "$VAGRANT_MOSES_ROMCACHE"
           && docker run --rm -u "$(id -u):$(id -g)" -e VAGRANT_MOSES_ROMCACHE=/roms
-          -v "$VAGRANT_MOSES_ROMCACHE:/roms" gravity-inversion-deps python -c
+          -v "$VAGRANT_MOSES_ROMCACHE:/roms" gravity-inversion-test python -c
           "from vagrant_moses.roms import ASSETS, ROMS, fetch_rom;
           [fetch_rom(n) for n in {**ROMS, **ASSETS}]"
       # The ROMs are mounted into the test container, never into an image layer or the build cache.
@@ -72,13 +65,12 @@ jobs:
           docker run --rm -e C64_ROMS=/roms -e VAGRANT_MOSES_ROMCACHE=/roms
           -e FIXTURECACHE_DIR=/fixturecache -v "$PWD/.fixturecache:/fixturecache"
           -e OMP_NUM_THREADS=2 -e MKL_NUM_THREADS=2 -e OPENBLAS_NUM_THREADS=2
-          -v "$VAGRANT_MOSES_ROMCACHE:/roms:ro" gravity-inversion-test make test
+          -v "$VAGRANT_MOSES_ROMCACHE:/roms:ro" -e COVERAGE_CORE=sysmon gravity-inversion-test make test
       - name: Readability and code-metrics ratchets
         run: >-
-          docker run --rm -v "$PWD:/src" -w /src gravity-inversion-deps
+          docker run --rm -v "$PWD:/src" -w /src gravity-inversion-test
           sh -c 'git config --global --add safe.directory /src
-          && make readability AGAINST=origin/main
-          && make codemetrics AGAINST=origin/main'
+          && make readability codemetrics AGAINST=origin/main'
   vtools-integration:
     # SIDId, sidreloc and GoatTracker 2's gt2reloc (docker/vtools.Dockerfile, one cached stage per
     # tool) against each other on GoatTracker ground truth, tests/test_vtools_docker.py.
@@ -101,4 +93,4 @@ jobs:
       - name: Install
         run: pip install -r requirements.txt pytest
       - name: Test
-        run: python -m pytest -q -p no:cacheprovider tests/test_vtools.py tests/test_vtools_docker.py
+        run: python -m pytest -q -p no:cacheprovider tests/test_vtools_docker.py
