@@ -196,3 +196,43 @@ Stoneburner checks family separation and permits one confirmation read.
 
 Review any recommendation and curated build gates before explicit acceptance.
 Production pin changes remain separate.
+
+## Schedule repairs across generations
+
+With pystoneburner 0.2.0, inspect an imported development study before
+choosing interventions. Use a fresh export of older replay reports to
+include the paired case evidence. Keep the original ledger for its history.
+
+    python3 tools/liftrepair.py out/campaign.sqlite "$study" > out/losses.json
+    jq '.unresolved' out/losses.json
+
+A case is a SID digest clustered by player family. Success requires both
+a lift and an exact replay. A refusal, mismatch or trap fails the case.
+Resolve timeouts and evaluator errors in a matched study before scheduling
+repairs. A complete Boolean population is required. Finish active leases
+before requesting another repair.
+
+Supply a JSON list of legal changes. Each entry names a new arm from
+liftplan.py, an observed parent, an intervention and the parent's lost
+SID digests it addresses. For example, given a modified stack at
+out/fix-design and a specific regression in `$sid`:
+
+    child=$(python3 tools/liftplan.py out/fix-design/sample.json)
+    jq -n --arg arm "$child" --arg parent "$arm" --arg sid "$sid" \
+        '[{arm:$arm,parent:$parent,intervention:"dispatch",targets:[$sid]}]' > out/options.json
+    python3 tools/liftrepair.py out/campaign.sqlite "$study" --options out/options.json > out/next.json
+    jq -e .lease out/next.json > out/fix-lease.json || exit 1
+
+The planner reconstructs the intervention history from the current
+revision and reserves one proposal through Stoneburner. Check the selected
+arm and baseline before collecting out/fix.json. Keep the token private.
+
+    python3 tools/liftbundle.py out/fix.json out/fix-pair --plan out/dev.json --lease out/fix-lease.json
+    campaign import out/fix-pair --token "$(jq -er .token out/fix-lease.json)"
+    python3 tools/liftrepair.py out/campaign.sqlite "$study" > out/history.json
+
+The bundle records the proposal without its lease token. Stoneburner credits
+a repair only if it restores a target and retains every parent success.
+Review restored, unresolved and sacrificed cases in history. With no
+eligible options or budget, the planner lists outstanding losses. The
+ordinary metric and replay gates still decide nomination.

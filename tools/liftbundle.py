@@ -177,6 +177,18 @@ def pairs(plan, manifests, scores, stages):
     return values, links
 
 
+def cases(manifest, scores):
+    """Pair lift and replay as one end-to-end success per tune."""
+    result = {}
+    for key, row in manifest["selected"].items():
+        if "failure" in row:
+            result[key] = None if row["failure"] == "timeout" else False
+        else:
+            status = scores[key].get("replay", {}).get("status")
+            result[key] = None if status in (None, "error") else status == "ok"
+    return result
+
+
 def gates(manifests, scores, calls):
     """A failed replay disqualifies a candidate even if the baseline also failed."""
     replay = {"key": "replay", "verdict": "untested"}
@@ -194,11 +206,13 @@ def gates(manifests, scores, calls):
                 for i, arm in enumerate(scores)
                 if key in arm
             ]
+    if calls:
+        replay.setdefault("witnesses", []).append(pointer("native", "cases"))
     known = all(m.get("timeout") is not None for m in manifests)
     return [replay, {"key": "limits", "verdict": "pass" if known else "untested"}]
 
 
-def export(report, candidate, plan, directory):
+def export(report, candidate, plan, directory, lease=None):
     """Compare directly to arm zero, retaining only evidence from this pair."""
     manifests, scores = (
         [report[k][0], report[k][candidate]] for k in ("manifests", "scores")
@@ -227,6 +241,17 @@ def export(report, candidate, plan, directory):
         "stages": direct.get("stages", {}),
         "attribution": direct.get("attribution", {}),
     }
+    if lease is not None:
+        if (
+            plan["scope"] != "development"
+            or lease["study"] != digest(encode(plan))
+            or lease["baseline"] != identity(manifests[0])
+            or lease["proposal"]["arm"] != identity(manifests[1])
+        ):
+            raise ValueError("lease does not match the development pair")
+        evidence["proposal"] = lease["proposal"]
+    if report.get("replay_calls"):
+        evidence["cases"] = [cases(m, s) for m, s in zip(manifests, scores)]
     values, links = pairs(plan, manifests, scores, evidence["stages"])
     return exact_bundle(
         directory,
@@ -271,7 +296,10 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--budget", type=int)
     mode.add_argument("--plan", type=Path)
+    parser.add_argument("--lease", type=Path)
     args = parser.parse_args(argv)
+    if args.lease and not args.plan:
+        parser.error("--lease requires --plan")
     report = decode(args.report.read_bytes())
     if args.plan is None:
         print(archive(report, args.out, args.budget))
@@ -282,7 +310,8 @@ def main(argv=None):
         expected["scope"] = "confirmation"
     if len(report["scores"]) != 2 or encode(expected) != encode(plan):
         parser.error("expected one pair matching the frozen plan")
-    export(report, 1, plan, args.out)
+    lease = decode(args.lease.read_bytes()) if args.lease else None
+    export(report, 1, plan, args.out, lease)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ from stoneburner.ledger import Ledger
 
 import liftbundle
 import liftplan
+import liftrepair
 import liftstudy
 
 
@@ -225,3 +226,78 @@ def test_campaign(tmp_path, report, capsys):
         assert ledger.confirm(pair)["outcome"] == "recommend"
         with pytest.raises(ValueError, match="unused confirmation"):
             ledger.confirm(pair)
+
+
+def fail_replay(scores, key):
+    """Record a concrete failing case."""
+    scores[key]["metrics"]["replay_failure"] = 1
+    scores[key]["replay"].update(status="trap", trap=1)
+
+
+@pytest.mark.parametrize("sacrifice", [False, True])
+def test_repair(report, tmp_path, capsys, sacrifice):
+    """Restore a regression and measure whether the parent's gain survives."""
+    fail_replay(report["scores"][0], "b")
+    fail_replay(report["scores"][1], "a")
+    root = tmp_path / "archive"
+    study = liftbundle.archive(report, root, 2)
+    parent = liftbundle.identity(report["manifests"][1])
+    report["manifests"][1]["lifter"] = "repair"
+    child = liftbundle.identity(report["manifests"][1])
+    option = {
+        "arm": child,
+        "parent": parent,
+        "intervention": "dispatch",
+        "targets": ["a"],
+    }
+    path = tmp_path / "options.json"
+    path.write_text(json.dumps([option]), encoding="utf8")
+    args = [str(root / "study.sqlite"), study]
+    liftrepair.main([*args, "--options", str(path)])
+    lease = json.loads(capsys.readouterr().out)["lease"]
+    assert lease["proposal"]["preserve"] == ["b"]
+    ledger = Ledger(root / "study.sqlite")
+    with closing(ledger.db):
+        with pytest.raises(ValueError, match="active lease"):
+            liftrepair.schedule(ledger, study, [option], 60)
+        report["scores"][1]["a"] = deepcopy(report["scores"][0]["a"])
+        if sacrifice:
+            fail_replay(report["scores"][1], "b")
+        bundle = tmp_path / "fix"
+        with pytest.raises(ValueError, match="lease"):
+            liftbundle.export(
+                report, 1, ledger.plan(study), bundle, dict(lease, study="other")
+            )
+        native = tmp_path / "native.json"
+        native.write_text(json.dumps(report), encoding="utf8")
+        path.write_text(json.dumps(lease), encoding="utf8")
+        liftbundle.main(
+            [
+                str(native),
+                str(bundle),
+                "--plan",
+                str(root / "1/plan.json"),
+                "--lease",
+                str(path),
+            ]
+        )
+        saved = liftstudy.read(bundle / "evidence.json")["native"]
+        assert saved["proposal"] == lease["proposal"] and "token" not in saved
+        ledger.ingest(bundle, lease["token"])
+    liftrepair.main(args)
+    result = json.loads(capsys.readouterr().out)
+    assert result["stop"] == "budget"
+    entry = result["history"][child]
+    assert entry["restored"] == ["a"] and entry["progress"] != sacrifice
+    assert entry["sacrificed"] == (["b"] if sacrifice else [])
+
+
+def test_censored_repair(report, tmp_path):
+    """A timeout cannot be credited as a loss or a repair."""
+    report["manifests"][1]["selected"]["b"]["failure"] = "timeout"
+    report["manifests"][1]["lifted"] -= 1
+    del report["scores"][1]["b"]
+    study = liftbundle.archive(report, tmp_path / "archive", 2)
+    ledger = Ledger(tmp_path / "archive/study.sqlite")
+    with closing(ledger.db), pytest.raises(ValueError, match="complete lift"):
+        liftrepair.schedule(ledger, study, [], 60)
