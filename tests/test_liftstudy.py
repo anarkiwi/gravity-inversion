@@ -75,11 +75,63 @@ def test_campaign(tmp_path):
         encoding="utf-8",
     )
     out = tmp_path / "report.json"
-    liftstudy.main([str(root), str(root), "--json", str(out)])
+    liftstudy.main(
+        [
+            str(root),
+            str(root),
+            "--replay",
+            str(tmp_path),
+            "--calls",
+            "2",
+            "--json",
+            str(out),
+        ]
+    )
     report = liftstudy.read(out)
     assert not report["rounds"][0]["delta"]
+    assert report["scores"][0][key]["replay"]["status"] == "ok"
     assert report["scores"][0]["curated"]["metrics"]["a:prg"] == 1024
     data["lifted"] = 0
     (root / "sample.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="incomplete"):
         liftstudy.manifest(root)
+
+
+def test_inconclusive(tmp_path):
+    """Timeout is missing evidence. An unmatched replay error blocks advancement."""
+    paths = [tmp_path] * 2
+    base = arm(lines=4)
+    trial = arm(lines=3)
+    base["slow"] = base["sid"]
+    r = liftstudy.study(paths, [base, trial], [set(), {"slow"}])
+    assert r["rounds"][0]["timeouts"] == ["slow"]
+    assert not r["rounds"][0]["costs"] and not r["conflicts"] and r["leader"] == 0
+    trial["slow"] = arm(replay_failure=1)["sid"]
+    r = liftstudy.study(paths, [{}, trial])
+    assert r["rounds"][0]["replay_failures"] == ["slow"] and r["leader"] == 0
+
+
+def test_overlay(tmp_path):
+    """Retry the original success as well and preserve both old observations."""
+    runs = []
+    row = {"variants": [], "family": "one"}
+    for i in range(2):
+        root = tmp_path / str(i)
+        root.mkdir()
+        run = {
+            "jobs": 2,
+            "timeout": 30,
+            "calls": None,
+            "scope": None,
+            "selected": {"t": row},
+            "lifter": str(i),
+            "lifted": 1,
+        }
+        (root / "sample.json").write_text(json.dumps(run), encoding="utf-8")
+        original = row if i else {**row, "failure": "timeout"}
+        runs.append({**run, "selected": {"t": original, "u": row}})
+    liftstudy.matched(["a", "b"], runs, tmp_path)
+    assert runs[0]["retried"]["t"]["failure"] == "timeout"
+    assert runs[0]["lifted"] == 2 and not liftstudy.censored(runs[0])
+    assert liftstudy.location(tmp_path, runs[1], "t") == tmp_path / "1/t"
+    assert liftstudy.location(tmp_path, runs[1], "u") == tmp_path / "u"

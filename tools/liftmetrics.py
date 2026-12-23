@@ -4,6 +4,7 @@ from collections import Counter
 
 import stagediff
 import stages
+import studyedges
 
 
 def measure(path):
@@ -26,5 +27,10 @@ def evidence(a, b):
         for path in (a, b)
         for name in (stages.STAMP, stages.FACTS)
     ):
-        return stagediff.compare(stages.Snapshot(a), stages.Snapshot(b))
+        left, right = stages.Snapshot(a), stages.Snapshot(b)
+        diff = stagediff.compare(left, right)
+        diff["edges"] = studyedges.compare(
+            left, right, diff["stages"]["S2"].get("sides", ())
+        )
+        return diff
     return {}
