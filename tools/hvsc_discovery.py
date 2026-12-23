@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter, defaultdict
 import hashlib
+from functools import partial
 from itertools import islice
 import json
 import multiprocessing
@@ -77,12 +78,17 @@ def sample(files, seed, fold=0, folds=1):
     return rounds(buckets, rng)
 
 
-def lift(root, dest, row, scope, metadata=None):
+def lift(root, dest, row, scope, metadata=None, *, snapshot=None):
     """Write a single translation with construct evidence, checking its content identity."""
     data = (root / row["path"]).read_bytes()
     if hashlib.sha256(data).hexdigest() != dest.name:
         raise ValueError("SID changed since catalog")
     dest.mkdir(parents=True, exist_ok=True)
+    if snapshot:
+        stages.snapshot(
+            data, dest, scope=scope, tables=transliterate.tables_arg(snapshot)
+        )
+        return list(discovery.scan(dest / stages.C))
     keep = {}
     c, h, info = transliterate.transliterate(
         data, stages.HEADER, info_path=dest / stages.INFO, scope=scope, keep=keep
@@ -142,7 +148,14 @@ def run(args, selected):
     with ProcessPool(
         max_workers=args.jobs, context=multiprocessing.get_context("forkserver")
     ) as pool:
-        wpcorpus.pool_map(pool, lift, jobs, [args.timeout] * len(jobs), "lift", record)
+        wpcorpus.pool_map(
+            pool,
+            partial(lift, snapshot=args.stages),
+            jobs,
+            [args.timeout] * len(jobs),
+            "lift",
+            record,
+        )
     return discovery.rank(
         groups,
         {key: row["family"] for key, row in selected.items() if "failure" not in row},
@@ -204,6 +217,13 @@ def _parser():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--fold", type=int, default=0)
     ap.add_argument("--folds", type=int, default=1)
+    ap.add_argument(
+        "--stages",
+        nargs="?",
+        const="detected",
+        choices=("detected", "none"),
+        help="retain full snapshots with selected table detection",
+    )
     ap.add_argument("--plan", action="store_true")
     ap.add_argument("--interrupts", action="store_true")
     runscope.arguments(ap, hvsc=False)
@@ -227,6 +247,8 @@ def main(argv=None):
         or min(args.jobs, args.timeout, args.sample) <= 0
     ):
         ap.error("require 0 <= fold < folds and positive jobs, timeout and sample")
+    if args.stages and args.interrupts:
+        ap.error("full snapshots require play routines")
     if args.interrupts and not args.calls and args.scope != runscope.LENGTH:
         ap.error("interrupt players need --calls or --scope length")
     return _execute(args, ap)
@@ -244,6 +266,8 @@ def _execute(args, ap):
         ap.error("no eligible files")
     report = {
         "seed": args.seed,
+        "stages": args.stages,
+        "timeout": args.timeout,
         "fold": args.fold,
         "folds": args.folds,
         "eligible": len(files),
