@@ -16,12 +16,13 @@ per configuration. This example isolates table detection.
             --sample 16 --seed 1 --folds 5 --fold 0 --jobs 8 --calls 100 \
             --stages "$tables" --out "out/$tables" || exit 1
     done
-    python3 tools/liftstudy.py out/none out/detected --jobs 8 --json out/study.json
+    python3 tools/liftstudy.py out/none out/detected --jobs 8 \
+        --replay /hvsc --calls 100 --json out/study.json
 
 The sampler rotates across SIDId families and then variants within families.
 Keep a separate fold for confirmation. After choosing a candidate, repeat
 the baseline and that candidate on fold 1 without tuning on those results.
-Remove --calls for the default all-calls proof. A bounded experiment only
+Remove --calls from discovery for the default all-calls proof. A bounded experiment only
 supports claims over its recorded calls. Full snapshots require play routines.
 Compact discovery runs can be rescored without full stage attribution.
 
@@ -52,7 +53,7 @@ and conflicting recorded timeouts.
   those candidates**. One candidate provides a tradeoff hypothesis. Look for
   recurrence across independent implementations. Priorities rank same-tune
   gain/cost pairs by distinct family count and retain witness IDs. A timeout
-  elsewhere is a coverage blocker, never a local metric contradiction.
+  leaves the comparison inconclusive and contributes no gain or cost.
 * Use the first differing stage and function PCs to [reduce](reduce.md) a
   witness. Design a change that removes the shared cause, rerun the same
   sample and check whether the conflict disappears. Avoid relaxing budgets
@@ -70,3 +71,43 @@ A failed gate disqualifies that build for release. An ungated study is
 exploratory. Even a passing curated gate does not verify playback of the
 sampled HVSC files. Treat snapshots as trusted local inputs because the
 provenance tools can load pickles.
+
+## Resolve timeouts
+
+Run the retry tool on the Docker host. Supply each discovery directory and
+its installed stack image in study order. The common source checkout must
+support all images. Use --source DIR for an alternate discovery checkout.
+Keep the HVSC and checkout paths visible to the Docker daemon.
+
+    python3 tools/studyretry.py "$HVSC" --arm out/base "$BASE_IMAGE" \
+        --arm out/new "$NEW_IMAGE" --out out/retries --jobs 4 --timeout 300
+    python3 tools/liftstudy.py out/base out/new --retries out/retries \
+        --json out/matched.json
+
+The union of timeouts is run on every stack, including any opposite successes.
+Stack stamps and content IDs must match. The second command overlays each
+complete retry cohort and preserves the original observations in retried.
+Unresolved timeouts block promotion even when both arms time out. Compare
+ordinary lift refusals separately from censored observations.
+
+## Trace a replay failure
+
+Use --replay ROOT --calls N to run each successful snapshot's header song
+in an isolated host subprocess. The checker compares init and N play calls
+against the unmodified SID, including register, value, order and call.
+Only run trusted generated code. The time limit bounds execution and does
+not sandbox the host. The replay record reports the first explicit trap
+with its call and guard metadata, a differing write, a harness error or
+success. Trap termination precludes a complete stream comparison. Any
+candidate replay failure blocks advancement. The baseline is retained for
+comparison even if it fails. This check covers one song under host execution,
+with no claim about target compiler behavior or other calls.
+
+In each round, stages[TARGET].edges links changed branch/target pairs and
+added or removed trap guards. Each side shows the recorded decision path,
+excluded bytes, closing overreads, guard IDs and table or overrun bounds
+joined by exact instruction PC. Missing synthesis pickles limit this
+evidence. A bound on the path is an investigation lead. Establish causation
+by changing that bound alone and rerunning the pair. An indirect dispatch
+trap may have no frontier edge. Start from scores[ARM][TARGET].replay.site
+and run why.py on that PC.
