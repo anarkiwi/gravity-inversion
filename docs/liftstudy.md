@@ -252,5 +252,6 @@ ordinary metric and replay gates still decide nomination.
 [Graph attribution](attribution.md) groups the cost of syntax and dataflow
 patterns across an archived sample. The [zero initializer](zero-study.md)
 and [conditional assignment](conditional-study.md) studies use those patterns
-to select printer experiments. The reports describe local candidate builds.
-Their experimental printer commits are outside the production pins.
+to select printer experiments. The [production comparison](clean-readability.md)
+isolates pointer reuse and conditional stores adopted in deity-informant 0.93.0. The
+other experimental printer changes remain outside the production pins.

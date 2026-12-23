@@ -61,6 +61,8 @@ jobs:
           [fetch_rom(n) for n in {**ROMS, **ASSETS}]"
       # The ROMs are mounted into the test container, never into an image layer or the build cache.
       - name: Test
+        env:
+          AGENT_GUARDS_WORKSTEAL_EXEMPT: Keep each expensive tune translation and its consumers on the same xdist worker.
         run: >-
           docker run --rm -e C64_ROMS=/roms -e VAGRANT_MOSES_ROMCACHE=/roms
           -e FIXTURECACHE_DIR=/fixturecache -v "$PWD/.fixturecache:/fixturecache"

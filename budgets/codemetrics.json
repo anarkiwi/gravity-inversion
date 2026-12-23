@@ -12,7 +12,7 @@
   "automatas:lift:runtime": 0.0,
   "automatas:lift:trap": 0.0056,
   "automatas:lift:unmarked": 0.2322,
-  "automatas:redundancy": 0.2511,
+  "automatas:redundancy": 0.2605,
   "commando:compressed": 1458.0,
   "commando:information": 0.963,
   "commando:insn": 5.1442,
