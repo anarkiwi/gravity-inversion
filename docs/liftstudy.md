@@ -207,7 +207,7 @@ replays and reports paired gains, regressions and mixed changes by family.
 The [dispatch and I/O study](dispatch.md) applies two independent repairs
 and tests their combination on the same frozen cohort.
 
-With pystoneburner 0.2.0, inspect an imported development study before
+With pystoneburner 0.5.0, inspect an imported development study before
 choosing interventions. Use a fresh export of older replay reports to
 include the paired case evidence. Keep the original ledger for its history.
 
@@ -218,7 +218,9 @@ A case is a SID digest clustered by player family. Success requires both
 a lift and an exact replay. A refusal, mismatch or trap fails the case.
 Resolve timeouts and evaluator errors in a matched study before scheduling
 repairs. A complete Boolean population is required. Finish active leases
-before requesting another repair.
+before requesting another repair. The ledger restores verified replay
+history for the current revision. Invalid and expired attempts consume
+budget but supply no replay observations.
 
 Supply a JSON list of legal changes. Each entry names a new arm from
 liftplan.py, an observed parent, an intervention and the parent's lost

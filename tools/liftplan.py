@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from stoneburner.contract import decode, encode
+from stoneburner import decode, encode
 
 from liftbundle import freeze, identity
 
