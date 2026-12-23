@@ -1,7 +1,1 @@
-{
- "automatas:redundancy": {
-  "from": 0.2511,
-  "to": 0.2605,
-  "reason": "Accept the measured effect of conditional stores in deity-informant 0.93.0 on Automatas. See docs/clean-readability.md."
- }
-}
+{}
