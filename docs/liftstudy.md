@@ -244,3 +244,11 @@ a repair only if it restores a target and retains every parent success.
 Review restored, unresolved and sacrificed cases in history. With no
 eligible options or budget, the planner lists outstanding losses. The
 ordinary metric and replay gates still decide nomination.
+
+## Graph studies
+
+[Graph attribution](attribution.md) groups the cost of syntax and dataflow
+patterns across an archived sample. The [zero initializer](zero-study.md)
+and [conditional assignment](conditional-study.md) studies use those patterns
+to select printer experiments. The reports describe local candidate builds.
+Their experimental printer commits are outside the production pins.

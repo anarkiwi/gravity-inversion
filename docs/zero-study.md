@@ -55,12 +55,12 @@ python tools/hvsc_discovery.py /hvsc --catalog /prior/dev/catalog.json \
 python tools/liftstudy.py /prior/lift-F out/U --jobs 24 --replay /hvsc \
   --calls 100 --json out/study.json
 python tools/liftbundle.py out/study.json out/ledger --budget 1
-PYTHONPATH="$WE:$PWD/tools" python tools/attribute.py /prior/lift-F out/base.json -j 16
-PYTHONPATH="$WE:$PWD/tools" python tools/attribute.py out/U out/candidate.json -j 16
+python tools/attribute.py /prior/lift-F out/base.json -j 16
+python tools/attribute.py out/U out/candidate.json -j 16
 ```
 
-Only the two graph reports use the wayward-eagle attribution worktree at
-`$WE`. Lifting and Stoneburner scoring use the pinned 0.7.5 release.
+The original graph reports used a prerelease of wayward-eagle 0.8.0.
+Lifting and Stoneburner scoring used the pinned 0.7.5 release.
 
 The additional host GCC check with `-DCGEN_HOST -O1 -Wall -Wextra -Werror`
 failed on the same four lifts in both arms. Three diagnostics concerned

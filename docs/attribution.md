@@ -1,14 +1,11 @@
 # Attributing lift readability to C graphs
 
-Use the local `experiment/attribution` worktrees of gravity-inversion and
-wayward-eagle together. The pinned wayward-eagle 0.7.5 lacks the graph API.
-From the gravity-inversion worktree, with its dependencies installed, set
-`WE` to the wayward-eagle worktree and `RUN` to the directory containing
-`sample.json` and one directory per lift digest.
+Install the pinned dependencies, including wayward-eagle 0.8.0.
+Set `RUN` to the directory containing `sample.json` and one directory per
+lift digest.
 
 ```sh
 mkdir -p out
-export PYTHONPATH="$WE:$PWD/tools"
 python tools/attribute.py "$RUN" out/attribution.json -j 8
 python tools/attribute.py "$RUN" out/example.json --graph "$DIGEST" "$FUNCTION"
 ```
