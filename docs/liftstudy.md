@@ -111,3 +111,44 @@ evidence. A bound on the path is an investigation lead. Establish causation
 by changing that bound alone and rerunning the pair. An indirect dispatch
 trap may have no frontier edge. Start from scores[ARM][TARGET].replay.site
 and run why.py on that PC.
+
+## Stoneburner development ledger
+
+Install requirements-dev.txt. Use a fresh private directory on a filesystem
+with reliable SQLite locking. The ledger and bundles contain native evidence
+including tune data. For the table experiment above, import the saved report
+and inspect its replay verdict.
+
+    dest=out/ledger
+    python3 tools/liftbundle.py out/study.json "$dest" --budget 4
+    study=$(jq -er .study "$dest/summary.json")
+    arm=$(jq -er '.arms_by_index[1]' "$dest/summary.json")
+    stoneburner --db "$dest/study.sqlite" show "$study"
+    stoneburner --db "$dest/study.sqlite" explain "$study" "$arm" --gate replay
+
+The budget counts challengers, including imported comparisons. Each numbered
+directory is a portable bundle. The study freezes the archive’s metric
+inventory, SID hashes, family assignments, variant profiles, proof scope,
+limits and retry cohort. Each family is one sampling unit. Lifter stamps
+and table selection distinguish arms. Stoneburner compares each challenger
+directly with arm zero and pins its reference measurements. The native
+rolling leader remains in summary.json. Arm order can therefore affect
+the native leader without changing direct comparisons.
+
+* Each tune has a binary lifted outcome. A timeout is unknown and blocks
+  nomination. A known refusal is a measured zero. Compare quality only
+  when both lifts succeeded. Count absent sparse census classes as zero
+  only within a successful lift. Curated metrics use integer units of
+  1/10000 to preserve codemetrics precision.
+* A replay failure quarantines a candidate even if the baseline hit the
+  same trap. Unrecorded replay or missing timeout limits leave untested
+  gates. Use the verdict frontier to compare complete conditional
+  verdicts when the numeric frontier lacks a paired measurement.
+* Use `--coordinate SID_SHA256 statements` in place of `--gate replay`
+  to inspect a measured pair. Changed costs include stage and edge
+  evidence when the original round directly compared these arms.
+  The replay gate links to failed cases, including the baseline replay
+  where present.
+
+This adapter imports development archives. Keep independent confirmation,
+curated build gates and production pin changes separate.
