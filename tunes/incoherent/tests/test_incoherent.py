@@ -24,8 +24,10 @@ def test_song_identical(psid, capsys):
     assert f"OK: {calls} frames" in capsys.readouterr().out
 
 
-def _jumps(psid, frames):
-    """Play calls at which a voice's order list position moves back."""
+@pytest.fixture(scope="module", name="loop_trace")
+def fixture_loop_trace(psid):
+    """Reference writes over two song lengths including order list jumps."""
+    frames = 2 * sidtrace.song_calls(psid, 0, FIX)
     last, out = {}, []
 
     def on_watch(frame, addr, value):
@@ -33,18 +35,19 @@ def _jumps(psid, frames):
             out.append(frame)
         last[addr] = value
 
-    sidtrace.trace_psid(psid, frames, SONG_POS, on_watch)
-    return out
+    trace = sidtrace.trace_psid(psid, frames, SONG_POS, on_watch)
+    assert out and out[0] > frames // 2
+    assert len(trace) == frames + 1
+    return trace
 
 
+@pytest.mark.xdist_group("incoherent-loop")
 @pytest.mark.parametrize("kind", PRGS)
-def test_loop_identical(kind, psid):
+def test_loop_identical(kind, loop_trace):
     """Every SID write matches over twice the song length, through order list jumps."""
-    frames = 2 * sidtrace.song_calls(psid, 0, FIX)
-    jumps = _jumps(psid, frames)
-    assert jumps and jumps[0] > frames // 2
-    ref = sidtrace.trace_psid(psid, frames)
-    assert first_divergence(ref, sidtrace.trace_prg(PRGS[kind], frames)) is None
+    got = sidtrace.trace_prg(PRGS[kind], len(loop_trace) - 1)
+    assert len(got) == len(loop_trace)
+    assert first_divergence(loop_trace, got) is None
 
 
 def test_without_init_identical(psid):
@@ -65,16 +68,28 @@ def test_outside_data_traps(psid, tmp_path):
     tunetest.assert_traps(1, build_prg(variant, tmp_path), VARIANT_FRAMES)
 
 
-@pytest.mark.parametrize("kind", BUILDERS)
-@pytest.mark.parametrize("name", sorted(VARIANTS))
-def test_variant_identical(name, kind, psid, tmp_path):
-    """Patched songs exercise paths the tune does not use."""
-    patches, unchanged = VARIANTS[name]
+@pytest.fixture(scope="module", name="reference")
+def fixture_reference(request, psid):
+    """Trace each patch once for both player implementations."""
+    patches, unchanged = VARIANTS[request.param]
     variant = patched(psid, patches)
     ref = sidtrace.trace_psid(variant, VARIANT_FRAMES)
     same = first_divergence(ref, sidtrace.trace_psid(psid, VARIANT_FRAMES)) is None
     assert same == unchanged
+    return variant, ref
+
+
+@pytest.mark.parametrize(
+    "reference,kind",
+    tunetest.variant_params(__name__, VARIANTS, lambda _: BUILDERS),
+    indirect=["reference"],
+    scope="module",
+)
+def test_variant_identical(reference, kind, tmp_path):
+    """Patched songs exercise paths the tune does not use."""
+    variant, ref = reference
     got = sidtrace.trace_prg(BUILDERS[kind](variant, tmp_path), VARIANT_FRAMES)
+    assert len(got) == len(ref)
     assert first_divergence(ref, got) is None
 
 
