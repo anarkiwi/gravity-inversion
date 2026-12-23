@@ -197,7 +197,15 @@ Stoneburner checks family separation and permits one confirmation read.
 Review any recommendation and curated build gates before explicit acceptance.
 Production pin changes remain separate.
 
+## Compare readability across families
+
+The [word reuse study](word-study.md) freezes a cohort with exact baseline
+replays and reports paired gains, regressions and mixed changes by family.
+
 ## Schedule repairs across generations
+
+The [dispatch and I/O study](dispatch.md) applies two independent repairs
+and tests their combination on the same frozen cohort.
 
 With pystoneburner 0.2.0, inspect an imported development study before
 choosing interventions. Use a fresh export of older replay reports to
@@ -236,3 +244,11 @@ a repair only if it restores a target and retains every parent success.
 Review restored, unresolved and sacrificed cases in history. With no
 eligible options or budget, the planner lists outstanding losses. The
 ordinary metric and replay gates still decide nomination.
+
+## Graph studies
+
+[Graph attribution](attribution.md) groups the cost of syntax and dataflow
+patterns across an archived sample. The [zero initializer](zero-study.md)
+and [conditional assignment](conditional-study.md) studies use those patterns
+to select printer experiments. The reports describe local candidate builds.
+Their experimental printer commits are outside the production pins.
