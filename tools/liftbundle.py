@@ -1,4 +1,4 @@
-"""Import archived lift experiments into a Stoneburner development ledger."""
+"""Freeze, export or archive paired lift studies with Stoneburner."""
 
 import argparse
 from contextlib import closing
@@ -10,6 +10,7 @@ from stoneburner import exact_bundle
 from stoneburner.contract import decode, digest, encode
 from stoneburner.ledger import Ledger
 from tqdm import tqdm
+from wayward_eagle.census import CLASSES, COGNITIVE
 
 import liftstudy
 import stagediff
@@ -45,7 +46,8 @@ def check(manifest, scores, calls):
         metrics = score["metrics"]
         if (
             not REQUIRED.issubset(metrics)
-            or "lifted" in metrics
+            or not metrics.keys()
+            <= REQUIRED.union(CLASSES, {"replay_failure"}) - {COGNITIVE}
             or any(
                 not isinstance(value, int) or isinstance(value, bool) or value < 0
                 for value in metrics.values()
@@ -74,11 +76,9 @@ def plan_for(report, budget):
     base = manifests[0]
     design = liftstudy.design(base)
     calls = report.get("replay_calls")
-    inventory = {
-        (key, metric) for key in base["selected"] for metric in ("lifted", "statements")
-    }
-    if not inventory or len(set(map(identity, manifests))) != len(manifests):
-        raise ValueError("empty sample or indistinguishable arms")
+    if len(set(map(identity, manifests))) != len(manifests):
+        raise ValueError("indistinguishable arms")
+    curated = scores[0].get("curated", {}).get("metrics", {}).keys()
     for manifest, arm in zip(manifests, scores, strict=True):
         check(manifest, arm, calls)
         if (
@@ -87,14 +87,27 @@ def plan_for(report, budget):
             or set(manifest.get("retried", {})) != set(base.get("retried", {}))
         ):
             raise ValueError("incompatible sample or limits")
-        for group, score in arm.items():
-            inventory.update((group, key) for key in score["metrics"])
+        if arm.get("curated", {}).get("metrics", {}).keys() != curated:
+            raise ValueError("incompatible curated metrics")
+    return freeze(base, calls, budget, curated)
+
+
+def freeze(base, calls, budget, curated=()):
+    """Define the complete sparse census before observing candidate scores."""
+    design = liftstudy.design(base)
+    if not design[2] or budget < 1 or (calls is not None and calls < 1):
+        raise ValueError("empty sample or invalid budget or replay scope")
+    axes = REQUIRED.union(CLASSES, {"lifted"}) - {COGNITIVE}
+    if calls is not None:
+        axes.add("replay_failure")
+    inventory = {(group, key) for group in design[2] for key in axes}
+    inventory.update(("curated", key) for key in curated)
     return {
         "project": "gravity-inversion",
         "scope": "development",
         "budget": budget,
         "protocol": {
-            "evaluator": "liftstudy/2",
+            "evaluator": "liftstudy/3",
             "stoneburner_exact_v1": {
                 key: "max" if key == "lifted" else "min" for _, key in inventory
             },
@@ -255,9 +268,21 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--budget", required=True, type=int)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--budget", type=int)
+    mode.add_argument("--plan", type=Path)
     args = parser.parse_args(argv)
-    print(archive(decode(args.report.read_bytes()), args.out, args.budget))
+    report = decode(args.report.read_bytes())
+    if args.plan is None:
+        print(archive(report, args.out, args.budget))
+        return
+    plan = decode(args.plan.read_bytes())
+    expected = plan_for(report, plan["budget"])
+    if plan["scope"] == "confirmation":
+        expected["scope"] = "confirmation"
+    if len(report["scores"]) != 2 or encode(expected) != encode(plan):
+        parser.error("expected one pair matching the frozen plan")
+    export(report, 1, plan, args.out)
 
 
 if __name__ == "__main__":

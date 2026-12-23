@@ -8,6 +8,7 @@ import pytest
 from stoneburner.ledger import Ledger
 
 import liftbundle
+import liftplan
 import liftstudy
 
 
@@ -175,3 +176,52 @@ def test_curated(report, tmp_path):
     report["scores"][1]["curated"]["metrics"]["driver:lift"] = 1.00031
     with pytest.raises(ValueError, match="precision"):
         archive(report, tmp_path / "invalid")
+
+
+def test_campaign(tmp_path, report, capsys):
+    """Reserve one evaluation and spend exactly one independent confirmation."""
+    sample = tmp_path / "sample.json"
+    native = tmp_path / "report.json"
+
+    def prepare(name, *flags):
+        plan = tmp_path / (name + ".json")
+        sample.write_text(json.dumps(report["manifests"][0]), encoding="utf8")
+        liftplan.main([str(sample), str(plan), "--calls", "10", *flags])
+        return plan, capsys.readouterr().out.strip()
+
+    def bundle(plan, name):
+        native.write_text(json.dumps(report), encoding="utf8")
+        path = tmp_path / name
+        liftbundle.main([str(native), str(path), "--plan", str(plan)])
+        return path
+
+    ledger = Ledger(tmp_path / "campaign.sqlite")
+    with closing(ledger.db):
+        plan, base = prepare("dev")
+        study = ledger.register(plan, base)
+        sample.write_text(json.dumps(report["manifests"][1]), encoding="utf8")
+        liftplan.main([str(sample)])
+        arm = capsys.readouterr().out.strip()
+        proposals = [{"arm": arm, "source": "explore"}]
+        lease = ledger.ask(study, proposals)
+        assert lease["baseline"] == base and ledger.ask(study, proposals) is None
+        for manifest in report["manifests"]:
+            manifest["timeout"] = 30
+        with pytest.raises(SystemExit):
+            bundle(plan, "drift")
+        for manifest in report["manifests"]:
+            manifest["timeout"] = 20
+        ledger.ingest(bundle(plan, "pair"), lease["token"])
+        assert arm in ledger.show(study)["nominations"]
+        report["rounds"] = []
+        for manifest, scores in zip(report["manifests"], report["scores"]):
+            manifest["selected"] = {"c": {"family": "independent", "variants": []}}
+            manifest["lifted"] = 1
+            scores["c"] = scores.pop("a")
+            del scores["b"]
+        sealed, _ = prepare("sealed", "--confirmation")
+        ledger.lock(study, arm, "lines", sealed)
+        pair = bundle(sealed, "confirmation")
+        assert ledger.confirm(pair)["outcome"] == "recommend"
+        with pytest.raises(ValueError, match="unused confirmation"):
+            ledger.confirm(pair)

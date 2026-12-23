@@ -150,5 +150,49 @@ the native leader without changing direct comparisons.
   The replay gate links to failed cases, including the baseline replay
   where present.
 
-This adapter imports development archives. Keep independent confirmation,
-curated build gates and production pin changes separate.
+## Schedule a study before collecting results
+
+Install the pinned PyPI distribution `pystoneburner` from requirements-dev.txt.
+It provides the `stoneburner` command. Use one private database per campaign.
+Generate the two manifests with discovery's planning mode first.
+
+    for tables in none detected; do
+        python3 tools/hvsc_discovery.py /hvsc --catalog out/catalog.json \
+            --sample 16 --seed 1 --folds 5 --fold 0 --calls 100 --plan \
+            --stages "$tables" --out "out/design-$tables" || exit 1
+    done
+    base=$(python3 tools/liftplan.py out/design-none/sample.json out/dev.json --calls 100 --budget 4)
+    arm=$(python3 tools/liftplan.py out/design-detected/sample.json)
+    campaign() { stoneburner --db out/campaign.sqlite "$@"; }
+    study=$(campaign register out/dev.json "$base" | jq -er .)
+    jq -n --arg arm "$arm" '[{arm:$arm,source:"explore"}]' > out/proposals.json
+    campaign ask "$study" out/proposals.json > out/lease.json
+    token=$(jq -er .token out/lease.json) || exit 1
+
+Run Collect above for the reserved baseline and proposal. A null lease means
+no work is available. Use `ask --ttl SECONDS` for jobs longer than an hour.
+The plan fixes every census class even if both arms have zero observations.
+Use `liftplan.py --gates PATH` to include the baseline curated metric names
+when scoring both arms with curated gates. The plan's --calls sets replay
+length. Discovery records the proof scope separately.
+
+    python3 tools/liftbundle.py out/study.json out/pair --plan out/dev.json
+    campaign import out/pair --token "$token"
+    campaign show "$study"
+
+For another proposal reuse the plan and database with a fresh pair directory.
+For a nomination, choose a primary gain and generate a baseline manifest
+with the same discovery options on fold 1 in out/holdout-design. Lock
+before evaluating either arm on that fold.
+
+    python3 tools/liftplan.py out/holdout-design/sample.json out/confirm.json --calls 100 --confirmation
+    campaign lock "$study" "$arm" statements out/confirm.json
+
+Repeat Collect on fold 1 in fresh directories, writing out/holdout.json.
+Stoneburner checks family separation and permits one confirmation read.
+
+    python3 tools/liftbundle.py out/holdout.json out/sealed --plan out/confirm.json
+    campaign confirm out/sealed
+
+Review any recommendation and curated build gates before explicit acceptance.
+Production pin changes remain separate.
