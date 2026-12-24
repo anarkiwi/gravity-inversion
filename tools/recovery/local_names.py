@@ -3,7 +3,7 @@
 from collections import defaultdict
 import re
 
-from wayward_eagle.legible import opaque
+from wayward_eagle import legible
 
 from recovery.arithmetic_roles import constant
 from recovery.global_roles import Flow, hardware
@@ -57,8 +57,12 @@ OPERAND = {
 
 
 def named(name):
-    """A spelling at least one word of which carries meaning."""
-    return bool(name) and not opaque({name})
+    """A spelling with a meaningful word that is not a lifter helper's."""
+    return bool(
+        name
+        and not name.startswith("CGEN_")
+        and any(map(legible.meaningful, legible.words(name)))
+    )
 
 
 def bits(mask):
@@ -357,7 +361,7 @@ class Names(Values):
             (fn.name, var)
             for fn in self.funcs.values()
             for var, decls in fn.bindings.items()
-            if not named(var)
+            if legible.opaque({var})
             and len(decls) == 1
             and fn.unique_scalar(var, text(field(decls[0], "type")))
         ]
