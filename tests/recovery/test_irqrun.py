@@ -65,5 +65,12 @@ def test_failures_are_classified(lift, tmp_path, monkeypatch):
     monkeypatch.setattr(irqrun.interrupt, "verify_translation", diverge)
     ran = irqrun.measure(lift, tmp_path, tmp_path / "tune.sid", {"1": 5})
     assert ran["stage"] == "run" and ran["cause"].startswith("run: song _ SID write")
+
+    def untranslated(*_):
+        raise RuntimeError("untranslated opcode $4C at $DC04")
+
+    monkeypatch.setattr(irqrun.interrupt, "verify_translation", untranslated)
+    ran = irqrun.measure(lift, tmp_path, tmp_path / "tune.sid", {"1": 5})
+    assert ran["cause"] == "run: untranslated opcode $_ at $_"
     lift.write_text(STEP.replace("s->a", "s->missing"), encoding="utf8")
     assert irqrun.measure(lift, tmp_path, None, {})["stage"] == "compile"

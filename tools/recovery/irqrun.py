@@ -34,7 +34,7 @@ def run(library, sid, cycles):
             interrupt.verify_translation(image, int(song), count, library)
             for song, count in sorted(cycles.items())
         ]
-    except ValueError as error:
+    except (ValueError, RuntimeError) as error:
         return failure("run", f"error: {error}")
     return {
         "writes": writes,
