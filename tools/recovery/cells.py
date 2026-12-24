@@ -104,6 +104,7 @@ class Unit:
             for name, body in INIT.findall(header)
             if name in blocks
         }
+        self.numbers = {name: str(value) for name, value in self.values.items()}
         self.tables = {}
         self.enumerators = set()
         self.lanes = {
@@ -288,7 +289,7 @@ class Unit:
                 return None
         elif addr.type == "call_expression":
             return self.lanes.get(text(field(addr, "function")))
-        target = sid(addr, self.symbols)
+        target = sid(addr, self.numbers)
         return target[0] if target else None
 
     def _collect(self, fn):
@@ -528,8 +529,11 @@ class Unit:
             return name
         return None
 
-    def action(self, fn, spans=None):
-        """Name the machine transition a function or one of its regions performs."""
+    def action(self, fn, spans=None, apart=None):
+        """Name the machine transition a function or one of its regions performs.
+
+        Stores to the cell ``apart`` are bookkeeping of the caller's question.
+        """
 
         def inside(node):
             return spans is None or any(a <= node.start_byte < b for a, b in spans)
@@ -548,9 +552,18 @@ class Unit:
         changes = defaultdict(set)
         for key, sites in self.stores.items():
             for owner, node, change in sites:
-                if owner is fn and inside(node):
+                if owner is fn and inside(node) and key != apart:
                     changes[key].add(change)
+        called = [self.funcs[n] for n in names if n in self.funcs]
+        if not changes and len(called) == 1 and called[0] is not fn:
+            return self.action(called[0])
         return _transition(changes)
+
+    def lines(self, fn):
+        """Source lines of a function's own stores and device writes."""
+        sites = [s[1] for found in self.stores.values() for s in found if s[0] is fn]
+        sites += [c for c in fn.nodes["call_expression"] if self.register(fn, c)]
+        return sorted({line(node) for node in sites} or {line(fn.body)})
 
     def _result(self, fn):
         """Name a function without effects by the one role its result takes."""
@@ -611,14 +624,14 @@ class Roles:
         """Separate named constants and indexed read-only tables from state."""
         if key in self.unit.values:
             return "constant"
-        indexed = self.unit.indexes.get(key) and not self.unit.stores.get(key)
-        return "table" if indexed else "cell"
+        constant = key in self.unit.tables or "const " in self.unit.symbols.get(key, "")
+        return "table" if constant and self.unit.indexes.get(key) else "cell"
 
     def machine(self, key):
         """Summarize the transition kinds, strides and values of one cell."""
-        kinds = Counter(site[2][0] for site in self.unit.stores[key])
-        strides = {s[2][1] for s in self.unit.stores[key] if s[2][0] == "step"}
-        values = {s[2][1] for s in self.unit.stores[key] if s[2][0] == "set"}
+        kinds = Counter(site[2][0] for site in self.unit.stores.get(key, ()))
+        strides = {s[2][1] for s in self.unit.stores.get(key, ()) if s[2][0] == "step"}
+        values = {s[2][1] for s in self.unit.stores.get(key, ()) if s[2][0] == "set"}
         tests = [e for e in self.unit.evidence[key] if e[0][0] == "test"]
         values |= {e[0][2][1] for e in tests if e[0][1] == "whole" and e[0][2][1]}
         if strides:
@@ -662,7 +675,9 @@ class Roles:
             suffix = {"cell": cell, "constant": constant, "table": table}[kind]
             if len(names) != 1 or suffix is None:
                 return None
-            return suffix.replace("@", next(iter(names)))
+            name = next(iter(names))
+            own = operand and re.fullmatch(operand[0] + r"_(?:base|addr)_(lo|hi)", name)
+            return suffix.replace("@", "redirect_" + own[1] if own else name)
 
         if kind == "constant" and by["address"]:
             yield _register(unit.values[key]), False
@@ -674,7 +689,7 @@ class Roles:
         yield one(
             sinks, f"@_{role}" if ticking else "stored_@", "@_value", "@_table"
         ), False
-        loads = {s[2][1] for s in unit.stores[key] if s[2][0] == "load"}
+        loads = {s[2][1] for s in unit.stores.get(key, ()) if s[2][0] == "load"}
         if loads and set(kinds) <= {"load", "set", "restore"}:
             names = {named(k) for k in loads if legible(k)}
             yield one(names, "stored_@"), any(not legible(k) for k in loads)
@@ -702,7 +717,7 @@ class Roles:
         feedback = any(
             site[1] == node and site[2][0] in ("step", "accumulate")
             for item, _, node in by["store"]
-            for site in unit.stores[item[2]]
+            for site in unit.stores.get(item[2], ())
         )
         suffix = "@_step" if feedback else "@_offset"
         yield one(names, suffix, suffix, suffix + "_table"), pending
@@ -725,6 +740,38 @@ class Roles:
             yield role, False
         if operand:
             yield f"{operand[0]}_operand{operand[1]}", False
+
+    def states(self, key):
+        """Name the literals a mode is compared with by what each arm performs.
+
+        Returns ``{value: (action, literal nodes)}`` over guards and stores.
+        """
+        unit = self.unit
+        actions, sites = defaultdict(set), defaultdict(list)
+        for (kind, how, other), fn, node in unit.evidence[key]:
+            if kind != "test" or how != "whole" or node.type != "binary_expression":
+                continue
+            literal = next(
+                (n for n in node.named_children if n.type == "number_literal"), None
+            )
+            guard = node.parent.parent
+            if operator(node) not in ("==", "!=") or literal is None:
+                continue
+            arm = guard.type == "if_statement" and field(
+                guard, "consequence" if operator(node) == "==" else "alternative"
+            )
+            span = [(arm.start_byte, arm.end_byte)] if arm else []
+            actions[other[1]].add(unit.action(fn, span, key) if span else None)
+            sites[other[1]].append(literal)
+        for _, node, change in unit.stores.get(key, ()):
+            value = field(node, "right")
+            if change[0] == "set" and value and value.type == "number_literal":
+                sites[change[1]].append(value)
+        return {
+            value: (min(found), sites[value])
+            for value, found in actions.items()
+            if len(found) == 1 and None not in found
+        }
 
     def select(self, final=False):
         """Name each anonymous cell whose strongest evidence is resolved.
@@ -819,10 +866,13 @@ def _carries(fn):
             if n.parent.type in ("init_declarator", "assignment_expression")
             and (field(n.parent, "declarator") or field(n.parent, "left")) == n
         ]
-        if not values or not all(
+        flags = [
             (v.type == "binary_expression" and operator(v) in COMPARE + ("||", "&&"))
             or (v.type == "unary_expression" and text(v).startswith("!"))
             for v in values
+        ]
+        if not any(flags) or not all(
+            flag or text(v) in ("0", "1") for flag, v in zip(flags, values)
         ):
             continue
         signs = set()
@@ -921,4 +971,20 @@ def rewrite(source, header):
         aliases.update(names)
         final, carried = False, {}
         unit = Unit(source, header)
-    return source, header, {"aliases": aliases, "locals": local, "machines": machines}
+    edits, values = [], {}
+    for key in sorted(unit.stores):
+        if legible(key) and roles.machine(key)[0] == "mode":
+            for value, (action, nodes) in sorted(roles.states(key).items()):
+                name = unique(f"{stem(key)}_{action}".upper(), taken)
+                values[name] = text(nodes[0])
+                edits.extend({(n.start_byte, n.end_byte, name) for n in nodes})
+                machines.setdefault(key, {"cell": key, "role": "mode"}).setdefault(
+                    "states", {}
+                )[name] = value
+    if edits:
+        source = format_changes(splice(source, edits), source)
+        header = extend_header(
+            header, {}, [f"#define {name} {value}" for name, value in values.items()]
+        )
+    stats = {"aliases": aliases, "locals": local, "machines": machines}
+    return source, header, dict(stats, states=values)

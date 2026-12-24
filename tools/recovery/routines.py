@@ -115,8 +115,9 @@ def rewrite(source, header):
         if not any(text(n) == "static" for n in fn.body.parent.named_children):
             continue
         action = _action(fn, symbols, lanes)
-        if not action and (role := unit.action(unit.funcs[name])):
-            action = role, [line(fn.body)]
+        role = unit.action(unit.funcs[name])
+        if role and not (action and action[0].startswith(("add_", "subtract_"))):
+            action = role, unit.lines(unit.funcs[name])
         if action:
             role, sites = action
             names[name] = unique(role, taken)
