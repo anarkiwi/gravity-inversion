@@ -20,12 +20,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Fixture inputs
+        id: inputs
+        run: echo "fixtures=${{ hashFiles('fixtures.toml', 'requirements.txt', 'Makefile', 'tunes/*/Makefile') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
             fixtures
             .fixturecache/objects
-          key: fixtures-${{ hashFiles('fixtures.toml', 'requirements.txt', 'Makefile', 'tunes/*/Makefile') }}
+          key: fixtures-${{ steps.inputs.outputs.fixtures }}
           restore-keys: fixtures-
       - uses: docker/setup-buildx-action@v4
       - name: Load compiler and test dependencies
@@ -63,21 +66,25 @@ jobs:
         run: |
           set -o pipefail
           digest=$(docker run --rm gravity-inversion-test sh -ec 'python -VV && pip freeze --all' | sha256sum)
-          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
+          {
+            echo "maps=maps-${{ matrix.suite }}-${digest%% *}-${{ hashFiles('tools/playmap.py') }}"
+            echo "lifts=lifts-${digest%% *}-${{ hashFiles('tools/transliterate.py', 'tools/sidtrace.py', 'tools/runscope.py', 'tools/interrupt_lift.py') }}"
+            echo "songs=${{ hashFiles('tools/tunetest.py', 'tunes/**/*.py', 'tunes/*/constructs.json', 'fixtures/**') }}"
+          } >> "$GITHUB_OUTPUT"
           mkdir -p "$RUNNER_TEMP/footprints" "$RUNNER_TEMP/lifts"
       - name: Reference coverage maps
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/footprints
-          key: maps-${{ matrix.suite }}-${{ steps.emulator.outputs.digest }}-${{ hashFiles('tools/playmap.py') }}-${{ hashFiles('tools/tunetest.py', 'tunes/**/*.py', 'tunes/*/constructs.json', 'fixtures/**') }}
-          restore-keys: maps-${{ matrix.suite }}-${{ steps.emulator.outputs.digest }}-${{ hashFiles('tools/playmap.py') }}-
+          key: ${{ steps.emulator.outputs.maps }}-${{ steps.emulator.outputs.songs }}
+          restore-keys: ${{ steps.emulator.outputs.maps }}-
       - name: Compact player translations
         if: matrix.suite == 'tunes'
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/lifts
-          key: lifts-${{ steps.emulator.outputs.digest }}-${{ hashFiles('tools/transliterate.py', 'tools/sidtrace.py', 'tools/runscope.py', 'tools/interrupt_lift.py') }}-${{ hashFiles('tunes/**/*.py', 'fixtures/**') }}
-          restore-keys: lifts-${{ steps.emulator.outputs.digest }}-${{ hashFiles('tools/transliterate.py', 'tools/sidtrace.py', 'tools/runscope.py', 'tools/interrupt_lift.py') }}-
+          key: ${{ steps.emulator.outputs.lifts }}-${{ steps.emulator.outputs.songs }}
+          restore-keys: ${{ steps.emulator.outputs.lifts }}-
       # The ROMs are mounted into the test container, never into an image layer or the build cache.
       - name: Test
         env:
