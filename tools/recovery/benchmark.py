@@ -3,7 +3,7 @@
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from functools import lru_cache
+from functools import lru_cache, partial
 import hashlib
 import json
 from pathlib import Path
@@ -16,7 +16,7 @@ import traceback
 from tqdm import tqdm
 from wayward_eagle.census import COGNITIVE, census
 
-from recovery import c64run
+from recovery import c64run, irqrun
 from recovery.indirect import functions
 from recovery.objects import C64, object_bytes
 from recovery.pipeline import recover
@@ -34,6 +34,7 @@ VALID = ("identical", "replayed")
 HARNESS = (
     TOOLS / "benchmark.py",
     TOOLS / "c64run.py",
+    TOOLS / "irqrun.py",
     TOOLS / "objects.py",
     TOOLS.parent / "sidtrace.py",
     C64 / "driver.c",
@@ -130,9 +131,16 @@ def built(path, target):
         return None
 
 
-def original(path, mos, calls, caches):
-    """Measure the input once: its census and its run as a linked C64 program."""
-    mark = fingerprint(mos, calls, files=HARNESS)
+def runner(path, calls, sid):
+    """The run that judges a lift: its SID's timed machine, else a linked C64 program."""
+    if sid:
+        return partial(irqrun.measure, sid=sid, cycles=irqrun.scope(path))
+    return partial(c64run.measure, calls=calls)
+
+
+def original(path, mos, scope, caches):
+    """Measure the input once: its census and its run under jennings."""
+    mark = fingerprint(mos, *map(str, scope), files=HARNESS)
     for cache in caches:
         row = stored(cache, mark)
         if row:
@@ -142,7 +150,7 @@ def original(path, mos, calls, caches):
         row["before"], row["residual"] = measure(path)
     if mos:
         with TemporaryDirectory() as directory:
-            row["c64"] = c64run.summary(c64run.measure(path, directory, calls))
+            row["c64"] = c64run.summary(runner(path, *scope)(path, directory))
         info = path.with_name("info.json")
         if "trap" in row["c64"] and info.exists():
             listed = json.loads(info.read_bytes()).get("traps", {})
@@ -154,10 +162,10 @@ def original(path, mos, calls, caches):
 
 
 class Validator:
-    """Accept a candidate pair by identical objects, else by its C64 run."""
+    """Accept a candidate pair by identical objects, else by its run."""
 
-    def __init__(self, path, mos, calls):
-        self.lift = path, mos, calls
+    def __init__(self, path, mos, scope):
+        self.lift = path, mos, runner(path, *scope)
         self.host = built(path, False)
         self.accepted = built(path, True) if mos else None
         self.arm, self.reading, self.reasons = None, None, []
@@ -166,11 +174,11 @@ class Validator:
         """Run the input once more, keeping its writes for comparison."""
         if self.arm is None:
             with TemporaryDirectory() as directory:
-                self.arm = c64run.measure(self.lift[0], directory, self.lift[2])
+                self.arm = self.lift[2](self.lift[0], directory)
         return self.arm
 
     def __call__(self, source, header):
-        path, mos, calls = self.lift
+        path, mos, measured = self.lift
         with TemporaryDirectory() as directory:
             candidate = Path(directory) / path.name
             candidate.write_text(source, encoding="utf8")
@@ -183,7 +191,7 @@ class Validator:
             first = self.original()
             reasons = ["original " + first["cause"]] if "stage" in first else None
             if reasons is None:
-                arm = c64run.measure(candidate, directory, calls)
+                arm = measured(candidate, directory)
                 reasons = c64run.judge(first, arm)
             self.reasons.extend(reasons)
             if reasons:
@@ -192,14 +200,14 @@ class Validator:
             return True
 
 
-def compare(path, output, mos=True, calls=CALLS, caches=()):
+def compare(path, output, mos=True, scope=(CALLS, None), caches=()):
     """Recover one lift, keeping each stage whose result is validated."""
     caches = [output.with_name("original.json"), *caches]
-    row = {"original": original(path, mos, calls, caches)}
+    row = {"original": original(path, mos, scope, caches)}
     if "before" not in row["original"]:
         return row
     before = row["original"]["before"]
-    accept = Validator(path, mos, calls)
+    accept = Validator(path, mos, scope)
     source, header, stats = recover(path, verify_views=mos, accept=accept)
     output.write_text(source, encoding="utf8")
     output.with_suffix(".h").write_text(header, encoding="utf8")
@@ -246,11 +254,11 @@ def crash_site(error):
     return f"{Path(frame.filename).name}:{frame.lineno} {frame.name}"
 
 
-def one(path, output, mos, calls, caches):
+def one(path, output, mos, scope, caches):
     """Write one lift's result, recording any exception by type and site."""
     output.parent.mkdir(parents=True, exist_ok=True)
     try:
-        row = compare(path, output, mos, calls, caches)
+        row = compare(path, output, mos, scope, caches)
     except Exception as error:  # pylint: disable=broad-exception-caught
         cache = stored(output.with_name("original.json"), None)
         row = {
@@ -262,7 +270,8 @@ def one(path, output, mos, calls, caches):
             },
         }
     output.with_name("result.json").write_text(
-        json.dumps({"fingerprint": fingerprint(mos, calls), **row}), encoding="utf8"
+        json.dumps({"fingerprint": fingerprint(mos, *map(str, scope)), **row}),
+        encoding="utf8",
     )
 
 
@@ -313,6 +322,7 @@ def select(roots, keys=None, calls=CALLS):
                         "family": meta.get("family"),
                         "interrupt": bool(state.get("interrupt")),
                         "calls": (state.get("scope", {}).get("calls") or [calls])[0],
+                        "sid": meta.get("path"),
                     },
                 )
     return chosen
@@ -472,9 +482,19 @@ def load(directory):
 
 
 def run(  # pylint: disable=too-many-arguments
-    roots, dest, *, jobs=1, mos=True, keys=None, baseline=None, partial=False
+    roots,
+    dest,
+    *,
+    jobs=1,
+    mos=True,
+    keys=None,
+    baseline=None,
+    stored_only=False,
+    hvsc=None,
 ):
-    """Process each selected lift, including controls with unchanged source."""
+    """Process each selected lift, including controls with unchanged source.
+
+    With `hvsc`, an interrupt-path lift runs against its SID on the timed machine."""
     roots = [roots] if isinstance(roots, Path) else list(roots)
     if any(dest.resolve() == root.resolve() for root in roots):
         raise ValueError("Use a separate output directory")
@@ -488,13 +508,18 @@ def run(  # pylint: disable=too-many-arguments
         key, (path, meta) = item
         output = dest / key / "lift.c"
         result = output.with_name("result.json")
-        if partial:
+        sid = meta.pop("sid")
+        timed = hvsc and meta["interrupt"] and sid and str(hvsc / sid)
+        scope = (meta["calls"], timed or None)
+        if stored_only:
             row = stored(result, None)
             if row is None:
                 return key, None
         else:
-            row = stored(result, fingerprint(mos, meta["calls"])) or isolated(
-                path, output, [*options, "--calls", str(meta["calls"])]
+            row = stored(result, fingerprint(mos, *map(str, scope))) or isolated(
+                path,
+                output,
+                [*options, "--calls", str(scope[0]), *(["--sid", timed] * bool(timed))],
             )
         row.pop("stats", None)
         row.pop("fingerprint", None)
@@ -559,7 +584,13 @@ def main():
     parser.add_argument(
         "--partial", action="store_true", help="Summarize stored results only"
     )
+    parser.add_argument(
+        "--hvsc",
+        type=Path,
+        help="C64Music root: run interrupt-path lifts on their SIDs",
+    )
     parser.add_argument("--calls", type=int, default=CALLS, help=argparse.SUPPRESS)
+    parser.add_argument("--sid", help=argparse.SUPPRESS)
     parser.add_argument("--one", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.one:
@@ -568,7 +599,8 @@ def main():
             if args.baseline
             else []
         )
-        one(args.input[0], args.output, not args.no_mos, args.calls, caches)
+        scope = (args.calls, args.sid)
+        one(args.input[0], args.output, not args.no_mos, scope, caches)
         return
     run(
         args.input,
@@ -577,7 +609,8 @@ def main():
         mos=not args.no_mos,
         keys=args.keys and set(json.loads(args.keys.read_bytes())),
         baseline=args.baseline,
-        partial=args.partial,
+        stored_only=args.partial,
+        hvsc=args.hvsc,
     )
 
 

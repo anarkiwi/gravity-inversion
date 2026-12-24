@@ -80,7 +80,9 @@ def test_cohorts(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(benchmark, "isolated", unexpected)
     again = benchmark.run([first, second], output, mos=False, baseline=output)
     assert again == rows
-    partial = benchmark.run([first, second], tmp_path / "new", mos=False, partial=True)
+    partial = benchmark.run(
+        [first, second], tmp_path / "new", mos=False, stored_only=True
+    )
     assert not partial
 
 
@@ -135,7 +137,7 @@ def test_crash_is_recorded(tmp_path, monkeypatch):
         return pipeline.chain("", "", "lift.h", None)[9]
 
     monkeypatch.setattr(benchmark, "recover", fail)
-    benchmark.one(path, output, False, 3, [])
+    benchmark.one(path, output, False, (3, None), [])
     row = json.loads(output.with_name("result.json").read_bytes())
     assert row["crash"]["type"] == "IndexError"
     assert row["crash"]["site"].startswith("test_benchmark.py") is False
@@ -185,7 +187,7 @@ def test_stage_fallback(tmp_path, monkeypatch):
 def test_c64_tiers(tmp_path):
     """Accept a different program only if it writes the same and costs no more."""
     original = player(tmp_path, "original", BEAT)
-    accept = benchmark.Validator(original, True, 4)
+    accept = benchmark.Validator(original, True, (4, None))
     header = HEADER
 
     def candidate(body):
@@ -200,12 +202,14 @@ def test_c64_tiers(tmp_path):
     assert not accept(candidate("undefined_function();"), header)
     assert accept.reasons[-1].startswith("compile: ")
     assert accept.reading is None
-    row = benchmark.original(original, True, 4, [tmp_path / "cache.json"])
+    row = benchmark.original(original, True, (4, None), [tmp_path / "cache.json"])
     assert row["c64"]["calls"] == 4 and row["c64"]["events"] == 5
     assert row["c64"]["cycles"] >= 4 * row["c64"]["peak"] > 0
-    assert benchmark.original(original, True, 4, [tmp_path / "cache.json"]) == row
+    assert (
+        benchmark.original(original, True, (4, None), [tmp_path / "cache.json"]) == row
+    )
     padded = player(tmp_path, "padded", BEAT.replace("beat++", "beat++ + (beat & 0)"))
-    wide = benchmark.Validator(padded, True, 4)
+    wide = benchmark.Validator(padded, True, (4, None))
     wide.accepted = b""
     assert wide(candidate(BEAT), header)
     assert wide.reading["digest"] == row["c64"]["digest"]
@@ -218,7 +222,7 @@ def test_c64_failures(tmp_path):
     assert stop["cause"] == "run: trap" and stop["trap"] == 5
     assert stop["detail"].startswith("call 4: jam")
     (trapping.with_name("info.json")).write_text('{"traps": {"5": ["deopt", 1]}}')
-    row = benchmark.original(trapping, True, 6, [tmp_path / "trap.json"])
+    row = benchmark.original(trapping, True, (6, None), [tmp_path / "trap.json"])
     assert row["c64"]["cause"] == "run: trap (deopt)"
     assert benchmark.tier({"original": row, "identical": True}) == "unrunnable"
     unlinked = case(tmp_path, "step")
