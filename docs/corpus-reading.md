@@ -15,6 +15,10 @@ A cohort holds `<case>/lift.c`, `lift.h` and optionally `status.json` (`interrup
 families. A case found in several cohorts is taken from the first that holds its pair.
 `--keys` restricts the run to a JSON list of cases.
 
+An interrupt-path lift has no `tune_init` or `tune_play` to link. With `--hvsc C64Music` it is
+compiled for the host and run against its SID, `path` in `sample.json`, on jennings-handler's
+timed machine for the cycles `info.json` records. Without the option it is `unrunnable`.
+
 Each lift runs in its own interpreter with a time limit, so an exception, a fault or a
 timeout is recorded for that lift (type and innermost recovery frame) and the run goes on.
 `OUT/<case>/result.json` is reused by a later run made with the same recovery sources and
