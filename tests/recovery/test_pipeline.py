@@ -63,3 +63,23 @@ def test_view_selection(monkeypatch, match):
         assert selection["mode"] == "accessors" and "#define column_r0_08" in result
     else:
         assert selection["mode"] == "unchanged" and result == source
+
+
+def test_view_acceptance(monkeypatch):
+    """An accepting run decides each mode in place of object identity."""
+    source = '#include "lift.h"\nCGEN_STORAGE\nvoid f(uint8_t i){R0[4]+=R0[8+i];}\n'
+    header = "#include <stdint.h>\n#define R0_LEN 512\n#define CGEN_STORAGE uint8_t R0[R0_LEN];\n"
+    site = SimpleNamespace(cls="raw-memory", detail="R0 reference")
+    monkeypatch.setattr(pipeline, "census", lambda *_: SimpleNamespace(sites=[site]))
+    monkeypatch.setattr(pipeline, "object_bytes", lambda *_: b"never equal")
+    offered = []
+
+    def accept(result, _):
+        offered.append(result)
+        return len(offered) > 1
+
+    result, selection = pipeline.views(source, header, "lift.h", True, accept)
+    assert selection["mode"] == "indexed" and result == offered[1]
+    assert "static uint8_t *const" in offered[0]
+    refused = pipeline.views(source, header, "lift.h", True, lambda *_: False)
+    assert refused == (source, {"mode": "unchanged"})

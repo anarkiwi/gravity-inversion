@@ -42,8 +42,8 @@ PASSES = (
 )
 
 
-def views(source, header, name, verify):
-    """Select typed views, optionally requiring unchanged C64 object code."""
+def views(source, header, name, verify, accept=None):
+    """Select the first typed-view mode whose C64 object or run is accepted."""
     if "\nCGEN_STORAGE\n" not in source:
         return source, {"mode": "none"}
     with TemporaryDirectory() as directory:
@@ -59,7 +59,10 @@ def views(source, header, name, verify):
         original = object_bytes(path, True) if verify else None
         for mode in ("both", "indexed", "fixed", "accessors"):
             result, _, stats = typed_views.rewrite(source, header, blocks, mode)
-            if verify and result != source:
+            if accept and result != source:
+                if not accept(result, header):
+                    continue
+            elif verify and result != source:
                 path.write_text(result, encoding="utf8")
                 if object_bytes(path, True) != original:
                     continue
@@ -67,14 +70,14 @@ def views(source, header, name, verify):
     return source, {"mode": "unchanged"}
 
 
-def stages(name, verify):
+def stages(name, verify, accept=None):
     """Every rewrite in order, each from a pair to a pair and its evidence."""
 
     def start(source, header):
         return (*initial.rewrite(source, header, name), {})
 
     def select(source, header):
-        source, selection = views(source, header, name, verify)
+        source, selection = views(source, header, name, verify, accept)
         return source, header, selection
 
     yield "initial", start
@@ -87,7 +90,7 @@ def stages(name, verify):
 def chain(source, header, name, verify, accept=None):
     """Apply the stages, keeping a stage only if its result is accepted."""
     stats = {"rejected": []}
-    for label, rewrite in stages(name, verify):
+    for label, rewrite in stages(name, verify, accept):
         result, extended, evidence = rewrite(source, header)
         changed = (result, extended) != (source, header)
         if changed and accept and not accept(result, extended):
@@ -105,7 +108,7 @@ def recover(path, *, verify_views=False, accept=None):
     kept only if the pair it produces is accepted."""
     filename = path.with_name(path.stem.removesuffix("_play") + ".h")
     pair = path.read_text(encoding="utf8"), filename.read_text(encoding="utf8")
-    source, header, stats = chain(*pair, filename.name, verify_views)
+    source, header, stats = chain(*pair, filename.name, verify_views and not accept)
     if accept and (source, header) != pair and not accept(source, header):
         source, header, stats = chain(*pair, filename.name, verify_views, accept)
     return source, header, stats

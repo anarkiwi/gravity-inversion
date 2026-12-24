@@ -1,5 +1,6 @@
 """Link a generated player with the C64 driver and run it under jennings."""
 
+from functools import cache
 import hashlib
 from pathlib import Path
 import re
@@ -29,16 +30,31 @@ def failure(stage, detail):
     }
 
 
+@cache
+def fixed_layout():
+    """Command prefix that links without address-space randomization.
+
+    The LTO link orders some of its work by address, so a randomized or
+    threaded link of the same objects yields programs of different sizes.
+    The prefix is empty where the host forbids changing the personality.
+    """
+    prefix = ["setarch", "-R"]
+    probe = subprocess.run(prefix + ["true"], capture_output=True, check=False)
+    return [] if probe.returncode else prefix
+
+
 def build(source, directory):
     """Compile and link one translation unit into a PRG beside its ELF."""
     prg = Path(directory) / "lift.prg"
     command = ["mos-c64-clang", "-Os", "-I", source.parent, "-I", C64]
+    link = fixed_layout() + command + ["-Wl,--threads=1"]
     for stage, arguments in (
-        ("compile", ["-c", source, "-o", prg.with_suffix(".o")]),
-        ("link", ["-o", prg, prg.with_suffix(".o"), DRIVER]),
+        ("compile", command + ["-c", source, "-o", "lift.o"]),
+        ("compile", command + ["-c", DRIVER, "-o", "driver.o"]),
+        ("link", link + ["-o", prg.name, "lift.o", "driver.o"]),
     ):
         done = subprocess.run(
-            command + arguments, capture_output=True, text=True, check=False
+            arguments, capture_output=True, text=True, check=False, cwd=directory
         )
         if done.returncode:
             return failure(stage, done.stderr)
