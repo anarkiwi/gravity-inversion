@@ -209,11 +209,13 @@ class Values:
             table = unwrap(field(node, "argument"))
             if table.type == "identifier" and text(table) not in fn.bindings:
                 return (text(table), True) if named(text(table)) else None
+        if node.type == "field_expression":
+            return text(field(node, "field")), True
         if node.type == "call_expression":
             name = text(field(node, "function"))
             if named(name) and name in self.macros:
                 return name.removeprefix("read_"), True
-            if named(name) and name in self.funcs:
+            if named(name) and (name in self.funcs or name in fn.params):
                 return name + "_result", False
         return None
 
@@ -291,6 +293,15 @@ class Values:
                 return name and name + "_carry"
         return None
 
+    def shifted(self, fn, node):
+        """A named operand shifted right by a literal: its name and the shift."""
+        node = strip(node)
+        if node.type != "binary_expression" or operator(node) != ">>":
+            return None
+        name = self.operand(fn, unwrap(field(node, "left")))
+        shift = self.number(unwrap(field(node, "right")))
+        return (name, shift) if name and shift is not None else None
+
     def derived(self, fn, node):  # pylint: disable=too-many-return-statements
         """Name one operation applied to named operands."""
         if self.half(fn, node):
@@ -314,6 +325,11 @@ class Values:
         first, value = self.operand(fn, left), self.number(right)
         if value is None and self.number(left) is not None and op in "+&|^*":
             first, value = self.operand(fn, right), self.number(left)
+        if op == "&" and value is not None and (field_ := self.shifted(fn, left)):
+            return f"{field_[0]}_{bits(value << field_[1])}"
+        if op == "-" and self.number(left) is not None:
+            second = self.operand(fn, right)
+            return second and f"{second}_from_{self.number(left)}"
         if not first:
             return None
         if value is not None:
@@ -630,14 +646,67 @@ class Names(Values):
                 if not fn or len(params) != len(fn.params):
                     continue
                 for ident, name in zip(params, fn.params):
-                    new = mapping[fn.name].get(name, name)
+                    new = mapping.get(fn.name, {}).get(name, name)
                     if ident is not None and ident.type == "identifier":
                         if text(ident) != new:
                             yield ident.start_byte, ident.end_byte, new
 
 
+def scopes(fn, taken):
+    """Give each block's declaration of a repeated name a spelling of its own.
+
+    Yields ``(node, spelling, name)`` for every occurrence bound by a
+    declaration after the first; a name some occurrence of which no
+    declaration's block encloses is left alone."""
+    for var, decls in fn.bindings.items():
+        if len(decls) < 2 or any(d.type != "declaration" for d in decls):
+            continue
+        blocks = []
+        for decl in decls:
+            block = decl.parent
+            while block.type not in ("compound_statement", "for_statement"):
+                block = block.parent
+            blocks.append((block.end_byte - block.start_byte, decl, block))
+        blocks.sort(key=lambda item: item[0])
+        owners = [
+            next(
+                (
+                    index
+                    for index, (_, decl, block) in enumerate(blocks)
+                    if decl.start_byte <= node.start_byte < block.end_byte
+                ),
+                None,
+            )
+            for node in fn.ids[var]
+        ]
+        if None in owners:
+            continue
+        spelled = {index: unique(var, taken) for index in sorted(set(owners))[1:]}
+        for node, owner in zip(fn.ids[var], owners):
+            if owner in spelled:
+                yield node, spelled[owner], var
+
+
+def split(source, header):
+    """Rename block-scoped redeclarations apart: ``{function: {spelling: name}}``."""
+    funcs = translation_unit(source)[1]
+    taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
+    origins, edits = defaultdict(dict), []
+    for fn in funcs.values():
+        for node, spelling, name in scopes(fn, taken):
+            origins[fn.name][spelling] = name
+            edits.append((node.start_byte, node.end_byte, spelling))
+    return splice(source, edits), origins
+
+
 def rewrite(source, header):
-    """Rename bindings in place: a local's spelling never reaches the object."""
+    """Rename bindings in place: a local's spelling never reaches the object.
+
+    Declarations of one name in several blocks are solved as separate
+    bindings; those given the same role share its spelling again, and those
+    given none keep the name they had."""
+    original = source
+    source, origins = split(source, header)
     names = Names(source, header)
     roles = names.solve()
     words = re.compile(r"\b\w+\b")
@@ -647,21 +716,25 @@ def rewrite(source, header):
     edits, mapping = [], {}
     for fn in names.funcs.values():
         occupied = taken | set(words.findall(text(fn.body)))
-        mapping[fn.name] = {
-            var: unique(role, occupied) for var, role in roles[fn.name].items()
-        }
+        origin = origins[fn.name]
+        spelled = {}
+        for var, role in roles[fn.name].items():
+            key = origin.get(var, var), role
+            if key not in spelled:
+                spelled[key] = unique(role, occupied)
+            mapping.setdefault(fn.name, {})[var] = spelled[key]
         edits.extend(
             (n.start_byte, n.end_byte, new)
-            for var, new in mapping[fn.name].items()
+            for var, new in {**origin, **mapping.get(fn.name, {})}.items()
             for n in fn.ids[var]
         )
     edits.extend(names.prototypes(mapping))
-    result = format_changes(splice(source, edits), source) if edits else source
+    result = format_changes(splice(source, edits), original) if edits else original
     return (
         result,
         header,
         {
-            "locals": {fn: m for fn, m in mapping.items() if m},
+            "locals": mapping,
             "evidence": dict(names.evidence),
         },
     )

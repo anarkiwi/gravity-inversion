@@ -40,9 +40,11 @@ also read from `--baseline`.
    stage that costs bytes or cycles does not discard the others. `rejected` lists those
    stages and `reasons` why.
 
-Typed views are chosen by the same test. The first mode whose pair is `identical` or
-`replayed` is kept for every raw block; when a mode is refused, each block is offered on
-its own and the blocks whose views pass are kept (`views.blocks`).
+Typed views are chosen by the same test, per raw block. Each mode in turn is offered for
+all blocks still untyped, then for one block at a time, on top of the views already kept;
+`views.blocks` maps each block to the mode kept for it. Pointer views come first. The
+record views that follow keep the subscript's own address arithmetic, so their object
+normally equals the input's.
 
 Both arms are compiled to `lift.o` and `driver.o` inside their own directory and linked
 with one linker thread. The llvm-mos LTO code generator still orders some decisions by
@@ -83,6 +85,13 @@ this order, from
 - the one way it is combined with named storage (`<storage>_mask`, `_offset`,
   `_subtrahend`, `_set_bits`, `_toggle_bits`).
 - its writes, when each only steps it one way (`up_counter`, `down_counter`).
+
+A name declared in several blocks of one function is solved as one binding per block.
+Bindings of one such name given the same role share its spelling, and a block whose
+binding has no evidence keeps the generated name. A member read `s->field` names its
+value by the member, a call through a named parameter by `<parameter>_result`, a literal
+shift followed by a mask by the bits kept (`p_bit0`), and a literal minus a named value
+by `<value>_from_<literal>`.
 
 Conflicting or missing evidence leaves the original spelling. Prototypes take the
 parameter names of their definitions. `stats["local_names"]["evidence"]` records each
