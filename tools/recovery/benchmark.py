@@ -8,6 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import resource
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -593,6 +594,7 @@ def main():
     parser.add_argument("--sid", help=argparse.SUPPRESS)
     parser.add_argument("--one", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     if args.one:
         caches = (
             [args.baseline / args.output.parent.name / "original.json"]
