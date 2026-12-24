@@ -2,6 +2,8 @@
 
 import re
 
+from wayward_eagle.legible import opaque
+
 from recovery.cells import Unit, group
 from recovery.global_roles import LANE, base, hardware
 from recovery.index_flow import operator
@@ -113,22 +115,40 @@ def rewrite(source, header):
         if not any(text(n) == "static" for n in fn.body.parent.named_children):
             continue
         action = _action(fn, symbols, lanes)
-        if not action and (role := unit.routine(unit.funcs[name])):
-            action = role, sorted(
-                {line(site[1]) for sites in unit.stores.values() for site in sites}
-                if False
-                else {line(fn.body)}
-            )
+        if not action and (role := unit.action(unit.funcs[name])):
+            action = role, [line(fn.body)]
         if action:
             role, sites = action
             names[name] = unique(role, taken)
             evidence[name] = {"action": role, "lines": sites}
-    if names:
-        edits = [
-            (n.start_byte, n.end_byte, names[text(n)])
-            for n in _sites(root, funcs)
-            if text(n) in names
-        ]
+    edits = [
+        (n.start_byte, n.end_byte, names[text(n)])
+        for n in _sites(root, funcs)
+        if text(n) in names
+    ]
+    labels = {}
+    for fn in unit.funcs.values():
+        if found := _labels(unit, fn):
+            labels[fn.name] = found
+            edits.extend(
+                (n.start_byte, n.end_byte, found[text(n)])
+                for n in fn.nodes["statement_identifier"]
+                if text(n) in found
+            )
+    if edits:
         source = format_changes(splice(source, edits), source)
         header = extend_header(header, names, [])
-    return source, header, {"aliases": names, "evidence": evidence, "locals": {}}
+    return source, header, {"aliases": names, "evidence": evidence, "locals": labels}
+
+
+def _labels(unit, fn):
+    """Name anonymous labels by the transition between them and the next label."""
+    marks = sorted(fn.nodes["labeled_statement"], key=lambda n: n.start_byte)
+    taken = set(fn.ids) | {text(field(n, "label")) for n in marks}
+    names = {}
+    for i, node in enumerate(marks):
+        label = text(field(node, "label"))
+        ends = [n.start_byte for n in marks[i + 1 :]] + [node.parent.end_byte]
+        if opaque([label]) and (role := unit.action(fn, [(node.start_byte, ends[0])])):
+            names[label] = unique(role, taken)
+    return names

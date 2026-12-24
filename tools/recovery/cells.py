@@ -8,7 +8,7 @@ from wayward_eagle.legible import opaque
 from recovery.index_flow import operator
 from recovery.indirect import translation_unit
 from recovery.layout_rewrite import extend_header, format_changes, unique
-from recovery.layout_types import DEFINE
+from recovery.layout_types import DEFINE, pointer
 from recovery.record_fields import FILTER, VOICE, copies, sid, unwrap
 from recovery.share_records import splice
 from recovery.traversal import arguments, field, line, text, walk
@@ -27,8 +27,9 @@ GUARDS = {
 LANE = re.compile(r"^#define (SID_V_\w+)\(k\)\s+\((0xD40[0-6]) \+ 7 \* \(k\)\)", re.M)
 ACCESSOR = re.compile(r"^#[ \t]*define[ \t]+(\w+)\(", re.M)
 PREFIX = re.compile(r"^(?:stored|saved|voice|new|read|load)_")
+INIT = re.compile(r"^#define (\w+)_INIT[ \t]*((?:\\\n|[^\n])*)", re.M)
 GENERIC = re.compile(r"(?:array|table)\d+")
-VERBS = {"step": "advance", "accumulate": "modulate", "load": "load", "set": "reset"}
+VERBS = {"accumulate": "modulate", "load": "load", "set": "reset"}
 
 
 def group(roles):
@@ -49,7 +50,7 @@ def group(roles):
 
 def stem(name):
     """Reduce a recovered name to the structure it describes."""
-    return re.sub(r"_\d+$", "", PREFIX.sub("", name))
+    return re.sub(r"(?<!_to)_\d+$", "", PREFIX.sub("", name))
 
 
 def legible(name):
@@ -91,7 +92,13 @@ class Unit:
     def __init__(self, source, header, entry="cgen_play"):
         self.root, self.funcs = translation_unit(source)
         self.symbols = dict(DEFINE.findall(header + "\n" + source))
+        blocks = set(re.findall(r"\buint8_t\s+(\w+)\[\1_LEN\]", header))
         self.values = dict(Storage(header + "\n" + source, ()).values)
+        self.inits = {
+            name: [int(v, 0) for v in re.findall(r"0[xX][\da-fA-F]+|\d+", body)]
+            for name, body in INIT.findall(header)
+            if name in blocks
+        }
         self.tables = {}
         self.enumerators = set()
         self.lanes = {
@@ -193,13 +200,65 @@ class Unit:
             )
         return ("?", name)
 
+    def _feedback(self, fn, key, value):
+        """Read a reassigned local as the cell when one of its values loads it."""
+        if value[0] == "l":
+            name = value[1]
+            origins = [
+                field(n, "value")
+                for n in fn.nodes["init_declarator"]
+                if text(field(n, "declarator")) == name
+            ] + [field(n, "right") for n in fn.writes[name] if field(n, "right")]
+            if any(self.term(fn, origin) == ("c", key) for origin in origins):
+                return ("c", key)
+        elif value[0] in ("+", "-"):
+            return (value[0], *(self._feedback(fn, key, side) for side in value[1:]))
+        return value
+
+    def place(self, name):
+        """Resolve a view through aliases and casts to its block and offset."""
+        offset, seen = 0, set()
+        while name not in seen:
+            seen.add(name)
+            if name in self.inits:
+                return name, offset
+            value = self.symbols.get(name, "").strip()
+            spec = pointer(value)
+            if value.isidentifier():
+                name = value
+            elif spec and spec[1] is not None:
+                name, offset = spec[0], offset + int(spec[1], 0)
+            elif spec and {spec[2] + "_ORG", spec[0] + "_ORG"} <= self.values.keys():
+                offset += self.values[spec[2] + "_ORG"] - self.values[spec[0] + "_ORG"]
+                name = spec[0]
+        return None
+
+    def constants(self, name):
+        """Bytes of a constant table, or of a header view play never stores into."""
+        if name in self.tables:
+            return self.tables[name]
+        place = self.place(name)
+        size = self.values.get(name + "_LEN")
+        if not place or size is None or place[0] not in self.inits:
+            return None
+        for key in self.stores:
+            base = re.sub(r"\[\w+\]$", "", key)
+            other = self.place(base)
+            if other is None and base in self.accessors:
+                return None
+            if other and other[0] == place[0]:
+                end = other[1] + self.values.get(base + "_LEN", 1 << 16)
+                if other[1] < place[1] + size and place[1] < end:
+                    return None
+        return self.inits[place[0]][place[1] : place[1] + size]
+
     def strided(self, fn, node, seen=()):
         """Prove that an added register offset selects a whole voice."""
         value = self.term(fn, node)
         if value[0] == "k":
             return value[1] in (0, 7, 14)
         if value[0] == "c":
-            return set(self.tables.get(value[1], (1,))) <= {0, 7, 14}
+            return set(self.constants(value[1]) or (1,)) <= {0, 7, 14}
         token = (fn.name, value[1])
         if value[0] != "l" or value[1] not in fn.params or token in seen:
             return False
@@ -240,7 +299,7 @@ class Unit:
             if node.type == "update_expression":
                 value = (op[0], ("c", key), ("k", 1, None))
             else:
-                value = self.term(fn, field(node, "right"))
+                value = self._feedback(fn, key, self.term(fn, field(node, "right")))
                 if op != "=":
                     value = (op[:-1], ("c", key), value)
             self.stores[key].append((fn, node, transition(key, value)))
@@ -308,7 +367,12 @@ class Unit:
                 yield ("test", how, ("k", 0, None)), fn, parent
             else:
                 part = "sum" if op in ("+", "-") and how in ("whole", "sum") else "bits"
-                if op == "<<" and other[:2] == ("k", 8):
+                if op in ("+", "-", "|") and how in ("low", "high"):
+                    part = how
+                elif op in ("+", "|") and other[0] == "<<" and other[2][:2] == ("k", 8):
+                    part = "low" if how == "whole" else part
+                elif op == "<<" and other[:2] == ("k", 8) and how == "whole":
+                    part = "high"
                     yield from self._pair(fn, parent)
                 yield from self.uses(fn, parent, part, seen)
         elif kind == "unary_expression":
@@ -345,10 +409,13 @@ class Unit:
         name = text(field(store, "left"))
         if not fn.unique_byte(name):
             return
+        outer = _enclosing(store)
         later = [
             n.start_byte
             for n in fn.writes[name]
-            if n.start_byte > store.end_byte and not _exclusive(store, n)
+            if n.start_byte > store.end_byte
+            and not _exclusive(store, n)
+            and _enclosing(n) <= outer
         ]
         stop = min(later, default=fn.body.end_byte)
         for use in fn.ids[name]:
@@ -456,31 +523,67 @@ class Unit:
             return name
         return None
 
-    def routine(self, fn):
-        """Name a function by the machine transitions it performs itself."""
-        sids, stored, callees = self.direct[fn.name]
-        calls = [text(field(c, "function")) for c in fn.nodes["call_expression"]]
-        if calls == ["trap"] and len(fn.body.named_children) == 1:
-            code = text(arguments(fn.nodes["call_expression"][0])[0])
+    def action(self, fn, spans=None):
+        """Name the machine transition a function or one of its regions performs."""
+
+        def inside(node):
+            return spans is None or any(a <= node.start_byte < b for a, b in spans)
+
+        calls = [c for c in fn.nodes["call_expression"] if inside(c)]
+        names = [text(field(c, "function")) for c in calls]
+        if names == ["trap"] and spans is None and len(fn.body.named_children) == 1:
+            code = text(arguments(calls[0])[0])
             return "trap_" + code.lower() if code.isalnum() else None
-        if "io_write" in calls:
-            role = group(sids)
-            known = sum(bool(self.register(fn, c)) for c in fn.nodes["call_expression"])
-            return (
-                "write_" + role if role and known == calls.count("io_write") else None
-            )
-        kinds = defaultdict(set)
-        for key in stored:
-            for site in self.stores[key]:
-                if site[0] is fn:
-                    kinds[stem(key)].add(site[2][0])
-        advanced = {name for name, verbs in kinds.items() if "step" in verbs}
-        names = set(kinds) if len(kinds) == 1 else advanced
-        if len(names) != 1 or not legible(name := next(iter(names))):
-            return None
-        verbs = kinds[name] - {"set", "restore"} or kinds[name]
-        verb = VERBS.get(next(iter(verbs)), "update") if len(verbs) == 1 else "update"
-        return f"{verb}_{name}"
+        writes = [self.register(fn, c) for c, n in zip(calls, names) if n == "io_write"]
+        if writes:
+            role = group(set(writes)) if all(writes) else None
+            return "write_" + role if role else None
+        if spans is None and not any(self.effects[fn.name]):
+            return self._result(fn)
+        changes = defaultdict(set)
+        for key, sites in self.stores.items():
+            for owner, node, change in sites:
+                if owner is fn and inside(node):
+                    changes[key].add(change)
+        return _transition(changes)
+
+    def _result(self, fn):
+        """Name a function without effects by the one role its result takes."""
+        roles = set()
+        for caller, call in self.calls[fn.name]:
+            for item, _, _ in self.uses(caller, call):
+                if item[0] == "sid" and item[1] != "sum":
+                    roles.add(item[2] + ("_bits" if item[1] == "bits" else ""))
+                elif item[0] == "store" and item[1] == "whole":
+                    roles.add(PREFIX.sub("", item[2]))
+        role = roles.pop() if len(roles) == 1 else ""
+        return "compute_" + role if role and legible(role) else None
+
+
+def _transition(changes):
+    """Summarize stores as one verb on one machine, resets of others aside."""
+    moved = {
+        key: {change for change in found if change[0] not in ("set", "restore")}
+        for key, found in changes.items()
+    }
+    stepped = {k for k, found in moved.items() if any(c[0] == "step" for c in found)}
+    chosen = stepped or {k for k, found in moved.items() if found} or set(changes)
+    names = {stem(key) for key in chosen}
+    for part in (r"_(?:lo|hi)$", r"_(?:col|field)\d+$"):
+        if len(names) > 1:
+            names = {re.sub(part, "", name) for name in names}
+    if len(names) != 1 or not legible(name := names.pop()):
+        return None
+    found = set().union(*(moved[key] or changes[key] for key in chosen))
+    verbs = {
+        (
+            ("tick" if change[1] < 0 else "advance")
+            if change[0] == "step"
+            else VERBS.get(change[0], "update")
+        )
+        for change in found
+    }
+    return f"{verbs.pop() if len(verbs) == 1 else 'update'}_{name}"
 
 
 class Roles:
@@ -573,6 +676,11 @@ class Roles:
         names, pending = self._names(by["pair"])
         names = {name[:-2] + "hi" for name in names if name.endswith("_lo")}
         yield one(names, "stored_@"), pending
+        for half, suffix in (("low", "@_base_lo"), ("high", "@_base_hi")):
+            if by["index"] and all(item[1] == half for item, _, _ in by["index"]):
+                names, pending = self._names(by["index"])
+                names = {re.sub(r"_(?:field|col)\d+(_\d+)?$", "", n) for n in names}
+                yield one(names, suffix), pending
         names, pending = self._names(by["store"], ("whole",))
         names = {re.sub(r"_source(_\d+)?$", "", name) for name in names}
         if any(re.search(r"count(?:down|er)", name) for name in names):
@@ -646,6 +754,16 @@ def _word(value):
         return None
     name = re.sub(r"(?:_(?:lo|base|addr))+$", "", stem(name))
     return name if legible(name) else None
+
+
+def _enclosing(node):
+    """The branches and loops whose bodies contain a node."""
+    found = set()
+    while node.parent:
+        if node.parent.type in GUARDS and node != field(node.parent, "condition"):
+            found.add(node.parent.start_byte)
+        node = node.parent
+    return found
 
 
 def _exclusive(first, second):
