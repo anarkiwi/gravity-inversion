@@ -144,6 +144,7 @@ def _fake_tune(tmp_path):
     shutil.copy(constructs.ROOT / "common.mk", tmp_path)
     (tmp_path / "tools").mkdir()
     (tmp_path / "tools" / "transliterate.py").write_text("", encoding="ascii")
+    (tmp_path / "tools" / "reading.py").touch()
     tune = tunetest.fake_tune(tmp_path)
     return tune
 

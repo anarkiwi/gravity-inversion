@@ -29,6 +29,8 @@ def annotated(path, state, include):
         path = path.with_name("combined.c")
         path.write_bytes(play + b"\n" + state.read_bytes())
     unit = Unit(path, args=args)
+    if not any(fn.decl.name == "cgen_play" for fn in unit.functions):
+        return play
     _, report = sidstate.recover(unit)
     text = sidstate.annotate(unit, report)
     return b"\n".join(text.split(b"\n")[: play.count(b"\n") + 1])
