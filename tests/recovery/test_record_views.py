@@ -27,7 +27,8 @@ uint8_t step(uint16_t at, uint8_t y) {
   c0_indirect(cursor_r0_00(), 1) = first + c0_record(at, y);
   C0[(uint16_t)((uint16_t)(2 + at) - C0_ORG)] ^= c0_record(at, c0_record(at, 0));
   return CGEN_IX(C0, at - C0_ORG, (uint8_t)(y + 1)) + read_pitch(at) +
-         read_next(at) + cell_at(C0, at) + C0[(uint16_t)(at + y + 4 - C0_ORG)];
+         read_next(at) + cell_at(C0, at) + C0[(uint16_t)(at + y + 4 - C0_ORG)] +
+         C0[5 + at - C0_ORG];
 }
 """
 HARNESS = """
@@ -57,13 +58,14 @@ def status(tmp_path, name, header, code):
 def test_members_replace_pointer_accesses(tmp_path):
     """Constant displacements become fields, the others index the bytes."""
     result, header, stats = rewrite(SOURCE, HEADER)
-    assert stats["sites"] == {"C0": 7}
+    assert stats["sites"] == {"C0": 8}
     assert stats["macros"] == ["c0_indirect", "c0_record", "read_pitch"]
     assert "uint8_t first = c0_at(at)->field3;" in result
     assert "c0_at(cursor_r0_00())->field1 = first + c0_record(at, y);" in result
     assert "c0_at(at)->field2 ^= c0_record(at, c0_at(at)->field0);" in result
     assert "c0_at(at)->bytes[(uint8_t)(y + 1)] + read_pitch(at)" in result
     assert "cell_at(" not in result and "c0_at(at)->bytes[y + 4]" in result
+    assert "c0_at(at)->field5;" in result
     assert "uint8_t bytes[64];" in result and "uint8_t pitch;" in result
     assert "#define read_pitch(addr) (o0_at(addr)->pitch)" in header
     assert "#define c0_record(addr, off) (c0_at(addr)->bytes[off])" in header
@@ -78,7 +80,7 @@ def test_unproven_addresses_stay():
 CGEN_STORAGE
 uint8_t f(uint8_t i, uint16_t at) {
   return C0[(uint16_t)(i + 0x1004 - C0_ORG)] + C0[(uint16_t)(at - R0_ORG)] +
-         C0[(uint16_t)(at - 1 - C0_ORG)] + C0[at - C0_ORG] + other(at, 1);
+         C0[(uint16_t)(at - 1 - C0_ORG)] + C0[at - R0_ORG] + other(at, 1);
 }
 """
     plain = "".join(line for line in HEADER.splitlines(True) if "addr" not in line)

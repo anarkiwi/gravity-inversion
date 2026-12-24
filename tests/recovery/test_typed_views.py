@@ -120,6 +120,7 @@ def test_byte_operands():
     source = """
 CGEN_STORAGE
 uint8_t cell;
+uint8_t tempo;
 const uint8_t steps[4] = {0, 7, 14, 21};
 static void voice(uint8_t x) {
   R0[(uint16_t)((uint8_t)(0xF0 + x) - 0)]++;
@@ -128,6 +129,7 @@ static void voice(uint8_t x) {
 void f(uint8_t i) {
   R0[(uint8_t)(1+i)]++;
   R0[8 + cell]++;
+  R0[40 + tempo]++;
   R0[16 + steps[i & 3]]++;
   R0[24 + R0[32 + i]]++;
   R0[((uint8_t)(i - 2) | 0x100) - 0xD0]++;
@@ -136,14 +138,16 @@ void f(uint8_t i) {
   voice(7);
 }
 """
-    result = rewrite(source, HEADER, {"R0"})[0]
+    header = HEADER + "#define tempo S_6DE\n"
+    result = rewrite(source, header, {"R0"})[0]
     assert "column_r0_00[(uint8_t)(1+i)]++" in result
     assert "column_r0_08[cell]++" in result
+    assert "column_r0_28[tempo]++" in result
     assert "column_r0_10[steps[i & 3]]++" in result
     assert "column_r0_18[column_r0_20[i]]++" in result
     assert "column_r0_30[(uint8_t)(i - 2)]++" in result
     assert "R0[(i | 0x101) - 0xD0]++" in result
-    rows = rewrite(source, HEADER, {"R0"}, "rows")[0]
+    rows = rewrite(source, header, {"R0"}, "rows")[0]
     assert "column_r0_18(column_r0_20(i))++" in rows
     assert "column_r0_f0[x]++" in result
     assert "column_r0_00[(uint8_t)(0xFC + x)]++" in result

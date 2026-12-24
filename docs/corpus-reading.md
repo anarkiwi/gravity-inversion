@@ -44,9 +44,8 @@ Typed views are chosen by the same test, per raw block. Each mode in turn is off
 all blocks still untyped, then for one block at a time, on top of the views already kept;
 `views.blocks` maps each block to the mode kept for it. Pointer views come first, and a
 refused pointer or record view that read a byte sum through its conversion is offered once
-more with the conversion kept as the index. The
-record views that follow keep the subscript's own address arithmetic, so their object
-normally equals the input's.
+more with the conversion kept as the index. The record views that follow keep the
+subscript's own address arithmetic, so their object normally equals the input's.
 
 Both arms are compiled to `lift.o` and `driver.o` inside their own directory and linked
 with one linker thread. The llvm-mos LTO code generator still orders some decisions by

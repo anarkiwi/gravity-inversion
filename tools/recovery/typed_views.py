@@ -128,10 +128,13 @@ def operands(fn, storage, local):
     """Decide whether an operand is one unsigned byte: a byte variable, a
     conversion to one, or an element of byte storage."""
 
+    def spelled(name, names):
+        return name in names or storage.defs.get(name) in names
+
     def stored(node):
         name = text(node)
         return name not in local and (
-            storage.resolve(name) or storage.defs.get(name, name) in storage.tables
+            storage.resolve(name) or spelled(name, storage.tables)
         )
 
     def byte(node):
@@ -140,7 +143,7 @@ def operands(fn, storage, local):
             decls = fn.bindings.get(name)
             if decls:
                 return len(decls) == 1 and text(field(decls[0], "type")) == "uint8_t"
-            return storage.defs.get(name, name) in storage.scalars
+            return spelled(name, storage.scalars)
         if node.type == "cast_expression":
             return text(field(node, "type")) == "uint8_t"
         return node.type == "subscript_expression" and bool(

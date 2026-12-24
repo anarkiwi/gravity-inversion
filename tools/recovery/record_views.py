@@ -83,13 +83,11 @@ class Records:
     names = property(lambda self: self.found.names)
 
     def subscript(self, fn, node):
-        """Split a wrapped subscript into its array, address and displacement."""
+        """Split an address subscript into its array, address and displacement."""
         array, index = text(field(node, "argument")), field(node, "index")
-        if index.type != "cast_expression" or text(field(index, "type")) != "uint16_t":
-            return None
         byte = operands(fn, self.storage, set())
         address, offset, rest, origins = [], 0, [], 0
-        for sign, term in terms(field(index, "value")):
+        for sign, term in terms(index, top=False):
             value = number(text(term), self.storage.values)
             if sign < 0 and text(term) == array + "_ORG":
                 origins += 1
