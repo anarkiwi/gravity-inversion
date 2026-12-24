@@ -478,16 +478,17 @@ class Log:
         return np.isin(want, done)
 
 
-def run_tune(psid, frames, song=None):
+def run_tune(psid, frames, song=None, *, lifted=None):
     """``(log, summary, reads, mask)`` of a PSID over init and `frames` play calls,
-    translated by tools/transliterate.py; ``reads`` and the song data ``mask`` are
+    translated by tools/transliterate.py or supplied as its gen.h result in ``lifted``.
+    The ``reads`` and song data ``mask`` are
     :func:`reference`'s under the translation's overrun rule, of the loaded bytes of no
     instruction the lift translates."""
     import transliterate  # pylint: disable=import-outside-toplevel
 
     song = sidtrace.default_song(psid) if song is None else song
     with tempfile.TemporaryDirectory() as tmp:
-        c, h, info = transliterate.transliterate(psid, "gen.h")
+        c, h, info = lifted or transliterate.transliterate(psid, "gen.h")
         c_path = pathlib.Path(tmp) / "gen.c"
         c_path.write_text(c, encoding="utf-8")
         c_path.with_suffix(".h").write_text(h, encoding="utf-8")

@@ -4,6 +4,7 @@ import pytest
 from pysidtracker.reglog import first_divergence
 
 from jennings_handler import playcoverage as disasm
+from playmap import coverage
 import footprint
 import sidtrace
 import survey
@@ -287,7 +288,7 @@ VARIANTS = {
 def fixture_tune_cover(psid, frames):
     """(executed PCs, one-way branches with their untaken target) of the unpatched
     tune over twice its length."""
-    cov = disasm.coverage(psid, 2 * frames)
+    cov = coverage(psid, 2 * frames)
     return survey.executed(psid, 2 * frames), disasm.one_way(psid, cov)
 
 
@@ -312,7 +313,7 @@ def test_variant_identical(  # pylint: disable=too-many-arguments,too-many-posit
     data = m.bytes()
     assert pcs | branches <= survey.executed(data, frames)
     untaken = {gap for gap in tune_cover[1] if gap[0] in branches}
-    assert not untaken & disasm.one_way(data, disasm.coverage(data, frames))
+    assert not untaken & disasm.one_way(data, coverage(data, frames))
     prg = swp.build_prg(data, gen, tmp_path)
     ref = sidtrace.trace_psid(data, frames)
     assert first_divergence(ref, sidtrace.trace_prg(prg, frames)) is None

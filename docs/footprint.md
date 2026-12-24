@@ -42,9 +42,10 @@ its object, and a store there writes nothing (deity-informant's `overrun="zero"`
 
 CI stores the emulator's coverage maps in `GI_FOOTPRINT_CACHE`. Each map covers
 one exact PSID byte sequence, ordered song selection and play count per song,
-including init. Every run rebuilds the instruction mask and checks the current
-translation against the map. CI separates caches by Python version, installed
-packages and `tools/footprint.py`.
+with separate entries for playback alone and playback including init. Every
+footprint run rebuilds the instruction mask and checks the current translation
+against the map. CI separates caches by suite, Python version, installed
+packages and `tools/playmap.py`.
 
 For local comparisons, use a fresh directory for each emulator environment.
 Run the same command twice to compare cold and warm runs. Unset the variable

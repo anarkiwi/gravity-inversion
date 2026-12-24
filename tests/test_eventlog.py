@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 from jennings.acme import assemble
 
+from _lifts import TUNES
 import fuzzplayer
 import irflow
 import irmodule
@@ -397,8 +398,8 @@ def _dispatched(psid, frames, song, table, code):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("tune", sorted(PSIDS))
-def test_hand(tune):  # pylint: disable=too-many-locals
+@pytest.mark.parametrize("translation", TUNES, indirect=True)
+def test_hand(translation):  # pylint: disable=too-many-locals
     """Over the song the generated C's SID writes and song data reads are the original's
     under the translation's overrun rule (:func:`eventlog.run_tune`); those in the -O0 hand C's
     arrays (its SID writes the original's) are the hand C's play reads, but for the DISPATCH
@@ -406,13 +407,17 @@ def test_hand(tune):  # pylint: disable=too-many-locals
     reads, the SWITCHED bytes only it reads, and for the reads the rule moves: those the
     reference under it and the plain original differ in (a read past a table reads its last
     entry)."""
+    tune, unit = translation
     prg = ROOT / "tunes" / tune / "build" / "hand-O0.prg"
     if not (PSIDS[tune].exists() and prg.exists()):
         pytest.skip("needs `make` builds")
-    psid = PSIDS[tune].read_bytes()
+    psid = unit.psid
+    assert psid == PSIDS[tune].read_bytes()
     song = sidtrace.default_song(psid)
     frames = 6000 if tune == "commando" else sidtrace.song_calls(psid, song, FIX)
-    log, summary, orig, mask = eventlog.run_tune(psid, frames)
+    log, summary, orig, mask = eventlog.run_tune(
+        psid, frames, lifted=(unit.text, unit.header, unit.info)
+    )
     writes, hand = eventlog.prg_reads(
         prg,
         frames,
@@ -422,7 +427,8 @@ def test_hand(tune):  # pylint: disable=too-many-locals
         HAND_CYCLES,
         sid_model=sidtrace.header_model(psid),
     )
-    assert writes == sidtrace.trace_psid(psid, frames, song=song)
+    ref, _, plain, _ = eventlog.reference(psid, frames, song, mask)
+    assert writes == ref
     table, unused = np.zeros(0x10000, bool), np.zeros(0x10000, bool)
     for lo, hi in DISPATCH.get(tune, ()):
         table[lo:hi] = True
@@ -430,7 +436,8 @@ def test_hand(tune):  # pylint: disable=too-many-locals
         unused[lo:hi] = True
     code = np.zeros(0x10000, bool)
     code[summary["code_cells"]] = True
-    assert _dispatched(psid, frames, song, table, code)
+    if table.any():
+        assert _dispatched(psid, frames, song, table, code)
     assert log.stored(np.ones(0x10000, bool))[unused[log.reads["addr"]]].all()
     table |= unused
     gen = log.read_set()
@@ -445,7 +452,6 @@ def test_hand(tune):  # pylint: disable=too-many-locals
         switched[lo:hi] = True
     assert not switched[gen["addr"]].any()
     hand = hand[~switched[hand["addr"]]]
-    plain = eventlog.reference(psid, frames, song, mask)[2]
     moved = [
         set(eventlog.keys(r[held[r["addr"]] & ~table[r["addr"]]], False).tolist())
         for r in (orig, plain)

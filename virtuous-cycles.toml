@@ -30,7 +30,7 @@ adapter = "command"
 budget = "budgets/codemetrics.json"
 accepted = "budgets/codemetrics.accepted.json"
 [metric.options]
-run = "python3 tools/codemetrics.py"
+run = "python3 tools/codemetrics.py --jobs auto"
 [metric.tolerance]
 "automatas:compressed" = 0.01
 "automatas:information" = 0.015

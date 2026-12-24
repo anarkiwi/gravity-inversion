@@ -1,6 +1,6 @@
 TUNES := $(sort $(dir $(wildcard tunes/*/Makefile)))
 
-all clean psid liftcheck:
+all clean psid liftcheck hand:
 	for t in $(TUNES); do $(MAKE) -C $$t $@ || exit 1; done
 
 CHECKS := $(addsuffix check,$(TUNES))
@@ -20,6 +20,13 @@ REPLAY_SECONDS ?= 300
 test: all
 	$(TEST) --cov-report=term-missing
 
+.PHONY: hand test-tools test-tunes
+test-tools: hand
+	$(TEST) --cov-report= --pysayme tests
+
+test-tunes: check
+	$(TEST) --cov-report= tunes
+
 test-audit: all
 	mkdir -p $(AUDIT_DIR)
 	$(TEST) --cov-branch --cov-context=test --strain --strain-warn-only \
@@ -37,7 +44,7 @@ songs-smoke:
 	PYTHONPATH=tools python3 tools/gensongs.py smoke out/songs-smoke
 
 discovery: psid
-	python3 tools/readability.py
+	python3 tools/readability.py $(READING_ARGS)
 	python3 tools/discovery.py out/readability/*.c --json out/discovery.json
 
 readability: discovery

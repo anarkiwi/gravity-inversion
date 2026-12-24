@@ -154,13 +154,14 @@ def trace_prg(  # pylint: disable=too-many-arguments
     )
     mem[syms["song_number"]] = song
 
+    frame_wait = Breakpoints([syms["frame_wait"]])
+
     def to_wait():
-        reason = mpu.run_until(
-            max_cycles=max_cycles, breaks=Breakpoints([syms["frame_wait"]])
-        )
-        trap = syms.get("cgen_trap")
-        k = "" if trap is None else f" (trap {mem[trap] | mem[trap + 1] << 8})"
-        assert reason == "pc", f"call {len(log.calls)}: {reason} at ${mpu.pc:04x}{k}"
+        reason = mpu.run_until(max_cycles=max_cycles, breaks=frame_wait)
+        if reason != "pc":
+            trap = syms.get("cgen_trap")
+            k = "" if trap is None else f" (trap {mem[trap] | mem[trap + 1] << 8})"
+            raise AssertionError(f"call {len(log.calls)}: {reason} at ${mpu.pc:04x}{k}")
 
     log.start()
     to_wait()
@@ -203,28 +204,32 @@ def effects(data, frames, sites, song=None):
     call the next.
     """
     image = boot_ram(data)
-    hit = {}
-    for s in sites:
+    row = np.zeros(0x10000, np.intp)
+    hit = np.zeros((len(sites) + 1, 0x10000), bool)
+    for i, s in enumerate(sites, 1):
         t = overrun_sources(s) != -1
         if image[s["pc"]] in POINTER_OPCODES:
             zp = image[s["pc"] + 1]
             t[[zp, (zp + 1) & 0xFF]] = False
         if t.any():
-            hit[s["pc"]] = t
+            row[s["pc"]] = i
+            hit[i] = t
     got = {}
 
     def note(frame, log):
-        k = np.asarray(log, np.int64)
+        k = np.asarray(log)
         pc, addr = k >> 17, k & 0xFFFF
-        for p in np.intersect1d(np.unique(pc), np.fromiter(hit, np.int64)):
+        lost = hit[row[pc], addr]
+        if not lost.any():
+            return
+        pc, addr = pc[lost], addr[lost]
+        for p in np.unique(pc).tolist():
             at = addr[pc == p]
-            at = at[hit[int(p)][at]]
-            if at.size:
-                first, count, mask = got.get(
-                    int(p), (frame, 0, np.zeros(0x10000, bool))
-                )
-                mask[at] = True
-                got[int(p)] = (first, count + int(at.size), mask)
+            if p not in got:
+                got[p] = frame, 0, np.zeros(0x10000, bool)
+            first, count, mask = got[p]
+            mask[at] = True
+            got[p] = first, count + int(at.size), mask
 
     def run_init(mpu, _mem, init, a, max_cycles):
         note(0, mpu.run_to_rts_accesses(init, a, max_cycles)[1])

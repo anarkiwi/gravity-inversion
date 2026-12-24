@@ -84,6 +84,9 @@ check: check-gen
 # The hand C at -O0: each C read of its data is one load (tests/test_eventlog.py).
 all: $(B)/hand-O0.prg
 
+.PHONY: hand
+hand: $(B)/hand-O0.prg $(B)/$(TUNE).prg
+
 $(B)/hand-O0.prg: src/$(TUNE).c $(B)/$(TUNE)_data.h $(DRIVER)
 	$(CC) -O0 -Wall -Wextra -Werror $(CFLAGS_TUNE) -I$(B) -I$(ROOT)/c64 -o $@ $< $(ROOT)/c64/driver.c
 

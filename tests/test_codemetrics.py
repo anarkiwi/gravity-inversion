@@ -1,5 +1,7 @@
 """Tests for tools/codemetrics.py: information, redundancy and lift bytes per instruction."""
 
+from argparse import Namespace
+from functools import cache
 import json
 import os
 import tomllib
@@ -143,6 +145,14 @@ def fixture_hand(tmp_path):
     return tmp_path / "hand"
 
 
+@pytest.fixture(name="shared_lift")
+def fixture_shared_lift(monkeypatch):
+    """Reuse the original tune inputs while rebuilding each compiler and output mode."""
+    monkeypatch.setattr(owners, "translation", cache(owners.translation))
+    monkeypatch.setattr(cm, "executed", cache(cm.executed))
+
+
+@pytest.mark.usefixtures("shared_lift")
 def test_commando(tmp_path, hand, capsys):
     """Commando's code, built as the translation is, against a hand rewrite: the runtime is
     no code, every metric is measured, and the CLI prints the ratchet's keys and a table.
@@ -161,6 +171,7 @@ def test_commando(tmp_path, hand, capsys):
     assert capsys.readouterr().out.splitlines()[2].startswith("| commando |")
 
 
+@pytest.mark.usefixtures("shared_lift")
 def test_noise_one_compiler_twice(tmp_path, hand, capsys):
     """The same compiler twice spreads nothing; $CC is restored."""
     cc = os.environ.get("CC", "mos-c64-clang")
@@ -176,6 +187,28 @@ def test_noise_one_compiler_twice(tmp_path, hand, capsys):
     assert cm.main([*argv, "--cc", f"a={cc}", "--tolerance"]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert '"commando:compressed" = 0.005' in lines
+
+
+def _build_inputs(tune, out, hand, *, ns):
+    """Record the inputs dispatched to each tune's isolated build directory."""
+    out.mkdir()
+    return tune, out, hand, ns
+
+
+def test_parallel_builds(monkeypatch, tmp_path, hand):
+    """The parallel pass retains input order, sweeps and each tune's own hand source."""
+    monkeypatch.setattr(cm, "measure", _build_inputs)
+    args = Namespace(out=tmp_path, hand=hand, jobs=2, sweep=[4, 8])
+    tunes = ["incoherent", "commando", "incoherent"]
+    got = cm.measure_all(tunes, args)
+    assert list(got) == ["incoherent", "commando"]
+    assert got["incoherent"] == ("incoherent", tmp_path / "incoherent", None, [4, 8])
+    assert got["commando"] == (
+        "commando",
+        tmp_path / "commando",
+        hand / "commando",
+        [4, 8],
+    )
 
 
 def test_ratchet_config_runs_the_tool():

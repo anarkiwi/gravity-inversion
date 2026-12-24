@@ -11,6 +11,7 @@ prologue (`cgen_init`) replaying init's I/O; each song builds with its own heade
 
 import argparse
 import functools
+import hashlib
 import json
 import os
 import pathlib
@@ -18,6 +19,7 @@ import re
 import subprocess
 import sys
 from dataclasses import replace
+from tempfile import TemporaryDirectory
 
 from awhbitahl import provenance, synth
 from darc_cyty import cells
@@ -306,6 +308,33 @@ def code(c):
     return TABLE.sub(sub, text)
 
 
+def compiler_inputs(psid, header, song, variants):
+    """Compact split units and the selected header, scoped to one installed lifter."""
+    directory = os.getenv("GI_LIFT_CACHE")
+    if directory:
+        variants = tuple(variants)
+        sources = [hashlib.sha256(data).hexdigest() for data in (psid, *variants)]
+        key = hashlib.sha256(json.dumps([sources, header, song]).encode())
+        path = pathlib.Path(directory) / f"{key.hexdigest()}.json"
+        if path.is_file():
+            c, h = json.loads(path.read_bytes())
+            if any(pathlib.Path(name).name != name for name in c):
+                raise ValueError("invalid cached translation unit")
+            return c, h
+    c, h, info = transliterate(
+        psid, header, compact=True, split=True, variants=variants
+    )
+    if song is not None:
+        h = info["headers"][song]
+    if directory:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=path.parent) as tmp:
+            staged = pathlib.Path(tmp) / path.name
+            staged.write_text(json.dumps([c, h]), encoding="utf-8")
+            staged.replace(path)
+    return c, h
+
+
 def build(  # pylint: disable=too-many-arguments
     psid, out_dir, name="gen", flags=(), song=None, *, variants=()
 ):
@@ -315,11 +344,7 @@ def build(  # pylint: disable=too-many-arguments
     """
     if not parse_sid_header(psid).play_address:
         raise ValueError("use the native interrupt translation for a SID without play")
-    c, h, info = transliterate(
-        psid, f"{name}.h", compact=True, split=True, variants=variants
-    )
-    if song is not None:
-        h = info["headers"][song]
+    c, h = compiler_inputs(psid, f"{name}.h", song, variants)
     paths = write(out_dir, c, h, f"{name}.h", annotate=False)
     return compile_prg(paths, name, flags), c, h
 

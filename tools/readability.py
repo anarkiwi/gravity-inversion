@@ -22,7 +22,7 @@ from transliterate import transliterate
 OUT = ROOT / "out" / "readability"
 
 
-def lift(name, out=OUT):
+def lift(name, out=OUT, *, annotate=True):
     """Write target ``name``'s translation to ``out``/<name>.c and .h; the .c path and the
     translation's info."""
     out = pathlib.Path(out)
@@ -35,13 +35,14 @@ def lift(name, out=OUT):
     path = out / f"{name}.c"
     path.write_text(c, encoding="utf-8")
     memorysites.save(path, keep.get("layout"))
-    reading.emit(path)
+    if annotate:
+        reading.emit(path)
     return path, info
 
 
-def generate(name, out=OUT):
+def generate(name, out=OUT, *, annotate=True):
     """:func:`lift`'s .c path."""
-    return lift(name, out)[0]
+    return lift(name, out, annotate=annotate)[0]
 
 
 def report_rows(text, names):
@@ -77,6 +78,11 @@ def main(argv=None):
     ap.add_argument("--out", type=pathlib.Path, default=OUT)
     ap.add_argument("-j", "--jobs", type=int, default=len(os.sched_getaffinity(0)))
     ap.add_argument(
+        "--no-reading",
+        action="store_true",
+        help="omit annotated copies for metric runs",
+    )
+    ap.add_argument(
         "--report", action="store_true", help="print the targets' values against budget"
     )
     args = ap.parse_args(argv)
@@ -85,7 +91,10 @@ def main(argv=None):
     with concurrent.futures.ProcessPoolExecutor(
         min(args.jobs, len(names)), ctx
     ) as pool:
-        jobs = [pool.submit(generate, n, args.out) for n in names]
+        jobs = [
+            pool.submit(generate, n, args.out, annotate=not args.no_reading)
+            for n in names
+        ]
         done = concurrent.futures.as_completed(jobs)
         for job in tqdm(done, total=len(jobs), desc="readability C", unit="lift"):
             job.result()

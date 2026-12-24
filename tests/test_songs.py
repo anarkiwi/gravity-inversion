@@ -5,8 +5,9 @@ import pytest
 from pypsid import parse_sid_header, write_psid
 
 import sidtrace
+import transliterate
 from _lifts import TUNES
-from transliterate import compile_prg, main, transliterate, write
+from transliterate import compile_prg, main, write
 
 
 @pytest.mark.slow
@@ -36,7 +37,7 @@ def test_play_status(tmp_path, split):
             image=bytes.fromhex(init + "60 6901 8d00d4 60"),
         )
 
-    c, h, info = transliterate(
+    c, h, info = transliterate.transliterate(
         player("4a"), "gen.h", split=split, variants=[player("38")]
     )
     assert h == info["headers"][1]
@@ -77,3 +78,30 @@ def test_compiler_inputs(tmp_path):
     assert main(args) == 0
     assert all((d / "reading/t_play.c").is_file() for d in songs)
     assert all(p.read_bytes() == data for p, data in inputs.items())
+
+
+def test_lift_cache(tmp_path, monkeypatch, sample_psid):
+    """Reuse exactly one ordered song set and return fresh units to each caller."""
+
+    calls = []
+
+    def lift(data, header, *, compact, split, variants):
+        calls.append((data, header, compact, split, variants))
+        return {"unit.c": header}, "default", {"headers": {(0, 0): "variant"}}
+
+    monkeypatch.setattr(transliterate, "transliterate", lift)
+    monkeypatch.setenv("GI_LIFT_CACHE", str(tmp_path))
+    args = (sample_psid, "song.h", (0, 0), [b"a", b"b"])
+    units, header = transliterate.compiler_inputs(*args)
+    assert header == "variant"
+    units.clear()
+    assert transliterate.compiler_inputs(*args) == ({"unit.c": "song.h"}, "variant")
+    assert len(calls) == 1
+    assert (
+        transliterate.compiler_inputs(sample_psid, "song.h", None, args[3])[1]
+        == "default"
+    )
+    transliterate.compiler_inputs(sample_psid, "song.h", args[2], [b"b", b"a"])
+    transliterate.compiler_inputs(sample_psid, "other.h", args[2], args[3])
+    transliterate.compiler_inputs(sample_psid + b"x", *args[1:])
+    assert len(calls) == 5

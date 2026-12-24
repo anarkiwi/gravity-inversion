@@ -6,13 +6,14 @@ instruction the original's play executes (lift), in total and per owners.py clas
 """
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor, as_completed
 import json
 import lzma
 import math
+import multiprocessing
 import os
 import pathlib
 import shutil
-import sys
 
 import numpy as np
 from awhbitahl.coverage import EXEC
@@ -336,6 +337,28 @@ def noise(tunes, ccs, out, hand):
     return found, spreads(runs)
 
 
+def measure_all(tunes, args):
+    """Measure each tune in its own build directory, preserving command-line order."""
+    work = {t: (t, args.out / t, hand_dir(args.hand, t)) for t in tunes}
+    jobs = min(args.jobs, len(work), len(os.sched_getaffinity(0)))
+    if jobs <= 1:
+        return {
+            t: measure(*work[t], ns=args.sweep)
+            for t in tqdm(work, desc="codemetrics", unit="tune")
+        }
+    found = {}
+    with ProcessPoolExecutor(jobs, multiprocessing.get_context("forkserver")) as pool:
+        pending = {
+            pool.submit(measure, *values, ns=args.sweep): t
+            for t, values in work.items()
+        }
+        for job in tqdm(
+            as_completed(pending), total=len(work), desc="codemetrics", unit="tune"
+        ):
+            found[pending[job]] = job.result()
+    return {t: found[t] for t in work}
+
+
 def main(argv=None):
     """CLI entry point: print the ratchet's `{key: value}` as JSON, a table, or each
     compiler's metrics with every key's spread."""
@@ -347,6 +370,15 @@ def main(argv=None):
         help=f"hand rewrites as DIR/<tune>/ (default ${HAND_ENV}; none: no information)",
     )
     ap.add_argument("--out", default=OUT, type=pathlib.Path, help="build directory")
+    ap.add_argument(
+        "-j",
+        "--jobs",
+        default=1,
+        type=lambda value: (
+            len(os.sched_getaffinity(0)) if value == "auto" else int(value)
+        ),
+        help="concurrent tune builds (default 1, auto uses available CPUs; serial for --cc)",
+    )
     ap.add_argument("--table", action="store_true", help="markdown table")
     ap.add_argument(
         "--sweep",
@@ -383,11 +415,7 @@ def main(argv=None):
             return 0
         print(json.dumps({"metrics": found, "spread": spread}, indent=1))
         return 0
-    found = {}
-    for tune in tqdm(tunes, desc="codemetrics", unit="tune", file=sys.stderr):
-        found[tune] = measure(
-            tune, args.out / tune, hand_dir(args.hand, tune), ns=args.sweep
-        )
+    found = measure_all(tunes, args)
     if args.sweep:
         print("\n".join(sweep_table(found)))
         return 0
