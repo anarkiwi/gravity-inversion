@@ -13,6 +13,7 @@ from recovery import (
     initial,
     layout_rewrite,
     modes,
+    music,
     record_fields,
     state_fields,
     timers,
@@ -29,6 +30,7 @@ PASSES = (
     global_roles,
     arithmetic_roles,
     branch_roles,
+    music,
 )
 
 

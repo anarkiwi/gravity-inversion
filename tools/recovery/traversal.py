@@ -161,17 +161,25 @@ class Function:
 
     def unique_byte(self, var):
         """Require an unescaped automatic byte with an unambiguous definition."""
+        return self.unique_scalar(var, "uint8_t")
+
+    def unique_scalar(self, var, ctype):
+        """Require an unescaped automatic scalar of the given integer type."""
         decls = self.bindings.get(var, ())
         if len(decls) != 1 or var in self._unsafe:
             return False
         decl = decls[0]
         return (
-            text(field(decl, "type")) == "uint8_t"
+            text(field(decl, "type")) == ctype
             and not any(
                 child.type in ("storage_class_specifier", "type_qualifier")
                 for child in decl.named_children
             )
             and sum(n.start_byte < decl.end_byte for n in self.ids[var]) == 1
+            and (
+                decl.type == "parameter_declaration"
+                or all(n.end_byte <= decl.parent.end_byte for n in self.ids[var])
+            )
         )
 
     def transfers(self, var, start, end):

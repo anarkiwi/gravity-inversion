@@ -224,6 +224,16 @@ class Flow:
                 if fn.unique_byte(v) and not fn.writes[v]
             }
 
+    def local_roles(self, fn, evidence):
+        """Collect scoped evidence for immutable bytes."""
+        return {
+            var: data
+            for var, key in sorted(self.locals[fn.name].items())
+            if re.fullmatch(r"v\d+", var)
+            and not fn.writes[var]
+            and (data := evidence(key))
+        }
+
     def infer(self, *, include_locals=False):
         """Solve both directions before choosing any spelling."""
         self.prepare()
@@ -246,13 +256,7 @@ class Flow:
 
         if include_locals:
             for fn in self.funcs.values():
-                candidates = {
-                    var: data
-                    for var, key in sorted(self.locals[fn.name].items())
-                    if re.fullmatch(r"v\d+", var)
-                    and not fn.writes[var]
-                    and (data := evidence(key))
-                }
+                candidates = self.local_roles(fn, evidence)
                 if candidates:
                     self.graph.local_evidence[fn.name] = candidates
         result = {
@@ -343,7 +347,7 @@ def emit(source, header, flow, result):
 
 
 def scoped(flow, names, result, taken):
-    """Keep function scopes separate when naming unmodified byte snapshots."""
+    """Keep function scopes separate when naming byte bindings."""
     edits = []
     local = {}
     for fn in flow.funcs.values():
