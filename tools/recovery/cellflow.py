@@ -505,7 +505,8 @@ class Unit:
             elif role := self.register(fn, call):
                 yield Use("sid", how, role, fn, call)
         elif name in self.layout.accessors:
-            yield Use("index", how, name, fn, call)
+            if len(arguments(call)) == 1 and legible(name):
+                yield Use("index", how, name, fn, call)
         elif target and place < len(target.params):
             param = target.params[place]
             token = (name, param)

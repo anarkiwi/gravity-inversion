@@ -196,7 +196,11 @@ parameters and helper results. A voice register offset counts only when it
 is a constant, a parameter whose every call passes one, or a table of voice
 strides that play never stores into. Conflicting evidence keeps the
 generated name, as does a block subscripted at more than one displacement.
-Names resolve in rounds, so a cell named in one round is evidence in the
+A constant takes `<value>_limit` or `<value>_match` from the one named
+value it is ordered or tested for equality against, and `<index>_table_org`
+when it is the address one named index is added to. A cell declared in the
+source and passed to an accessor macro keeps its generated name, because an
+alias would expand inside the macro argument. Names resolve in rounds, so a cell named in one round is evidence in the
 next.
 
 The literals a mode is compared with or set to become macros named by the

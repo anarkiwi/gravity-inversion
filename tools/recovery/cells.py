@@ -1,6 +1,7 @@
 """Classify persistent cells as machines and name them by transitions and uses."""
 
 from collections import Counter, defaultdict
+from functools import cache
 import re
 
 from wayward_eagle.legible import opaque
@@ -357,6 +358,27 @@ def _edits(unit, aliases, local):
                 yield node.start_byte, node.end_byte, aliases[flat]
 
 
+@cache
+def _argued(unit):
+    """Cells declared in the source that some accessor takes as an argument.
+
+    An alias there would expand inside the argument and hide the new name.
+    """
+    declared = {
+        text(part)
+        for node in unit.root.named_children
+        if node.type == "declaration"
+        for part in walk(node)
+        if part.type == "identifier"
+    }
+    found = set()
+    for fn in unit.funcs.values():
+        for call in fn.nodes["call_expression"]:
+            if text(field(call, "function")) in unit.layout.accessors:
+                found |= {text(n) for n in walk(call) if n.type == "identifier"}
+    return found & declared
+
+
 def _related(unit, aliases, taken):
     """Carry a renamed cell's name to its enumerators and extent macros."""
     names = {}
@@ -390,15 +412,16 @@ def rewrite(source, header):
     aliases, found = {}, {}
     taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
     unit = Unit(source, header)
-    local = {
-        fn.name: {k: unique(v, set(fn.ids)) for k, v in found.items()}
-        for fn in unit.funcs.values()
-        if (found := _carries(fn))
-    }
+    local = {}
+    for fn in unit.funcs.values():
+        used = set(fn.ids) | taken
+        if flags := {k: unique(v, used) for k, v in _carries(fn).items()}:
+            local[fn.name] = flags
     final, carried = False, local
     while True:
         roles = Roles(unit)
-        names = {k: unique(v, taken) for k, v in roles.select(final).items()}
+        chosen = roles.select(final).items()
+        names = {k: unique(v, taken) for k, v in chosen if k not in _argued(unit)}
         if not names and not carried:
             if final:
                 break

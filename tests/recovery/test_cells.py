@@ -296,3 +296,35 @@ void cgen_play(uint8_t v1) {
   }
 }
 """
+
+
+def test_repeated_carries_and_generic_accessors():
+    """Two carries in one function stay distinct; a bounds macro names nothing."""
+    code = """#include "lift.h"
+#define CGEN_IX(block, index, size) block[index]
+uint8_t S_1, S_2;
+void cgen_play(uint8_t v1) {
+  uint8_t c1 = v1 < 3;
+  uint8_t c2 = v1 < 9;
+  stored_countdown[0] = S_1 + c1;
+  stored_countdown[1] = CGEN_IX(rows5_addr_lo, S_2, 8) + c2;
+}
+"""
+    result, _, stats = cells.rewrite(code, STREAM_HEADER)
+    assert stats["locals"] == {"cgen_play": {"c1": "carry", "c2": "carry_2"}}
+    assert "S_2" not in stats["aliases"]
+    assert "CGEN_IX(rows5_addr_lo, S_2, 8) + carry_2" in result
+
+
+def test_first_use_in_macro_argument():
+    """A source cell passed to an accessor keeps its generated spelling."""
+    code = """#include "lift.h"
+uint8_t S_1, S_2;
+void cgen_play(void) {
+  stored_countdown[0] = read_stream1_field1(S_1);
+  stored_countdown[1] = S_2;
+}
+"""
+    assert cells.rewrite(code, STREAM_HEADER)[2]["aliases"] == {
+        "S_2": "countdown_source"
+    }
