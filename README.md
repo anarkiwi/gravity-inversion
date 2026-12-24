@@ -57,6 +57,7 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
   it, and what a tune's facts cost.
 - [Lift studies](docs/liftstudy.md) use Stoneburner to compare candidate stacks on frozen player families and rank unresolved metric conflicts.
 - [Cursor recovery](docs/cursor-study.md) identifies indexed state, advances and sentinel branches in frozen C lifts.
+- [Reading copies over an archive](docs/corpus-reading.md) validates each reading copy by object identity or a C64 run and reports what stays unnamed.
 - [Graph attribution](docs/attribution.md) ranks recurring C constructs by readability cost and links each example to its syntax and control flow.
 - [Triage](docs/triage.md): the procedure from a failing or drifting gate to attributed
   findings, the tooling it still lacks, and the record the next run starts from; its

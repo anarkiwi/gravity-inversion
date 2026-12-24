@@ -1,0 +1,78 @@
+# Reading copies over a lift archive
+
+`tools/recovery/benchmark.py` recovers every lift of one or more cohort directories and
+decides, per lift, whether its reading copy may replace the lift it was made from. Run it in
+the image that has gcc, mos-c64-clang, clang-format, wayward-eagle and the pinned jennings
+stack (the Docker discovery stage):
+
+    export PYTHONPATH=tools
+    python -m recovery.benchmark COHORT [COHORT...] OUT -j 24 [--baseline EARLIER]
+    python -m recovery.benchmark COHORT [COHORT...] OUT --partial      # summarize what is stored
+    python -m recovery.benchmark COHORT OUT --no-mos --keys KEYS.json  # census and host object only
+
+A cohort holds `<case>/lift.c`, `lift.h` and optionally `status.json` (`interrupt`,
+`scope.calls`), with an optional `sample.json` whose `selected` names the cases and their
+families. A case found in several cohorts is taken from the first that holds its pair.
+`--keys` restricts the run to a JSON list of cases.
+
+Each lift runs in its own interpreter with a time limit, so an exception, a fault or a
+timeout is recorded for that lift (type and innermost recovery frame) and the run goes on.
+`OUT/<case>/result.json` is reused by a later run made with the same recovery sources and
+options; `original.json`, the input's own measurements, only depends on the harness and is
+also read from `--baseline`.
+
+## Validation
+
+1. The input is compiled by host gcc, its census is taken, and it is linked with
+   `c64/driver.c` by `mos-c64-clang -Os` and run under jennings (`sidtrace.trace_prg`) for
+   init and `scope.calls[0]` play calls (3000 where the lift states none). The run records
+   every I/O-page write per call in order, the PRG bytes, the 6502 cycles and the most
+   cycles of one play call. A lift that does not compile, link or finish its calls is
+   `unrunnable`, with its cause: the first compiler or linker diagnostic with names and
+   numbers removed, `run: trap (<kind>)` with the kind `info.json` lists for the trap
+   number, or `run: cycles` when a call exceeds the per-call cycle limit.
+2. The pipeline's result is `identical` when its mos object equals the input's. The run of
+   the input then stands for it.
+3. Otherwise the result is built and run as the input was, and is kept (`replayed`) only
+   if every call's writes are equal and its PRG bytes, total cycles and peak cycles are no
+   higher. If it is refused, `recovery.pipeline.recover` applies its stages again one at a
+   time and keeps each stage only if the pair it produces passes the same test, so one
+   stage that costs bytes or cycles does not discard the others. `rejected` lists those
+   stages and `reasons` why.
+
+Census totals count a reading copy only for `identical` and `replayed` lifts; every other
+lift counts as its input. `summary.json` holds the tiers, the causes with an example case
+each, the stages refused, PRG bytes and cycles of both arms over the validated lifts, the
+totals of every census class and cost for the input (`before`), the `--baseline` run's
+accepted copies (`baseline`) and this run (`after`), each for all lifts, play lifts,
+interrupt lifts and validated lifts, with the cases where a value rose over either
+reference. `attribution` lists what stays unnamed: opaque identifiers by declaration kind
+and name shape (digits and address tags replaced by `N`), and raw-memory subscripts by
+array, with sites, bindings, lifts and families.
+
+The comparison is between a lift and its reading copy. It does not compare either with
+the original SID file; `tools/liftcheck.py` does that for one tune.
+
+## Local names
+
+`recovery.local_names` runs last and names the scalar locals and parameters the census
+still counts as opaque. Bindings that hold one value are solved together: a parameter and
+the bare arguments passed to it, and the two sides of a plain copy. A name is taken, in
+this order, from
+
+- the role every read agrees on: a subscript of named tables (`<table>_index`, the words
+  the tables share, or `index`), an offset added to an I/O address (`register_offset`), the
+  one SID register it is written to (`<register>_value`), the one named cell it is stored
+  to (`new_<cell>`), or the parameter it is passed as. Tests, returns, stores to unnamed
+  storage and updates of the binding itself assign no role.
+- the one name all of its definitions produce: a read of named storage
+  (`<storage>_value`), a call (`<function>_result`), or one operation on named operands
+  (`_low4`, `_bit7`, `_times2`, `_div8`, `_plus_<b>`, `_word`, `_hi`, `_carry`, ...). A name
+  describes at most two operations.
+- the one way it is combined with named storage (`<storage>_mask`, `_offset`,
+  `_subtrahend`, `_set_bits`, `_toggle_bits`).
+- its writes, when each only steps it one way (`up_counter`, `down_counter`).
+
+Conflicting or missing evidence leaves the original spelling. Prototypes take the
+parameter names of their definitions. `stats["local_names"]["evidence"]` records each
+name's source and declaration line.
