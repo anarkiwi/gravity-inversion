@@ -272,11 +272,14 @@ generated C, passed Clang syntax checking and completed discovery, or
 the catalog runs out. It finishes a final batch of at least one job per
 worker when enough candidates remain. Failed attempts remain in the
 sample. A nonzero exit signals a shortfall or a runner error.
-This pass does not perform compiled replay.
+This pass does not perform compiled replay. Follow it with the replay below: a lift
+that compiles can still issue the wrong writes.
 
 - Each digest directory has an atomic `status.json` checkpoint. A successful
   lift also has `discovery.json`, `discovery.triage.json` and the ordinary
-  lift files. Rerunning resumes completed attempts, including failures.
+  lift files. `seconds` is its duration and `stacks.jsonl` samples the working thread
+  every second. A timeout's `stage` and `source` are the last sample's, `sampled` seconds
+  in: an earlier time than the limit means a native call kept the GIL. Rerunning resumes completed attempts, including failures.
   Use a fresh directory after changing the catalog, seed, scope, analysis
   code, timeout or installed stack.
 - `sample.json` records the attempted prefix, results and input identities.
@@ -294,3 +297,13 @@ Recheck failed compiler invocations that left a C file. The resulting
 `diagnostics.json` groups each file by its first Clang SARIF error ID.
 Inspect the saved message and location for each digest. Timeouts, missing
 SARIF reports and failures that no longer reproduce have distinct groups.
+
+    python3 tools/hvsc_replay.py "$HVSC" out/run --jobs 60
+
+Replay every saved lift against its SID without lifting again. A play lift is linked with
+the C64 driver and its start song's writes are compared for at most `--limit` calls of its
+scope. An interrupt lift runs in step with the original CPU. `replay.json` holds each
+lift's outcome: `ok`, `writes differ`, `trap KIND`, `cycles`, a compile or link failure, or
+a timeout, with the first call that shows it. The saved C is the readable form, which can
+exceed the C64's memory where the compact build of `tools/liftcheck.py` fits, so a link
+failure is no verdict on the lift.

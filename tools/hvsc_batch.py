@@ -2,12 +2,15 @@
 
 import argparse
 from collections import Counter, defaultdict
-from contextlib import redirect_stderr
+from contextlib import contextmanager, redirect_stderr
 import hashlib
 from itertools import islice
 import json
 import multiprocessing
 from pathlib import Path
+import sys
+import threading
+import time
 import traceback
 
 from pebble import ProcessPool
@@ -21,6 +24,11 @@ import runscope
 import stages
 import wpcorpus
 
+#: The stack samples of one lift, the frames each keeps, and the module idle threads wait in.
+STACKS = "stacks.jsonl"
+DEPTH = 12
+WAIT = threading.__file__
+
 
 def _save(path, obj):
     tmp = path.with_suffix(".tmp")
@@ -28,11 +36,69 @@ def _save(path, obj):
     tmp.replace(path)
 
 
+def _innermost():
+    """The innermost frames of the thread at work: the others wait in `threading`."""
+    for (
+        ident,
+        frame,
+    ) in sys._current_frames().items():  # pylint: disable=protected-access
+        if ident == threading.get_ident() or frame.f_code.co_filename == WAIT:
+            continue
+        found = []
+        while frame and len(found) < DEPTH:
+            code = frame.f_code
+            found.append((code.co_filename, frame.f_lineno, code.co_name))
+            frame = frame.f_back
+        return found
+    return []
+
+
+@contextmanager
+def _sampled(path, interval=1.0):
+    """Append ``[elapsed, frames]`` to `path` every `interval` seconds, holding the GIL:
+    a gap is a native call that keeps it."""
+    done = threading.Event()
+
+    def sample():
+        start = time.monotonic()
+        with path.open("w", encoding="utf-8", buffering=1) as log:
+            while not done.wait(interval):
+                if frames := _innermost():
+                    row = [round(time.monotonic() - start, 1), frames]
+                    log.write(json.dumps(row) + "\n")
+
+    thread = threading.Thread(target=sample, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        done.set()
+        thread.join()
+
+
+def stuck(path):
+    """``(stage, source, elapsed)`` of a killed lift's last stack sample, None without."""
+    if not path.is_file():
+        return None
+    lines = [n for n in path.read_text(encoding="utf-8").split("\n")[:-1] if n]
+    if not lines:
+        return None
+    elapsed, ((name, line, function), *_) = json.loads(lines[-1])
+    return f"{Path(name).name}.{function}", f"{name}:{line}", elapsed
+
+
 def measure(root, dest, row, scope):
     """Persist the individual reports and return compact progress metadata."""
+    start = time.monotonic()
+    dest.mkdir(parents=True, exist_ok=True)
+    with _sampled(dest / STACKS):
+        result = _measure(root, dest, row, scope)
+    return dict(result, seconds=round(time.monotonic() - start, 2))
+
+
+def _measure(root, dest, row, scope):
     try:
         groups = defaultdict(list)
-        dest.mkdir(parents=True, exist_ok=True)
         with (dest / "lift.log").open("w", encoding="utf-8") as log, redirect_stderr(
             log
         ):
@@ -70,9 +136,12 @@ def measure(root, dest, row, scope):
 def _record(job, result):
     _, dest, row, _ = job
     if not isinstance(result, dict):
+        stage, source, sampled = stuck(dest / STACKS) or ("worker", None, None)
         result = {
             "failure": survey.failure(result),
-            "stage": "worker",
+            "stage": stage,
+            "source": source,
+            "sampled": sampled,
             "error": "timeout" if result is None else type(result).__name__,
         }
     dest.mkdir(parents=True, exist_ok=True)
