@@ -37,3 +37,17 @@ set to the site's code `k`, then a JAM), which `tools/sidtrace.py` reports. The 
 traps only on guards other than the memory map's: an access the map bounds reads 0 outside
 its object, and a store there writes nothing (deity-informant's `overrun="zero"`). Each tune's
 `test_outside_data_traps` drives its traps from patched data.
+
+## Reusing reference coverage
+
+CI stores the emulator's coverage maps in `GI_FOOTPRINT_CACHE`. Each map covers
+one exact PSID byte sequence, ordered song selection and play count per song,
+including init. Every run rebuilds the instruction mask and checks the current
+translation against the map. CI separates caches by Python version, installed
+packages and `tools/footprint.py`.
+
+For local comparisons, use a fresh directory for each emulator environment.
+Run the same command twice to compare cold and warm runs. Unset the variable
+to force replay.
+
+    GI_FOOTPRINT_CACHE="$PWD/out/footprints" python -m pytest -q tunes/automatas/tests/test_automatas.py::test_data_footprint

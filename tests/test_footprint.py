@@ -1,6 +1,9 @@
 """Tests for tools/footprint.py: the per-byte check of held data against coverage."""
 
+from unittest.mock import patch
+
 import numpy as np
+import pytest
 from awhbitahl.coverage import EXEC, READ, WRITE
 from cloudchaymber.masks import mask
 
@@ -61,6 +64,29 @@ def test_original(sample_psid):
     assert orig.code[init] and orig.image[load] and orig.image[load + len(image) - 1]
     assert not orig.used[0xD418] and orig.used.any()
     assert not (orig.footprint() & orig.code & ~orig.used).any()
+
+
+def test_coverage_cache(sample_psid, tmp_path, monkeypatch):
+    """Changing worker count reuses coverage with identical masks across runs."""
+    monkeypatch.setenv("GI_FOOTPRINT_CACHE", str(tmp_path))
+    runs = [(sample_psid, [5], [0])]
+    with patch.object(footprint, "coverage", wraps=footprint.coverage) as replay:
+        cold = footprint.Original(runs, 1)
+        warm = footprint.Original(runs, 2)
+        replay.assert_called_once()
+    np.testing.assert_array_equal(warm.flags, cold.flags)
+    np.testing.assert_array_equal(warm.code, cold.code)
+    np.testing.assert_array_equal(warm.footprint(), cold.footprint())
+
+    changed = sample_psid[:-1] + bytes([sample_psid[-1] ^ 1])
+    with patch.object(footprint, "coverage", side_effect=AssertionError("replay")):
+        for run in (
+            (changed, [5], [0]),
+            (sample_psid, [6], [0]),
+            (sample_psid, [5], [1]),
+        ):
+            with pytest.raises(AssertionError, match="replay"):
+                footprint.Original([run], 1)
 
 
 def test_maps():

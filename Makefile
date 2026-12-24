@@ -1,7 +1,17 @@
 TUNES := $(sort $(dir $(wildcard tunes/*/Makefile)))
 
-all check fixture clean psid liftcheck:
+all clean psid liftcheck:
 	for t in $(TUNES); do $(MAKE) -C $$t $@ || exit 1; done
+
+CHECKS := $(addsuffix check,$(TUNES))
+.PHONY: $(CHECKS) tune-fixtures
+check: $(CHECKS)
+
+$(CHECKS): | tune-fixtures
+	$(MAKE) -C $(@D) check
+
+tune-fixtures:
+	for t in $(TUNES); do $(MAKE) -C $$t fixture || exit 1; done
 
 TEST = python3 -m pytest -n auto --dist loadgroup --durations=25 --cov=tools --cov=tunes
 AUDIT_DIR ?= out/strain
@@ -17,6 +27,7 @@ test-audit: all
 		--strain-summary=$(AUDIT_DIR)/review.md --strain-report=$(AUDIT_DIR)/strain.json \
 		--junitxml=$(AUDIT_DIR)/tests.xml
 
+fixture: tune-fixtures
 fixture songs-smoke: gt2
 
 gt2:

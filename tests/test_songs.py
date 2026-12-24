@@ -6,7 +6,7 @@ from pypsid import parse_sid_header, write_psid
 
 import sidtrace
 from _lifts import TUNES
-from transliterate import compile_prg, transliterate, write
+from transliterate import compile_prg, main, transliterate, write
 
 
 @pytest.mark.slow
@@ -44,3 +44,36 @@ def test_play_status(tmp_path, split):
         paths = write(tmp_path, c, info["headers"][label], "gen.h")
         prg = compile_prg(paths)
         assert sidtrace.trace_prg(prg, 1)[1] == [(0, expected)]
+
+
+def test_compiler_inputs(tmp_path):
+    """Both songs retain their own compiler inputs without producing reading copies."""
+    source = tmp_path / "t.sid"
+    source.write_bytes(
+        write_psid(
+            load=0x1000,
+            init=0x1000,
+            play=0x1002,
+            songs=2,
+            start_song=1,
+            image=bytes.fromhex("4a 60 6901 8d00d4 60"),
+        )
+    )
+    args = [
+        str(source),
+        str(tmp_path / "gen"),
+        "--header",
+        "t.h",
+        "--song-builds",
+        str(tmp_path),
+    ]
+    assert main([*args, "--no-reading"]) == 0
+    songs = [tmp_path / "gen", tmp_path / "song1/gen"]
+    inputs = {p: p.read_bytes() for d in songs for p in d.glob("*.[ch]")}
+    for directory in songs:
+        assert directory / "t_play.c" in inputs
+        assert directory / "t.h" in inputs
+        assert not (directory / "reading").exists()
+    assert main(args) == 0
+    assert all((d / "reading/t_play.c").is_file() for d in songs)
+    assert all(p.read_bytes() == data for p, data in inputs.items())

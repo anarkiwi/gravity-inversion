@@ -18,4 +18,4 @@ ENV PYTHONPATH=/src/tools
 FROM deps AS test
 WORKDIR /src
 COPY . .
-RUN make lint && make check
+RUN make lint && make -j"$(nproc)" check READING_ARGS=--no-reading

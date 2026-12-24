@@ -263,7 +263,7 @@ def host_unit(header, status=False):
     return f'#include "{header}"\n{protos}{HOST_REPLAYED}'
 
 
-def write(out_dir, c, h, header):
+def write(out_dir, c, h, header, *, annotate=True):
     """The C paths of translation `c` (units `{file: text}`, or one text as <stem>.c) written
     into out_dir with its `header` text `h`."""
     out = pathlib.Path(out_dir)
@@ -272,7 +272,7 @@ def write(out_dir, c, h, header):
     for name, text in units.items():
         (out / name).write_text(text, encoding="utf-8")
     play = out / f"{stem(header)}_play.c"
-    if play.name in units:
+    if annotate and play.name in units:
         state = out / f"{stem(header)}_state.c"
         reading.emit(play, state if state.name in units else None)
     return [out / name for name in units]
@@ -320,7 +320,8 @@ def build(  # pylint: disable=too-many-arguments
     )
     if song is not None:
         h = info["headers"][song]
-    return compile_prg(write(out_dir, c, h, f"{name}.h"), name, flags), c, h
+    paths = write(out_dir, c, h, f"{name}.h", annotate=False)
+    return compile_prg(paths, name, flags), c, h
 
 
 #: $CC flags of a unit's bitcode left for the whole program's optimization (`-Os` kept).
@@ -352,7 +353,7 @@ def compile_prg(units, name="gen", flags=()):
     return prg
 
 
-def song_builds(root, psid, c, info, header):
+def song_builds(root, psid, c, info, header, *, annotate=True):
     """Each song but the start song of `psid` written into its `song_build` of `root` as
     gen/: the units `c` with its own header from ``info["headers"]``; `root`/songs lists
     those songs, one per line. The songs' units paths."""
@@ -361,7 +362,7 @@ def song_builds(root, psid, c, info, header):
     for k in others:
         gen = song_build(root, psid, k) / "gen"
         gen.mkdir(parents=True, exist_ok=True)
-        paths = write(gen, c, info["headers"][k], header)
+        paths = write(gen, c, info["headers"][k], header, annotate=annotate)
         (gen / "units").write_text("".join(f"{p}\n" for p in paths), encoding="utf-8")
         out.append(paths)
     pathlib.Path(root, "songs").write_text(
@@ -399,6 +400,11 @@ def main(argv=None):
         help="the tune's build directory: each other song's units and header in its "
         "song_build/gen, those songs listed in its `songs`",
     )
+    ap.add_argument(
+        "--no-reading",
+        action="store_true",
+        help="omit annotated copies for compiler-only builds",
+    )
     runscope.arguments(ap)
     args = ap.parse_args(argv)
     out = pathlib.Path(args.out)
@@ -423,7 +429,7 @@ def main(argv=None):
         tables=args.tables,
         scope=scope,
     )
-    paths = write(out, c, h, args.header)
+    paths = write(out, c, h, args.header, annotate=not args.no_reading)
     if "cycles" in info:
         (out / "interrupts.json").write_text(
             json.dumps({"cycles": info["cycles"], "scope": info["scope"]}),
@@ -438,7 +444,9 @@ def main(argv=None):
     else:
         trap_source(out)
     if args.song_builds:
-        song_builds(args.song_builds, psid, c, info, args.header)
+        song_builds(
+            args.song_builds, psid, c, info, args.header, annotate=not args.no_reading
+        )
     if args.list:
         pathlib.Path(args.list).write_text(
             "".join(f"{p}\n" for p in paths), encoding="utf-8"

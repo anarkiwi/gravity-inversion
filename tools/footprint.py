@@ -7,12 +7,16 @@ original's runs gives the bytes it uses as data (docs/footprint.md).
 
 import argparse
 import concurrent.futures
+import hashlib
 import importlib
+import json
 import os
 import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
-from awhbitahl.coverage import READ, WRITE
+from awhbitahl.coverage import CoverageMap, READ, WRITE
 from cloudchaymber.masks import mask
 from dejennings.sections import runs
 from vagrant_moses import memmap
@@ -32,6 +36,25 @@ def instruction_bytes(data, cov):
     return code_bytes(data, cov) & mask([(load_addr, load_addr + len(image))])
 
 
+def run_coverage(data, frames, picked, jobs):
+    """Cache reference runs only in a directory scoped to the emulator environment."""
+    directory = os.getenv("GI_FOOTPRINT_CACHE")
+    if not directory:
+        return coverage(data, frames, picked, jobs, init=True)
+    key = hashlib.sha256(data)
+    key.update(json.dumps([frames, picked]).encode())
+    path = Path(directory) / f"{key.hexdigest()}.npz"
+    if path.is_file():
+        return CoverageMap.load(path)
+    result = coverage(data, frames, picked, jobs, init=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=path.parent) as tmp:
+        staged = Path(tmp) / path.name
+        result.save(staged)
+        staged.replace(path)
+    return result
+
+
 class Original:  # pylint: disable=too-few-public-methods
     """Coverage flags, instruction and image masks of an original over its runs."""
 
@@ -44,7 +67,7 @@ class Original:  # pylint: disable=too-few-public-methods
 
         def one(run):
             data, frames, picked = run
-            cov = coverage(data, frames, picked, jobs, init=True)
+            cov = run_coverage(data, frames, picked, jobs)
             return data, cov, instruction_bytes(data, cov)
 
         with concurrent.futures.ThreadPoolExecutor(len(tune_runs)) as ex:
