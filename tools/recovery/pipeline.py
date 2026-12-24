@@ -12,6 +12,7 @@ from recovery import (
     indirect,
     initial,
     layout_rewrite,
+    local_names,
     modes,
     music,
     record_fields,
@@ -35,6 +36,7 @@ PASSES = (
     music,
     routines,
     registers,
+    local_names,
 )
 
 
@@ -63,17 +65,45 @@ def views(source, header, name, verify):
     return source, {"mode": "unchanged"}
 
 
-def recover(path, *, verify_views=False):
-    """Return a self-contained reading pair and the evidence from each pass."""
-    filename = path.with_name(path.stem.removesuffix("_play") + ".h")
-    source = path.read_text(encoding="utf8")
-    header = filename.read_text(encoding="utf8")
-    source, header = initial.rewrite(source, header, filename.name)
-    source, header, layout = layout_rewrite.rewrite(source, header)
-    source, selection = views(source, header, filename.name, verify_views)
-    stats = {"layout": layout, "mode": selection["mode"], "views": selection}
+def stages(name, verify):
+    """Every rewrite in order, each from a pair to a pair and its evidence."""
+
+    def start(source, header):
+        return (*initial.rewrite(source, header, name), {})
+
+    def select(source, header):
+        source, selection = views(source, header, name, verify)
+        return source, header, selection
+
+    yield "initial", start
+    yield "layout", layout_rewrite.rewrite
+    yield "views", select
     for stage in PASSES:
-        source, header, stats[stage.__name__.rsplit(".", 1)[-1]] = stage.rewrite(
-            source, header
-        )
+        yield stage.__name__.rsplit(".", 1)[-1], stage.rewrite
+
+
+def chain(source, header, name, verify, accept=None):
+    """Apply the stages, keeping a stage only if its result is accepted."""
+    stats = {"rejected": []}
+    for label, rewrite in stages(name, verify):
+        result, extended, evidence = rewrite(source, header)
+        changed = (result, extended) != (source, header)
+        if changed and accept and not accept(result, extended):
+            stats["rejected"].append(label)
+            continue
+        source, header, stats[label] = result, extended, evidence
+    stats["mode"] = stats.get("views", {"mode": "none"})["mode"]
+    return source, header, stats
+
+
+def recover(path, *, verify_views=False, accept=None):
+    """Return a self-contained reading pair and the evidence from each pass.
+
+    With `accept`, a result it refuses is rebuilt stage by stage, each stage
+    kept only if the pair it produces is accepted."""
+    filename = path.with_name(path.stem.removesuffix("_play") + ".h")
+    pair = path.read_text(encoding="utf8"), filename.read_text(encoding="utf8")
+    source, header, stats = chain(*pair, filename.name, verify_views)
+    if accept and (source, header) != pair and not accept(source, header):
+        source, header, stats = chain(*pair, filename.name, verify_views, accept)
     return source, header, stats
