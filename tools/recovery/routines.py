@@ -2,6 +2,7 @@
 
 import re
 
+from recovery.cells import Unit, group
 from recovery.global_roles import LANE, base, hardware
 from recovery.index_flow import operator
 from recovery.indirect import translation_unit
@@ -18,23 +19,6 @@ STATE = re.compile(
     + "|".join((*VOICE, *FILTER))
     + r"|countdown|(?:rows|stream)\d+_pos(?:_\d+)?)(?:_bits)?(?:_\d+)?"
 )
-
-
-def _summary(roles):
-    """Group only register combinations with a shared operation."""
-    if len(roles) == 1:
-        return next(iter(roles))
-    if roles:
-        for stem in ("frequency", "pulse_width", "cutoff"):
-            if roles == {stem + "_lo", stem + "_hi"}:
-                return stem
-        if roles == {"attack_decay", "sustain_release"}:
-            return "envelope"
-        if roles <= set(VOICE):
-            return "voice_registers"
-        if roles <= set(FILTER):
-            return "filter_registers"
-    return None
 
 
 def _update(store, role):
@@ -75,7 +59,7 @@ def _action(fn, symbols, lanes):
     writes = list(hardware(fn, symbols, lanes))
     io = sum(base(c) == "io_write" for c in fn.nodes["call_expression"])
     if io:
-        role = _summary({register for _, register in writes})
+        role = group({register for _, register in writes})
         if role and len(writes) == io and "io_write" not in fn.bindings:
             return "write_" + role, sorted({line(value) for value, _ in writes})
         return None
@@ -85,7 +69,7 @@ def _action(fn, symbols, lanes):
         match = STATE.fullmatch(name)
         if name not in fn.bindings and match:
             stores[node] = match[1]
-    role = _summary(set(stores.values()))
+    role = group(set(stores.values()))
     if not role:
         return None
     verb = _update(next(iter(stores)), role) if len(stores) == 1 else "update"
@@ -122,12 +106,20 @@ def rewrite(source, header):
     symbols = dict(DEFINE.findall(header + "\n" + source))
     lanes = {name: VOICE[int(v, 0) - 0xD400] for name, v in LANE.findall(source)}
     names, evidence = {}, {}
+    unit = Unit(source, header)
     for name, fn in funcs.items():
         if not HELPER.fullmatch(name) or name in symbols:
             continue
         if not any(text(n) == "static" for n in fn.body.parent.named_children):
             continue
-        if action := _action(fn, symbols, lanes):
+        action = _action(fn, symbols, lanes)
+        if not action and (role := unit.routine(unit.funcs[name])):
+            action = role, sorted(
+                {line(site[1]) for sites in unit.stores.values() for site in sites}
+                if False
+                else {line(fn.body)}
+            )
+        if action:
             role, sites = action
             names[name] = unique(role, taken)
             evidence[name] = {"action": role, "lines": sites}

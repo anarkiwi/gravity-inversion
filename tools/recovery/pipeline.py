@@ -8,6 +8,7 @@ from wayward_eagle.census import census
 from recovery import (
     arithmetic_roles,
     branch_roles,
+    cells,
     global_roles,
     indirect,
     initial,
@@ -33,6 +34,7 @@ PASSES = (
     arithmetic_roles,
     branch_roles,
     music,
+    cells,
     routines,
     registers,
 )
