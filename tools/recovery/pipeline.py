@@ -101,6 +101,7 @@ def stages(name, verify, accept=None):
     yield "views", select
     for stage in PASSES:
         yield stage.__name__.rsplit(".", 1)[-1], stage.rewrite
+    yield "cells_after_locals", cells.rewrite
 
 
 def chain(source, header, name, verify, accept=None):

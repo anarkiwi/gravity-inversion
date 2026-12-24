@@ -208,6 +208,10 @@ transition their arm performs, e.g. `PLAY_MODE_WRITE_CONTROL`. A local that
 only holds comparison results and enters sums with one sign is `carry` or
 `borrow`. Enumerators and extent macros of a renamed cell follow its name.
 
+The pass runs again after `local_names` (`cells_after_locals` in the
+stats), so a constant compared only with a local can take that local's
+name.
+
 `cells.machines` records each named cell's generated spelling, role,
 transition counts, values, state names and source lines.
 [stategraph](flowgraph.md#guarded-updates) writes the same summary for

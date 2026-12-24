@@ -105,3 +105,10 @@ def test_view_blocks(monkeypatch):
     )
     assert selection["mode"] == "both" and selection["blocks"] == ["R0"]
     assert "&R0[" in result and "R1[4]+=R1[8+i]" in result.replace(" ", "")
+
+
+def test_cells_follow_local_names():
+    """Cells run again once locals are named, so those names can be evidence."""
+    labels = [label for label, _ in pipeline.stages("lift.h", False)]
+    assert labels.index("cells") < labels.index("local_names") < len(labels) - 1
+    assert labels[-1] == "cells_after_locals"
