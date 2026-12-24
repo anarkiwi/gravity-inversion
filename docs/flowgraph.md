@@ -411,23 +411,42 @@ with its matching header.
     dot -Tsvg out/guards/state.dot -o out/guards/state.svg
 
 The entry defaults to `cgen_play`. Use `--entry play` for a different root.
-`state.json` includes the cursor analysis, its unresolved accesses and a
-`state` list grouped by storage declaration and bound lane. Each update
-records its function, source line, CFG vertex and direct calls. A witness
-requires a path from entry to the incoming read and from the store to
-return without a competing write. Dynamic lanes must resolve to constants
-through the call chain.
+For large graphs, choose a `cell` spelling and a bound `lane` from
+`state.json` and rerun with e.g. `--cell 'slots[i]' --lane 0`. The filters
+apply to DOT only. The JSON keeps all groups and unresolved cursor evidence.
 
-`state.dot` shows each group's decisions up to the first possible write
-or return in each function. Diamonds retain predicates and switch labels.
-Dashed edges enter helpers. A hold means that function can exit without
-writing the cell. Other writes remain visible as barriers. The graph
-omits branches that leave the same set of first effects reachable.
+Each group in `state` identifies one storage declaration and lane. An
+`updates` witness needs a path from the entry through the incoming read to
+the store without an intervening write, and a path onwards to return.
+Later stores can overwrite that result. The cursor inventory retains its
+stricter requirement that the advance itself can reach the next invocation.
+Array lanes must bind to constants through direct calls.
+
+Start at `graphs[0].start`. At each vertex, follow a guard's `arms` or a
+write's `next` vertices. A call's `callee` indexes another graph in the
+same group. Resume at the calling vertex's `next` after the helper exits.
+This shares helper bodies while keeping distinct return paths. Each
+group's `effects` counts static write sites by kind in these graphs.
+A site in a loop counts once, regardless of execution count.
+
+In DOT, diamonds show decisions between successive effects. Dashed edges
+enter helpers and dotted edges show where to resume. A hold marks an
+early exit without a preceding write or call affecting this cell. Shared
+exits can appear as returns. The root exit leads to the next tick.
+Equivalent lane graphs share a cluster. A recognized short-circuit update
+has a bypass edge, a separate write and a trailing predicate. A saved
+post-decrement in a declaration remains a single step. Red boxes mark
+unresolved writes such as a potentially aliasing subscript.
 
 | Label | Evidence |
 |---|---|
 | cursor | Update with an indexed access witness |
-| countdown | Byte decrement followed by an expiry test on the saved byte |
+| countdown | Byte decrement followed by a test for zero or a saved byte tested for one |
+| reload | Replacement reachable on expiry and excluded on the waiting edge |
+| restart | Constant store, with an immediate retry shown when the cursor returns to a lookup |
+| terminate | Sentinel store whose value bypasses consumption on a later entry |
+| redirect | Cursor replaced by a lookup through that cursor |
+| load, replace | Direct indexed load or another assignment |
 | step | Fixed additive stride |
 | accumulate | Addition or subtraction using prior state |
 | cyclic | Additive feedback with a low-bit mask or positive constant modulus |

@@ -9,9 +9,16 @@ from recovery.traversal import arguments, field, parse, text
 from recovery.typed_views import Storage, affine
 
 
+def translation_unit(source):
+    """Keep byte offsets while parsing generated storage and GNU null statements."""
+    source = source.replace("CGEN_STORAGE", " " * 12)
+    marker = "__attribute__((fallthrough))"
+    return parse(source.replace(marker + ";", " " * len(marker) + ";").encode())
+
+
 def functions(source):
-    """Parse the generated declarations without the storage placeholder."""
-    return parse(source.replace("CGEN_STORAGE", " " * 12).encode())[1].values()
+    """Return the generated functions with complete bodies."""
+    return translation_unit(source)[1].values()
 
 
 def relative(node, block):

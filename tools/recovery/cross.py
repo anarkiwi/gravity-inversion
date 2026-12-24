@@ -91,7 +91,7 @@ def _direct(root, call):
     return root is call
 
 
-def call_effects(helpers):
+def call_effects(helpers, *, bindings=None):
     """Direct callers and transitive storage write barriers."""
     callers = defaultdict(list)
     effects = defaultdict(set)
@@ -107,6 +107,8 @@ def call_effects(helpers):
             bound = _bind(helpers[name], call, helpers[child], lane)
             storage = base, (bound or ("unknown",)) if lane else None
             barriers[name, storage].add(i)
+            if bindings is not None and _direct(helpers[name].graph.cfg.nodes[i], call):
+                bindings[name, storage, i].add((child, (base, lane)))
             if storage not in effects[name]:
                 effects[name].add(storage)
                 pending.append((name, storage))
@@ -124,11 +126,11 @@ def _local(helpers):
                     yield name, storage, Site(name, i, n, load, i, key)
 
 
-def _through(cfg, stops, site):
+def _through(cfg, stops, site, *, trailing=False):
     return (
         _path(cfg, cfg.entry, site.start, stops)
         and _path(cfg, site.start, site.end, stops)
-        and _path(cfg, site.end, cfg.exit, stops - {site.end})
+        and _path(cfg, site.end, cfg.exit, set() if trailing else stops - {site.end})
     )
 
 
@@ -151,7 +153,7 @@ def _stops(barriers):
     return stops
 
 
-def _project(helpers, graph, seeds):
+def _project(helpers, graph, seeds, *, trailing=False):
     callers, barriers = graph
     seen = set()
     pending = deque(seeds)
@@ -170,7 +172,7 @@ def _project(helpers, graph, seeds):
             context=((name, site.end, frozenset(stops)),) + site.context
         )
         yield name, storage, site, stops
-        if not _through(cfg, stops, site):
+        if not _through(cfg, stops, site, trailing=trailing):
             continue
         pending.extend(_parents(helpers, callers, name, storage, site))
 
@@ -260,14 +262,18 @@ def recurrences(helpers, graph, sites, entry):
     yield from persistent_updates(helpers, graph, seeds, entry)
 
 
-def persistent_updates(helpers, graph, seeds, entry):
-    """Require an isolated incoming read and outgoing write through the call chain."""
+def persistent_updates(helpers, graph, seeds, entry, *, trailing=False):
+    """Project entry feedback, optionally retaining paths with subsequent stores."""
     if entry not in helpers:
         return
-    for name, (_, lane), site, stops in _project(helpers, graph, seeds):
+    for name, (_, lane), site, stops in _project(
+        helpers, graph, seeds, trailing=trailing
+    ):
         if name != entry or (lane and lane[0] != "constant"):
             continue
-        if _through(helpers[name].graph.cfg, stops, site) and _isolated(helpers, site):
+        if _through(
+            helpers[name].graph.cfg, stops, site, trailing=trailing
+        ) and _isolated(helpers, site):
             yield site, lane and lane[1], site.context
 
 

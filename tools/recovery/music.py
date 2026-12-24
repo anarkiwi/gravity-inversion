@@ -54,8 +54,99 @@ def _words(bindings):
             yield name, unwrap(field(init, "value"))
 
 
+def _binary(expr, op):
+    """Match a binary operation without looking through narrowing casts."""
+    expr = unwrap(expr)
+    if expr.type == "binary_expression" and operator(expr) == op:
+        return tuple(unwrap(field(expr, side)) for side in ("left", "right"))
+    return None
+
+
+def _adjustment(fn, expr, lane):
+    """An inline little-endian adjustment, optionally followed by a carry input."""
+    if addition := _binary(expr, "+"):
+        expr = addition[0]
+    if not (parts := _binary(expr, "|")):
+        return None
+    lo, shifted = parts
+    shift = _binary(shifted, "<<")
+    if not shift or text(shift[1]) != "8":
+        return None
+    cast = shift[0]
+    if cast.type != "cast_expression" or text(field(cast, "type")) != "uint16_t":
+        return None
+    hi = unwrap(field(cast, "value"))
+    if text(lo) != text(hi) and all(fn.unique_byte(text(n)) for n in (lo, hi)):
+        return expr, lo, hi
+    if all(
+        cell(n)[1] == lane
+        and cell(n)[0].isidentifier()
+        and not PAIR.fullmatch(cell(n)[0])
+        for n in (lo, hi)
+    ) and cell(lo) != cell(hi):
+        return expr, lo, hi
+    return None
+
+
+def _chains(bindings, defs):
+    """Join byte results through the exact carry or borrow used by the high byte."""
+    values = {n: defs[n] for n in bindings if n in defs}
+    differences = defaultdict(list)
+    for name, expr in values.items():
+        if pair := _binary(expr, "-"):
+            differences[tuple(map(text, pair))].append(name)
+    for high, expr in values.items():
+        if (diff := _binary(expr, "-")) and (add := _binary(diff[1], "+")):
+            flag = text(add[1])
+            if flag in values and (test := _binary(values[flag], ">")):
+                y, x = map(text, test)
+                lows = differences.get((x, y), ())
+                if len(lows) == 1:
+                    yield high, lows[0], flag, "borrow", (
+                        (x, text(diff[0])),
+                        (y, text(add[0])),
+                    )
+        if (total := _binary(expr, "+")) and (add := _binary(total[0], "+")):
+            flag = text(total[1])
+            if flag in values and (test := _binary(values[flag], "<")):
+                low = text(test[0])
+                if low in values and (pair := _binary(values[low], "+")):
+                    parts = tuple(map(text, pair))
+                    if text(test[1]) in parts:
+                        yield high, low, flag, "carry", tuple(
+                            zip(parts, map(text, add))
+                        )
+
+
+def _split(fn, bindings, defs, roles):
+    """Require one pair of immutable snapshots from a known SID word."""
+    for high, low, flag, bit, pairs in _chains(bindings, defs):
+        inputs = {n for pair in pairs for n in pair}
+        if len(inputs) != 4 or not inputs <= defs.keys():
+            continue
+        if not all(
+            bindings[n].parent.parent == bindings[high].parent.parent
+            for n in (low, flag)
+        ):
+            continue
+        for first, second in pairs:
+            base, lane = cell(unwrap(defs[first]))
+            match = PAIR.fullmatch(base)
+            if (
+                match
+                and _stable(fn, lane)
+                and cell(unwrap(defs[second])) == (base[:-2] + "hi", lane)
+            ):
+                stem = match[1] or "frequency"
+                result = "difference" if bit == "borrow" else "sum"
+                roles[flag].add(stem + "_" + bit)
+                roles[low].add(f"{stem}_{result}_lo")
+                roles[high].add(f"{stem}_{result}_hi")
+
+
 def _writebacks(fn, bindings, defs, roles):
     """Match an inline accumulator to its low-byte destination in the next statement."""
+    deltas = {}
     for name, init in bindings.items():
         stmt = init.parent.next_named_sibling
         if not stmt or stmt.type != "expression_statement":
@@ -82,7 +173,11 @@ def _writebacks(fn, bindings, defs, roles):
                     else cell(operand) == (low, lane)
                 ):
                     roles[name].add(match[1] + ("_word" if wide else "_lo"))
+                    other = unwrap(field(expr, "right" if side == "left" else "left"))
+                    if wide and (parts := _adjustment(fn, other, lane)):
+                        deltas[name] = match[1], parts
             expr = unwrap(field(expr, "left"))
+    return deltas
 
 
 def _infer(fn, bindings):
@@ -128,40 +223,63 @@ def _infer(fn, bindings):
     for name, inputs in dependencies.items():
         if any(len(roles[key]) != 1 for key in inputs):
             roles[name].clear()
-    _writebacks(fn, bindings, defs, roles)
-    return roles
+    _split(fn, bindings, defs, roles)
+    return roles, _writebacks(fn, bindings, defs, roles)
+
+
+def _delta_edits(delta, macros, taken):
+    """Leave both byte operands available for scoped renames."""
+    stem, (expr, lo, hi) = delta
+    if stem not in macros:
+        macros[stem] = unique("sid_" + stem + "_delta", taken)
+    while (
+        expr.parent.type == "parenthesized_expression"
+        and len(expr.parent.named_children) == 1
+    ):
+        expr = expr.parent
+    yield expr.start_byte, lo.start_byte, macros[stem] + "("
+    yield lo.end_byte, hi.start_byte, ", "
+    yield hi.end_byte, expr.end_byte, ")"
 
 
 def rewrite(source, header):
     """Render scoped names and exact-width type aliases in the reading pair."""
     taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
-    edits, aliases, types, evidence, names = [], {}, {}, {}, {}
+    edits, aliases, evidence, names = [], {}, {}, {}
+    macros = {}
     for fn in functions(source):
         bindings = dict(_bindings(fn))
-        roles = _infer(fn, bindings)
+        roles, deltas = _infer(fn, bindings)
         occupied = taken.copy()
         for name, options in roles.items():
-            init = bindings[name]
             evidence.setdefault(fn.name, {})[name] = {
-                "line": line(init),
+                "line": line(bindings[name]),
                 "roles": sorted(options),
             }
             if len(options) != 1:
                 continue
             role = next(iter(options))
-            node = field(init.parent, "type")
+            node = field(bindings[name].parent, "type")
             key = role, text(node)
             if key not in aliases:
                 aliases[key] = unique("sid_" + role + "_t", taken)
-                types[aliases[key]] = text(node)
             edits.append((node.start_byte, node.end_byte, aliases[key]))
-            if re.fullmatch(r"v\d+", name):
+            if name in deltas:
+                edits.extend(_delta_edits(deltas[name], macros, taken))
+            if re.fullmatch(r"[cv]\d+", name):
                 new = unique(role, occupied)
                 names.setdefault(fn.name, {})[name] = new
                 edits.extend((n.start_byte, n.end_byte, new) for n in fn.ids[name])
+    types = {alias: width for (_, width), alias in aliases.items()}
     if types:
         header = extend_header(
-            header, {}, [f"#define {k} {v}" for k, v in types.items()]
+            header,
+            {},
+            [f"#define {k} {v}" for k, v in types.items()]
+            + [
+                f"#define {macro}(lo, hi) ((lo) | ((uint16_t)(hi) << 8))"
+                for macro in macros.values()
+            ],
         )
     return (
         format_changes(splice(source, edits), source),
