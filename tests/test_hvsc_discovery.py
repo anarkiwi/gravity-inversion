@@ -1,7 +1,10 @@
 """Verify player-balanced sampling and real lift discovery on generated PSIDs."""
 
+from concurrent.futures import ThreadPoolExecutor
 import json
+from pathlib import Path
 import shutil
+import time
 
 import pytest
 from jennings_handler import triage
@@ -9,6 +12,7 @@ from jennings_handler import triage
 import discovery
 import hvsc_batch
 import hvsc_errors
+import hvsc_replay
 import hvsc_discovery as survey
 import residue
 import runscope
@@ -169,6 +173,86 @@ def test_measure_scope_and_errors(tmp_path):
     error = hvsc_batch.measure(tmp_path, tmp_path / "changed", row, scope)
     assert error["stage"] == "hvsc_discovery.py.lift"
     assert error["error"] == "ValueError"
+
+
+def _spin(seconds):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        pass
+
+
+def test_timeout_stage(tmp_path, monkeypatch):
+    """A lift killed by its limit is attributed to the function it was stuck in, also one
+    a worker thread runs while its caller waits."""
+
+    def lift(*_):
+        with ThreadPoolExecutor(1) as pool:
+            pool.submit(_spin, 2.5).result()
+
+    monkeypatch.setattr(survey, "lift", lift)
+    dest = tmp_path / "slow"
+    result = hvsc_batch.measure(tmp_path, dest, {}, None)
+    assert result["seconds"] >= 2.5
+    row = {}
+    job = (tmp_path, dest, row, None)
+    hvsc_batch._record(job, None)  # pylint: disable=protected-access
+    assert row["error"] == "timeout" and 1 <= row["sampled"] <= 2.5
+    assert row["stage"] == f"{Path(__file__).name}._spin"
+    row = {}
+    job = (tmp_path, tmp_path / "unsampled", row, None)
+    hvsc_batch._record(job, None)  # pylint: disable=protected-access
+    assert row["stage"] == "worker"
+
+
+def test_replay(tmp_path):
+    """A saved lift replays its SID, and one whose C writes another value is caught."""
+    sid = tmp_path / "tiny.sid"
+    sid.write_bytes(residue.fuzz_psid("fuzz-loop-0"))
+    key, row = survey.catalog(tmp_path, [(sid, ["player"])])["files"].popitem()
+    out = tmp_path / "out"
+    row.update(hvsc_batch.measure(tmp_path, out / key, row, runscope.Asked(calls=4)))
+    sample = {"selected": {key: row, "bad": {"failure": "timeout"}}}
+    (out / "sample.json").write_text(json.dumps(sample), encoding="utf-8")
+    args = [str(tmp_path), str(out)]
+    assert hvsc_replay.main(args) == 0
+    rows = json.loads((out / "replay.json").read_text(encoding="utf-8"))
+    assert rows.keys() == {key} and rows[key]["calls"] == 4 and rows[key]["writes"]
+    source = out / key / "lift.c"
+    text = source.read_text(encoding="utf-8")
+    store = "*(volatile uint8_t *)a = v;"
+    assert store in text
+
+    def outcome(code):
+        source.write_text(code, encoding="utf-8")
+        return hvsc_replay.replay(tmp_path, out / key, row, 3000)["outcome"]
+
+    assert outcome(text) == hvsc_replay.OK
+    assert outcome(text.replace(store, store.replace("= v", "= v ^ 1"))) == (
+        "writes differ"
+    )
+    assert outcome(text.replace(store, "trap(1);")).startswith("trap")
+    assert outcome("int x = 0x - 1;").startswith("compile:")
+    assert hvsc_replay.main(args) == 1
+
+
+def test_replay_interrupt(tmp_path, monkeypatch):
+    """An interrupt lift runs its first song for the cycles recorded."""
+    (tmp_path / "info.json").write_text(
+        json.dumps({"cycles": {"10": 5, "2": 7}}), encoding="utf-8"
+    )
+    row = {"path": "a.sid", "interrupt": True}
+    seen = []
+
+    def measure(*args):
+        seen.append(args[3])
+        return {"events": 3}
+
+    monkeypatch.setattr(hvsc_replay.irqrun, "measure", measure)
+    got = hvsc_replay.replay(tmp_path, tmp_path, row, 1)
+    assert got == {"outcome": hvsc_replay.OK, "writes": 3} and seen == [{"2": 7}]
+    stop = {"stage": "run", "cause": "run: x", "detail": "y"}
+    monkeypatch.setattr(hvsc_replay.irqrun, "measure", lambda *_: stop)
+    assert hvsc_replay.replay(tmp_path, tmp_path, row, 1)["outcome"] == "run: x"
 
 
 def test_compiler_diagnostics(tmp_path):

@@ -102,6 +102,7 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/discovery.py`, `tools/geometry.py` | [Discover recurring computations and strided accesses across lifts](docs/triage-tools.md#discovery) |
 | `tools/hvsc_discovery.py` | [Sample HVSC by playroutine and compare weighted findings](docs/corpus.md#playroutine-balanced-discovery) |
 | `tools/hvsc_batch.py` | [Checkpoint large player-balanced samples and aggregate triage by cause](docs/corpus.md#large-discovery-runs) |
+| `tools/hvsc_replay.py` | [Replay the lifts of a batch against their SIDs](docs/corpus.md#large-discovery-runs) |
 | `tools/lifttriage.py`, `tools/wordreads.py`, `tools/sidwidth.py`, `tools/pitchtables.py` | [Trace word reads and SID register computations to their layout and type evidence](docs/triage-tools.md#typed-word-triage) |
 | `tools/transliterate.py` | PSID → translation units (or one `.c`) + `.h` with levytayshun's `cgen` (needs `mlir-opt` 22, `clang-format`) |
 | `tools/wpcorpus.py`, `tools/wpsong.py`, `tools/smclabel.py`, `tools/calldiff.py` | HVSC corpus run, one song in-process, the rows of self-modifying code labels, and the first differing call of a song ([docs/corpus.md](docs/corpus.md)) |
