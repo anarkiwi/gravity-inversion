@@ -48,9 +48,14 @@ def group(roles):
     return None
 
 
+def named(name):
+    """Reduce a cell's spelling to the identifier naming its role."""
+    return PREFIX.sub("", re.sub(r"\[\w+\]$", "", name))
+
+
 def stem(name):
     """Reduce a recovered name to the structure it describes."""
-    return re.sub(r"(?<!_to)_\d+$", "", PREFIX.sub("", name))
+    return re.sub(r"(?<!_to)_\d+$", "", named(name))
 
 
 def legible(name):
@@ -555,7 +560,7 @@ class Unit:
                 if item[0] == "sid" and item[1] != "sum":
                     roles.add(item[2] + ("_bits" if item[1] == "bits" else ""))
                 elif item[0] == "store" and item[1] == "whole":
-                    roles.add(PREFIX.sub("", item[2]))
+                    roles.add(named(item[2]))
         role = roles.pop() if len(roles) == 1 else ""
         return "compute_" + role if role and legible(role) else None
 
@@ -599,7 +604,7 @@ class Roles:
             for item, _, _ in items
             if isinstance(item[2], str) and (part is None or item[1] in part)
         }
-        names = {PREFIX.sub("", k) for k in found if legible(k)}
+        names = {named(k) for k in found if legible(k)}
         return names, any(not legible(k) for k in found)
 
     def kind(self, key):
@@ -671,7 +676,7 @@ class Roles:
         ), False
         loads = {s[2][1] for s in unit.stores[key] if s[2][0] == "load"}
         if loads and set(kinds) <= {"load", "set", "restore"}:
-            names = {PREFIX.sub("", k) for k in loads if legible(k)}
+            names = {named(k) for k in loads if legible(k)}
             yield one(names, "stored_@"), any(not legible(k) for k in loads)
         names, pending = self._names(by["pair"])
         names = {name[:-2] + "hi" for name in names if name.endswith("_lo")}
@@ -868,12 +873,15 @@ def _flat(node):
 
 
 def _values(unit, aliases, taken):
-    """Carry a renamed cell's stem to the enumerators declared for it."""
+    """Carry a renamed cell's name to its enumerators and extent macros."""
     names = {}
     for key, new in aliases.items():
         for name in sorted(unit.enumerators):
             if name.startswith(key + "_"):
                 names[name] = unique(stem(new) + name[len(key) :], taken)
+        for suffix in ("_ORG", "_LEN"):
+            if key + suffix in unit.values:
+                names[key + suffix] = unique(new + suffix, taken)
     return names
 
 
