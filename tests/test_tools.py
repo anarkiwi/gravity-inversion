@@ -174,6 +174,7 @@ def test_lifter_stamp(tmp_path):
     tools.mkdir()
     shutil.copy(constructs.ROOT / "common.mk", tmp_path)
     shutil.copy(constructs.ROOT / "tools" / "lifterstamp.py", tools)
+    (tools / "reading.py").touch()
     (tools / "transliterate.py").write_text(
         "import os, sys\n"
         "os.makedirs(sys.argv[2], exist_ok=True)\n"

@@ -76,3 +76,17 @@ combination of its optional rewrites and `tools/gi_census.sh` takes the census o
 `tools/sid_gate.sh` checks a tune built from given C, `tools/reduce_bench.sh` times the reducer
 on captured calls (wayward-eagle's `tools/reduce_bench.py`), and `tools/translate.py` reruns one
 `cgen.translate` from a saved-inputs pickle.
+
+## Reading generated players
+
+A normal tune build writes `gen/reading/<tune>_play.c` alongside the original
+units. The readability command writes `out/readability/reading/<name>.c`.
+Use the parent directory for headers. These reading copies are excluded from
+the compiler unit list and the baseline census.
+
+The reading copy factors guards and independent regions when no census class,
+total cognitive complexity, local count or maximum function statement count
+increases. If a cost rises, the copy retains the original control flow.
+SID comments suggest roles from backwards data flow and repeated updates.
+A role can describe a shared input or an indexed lookup. It is an inference,
+not a declaration of the variable's type or lifetime.
