@@ -137,3 +137,34 @@ In the report returned by `recovery.pipeline.recover`, inspect
 and the producer and consumer sites (`origins` and `uses`). Lines refer to
 the C entering the branch pass. A null role records conflicting evidence.
 The `locals` map gives the final spelling within each function.
+
+### Mutable locals and musical arithmetic
+
+For a mutable byte, the branch pass collects evidence per reaching definition.
+A rename requires one common role across all definitions, including the
+incoming value of a parameter. A bare declaration can be skipped only if no
+read can see its initial value. Escapes, embedded writes and unreachable
+definitions block the rename. Inspect the `definitions` list in
+`branch_roles.local_evidence` for each site's line, column, producers,
+consumers and inferred role.
+
+The final `music` pass recognizes paired low and high frequency or pulse
+columns on a stable lane. It follows additions and subtractions with paired
+adjustments, and recognizes inline arithmetic written back to the same low
+byte. For example, a split frequency update can read as
+
+```c
+sid_frequency_word_t frequency_word =
+    (stored_frequency_lo[i] | ((uint16_t)stored_frequency_hi[i] << 8)) -
+    (step + borrow);
+stored_frequency_lo[i] = frequency_word;
+```
+
+The private header expands each type alias to the declaration's original
+integer type. The pass preserves casts, byte truncation and operand order.
+A frequency table index describes a subscript. Its scale and tuning remain
+unknown. The `music` report records aliases in `types`, renames in `locals`
+and candidate roles by function and source line in `evidence`.
+
+Use [stategraph](flowgraph.md#guarded-updates) on the reading pair to follow
+the resulting names through branches and helper calls.

@@ -164,7 +164,7 @@ def _project(helpers, graph, seeds):
         seen.add(key)
         cfg = helpers[name].graph.cfg
         stops = blocked(name, storage)
-        if not site.stride and site.end in stops:
+        if site.key and site.end in stops:
             continue
         site = site._replace(
             context=((name, site.end, frozenset(stops)),) + site.context
@@ -252,13 +252,18 @@ def _isolated(helpers, site):
 
 def recurrences(helpers, graph, sites, entry):
     """Project a single fixed advance from an incoming cell to the next invocation."""
-    if entry not in helpers:
-        return
     seeds = (
         (name, storage, site)
         for name, storage, site in _local(helpers)
         if site.stride and (name, site.vertex) in sites
     )
+    yield from persistent_updates(helpers, graph, seeds, entry)
+
+
+def persistent_updates(helpers, graph, seeds, entry):
+    """Require an isolated incoming read and outgoing write through the call chain."""
+    if entry not in helpers:
+        return
     for name, (_, lane), site, stops in _project(helpers, graph, seeds):
         if name != entry or (lane and lane[0] != "constant"):
             continue

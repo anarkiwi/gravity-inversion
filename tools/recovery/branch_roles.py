@@ -1,10 +1,12 @@
 """Connect byte definitions to their reachable reads in generated C."""
 
 from collections import defaultdict
+import re
 from recovery.arithmetic_roles import Arithmetic
 from recovery.global_roles import Flow, emit
+from recovery.index_flow import operator
 from recovery.record_fields import unwrap
-from recovery.traversal import field, text, walk
+from recovery.traversal import field, line, text, walk
 
 
 class Graph:
@@ -145,6 +147,7 @@ class BranchFlow(Flow):
     def __init__(self, source, header):
         super().__init__(source, header)
         self.versions = {}
+        self.bindings = defaultdict(dict)
 
     def key(self, fn, node):
         return self.versions.get(unwrap(node)) or super().key(fn, node)
@@ -176,6 +179,52 @@ class BranchFlow(Flow):
                         key,
                         self.versions.setdefault(use, (fn.name, var, use.start_byte)),
                     )
+
+        if re.fullmatch(r"v\d+", var) and stores.keys() <= live:
+            self.record_sites(fn, var, stores, cfg)
+
+    def record_sites(self, fn, var, stores, cfg):
+        """Exclude a bare declaration only if its value cannot reach a read."""
+        sites = {}
+        if var in fn.params:
+            sites[fn.ids[var][0]] = (fn.name, var)
+        for block, lhs in stores.items():
+            key = self.versions[lhs]
+            if block.type == "declaration" and lhs.parent == block:
+                if self.graph.forward.get(key) or any(
+                    dest in stores and operator(stores[dest].parent) != "="
+                    for start in cfg.edges[block]
+                    for dest in cfg.reachable(start, stores)
+                ):
+                    return
+                continue
+            sites[lhs] = key
+        self.bindings[fn.name][var] = sites
+
+    def local_roles(self, fn, evidence):
+        """Require every definition of a mutable byte to agree on its role."""
+        result = super().local_roles(fn, evidence)
+        for var, sites in sorted(self.bindings[fn.name].items()):
+            versions = [
+                {
+                    "line": line(lhs),
+                    "column": lhs.start_point.column + 1,
+                    **(evidence(key) or {}),
+                }
+                for lhs, key in sites.items()
+            ]
+            if not any("role" in v for v in versions):
+                continue
+            roles = {v.get("role") for v in versions}
+            result[var] = {
+                "role": next(iter(roles)) if len(roles) == 1 else None,
+                "definitions": versions,
+                **{
+                    kind: sorted({item for v in versions for item in v.get(kind, ())})
+                    for kind in ("uses", "origins")
+                },
+            }
+        return result
 
     def prepare(self):
         super().prepare()

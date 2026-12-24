@@ -401,3 +401,39 @@ lifts produced byte-identical `machines.json` files. Both songs matched
 their own native and C64 reference traces, with 86,306 writes for song 1
 and 101,237 for song 7. This covers the documented 8,577 calls for song 7
 and repeats playback to the comparison horizon.
+
+## Guarded updates
+
+Run on a generated player or a [reading copy](readability.md#mutable-locals-and-musical-arithmetic)
+with its matching header.
+
+    python tools/stategraph.py out/readability/reading/automatas.c out/guards
+    dot -Tsvg out/guards/state.dot -o out/guards/state.svg
+
+The entry defaults to `cgen_play`. Use `--entry play` for a different root.
+`state.json` includes the cursor analysis, its unresolved accesses and a
+`state` list grouped by storage declaration and bound lane. Each update
+records its function, source line, CFG vertex and direct calls. A witness
+requires a path from entry to the incoming read and from the store to
+return without a competing write. Dynamic lanes must resolve to constants
+through the call chain.
+
+`state.dot` shows each group's decisions up to the first possible write
+or return in each function. Diamonds retain predicates and switch labels.
+Dashed edges enter helpers. A hold means that function can exit without
+writing the cell. Other writes remain visible as barriers. The graph
+omits branches that leave the same set of first effects reachable.
+
+| Label | Evidence |
+|---|---|
+| cursor | Update with an indexed access witness |
+| countdown | Byte decrement followed by an expiry test on the saved byte |
+| step | Fixed additive stride |
+| accumulate | Addition or subtraction using prior state |
+| cyclic | Additive feedback with a low-bit mask or positive constant modulus |
+| select | A test of incoming state selects a constant store to the same cell |
+
+These are structural witnesses. The graph can include infeasible paths,
+and calls through pointers or aliased writes can hide effects. It does
+not establish a complete transition relation or change execution order.
+Use the executable machine checks for ordered replay.
