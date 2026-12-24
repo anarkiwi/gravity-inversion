@@ -203,6 +203,6 @@ def rewrite(source, header):
     """Use branch-sensitive evidence for both byte transfers and arithmetic."""
     flow = BranchFlow(source, header)
     arithmetic = Arithmetic(flow)
-    roles = flow.infer()
+    roles = flow.infer(include_locals=True)
     extra = arithmetic.infer(roles)
     return emit(source, header, flow, extra | roles)

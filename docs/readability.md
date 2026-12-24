@@ -123,3 +123,17 @@ The default reading copy uses both fixed and indexed views without invoking
 a C64 compiler. The [cohort benchmark](cursor-study.md#automatic-recovery)
 also offers object comparisons and records its choice of views. Neither path
 uses a player family identifier to infer layouts.
+
+## Local names in reading copies
+
+The final branch pass follows byte copies through arguments and returns.
+It names unmodified, unescaped `uint8_t` locals and parameters spelled
+`vN` when the evidence selects a single role. For example, a helper
+parameter passed to SID frequency low becomes `frequency_lo_value`.
+A byte sent to both frequency low and frequency high keeps its original name.
+
+In the report returned by `recovery.pipeline.recover`, inspect
+`branch_roles.local_evidence[function][identifier]` for the selected role
+and the producer and consumer sites (`origins` and `uses`). Lines refer to
+the C entering the branch pass. A null role records conflicting evidence.
+The `locals` map gives the final spelling within each function.

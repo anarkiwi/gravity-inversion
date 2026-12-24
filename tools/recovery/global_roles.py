@@ -123,6 +123,7 @@ class Transfers:
     sinks: dict = member(default_factory=lambda: defaultdict(set))
     sources: dict = member(default_factory=lambda: defaultdict(set))
     ticking: set = member(default_factory=set)
+    local_evidence: dict = member(default_factory=dict)
 
 
 class Flow:
@@ -223,25 +224,42 @@ class Flow:
                 if fn.unique_byte(v) and not fn.writes[v]
             }
 
-    def infer(self):
+    def infer(self, *, include_locals=False):
         """Solve both directions before choosing any spelling."""
         self.prepare()
         for fn in self.funcs.values():
             self.collect(fn)
         uses = propagate(self.graph.reverse, self.graph.sinks)
         origins = propagate(self.graph.forward, self.graph.sources)
-        result = {}
-        for name in sorted(self.names):
-            key = self.positions.get(name, name)
-            consumers = labels(uses[key])
-            producers = labels(origins[key])
-            choices = select(consumers, producers, key in self.graph.ticking)
-            if choices:
-                result[name] = {
-                    "role": next(iter(choices)) if len(choices) == 1 else None,
-                    "uses": sorted(uses[key]),
-                    "origins": sorted(origins[key]),
+
+        def evidence(key):
+            choices = select(
+                labels(uses[key]), labels(origins[key]), key in self.graph.ticking
+            )
+            if not choices:
+                return None
+            return {
+                "role": next(iter(choices)) if len(choices) == 1 else None,
+                "uses": sorted(uses[key]),
+                "origins": sorted(origins[key]),
+            }
+
+        if include_locals:
+            for fn in self.funcs.values():
+                candidates = {
+                    var: data
+                    for var, key in sorted(self.locals[fn.name].items())
+                    if re.fullmatch(r"v\d+", var)
+                    and not fn.writes[var]
+                    and (data := evidence(key))
                 }
+                if candidates:
+                    self.graph.local_evidence[fn.name] = candidates
+        result = {
+            name: data
+            for name in sorted(self.names)
+            if (data := evidence(self.positions.get(name, name)))
+        }
         return result
 
 
@@ -315,7 +333,12 @@ def emit(source, header, flow, result):
     return (
         format_changes(splice(source, edits), source),
         header,
-        {"locals": local, "aliases": names, "evidence": result},
+        {
+            "locals": local,
+            "aliases": names,
+            "evidence": result,
+            "local_evidence": flow.graph.local_evidence,
+        },
     )
 
 
@@ -326,7 +349,13 @@ def scoped(flow, names, result, taken):
     for fn in flow.funcs.values():
         mapping = {}
         occupied = taken.copy()
+        candidates = flow.graph.local_evidence.get(fn.name, {})
+        for var, data in candidates.items():
+            if data["role"]:
+                mapping[var] = unique(data["role"] + "_value", occupied)
         for var, value in copies(fn).items():
+            if var in candidates:
+                continue
             name = base(value)
             if name in names and name not in fn.bindings and re.fullmatch(r"v\d+", var):
                 mapping[var] = unique(result[name]["role"] + "_value", occupied)
