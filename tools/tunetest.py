@@ -92,6 +92,9 @@ def assert_variant_in_set(psid, variant, out_dir, frames, song=None):
 def fake_tune(root):
     """Tune directory ``root``/tunes/t of an empty PSID whose Makefile includes common.mk
     from ``root`` with the generated translation (``GEN := 1``)."""
+    docs = root / "fixtures" / "DOCUMENTS"
+    docs.mkdir(parents=True, exist_ok=True)
+    (docs / "Songlengths.md5").write_text("[Database]\n", encoding="ascii")
     tune = root / "tunes" / "t"
     tune.mkdir(parents=True)
     (tune / "t.sid").write_bytes(b"")

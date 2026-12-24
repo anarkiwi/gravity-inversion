@@ -14,7 +14,7 @@ MERGE := -flto -r -nostdlib -Wl,--lto-O0,--lto-emit-llvm
 DRIVER := $(ROOT)/c64/driver.c $(ROOT)/c64/driver.h
 SONGLENGTHS := $(FIX)/DOCUMENTS/Songlengths.md5
 SONGLENGTHS_URL := https://www.hvsc.c64.org/download/C64Music/DOCUMENTS/Songlengths.md5
-SONGLENGTHS_MD5 := 792a3e49c08f3c9908d3a5f097a6fb3b
+SONGLENGTHS_MD5 := 44943c7ba2dcdd04cf2ddd169244d0c5
 HVSC := https://www.hvsc.c64.org/download/C64Music
 
 # $(call fetch,file,url,md5)
