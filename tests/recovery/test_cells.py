@@ -278,6 +278,8 @@ def test_compared_and_indexed_constants():
     assert names["K_2"] == "rows5_pos_limit"
     assert names["W_3"] == "rows5_pos_table_org"
     assert not names.keys() & {"W_4", "K_5"}
+    read = COMPARED.replace("W_4 + S_1", "W_4 + (v1 >> 1)")
+    assert "W_4" not in cells.rewrite(read, COMPARED_HEADER)[2]["aliases"]
 
 
 COMPARED_HEADER = STREAM_HEADER.replace(

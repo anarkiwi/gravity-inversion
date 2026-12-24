@@ -119,9 +119,9 @@ class Roles:
             if operand and table:
                 table = operand[0] + "_" + table.removesuffix("_table")
             suffix = {"cell": cell, "constant": constant, "table": table}[kind]
-            if len(names) != 1 or suffix is None:
+            name = next(iter(names), "")
+            if len(names) != 1 or suffix is None or not name.isidentifier():
                 return None
-            name = next(iter(names))
             own = operand and re.fullmatch(operand[0] + r"_(?:base|addr)_(lo|hi)", name)
             return suffix.replace("@", "redirect_" + own[1] if own else name)
 

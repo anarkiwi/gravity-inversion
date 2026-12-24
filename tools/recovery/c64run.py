@@ -46,6 +46,7 @@ def fixed_layout():
 def build(source, directory):
     """Compile and link one translation unit into a PRG beside its ELF."""
     prg = Path(directory) / "lift.prg"
+    source = Path(source).resolve()
     command = ["mos-c64-clang", "-Os", "-I", source.parent, "-I", C64]
     link = fixed_layout() + command + ["-Wl,--threads=1"]
     for stage, arguments in (
