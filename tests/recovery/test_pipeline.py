@@ -83,3 +83,25 @@ def test_view_acceptance(monkeypatch):
     assert "static uint8_t *const" in offered[0]
     refused = pipeline.views(source, header, "lift.h", True, lambda *_: False)
     assert refused == (source, {"mode": "unchanged"})
+
+
+def test_view_blocks(monkeypatch):
+    """A refused whole selection keeps the blocks whose own views pass."""
+    source = (
+        '#include "lift.h"\nCGEN_STORAGE\n'
+        "void f(uint8_t i){R0[4]+=R0[8+i];R1[4]+=R1[8+i];}\n"
+    )
+    header = (
+        "#include <stdint.h>\n#define R0_LEN 512\n#define R1_LEN 512\n"
+        "#define CGEN_STORAGE uint8_t R0[R0_LEN]; uint8_t R1[R1_LEN];\n"
+    )
+    sites = [
+        SimpleNamespace(cls="raw-memory", detail=name + " reference")
+        for name in ("R0", "R1")
+    ]
+    monkeypatch.setattr(pipeline, "census", lambda *_: SimpleNamespace(sites=sites))
+    result, selection = pipeline.views(
+        source, header, "lift.h", True, lambda text, _: "&R1[" not in text
+    )
+    assert selection["mode"] == "both" and selection["blocks"] == ["R0"]
+    assert "&R0[" in result and "R1[4]+=R1[8+i]" in result.replace(" ", "")

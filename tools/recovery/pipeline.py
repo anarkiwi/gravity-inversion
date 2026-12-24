@@ -25,6 +25,7 @@ from recovery import (
 )
 from recovery.objects import object_bytes
 
+MODES = ("both", "indexed", "fixed", "accessors")
 PASSES = (
     indirect,
     record_fields,
@@ -56,17 +57,32 @@ def views(source, header, name, verify, accept=None):
         }
         if not blocks:
             return source, {"mode": "none"}
+        if accept:
+            return selected(source, header, sorted(blocks), accept)
         original = object_bytes(path, True) if verify else None
-        for mode in ("both", "indexed", "fixed", "accessors"):
+        for mode in MODES:
             result, _, stats = typed_views.rewrite(source, header, blocks, mode)
-            if accept and result != source:
-                if not accept(result, header):
-                    continue
-            elif verify and result != source:
+            if verify and result != source:
                 path.write_text(result, encoding="utf8")
                 if object_bytes(path, True) != original:
                     continue
             return result, dict(stats, mode=mode)
+    return source, {"mode": "unchanged"}
+
+
+def selected(source, header, blocks, accept):
+    """Type every block at once, else each block whose own views are accepted."""
+    for mode in MODES:
+        result, _, stats = typed_views.rewrite(source, header, set(blocks), mode)
+        if result == source or accept(result, header):
+            return result, dict(stats, mode=mode)
+        kept, best = [], (source, {})
+        for block in blocks if len(blocks) > 1 else ():
+            trial = typed_views.rewrite(source, header, {*kept, block}, mode)
+            if trial[0] != best[0] and accept(trial[0], header):
+                kept, best = [*kept, block], (trial[0], trial[2])
+        if kept:
+            return best[0], dict(best[1], mode=mode, blocks=kept)
     return source, {"mode": "unchanged"}
 
 
