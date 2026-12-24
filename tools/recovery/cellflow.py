@@ -279,7 +279,8 @@ class Unit:
             index = text(field(node, "index"))
             return f"{name}[{index}]" if name in self.facts.elements else name
         if node.type == "call_expression":
-            return name if name in self.layout.accessors else None
+            single = name in self.layout.accessors and len(arguments(node)) == 1
+            return name if single else None
         known = name in self.funcs or name in self.layout.values
         return name if node.type == "identifier" and not local and not known else None
 

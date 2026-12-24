@@ -314,6 +314,9 @@ void cgen_play(uint8_t v1) {
     assert stats["locals"] == {"cgen_play": {"c1": "carry", "c2": "carry_2"}}
     assert "S_2" not in stats["aliases"]
     assert "CGEN_IX(rows5_addr_lo, S_2, 8) + carry_2" in result
+    stored = code.replace("stored_countdown[1] =", "S_2 =")
+    names = cells.rewrite(stored, STREAM_HEADER)[2]["aliases"]
+    assert not any("CGEN_IX" in name for name in names.values())
 
 
 def test_first_use_in_macro_argument():
