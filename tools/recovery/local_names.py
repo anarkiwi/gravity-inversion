@@ -157,23 +157,25 @@ def joined(names):
 
 
 def choose(roles):
-    """The one name a set of consumer roles supports."""
+    """The one name a set of consumer roles supports, what it is before how it is used."""
     kinds = {role[0] for role in roles}
-    passed = {role[1] for role in roles if role[0] == "as"}
-    if len(passed) == 1 and kinds <= {"as", "index", "offset"}:
-        return passed.pop()
-    if "offset" in kinds and kinds <= {"offset", "index"}:
+    outputs = {role[1] + "_value" for role in roles if role[0] == "out"}
+    identities = {
+        name if kind == "as" else f"new_{name.removeprefix('stored_')}"
+        for kind, name in (role for role in roles if role[0] in ("as", "new"))
+    }
+    if outputs or identities:
+        exact = outputs if outputs and "as" not in kinds else identities
+        return (
+            exact.pop() if len(exact) == 1 and not (outputs and "as" in kinds) else None
+        )
+    if "offset" in kinds:
         return "register_offset"
-    outputs = {role[1] for role in roles if role[0] == "out"}
-    if len(outputs) == 1 and kinds <= {"out", "new"}:
-        return outputs.pop() + "_value"
-    if kinds == {"index"}:
-        common = shared({role[1].removeprefix("stored_") for role in roles})
+    if "index" in kinds:
+        tables = {r[1].removeprefix("stored_") for r in roles if r[0] == "index"}
+        common = shared(tables)
         return stem(common) + "_index" if named(common) else "index"
-    if len(roles) != 1 or not kinds <= {"as", "new", "operand"}:
-        return None
-    kind, name = next(iter(roles))
-    return f"new_{name.removeprefix('stored_')}" if kind == "new" else name
+    return next(iter(roles))[1] if len(roles) == 1 else None
 
 
 class Values:
@@ -567,35 +569,38 @@ class Names(Values):
             if not binds and node not in written:
                 yield node
 
-    def used(self, members, weak=False):
-        """The one role every consumer of a value agrees on."""
+    def used(self, members, partial=False):
+        """The role the consumers of a value agree on; with `partial`, those that
+        assign one, the rest taken to say nothing."""
         roles = {
             self.use(self.funcs[name], var, node)
             for name, var in members
             for node in self.reads(self.funcs[name], var)
         } - {None}
-        if CONFLICT in roles or (not weak and ("operand",) in {r[:1] for r in roles}):
+        if partial:
+            roles.discard(CONFLICT)
+        elif CONFLICT in roles or "operand" in {role[0] for role in roles}:
             return None
-        return choose(roles)
+        return choose(roles) if roles else None
 
     def solve(self):
-        """Iterate to a fixed point, since each name is evidence for others."""
+        """Exhaust each kind of evidence before the next: a name is evidence for others."""
         finders = (
             ("uses", self.used),
             ("definitions", self.defined),
-            ("operands", lambda members: self.used(members, True)),
+            ("some uses", lambda members: self.used(members, True)),
             ("steps", self.counted),
         )
         pending = dict(self.members)
-        changed = True
-        while changed:
-            changed = False
+        level = 0
+        while level < len(finders):
+            kind, find = finders[level]
+            level += 1
             for key, members in list(pending.items()):
-                found = ((kind, find(members)) for kind, find in finders)
-                kind, role = next(((k, r) for k, r in found if r and named(r)), (0, 0))
-                if not role:
+                role = find(members)
+                if not role or not named(role):
                     continue
-                changed = True
+                level = 0
                 del pending[key]
                 for name, var in members:
                     self.roles[name][var] = role
