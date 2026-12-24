@@ -190,11 +190,13 @@ def accesses(fn, storage, ranges=None):
             yield node, (block, pos), index, stride
 
 
-def located(source, header, blocks):
-    """The storage of the blocks and every access with a known place in it."""
+def located(source, header, blocks, proven=True):
+    """The storage of the blocks and every access with a known place in it.
+
+    `proven` reads a byte sum through its conversion where no value wraps."""
     root, funcs = parse(source.replace("CGEN_STORAGE", " " * 12).encode())
     storage = Storage(header, blocks, root)
-    ranges = ValueSets(funcs, storage.values)
+    ranges = ValueSets(funcs, storage.values) if proven else None
     return storage, [
         site for fn in funcs.values() for site in accesses(fn, storage, ranges)
     ]
@@ -219,11 +221,11 @@ def replacements(source, sites, names, aliases, pointers):
     return [(start, end, value) for (start, end), value in edits.items()], stats
 
 
-def rewrite(source, header, blocks, mode="both"):
+def rewrite(source, header, blocks, mode="both", proven=True):
     """Share one typed pointer per physical byte across reads and writes."""
     if not blocks or "\nCGEN_STORAGE\n" not in source:
         return source, header, {}
-    storage, sites = located(source, header, blocks)
+    storage, sites = located(source, header, blocks, proven)
     pointers = POINTERS.get(mode, ())
     direct = [site for site in sites if bool(site[2]) in pointers]
     names, defs = declarations(direct, source, header)

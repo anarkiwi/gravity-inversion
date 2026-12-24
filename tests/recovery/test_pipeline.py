@@ -132,3 +132,25 @@ def test_records_never_add_raw_memory(monkeypatch):
     )
     counts["new"] = []
     assert pipeline.records("old", "h", "lift.h")[0] == "new"
+
+
+def test_unproven_sums_are_a_fallback(monkeypatch):
+    """A refused view of a proven byte sum is offered again through its conversion."""
+    source = (
+        '#include "lift.h"\nCGEN_STORAGE\n'
+        "static void g(uint8_t x){R0[(uint16_t)((uint8_t)(0x20 + x) + 2)]++;}\n"
+        "void f(void){g(0);g(7);}\n"
+    )
+    header = "#include <stdint.h>\n#define R0_LEN 512\n#define CGEN_STORAGE uint8_t R0[R0_LEN];\n"
+    site = SimpleNamespace(cls="raw-memory", detail="R0 reference")
+    monkeypatch.setattr(pipeline, "census", lambda *_: SimpleNamespace(sites=[site]))
+    offered = []
+
+    def accept(result, _):
+        offered.append(result)
+        return "column_r0_22" not in result
+
+    result, selection = pipeline.views(source, header, "lift.h", True, accept)
+    assert "column_r0_22[x]++" in offered[0] and len(offered) == 3
+    assert selection["blocks"] == {"R0": "both"}
+    assert "column_r0_02[(uint8_t)(0x20 + x)]++" in result

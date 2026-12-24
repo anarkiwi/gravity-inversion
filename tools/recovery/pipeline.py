@@ -27,6 +27,13 @@ from recovery import (
 from recovery.objects import object_bytes
 
 MODES = ("both", "rows", "indexed", "fixed", "accessors")
+TRIALS = (
+    ("both", True),
+    ("rows", True),
+    ("both", False),
+    ("rows", False),
+    *((mode, True) for mode in MODES[2:]),
+)
 PASSES = (
     indirect,
     record_fields,
@@ -90,17 +97,22 @@ def selected(source, header, blocks, accept):
     """Type every block by the first mode accepted for it.
 
     Each mode is offered for all blocks still untyped, then for one block
-    at a time, on top of the views already kept."""
-    chosen, used = {}, {}
-    for mode in MODES:
+    at a time, on top of the views already kept; a refused mode that read
+    byte sums through their conversions is offered again without."""
+    chosen, used, refused = {}, {}, set()
+    for mode, proven in TRIALS:
         left = [block for block in blocks if block not in chosen]
         for group in [left, *([[b] for b in left] if len(left) > 1 else [])]:
-            group = [block for block in group if block not in chosen]
-            result, _, stats = typed_views.rewrite(source, header, set(group), mode)
-            if result != source and accept(result, header):
-                source = result
-                chosen.update(dict.fromkeys(group, mode))
-                used.setdefault(mode, stats)
+            group = {block for block in group if block not in chosen}
+            result = typed_views.rewrite(source, header, group, mode, proven)
+            if result[0] == source or result[0] in refused:
+                continue
+            if accept(result[0], header):
+                source = result[0]
+                chosen.update(dict.fromkeys(sorted(group), mode))
+                used.setdefault(mode, result[2])
+            else:
+                refused.add(result[0])
     if not chosen:
         return source, {"mode": "unchanged"}
     mode = next(iter(used))
