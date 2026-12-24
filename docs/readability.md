@@ -131,7 +131,9 @@ struct __attribute__((may_alias)) r0_row { uint8_t r0_row_pad_00[44]; uint8_t co
 The record starts at the array plus the index and its members lie at the
 constant displacements, the address arithmetic of the subscript it replaces.
 The index is any one byte operand: a byte variable, a conversion to
-`uint8_t`, or an element of byte storage. A sum converted to `uint8_t` before
+`uint8_t`, or an element of byte storage. A byte operand or-ed with a
+constant whose low byte is zero, `(uint8_t)(sp - 1) | 0x100`, is that operand
+plus the constant. A sum converted to `uint8_t` before
 it indexes, `R0[(uint16_t)((uint8_t)(0x2E + x) - 2)]`, is read as `0x2E + x`
 only when no value of `x` reaching the subscript wraps it. `recovery.valuesets`
 proves that for a byte variable nothing stores into: the values of a `static`
@@ -143,7 +145,7 @@ graph.
 
 `record_views` runs last. A byte read through a 16-bit address, by the
 `*_record` and `*_indirect` accessors, `CGEN_IX`, `cell_at` or a subscript
-`block[(uint16_t)(address + k - block_ORG)]`, becomes a member of the record
+`block[address + k - block_ORG]`, becomes a member of the record
 at that address: `c0_at(address)->field3` for a constant displacement,
 `c0_at(address)->bytes[offset]` otherwise. The accessor macros of the header
 are defined over the same records, so a call that stays reads them too. The
