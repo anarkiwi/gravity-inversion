@@ -91,3 +91,12 @@ increases. If a cost rises, the copy retains the original control flow.
 SID comments suggest roles from backwards data flow and repeated updates.
 A role can describe a shared input or an indexed lookup. It is an inference,
 not a declaration of the variable's type or lifetime.
+
+The reading copy also uses private macro aliases for anonymous storage.
+For example, if either branch assigns a byte that reaches the SID control
+register, both sources can acquire control names. Each local write ends the
+previous definition on that path. The analysis follows loop back-edges,
+switch fallthrough, jumps, arguments and return values. It skips ambiguous
+local bindings and keeps the original spelling for conflicting register uses.
+Arithmetic updates can identify counters, increments, masks and accumulators.
+The aliases expand to the original symbols and require no header changes.
