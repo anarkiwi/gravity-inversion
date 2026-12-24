@@ -10,7 +10,7 @@ from recovery.record_fields import copies, outputs, reader_edits, unwrap, sid
 from recovery.share_records import splice
 from recovery.state_fields import rename_state, source, cell, columns
 from recovery.timers import fields
-from recovery.traversal import arguments, field, line, text, walk
+from recovery.traversal import arguments, field, line, terminal, text, walk
 
 
 def literal(node):
@@ -104,13 +104,6 @@ def timer_action(case, defs):
     if len(counters) == 1:
         return {("timer", counters.pop() + ("_gate_off" if clears else ""))}
     return set()
-
-
-def terminal(node):
-    """Only accept an unconditional final statement in a block."""
-    while node.type == "compound_statement" and node.named_children:
-        node = node.named_children[-1]
-    return node.type
 
 
 def dispatch(node, defs, register, handlers):

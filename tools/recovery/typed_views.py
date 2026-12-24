@@ -1,12 +1,20 @@
 """Recover fixed and indexed byte views of shared generated storage."""
 
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from recovery.index_flow import operator
-from recovery.layout_types import DEFINE, NUMBER, pointer, binding
+from recovery.layout_types import DEFINE, NUMBER, pointer, binding, declare
 from recovery.layout_rewrite import unique, format_changes
 from recovery.share_records import splice
 from recovery.traversal import parse, field, text
+from recovery.valuesets import ValueSets
+
+POINTERS = {
+    "both": (True, False),
+    "indexed": (True,),
+    "fixed": (False,),
+    "rows": (False,),
+}
 
 
 def number(value, constants):
@@ -19,8 +27,18 @@ def number(value, constants):
 class Storage:
     """Map byte views to offsets in their original backing array."""
 
-    def __init__(self, header, blocks):
+    def __init__(self, header, blocks, root=None):
         self.defs = dict(DEFINE.findall(header))
+        declared = dict(declare(root, {})) if root else {}
+        bytes_of = {
+            kind: {
+                name
+                for name, item in declared.items()
+                if item["kind"] == kind and item["type"] == "uint8_t"
+            }
+            for kind in ("scalar", "array")
+        }
+        self.scalars, self.tables = bytes_of["scalar"], bytes_of["array"]
         self.values = {}
         for name, value in self.defs.items():
             val = number(value.strip(), self.values)
@@ -62,20 +80,25 @@ class Storage:
         return None
 
 
-def affine(node, constants, indices):
-    """Return displacement, byte index and stride for a single positive term."""
-    if node.type == "parenthesized_expression":
-        return affine(node.named_children[0], constants, indices)
+def affine(node, constants, indices, exact=None):
+    """Return displacement, byte index and stride for a single positive term.
+
+    `indices` holds the names of byte operands, or decides it per node, and
+    `exact` decides whether a conversion keeps every value of its operand."""
+    if node.type == "parenthesized_expression" or (
+        exact and node.type == "cast_expression" and exact(node)
+    ):
+        return affine(node.named_children[-1], constants, indices, exact)
     name = text(node)
-    if name in indices:
-        return 0, name, 1
+    if indices(node) if callable(indices) else name in indices:
+        return 0, " ".join(name.split()), 1
     val = number(name, constants)
     if val is not None:
         return val, None, 0
     if node.type != "binary_expression":
         return None
-    left = affine(field(node, "left"), constants, indices)
-    right = affine(field(node, "right"), constants, indices)
+    left = affine(field(node, "left"), constants, indices, exact)
+    right = affine(field(node, "right"), constants, indices, exact)
     if not left or not right or (left[1] and right[1]):
         return None
     return combine(operator(node), left, right)
@@ -85,7 +108,8 @@ def combine(op, left, right):
     """Compose one unsigned byte term with a constant."""
     a, x, s = left
     b, y, t = right
-    if op == "+":
+    disjoint = (a, s, b & 0xFF) == (0, 1, 0) or (b, t, a & 0xFF) == (0, 1, 0)
+    if op == "+" or (op == "|" and disjoint and min(a, b) >= 0):
         return a + b, x or y, s + t
     if op == "-" and not y:
         return a - b, x, s
@@ -100,19 +124,52 @@ def combine(op, left, right):
     return None
 
 
-def accesses(fn, storage):
+def operands(fn, storage, local):
+    """Decide whether an operand is one unsigned byte: a byte variable, a
+    conversion to one, or an element of byte storage."""
+
+    def spelled(name, names):
+        return name in names or storage.defs.get(name) in names
+
+    def stored(node):
+        name = text(node)
+        return name not in local and (
+            storage.resolve(name) or spelled(name, storage.tables)
+        )
+
+    def byte(node):
+        name = text(node)
+        if node.type == "identifier":
+            decls = fn.bindings.get(name)
+            if decls:
+                return len(decls) == 1 and text(field(decls[0], "type")) == "uint8_t"
+            return spelled(name, storage.scalars)
+        if node.type == "cast_expression":
+            return text(field(node, "type")) == "uint8_t"
+        return node.type == "subscript_expression" and bool(
+            stored(field(node, "argument"))
+        )
+
+    return byte
+
+
+def accesses(fn, storage, ranges=None):
     """Only remove a narrowing cast if the entire indexed range fits."""
-    indices = {
-        key
-        for key, decls in fn.bindings.items()
-        if len(decls) == 1 and text(field(decls[0], "type")) == "uint8_t"
-    }
     local = {
         binding(n)
         for kind in ("declaration", "parameter_declaration")
         for decl in fn.nodes[kind]
         for n in decl.children_by_field_name("declarator")
     }
+    indices = operands(fn, storage, local)
+
+    def exact(cast):
+        return (
+            ranges is not None
+            and text(field(cast, "type")) == "uint8_t"
+            and ranges.exact(fn, cast)
+        )
+
     for node in fn.nodes["subscript_expression"]:
         name = text(field(node, "argument"))
         base = storage.resolve(name)
@@ -124,7 +181,7 @@ def accesses(fn, storage):
         )
         if cast:
             expr = field(expr, "value")
-        parts = affine(expr, storage.values, indices)
+        parts = affine(expr, storage.values, indices, exact)
         if not parts:
             continue
         off, index, stride = parts
@@ -136,32 +193,52 @@ def accesses(fn, storage):
             yield node, (block, pos), index, stride
 
 
-def rewrite(source, header, blocks, mode="both"):
-    """Share one typed pointer per physical byte across reads and writes."""
-    if not blocks or "\nCGEN_STORAGE\n" not in source:
-        return source, header, {}
-    storage = Storage(header, blocks)
-    funcs = parse(source.replace("CGEN_STORAGE", " " * 12).encode())[1]
-    sites = [site for fn in funcs.values() for site in accesses(fn, storage)]
-    direct = [
-        site for site in sites if mode in ("both", "indexed" if site[2] else "fixed")
+def located(source, header, blocks, proven=True):
+    """The storage of the blocks and every access with a known place in it.
+
+    `proven` reads a byte sum through its conversion where no value wraps."""
+    root, funcs = parse(source.replace("CGEN_STORAGE", " " * 12).encode())
+    storage = Storage(header, blocks, root)
+    ranges = ValueSets(funcs, storage.values) if proven else None
+    return storage, [
+        site for fn in funcs.values() for site in accesses(fn, storage, ranges)
     ]
-    names, defs = declarations(direct, source, header)
-    aliases = Accessors(source, header, names.values())
-    edits = []
-    stats = Counter(views=len(names))
-    for node, key, index, stride in sites:
-        if key in names:
+
+
+def replacements(source, sites, names, aliases, pointers):
+    """The text replacing each outermost access, and how many of each kind."""
+    edits, stats = {}, Counter(views=len(names))
+    for node, key, index, stride in sorted(sites, key=lambda site: len(text(site[0]))):
+        if key in names and bool(index) in pointers:
             value = reference(node, names[key], index, stride)
         else:
             value = aliases.use(node, key, index, stride)
             if not value:
                 continue
-        edits.append((node.start_byte, node.end_byte, value))
+        for (start, end), inner in list(edits.items()):
+            if node.start_byte <= start and end <= node.end_byte:
+                value = value.replace(" ".join(source[start:end].split()), inner)
+                del edits[start, end]
+        edits[node.start_byte, node.end_byte] = value
         stats["strided" if stride > 1 else "indexed" if index else "fixed"] += 1
+    return [(start, end, value) for (start, end), value in edits.items()], stats
+
+
+def rewrite(source, header, blocks, mode="both", proven=True):
+    """Share one typed pointer per physical byte across reads and writes."""
+    if not blocks or "\nCGEN_STORAGE\n" not in source:
+        return source, header, {}
+    storage, sites = located(source, header, blocks, proven)
+    pointers = POINTERS.get(mode, ())
+    direct = [site for site in sites if bool(site[2]) in pointers]
+    names, defs = declarations(direct, source, header)
+    aliases = (Rows if mode == "rows" else Accessors)(
+        source, header, names.values(), storage
+    )
+    edits, stats = replacements(source, sites, names, aliases, pointers)
     result = format_changes(splice(source, edits), source)
-    stats["accessors"] = len(aliases.defs)
-    defs.extend(aliases.defs)
+    stats["accessors"] = len(aliases.names)
+    defs.extend(aliases.definitions())
     if defs:
         result = result.replace(
             "\nCGEN_STORAGE\n", "\nCGEN_STORAGE\n" + "\n".join(defs) + "\n", 1
@@ -184,11 +261,17 @@ def declarations(sites, source, header):
     return names, defs
 
 
+def scaled(index, stride):
+    """Spell an index multiplied by its stride."""
+    if stride == 1:
+        return index
+    return f"{index} * {stride}" if index.isidentifier() else f"({index}) * {stride}"
+
+
 def reference(node, name, index, stride):
     """Preserve postfix precedence for scalar lvalues."""
     if index:
-        suffix = f" * {stride}" if stride > 1 else ""
-        return f"{name}[{index}{suffix}]"
+        return f"{name}[{scaled(index, stride)}]"
     if node.parent.type in ("update_expression", "subscript_expression"):
         return f"(*{name})"
     return "*" + name
@@ -197,10 +280,15 @@ def reference(node, name, index, stride):
 class Accessors:
     """Retain original index conversions and addressing for sensitive codegen."""
 
-    def __init__(self, source, header, reserved):
+    def __init__(self, source, header, reserved, storage):
         self.taken = set(re.findall(r"\b\w+\b", source + "\n" + header)).union(reserved)
+        self.storage = storage
         self.names = {}
         self.defs = []
+
+    def definitions(self):
+        """Every macro the accessors expand to."""
+        return self.defs
 
     def declare(self, key, stride, expr):
         """Group equal expressions modulo the byte index."""
@@ -217,7 +305,55 @@ class Accessors:
         if index:
             if text(field(node, "index")) == index:
                 return None
-            expr = re.sub(r"\b" + index + r"\b", "(idx)", expr)
+            expr = re.sub(
+                r"(?<!\w)" + re.escape(index) + r"(?!\w)", "(idx)", expr, count=1
+            )
         if (key, stride) not in self.names:
             self.declare(key, stride, expr)
         return self.names[key, stride] + (f"({index})" if index else "")
+
+
+class Rows(Accessors):
+    """Read each indexed byte as a member of the record its index selects.
+
+    The record of an array starts at the array plus the index, and its
+    members lie at the constant displacements: the address is the array,
+    plus the index, plus the displacement."""
+
+    def __init__(self, source, header, reserved, storage):
+        super().__init__(source, header, reserved, storage)
+        self.members = defaultdict(dict)
+
+    def use(self, node, key, index, stride):
+        """Name the member at this displacement from the subscripted array."""
+        if not index:
+            return None
+        block, pos = key
+        array = text(field(node, "argument"))
+        start = self.storage.resolve(array)[1]
+        base, offset = (array, pos - start) if pos >= start else (block, pos)
+        members = self.members[base]
+        if offset not in members:
+            members[offset] = unique(f"column_{block.lower()}_{pos:02x}", self.taken)
+            self.names[key, base] = members[offset]
+        return f"{members[offset]}({scaled(index, stride)})"
+
+    def definitions(self):
+        """Declare one record per array, then the accessor of each member."""
+        defs = []
+        for base, members in self.members.items():
+            row = unique(f"{base.lower()}_row", self.taken)
+            fields, end = [], 0
+            for offset, name in sorted(members.items()):
+                if offset > end:
+                    fields.append(f"uint8_t {row}_pad_{end:02x}[{offset - end}];")
+                fields.append(f"uint8_t {name};")
+                end = offset + 1
+            defs.append(
+                f"struct __attribute__((may_alias)) {row} {{ {' '.join(fields)} }};"
+            )
+            defs.append(f"#define {row}(idx) ((struct {row} *)({base} + (idx)))")
+            defs.extend(
+                f"#define {name}(idx) ({row}(idx)->{name})" for name in members.values()
+            )
+        return defs

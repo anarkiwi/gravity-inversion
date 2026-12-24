@@ -28,13 +28,13 @@ static void f2(uint8_t i) { stored_frequency_hi[i] = 2; }
 void call(void (*f1_update_3)(uint8_t)) { f1_update_3(0); }
 void cgen_play(void) { f1_update_3(0); f2(1); }
 """
-    header = HEADER + "#define update_frequency_hi unavailable\n"
+    header = HEADER + "#define reset_frequency_hi unavailable\n"
     result, definitions, stats = rewrite(code, header)
-    assert result.count("update_frequency_hi_2(") == 3
+    assert result.count("reset_frequency_hi_2(") == 3
     assert "void (*f1_update_3)(uint8_t)) { f1_update_3(0);" in result
-    assert "#define update_frequency_hi_3 f2" in definitions
+    assert "#define reset_frequency_hi_3 f2" in definitions
     assert stats["evidence"]["f1_update_3"] == {
-        "action": "update_frequency_hi",
+        "action": "reset_frequency_hi",
         "lines": [4],
     }
     assert_expansion(tmp_path, (code, header), (result, definitions, stats), host)
@@ -118,7 +118,7 @@ static void f1(void) {
 const char *describe(void) { return STRING((f1())); }
 """
     result = rewrite(code, HEADER)
-    assert "static void update_frequency_lo(" in result[0]
+    assert "static void reset_frequency_lo(" in result[0]
     assert "STRING((f1()))" in result[0]
     assert_expansion(tmp_path, (code, HEADER), result)
 

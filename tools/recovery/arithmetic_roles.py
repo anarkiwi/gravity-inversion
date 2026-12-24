@@ -77,6 +77,8 @@ def stable(positions, left, read, store):
 def constant(node, symbols):
     """Read integer literals and direct numeric definitions."""
     val = text(node)
+    if node.type == "number_literal":
+        val = val.rstrip("uUlL")
     return number(symbols.get(val, val), {})
 
 

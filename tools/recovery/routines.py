@@ -2,6 +2,9 @@
 
 import re
 
+from wayward_eagle.legible import opaque
+
+from recovery.cellflow import Unit, group
 from recovery.global_roles import LANE, base, hardware
 from recovery.index_flow import operator
 from recovery.indirect import translation_unit
@@ -18,23 +21,6 @@ STATE = re.compile(
     + "|".join((*VOICE, *FILTER))
     + r"|countdown|(?:rows|stream)\d+_pos(?:_\d+)?)(?:_bits)?(?:_\d+)?"
 )
-
-
-def _summary(roles):
-    """Group only register combinations with a shared operation."""
-    if len(roles) == 1:
-        return next(iter(roles))
-    if roles:
-        for stem in ("frequency", "pulse_width", "cutoff"):
-            if roles == {stem + "_lo", stem + "_hi"}:
-                return stem
-        if roles == {"attack_decay", "sustain_release"}:
-            return "envelope"
-        if roles <= set(VOICE):
-            return "voice_registers"
-        if roles <= set(FILTER):
-            return "filter_registers"
-    return None
 
 
 def _update(store, role):
@@ -75,7 +61,7 @@ def _action(fn, symbols, lanes):
     writes = list(hardware(fn, symbols, lanes))
     io = sum(base(c) == "io_write" for c in fn.nodes["call_expression"])
     if io:
-        role = _summary({register for _, register in writes})
+        role = group({register for _, register in writes})
         if role and len(writes) == io and "io_write" not in fn.bindings:
             return "write_" + role, sorted({line(value) for value, _ in writes})
         return None
@@ -85,7 +71,7 @@ def _action(fn, symbols, lanes):
         match = STATE.fullmatch(name)
         if name not in fn.bindings and match:
             stores[node] = match[1]
-    role = _summary(set(stores.values()))
+    role = group(set(stores.values()))
     if not role:
         return None
     verb = _update(next(iter(stores)), role) if len(stores) == 1 else "update"
@@ -122,21 +108,48 @@ def rewrite(source, header):
     symbols = dict(DEFINE.findall(header + "\n" + source))
     lanes = {name: VOICE[int(v, 0) - 0xD400] for name, v in LANE.findall(source)}
     names, evidence = {}, {}
+    unit = Unit(source, header)
     for name, fn in funcs.items():
         if not HELPER.fullmatch(name) or name in symbols:
             continue
         if not any(text(n) == "static" for n in fn.body.parent.named_children):
             continue
-        if action := _action(fn, symbols, lanes):
+        action = _action(fn, symbols, lanes)
+        role = unit.action(unit.funcs[name])
+        if role and not (action and action[0].startswith(("add_", "subtract_"))):
+            action = role, unit.lines(unit.funcs[name])
+        if action:
             role, sites = action
             names[name] = unique(role, taken)
             evidence[name] = {"action": role, "lines": sites}
-    if names:
-        edits = [
-            (n.start_byte, n.end_byte, names[text(n)])
-            for n in _sites(root, funcs)
-            if text(n) in names
-        ]
+    edits = [
+        (n.start_byte, n.end_byte, names[text(n)])
+        for n in _sites(root, funcs)
+        if text(n) in names
+    ]
+    labels = {}
+    for fn in unit.funcs.values():
+        if found := _labels(unit, fn):
+            labels[fn.name] = found
+            edits.extend(
+                (n.start_byte, n.end_byte, found[text(n)])
+                for n in fn.nodes["statement_identifier"]
+                if text(n) in found
+            )
+    if edits:
         source = format_changes(splice(source, edits), source)
         header = extend_header(header, names, [])
-    return source, header, {"aliases": names, "evidence": evidence, "locals": {}}
+    return source, header, {"aliases": names, "evidence": evidence, "locals": labels}
+
+
+def _labels(unit, fn):
+    """Name anonymous labels by the transition between them and the next label."""
+    marks = sorted(fn.nodes["labeled_statement"], key=lambda n: n.start_byte)
+    taken = set(fn.ids) | {text(field(n, "label")) for n in marks}
+    names = {}
+    for i, node in enumerate(marks):
+        label = text(field(node, "label"))
+        ends = [n.start_byte for n in marks[i + 1 :]] + [node.parent.end_byte]
+        if opaque([label]) and (role := unit.action(fn, [(node.start_byte, ends[0])])):
+            names[label] = unique(role, taken)
+    return names

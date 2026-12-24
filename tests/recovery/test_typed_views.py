@@ -26,7 +26,7 @@ void update(uint8_t i) {
 """
 
 
-@pytest.mark.parametrize("mode", ["both", "fixed", "indexed", "accessors"])
+@pytest.mark.parametrize("mode", ["both", "rows", "fixed", "indexed", "accessors"])
 def test_domain(tmp_path, mode):
     """Compare the complete overlapping state after every byte index."""
     result, header, stats = rewrite(SOURCE, HEADER, {"R0"}, mode)
@@ -36,6 +36,11 @@ def test_domain(tmp_path, mode):
         assert "column_r0_17[i]++" in result
         assert "*column_r0_17 += 2" in result
         assert "(*state_r0_384)++" in result
+    if mode == "rows":
+        assert "column_r0_17(i)++" in result and "column_r0_50(i * 2) ^= 1" in result
+        assert "#define column_r0_17(idx) (stream_pos_row(idx)->column_r0_17)" in result
+        assert "#define r0_row(idx) ((struct r0_row *)(R0 + (idx)))" in result
+        assert "*state_r0_17 += 2" in result
     harness = """
 #include <string.h>
 int main(void) {
@@ -71,7 +76,6 @@ void f(uint8_t i,uint8_t j,uint16_t addr) {
   R0[addr]++;
   R0[1+i+j]++;
   R0[2-i]++;
-  R0[(uint8_t)(1+i)]++;
   R0[1024]++;
   R0[g(i)]++;
   R0[2+(i<<8)]++;
@@ -84,15 +88,13 @@ void h(uint8_t R0[8]) { R0[3]++; }
 
 def test_storage():
     """Reject cyclic aliases, missing origins and casts with other widths."""
-    storage = Storage(
-        HEADER + """
+    aliases = """
 #define X Y
 #define Y X
 #define Z (R0 + (MISSING_ORG - R0_ORG))
 #define WORD ((uint16_t *)(R0 + 4))
-""",
-        {"R0"},
-    )
+"""
+    storage = Storage(HEADER + aliases, {"R0"})
     assert storage.resolve("stream_pos") == ("R0", 19)
     for name in ("X", "Z", "WORD"):
         assert storage.resolve(name) is None
@@ -111,3 +113,41 @@ void f(uint8_t i,uint8_t j) {
     assert stats["accessors"] == 2
     assert "column_r0_17(i)=column_r0_17(j)" in result
     assert "column_r0_17_2(i)=R0[i]" in result
+
+
+def test_byte_operands():
+    """A byte conversion, a byte cell and an element of byte storage index a column."""
+    source = """
+CGEN_STORAGE
+uint8_t cell;
+uint8_t tempo;
+const uint8_t steps[4] = {0, 7, 14, 21};
+static void voice(uint8_t x) {
+  R0[(uint16_t)((uint8_t)(0xF0 + x) - 0)]++;
+  R0[(uint16_t)((uint8_t)(0xFC + x) - 0)]++;
+}
+void f(uint8_t i) {
+  R0[(uint8_t)(1+i)]++;
+  R0[8 + cell]++;
+  R0[40 + tempo]++;
+  R0[16 + steps[i & 3]]++;
+  R0[24 + R0[32 + i]]++;
+  R0[((uint8_t)(i - 2) | 0x100) - 0xD0]++;
+  R0[(i | 0x101) - 0xD0]++;
+  voice(0);
+  voice(7);
+}
+"""
+    header = HEADER + "#define tempo S_6DE\n"
+    result = rewrite(source, header, {"R0"})[0]
+    assert "column_r0_00[(uint8_t)(1+i)]++" in result
+    assert "column_r0_08[cell]++" in result
+    assert "column_r0_28[tempo]++" in result
+    assert "column_r0_10[steps[i & 3]]++" in result
+    assert "column_r0_18[column_r0_20[i]]++" in result
+    assert "column_r0_30[(uint8_t)(i - 2)]++" in result
+    assert "R0[(i | 0x101) - 0xD0]++" in result
+    rows = rewrite(source, header, {"R0"}, "rows")[0]
+    assert "column_r0_18(column_r0_20(i))++" in rows
+    assert "column_r0_f0[x]++" in result
+    assert "column_r0_00[(uint8_t)(0xFC + x)]++" in result

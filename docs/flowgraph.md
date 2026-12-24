@@ -415,6 +415,10 @@ For large graphs, choose a `cell` spelling and a bound `lane` from
 `state.json` and rerun with e.g. `--cell 'slots[i]' --lane 0`. The filters
 apply to DOT only. The JSON keeps all groups and unresolved cursor evidence.
 
+`machines` in `state.json` maps each cell to its
+[role](readability.md#cell-machines), transition counts, values and state
+names. DOT cluster titles carry the role in brackets.
+
 Each group in `state` identifies one storage declaration and lane. An
 `updates` witness needs a path from the entry through the incoming read to
 the store without an intervening write, and a path onwards to return.

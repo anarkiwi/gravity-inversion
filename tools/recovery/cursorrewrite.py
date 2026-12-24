@@ -105,6 +105,8 @@ def _terminal(graph, loop, guard, prefix):
     }
     if any(isinstance(x, (c.Typedef, c.Decl)) and x.name in outer for x in body):
         return None
+    if body[-1].expr is None:
+        end = _span(unit, body[-1])[0] + 1
     lines = unit.text[start + 1 : end - 1].strip(b"\n ").splitlines()
     indent = _indent(unit, loop)
     return b"\n" + indent + b"\n".join(line.removeprefix(b"    ") for line in lines)

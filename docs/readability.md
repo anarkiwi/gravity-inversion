@@ -119,6 +119,38 @@ receive storage names where the evidence permits.
    global byte roles. Propagate roles across branches using the definitions
    reaching each read.
 
+An indexed byte is read through a typed pointer, `column_r0_2c[voice]`, or,
+when that form is refused, as a member of the record its index selects:
+
+```c
+struct __attribute__((may_alias)) r0_row { uint8_t r0_row_pad_00[44]; uint8_t column_r0_2c; };
+#define r0_row(idx) ((struct r0_row *)(R0 + (idx)))
+#define column_r0_2c(idx) (r0_row(idx)->column_r0_2c)
+```
+
+The record starts at the array plus the index and its members lie at the
+constant displacements, the address arithmetic of the subscript it replaces.
+The index is any one byte operand: a byte variable, a conversion to
+`uint8_t`, or an element of byte storage. A byte operand or-ed with a
+constant whose low byte is zero, `(uint8_t)(sp - 1) | 0x100`, is that operand
+plus the constant. A sum converted to `uint8_t` before
+it indexes, `R0[(uint16_t)((uint8_t)(0x2E + x) - 2)]`, is read as `0x2E + x`
+only when no value of `x` reaching the subscript wraps it. `recovery.valuesets`
+proves that for a byte variable nothing stores into: the values of a `static`
+function's parameter are those its callers pass, those of a local the values
+of its initializer, each narrowed by the conditions of the branches enclosing
+the use and by earlier branches that always leave, unless a label or an outer
+`case` lets control into the region. Sets grow to a fixed point over the call
+graph.
+
+`record_views` runs after `local_names`. A byte read through a 16-bit address, by the
+`*_record` and `*_indirect` accessors, `CGEN_IX`, `cell_at` or a subscript
+`block[address + k - block_ORG]`, becomes a member of the record
+at that address: `c0_at(address)->field3` for a constant displacement,
+`c0_at(address)->bytes[offset]` otherwise. The accessor macros of the header
+are defined over the same records, so a call that stays reads them too. The
+stage is dropped when it leaves more raw-memory subscripts than it found.
+
 The default reading copy uses both fixed and indexed views without invoking
 a C64 compiler. The [cohort benchmark](cursor-study.md#automatic-recovery)
 also offers object comparisons and records its choice of views. Neither path
@@ -172,12 +204,62 @@ pair must come from the same known word and lane. A private macro such
 as `sid_frequency_delta(lo, hi)` exposes the adjustment while preserving
 the original unsigned shift and leaving any carry input visible.
 
+### Cell machines
+
+The `cells` pass classifies each persistent cell that play reaches by its
+stores and its consumers, and aliases the generated spelling to a role.
+The evidence is structural:
+
+| evidence | role | name |
+| --- | --- | --- |
+| stores step by a negative or positive constant | countdown, counter | `<what it gates>_countdown`, `<table>_pos` |
+| stores add a non-constant value to the cell | accumulator | `<register>_accumulator` |
+| stores are constants or restores only | mode | `<what its guards decide>_mode`, `_flag` |
+| the value reaches one SID register | latch | `stored_<register>` |
+| the value is copied whole into one named cell | latch, constant | `stored_<cell>`, `<cell>_reload`, `<cell>_preset` |
+| the value is added into one named cell | parameter | `<cell>_step`, `<cell>_offset` |
+| the value is compared with one named cell | parameter | `<cell>_limit` |
+| the byte forms half of an address into one stream | cursor half | `<stream>_base_lo`, `<stream>_base_hi` |
+| a read-only table read through one cursor at one offset | operand | `<cursor>_<consumer>`, `<cursor>_operand<address>` |
+| a constant used as an `io_write` address | register | `SID_V2_CONTROL` |
+
+A value is followed through immutable copies, reassigned locals, helper
+parameters and helper results. A voice register offset counts only when it
+is a constant, a parameter whose every call passes one, or a table of voice
+strides that play never stores into. Conflicting evidence keeps the
+generated name, as does a block subscripted at more than one displacement.
+A constant takes `<value>_limit` or `<value>_match` from the one named
+value it is ordered or tested for equality against, and `<index>_table_org`
+when it is the address one named index is added to. A cell declared in the
+source and passed to an accessor macro keeps its generated name, because an
+alias would expand inside the macro argument. Names resolve in rounds, so a cell named in one round is evidence in the
+next.
+
+The literals a mode is compared with or set to become macros named by the
+transition their arm performs, e.g. `PLAY_MODE_WRITE_CONTROL`. A local that
+only holds comparison results and enters sums with one sign is `carry` or
+`borrow`. Enumerators and extent macros of a renamed cell follow its name.
+
+The pass runs again after `local_names` and `record_views`
+(`cells_after_locals` in the stats), so a constant compared only with a
+local or a record member can take its name. It repeats there until a round changes nothing, since a name one
+round gives is evidence for the next.
+
+`cells.machines` records each named cell's generated spelling, role,
+transition counts, values, state names and source lines.
+[stategraph](flowgraph.md#guarded-updates) writes the same summary for
+every cell of a reading pair.
+
 ### Helper names and SID addresses
 
 The `routines` pass names generated static helpers by direct state stores
 and SID writes. For example, `subtract_frequency` requires a typed word
 subtraction followed by a matching low-byte writeback. Private aliases
-expand to the original function names. Inspect `routines.evidence` for
+expand to the original function names. Other helpers and labels take the
+one transition their stores perform on one cell machine: `advance_` and
+`tick_` for constant steps, `modulate_` for accumulation, `load_` for
+copies and `reset_` for constants. A helper without effects whose result
+has one consumer is `compute_<consumer>`. Inspect `routines.evidence` for
 the action and its source lines.
 
 The `registers` pass names literal SID addresses. In

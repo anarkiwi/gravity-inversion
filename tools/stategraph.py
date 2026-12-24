@@ -4,10 +4,12 @@ import argparse
 from collections import defaultdict
 import json
 from pathlib import Path
+import re
 
 from tqdm import tqdm
 from wayward_eagle.census import Unit
 
+from recovery.cells import machines
 from recovery.objects import C64
 from recovery.stateflow import recover
 
@@ -51,7 +53,7 @@ def _graph(group, j, graph):
                 yield f'{prefix}{i} -> {prefix}{dest} [label={json.dumps(arm["label"])}];'
 
 
-def _clusters(groups):
+def _clusters(groups, roles):
     """Combine lanes only when vertices, predicates and call targets agree."""
     clusters = defaultdict(list)
     for group in groups:
@@ -61,19 +63,21 @@ def _clusters(groups):
         group = peers[0]
         lanes = sorted({p["lane"] for p in peers if p["lane"] is not None})
         title = group["cell"]
+        if role := roles.get(re.sub(r"\[.*", "", title), {}).get("role"):
+            title += f" [{role}]"
         if lanes:
             label = "lane" if len(lanes) == 1 else "lanes"
             title += f' ({label} {", ".join(map(str, lanes))})'
         yield title, group["graphs"]
 
 
-def diagram(groups):
+def diagram(groups, roles=None):
     """Render the guarded sequence of writes with call-site continuations."""
     yield "digraph updates {"
     yield 'graph [rankdir=TB, bgcolor="white", fontname="Helvetica", pack=true];'
     yield 'node [fontname="Helvetica", fontsize=10, color="#254768"];'
     yield 'edge [fontname="Helvetica", fontsize=9, color="#406381"];'
-    for i, (title, graphs) in enumerate(_clusters(groups)):
+    for i, (title, graphs) in enumerate(_clusters(groups, roles or {})):
         yield f"subgraph cluster_{i} {{"
         yield f"label={json.dumps(title)};"
         for j, graph in enumerate(graphs):
@@ -97,6 +101,13 @@ def main(argv=None):
         unit = Unit(args.source, args=[f"-I{C64}", f"-I{C64.parent}"])
         progress.update()
         report = recover(unit, args.entry)
+        code = args.source.read_text(encoding="utf8")
+        headers = [
+            (args.source.parent / name).read_text(encoding="utf8")
+            for name in re.findall(r'^#include "([^"]+)"', code, re.M)
+            if (args.source.parent / name).exists()
+        ]
+        report["machines"] = machines(code, "\n".join(headers), args.entry)
         progress.update()
         selected = [
             group
@@ -111,7 +122,7 @@ def main(argv=None):
             json.dumps(report, indent=2) + "\n", encoding="utf8"
         )
         (args.out / "state.dot").write_text(
-            "\n".join(diagram(selected)) + "\n", encoding="utf8"
+            "\n".join(diagram(selected, report["machines"])) + "\n", encoding="utf8"
         )
         progress.update()
 
