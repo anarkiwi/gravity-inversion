@@ -301,9 +301,10 @@ SARIF reports and failures that no longer reproduce have distinct groups.
     python3 tools/hvsc_replay.py "$HVSC" out/run --jobs 60
 
 Replay every saved lift against its SID without lifting again. A play lift is linked with
-the C64 driver and its start song's writes are compared for at most `--limit` calls of its
-scope. An interrupt lift runs in step with the original CPU. `replay.json` holds each
-lift's outcome: `ok`, `writes differ`, `trap KIND`, `cycles`, a compile or link failure, or
-a timeout, with the first call that shows it. The saved C is the readable form, which can
+the C64 driver and every song's writes are compared for at most `--limit` calls of its
+scope, `--timeout` seconds per song. An interrupt lift runs in step with the original CPU.
+`replay.json` holds each lift's outcome, that of its first failing song, and a play lift's
+per song: `ok`, `writes differ`, `trap KIND`, `cycles`, a compile or link failure, or a
+timeout, with the first call that shows it. The saved C is the readable form, which can
 exceed the C64's memory where the compact build of `tools/liftcheck.py` fits, so a link
 failure is no verdict on the lift.

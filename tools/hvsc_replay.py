@@ -1,8 +1,9 @@
 """Replay the successful lifts of an hvsc_batch run against their SIDs, without lifting again.
 
-A play lift is linked with the C64 driver and its start song's SID writes compared with the
+A play lift is linked with the C64 driver and every song's SID writes compared with the
 original's under the lift's overrun rule (sidtrace.compare); an interrupt lift runs in step
-with the original CPU (recovery.irqrun). OUT/replay.json holds a row per lift.
+with the original CPU (recovery.irqrun). OUT/replay.json holds a row per lift, its outcome
+that of the first song that fails.
 """
 
 import argparse
@@ -16,6 +17,7 @@ import subprocess
 import tempfile
 
 from pebble import ProcessPool
+from pypsid import parse_sid_header
 
 import sidtrace
 import stages
@@ -25,8 +27,25 @@ from recovery import c64run, irqrun
 OK = "ok"
 
 
+def compared(psid, prg, song, calls, info):
+    """The outcome of `calls` calls of 0-based `song` of the linked `prg`."""
+    try:
+        _, writes, bad = sidtrace.compare(psid, prg, calls, song, info["overruns"])
+    except AssertionError as error:
+        stop = c64run.STOP.fullmatch(str(error))
+        if not stop:
+            raise
+        outcome = stop[2]
+        if outcome == "jam" and stop[3]:
+            outcome = f"trap {info['traps'].get(stop[3], ['unknown'])[0]}"
+        return {"outcome": outcome, "call": int(stop[1])}
+    if bad:
+        return {"outcome": "writes differ", "call": bad[0], "writes": writes}
+    return {"outcome": OK, "calls": calls, "writes": writes}
+
+
 def play(source, psid, calls):
-    """The outcome of `calls` calls of the start song's play."""
+    """The outcome of the songs' plays, `calls` the count of each, and each song's own."""
     info = json.loads((source / stages.INFO).read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory() as scratch:
         for name in (stages.C, stages.HEADER):
@@ -34,41 +53,30 @@ def play(source, psid, calls):
         made = c64run.build(Path(scratch) / stages.C, scratch)
         if "prg" not in made:
             return {"outcome": made["cause"]}
-        song = sidtrace.default_song(psid)
-        try:
-            _, writes, bad = sidtrace.compare(
-                psid, str(made["prg"]), calls, song, info["overruns"]
-            )
-        except AssertionError as error:
-            stop = c64run.STOP.fullmatch(str(error))
-            if not stop:
-                raise
-            outcome = stop[2]
-            if outcome == "jam" and stop[3]:
-                outcome = f"trap {info['traps'].get(stop[3], ['unknown'])[0]}"
-            return {"outcome": outcome, "call": int(stop[1])}
-    if bad:
-        return {"outcome": "writes differ", "call": bad[0], "writes": writes}
-    return {"outcome": OK, "calls": calls, "writes": writes}
+        prg = str(made["prg"])
+        songs = [compared(psid, prg, k, n, info) for k, n in enumerate(calls)]
+    outcome = next((x["outcome"] for x in songs if x["outcome"] != OK), OK)
+    return {"outcome": outcome, "songs": songs}
 
 
 def timed(source, sid):
-    """The outcome of the start song of an interrupt lift over the cycles it recorded."""
-    song, cycles = min(irqrun.scope(source / stages.C).items(), key=lambda x: int(x[0]))
+    """The outcome of an interrupt lift's songs over the cycles it recorded of each."""
+    cycles = irqrun.scope(source / stages.C)
     with tempfile.TemporaryDirectory() as scratch:
-        got = irqrun.measure(source / stages.C, scratch, sid, {song: cycles})
+        got = irqrun.measure(source / stages.C, scratch, sid, cycles)
     if "stage" in got:
         return {"outcome": got["cause"], "detail": got["detail"][-300:]}
     return {"outcome": OK, "writes": got["events"]}
 
 
 def replay(root, source, row, limit):
-    """One lift's outcome, over its scope or `limit` calls."""
+    """One lift's outcome, over each song's scope or `limit` calls."""
     sid = root / row["path"]
     if row["interrupt"]:
         return timed(source, sid)
-    calls = (row["scope"]["calls"] or [limit])[0]
-    return play(source, sid.read_bytes(), min(calls, limit))
+    psid = sid.read_bytes()
+    calls = row["scope"]["calls"] or [limit] * parse_sid_header(psid).songs
+    return play(source, psid, [min(n, limit) for n in calls])
 
 
 def main(argv=None):
@@ -78,9 +86,11 @@ def main(argv=None):
     ap.add_argument("run", type=Path, help="hvsc_batch output directory")
     ap.add_argument("--out", type=Path, help="default RUN/replay.json")
     ap.add_argument("--sample", type=int, help="the first N lifts (default all)")
-    ap.add_argument("--limit", type=int, default=3000, help="play calls at most")
+    ap.add_argument(
+        "--limit", type=int, default=3000, help="play calls of a song at most"
+    )
     ap.add_argument("--jobs", type=int, default=1)
-    ap.add_argument("--timeout", type=float, default=120)
+    ap.add_argument("--timeout", type=float, default=120, help="seconds per song")
     args = ap.parse_args(argv)
     sample = json.loads((args.run / "sample.json").read_text(encoding="utf-8"))
     lifted = (
@@ -107,7 +117,9 @@ def main(argv=None):
     with ProcessPool(
         max_workers=args.jobs, context=multiprocessing.get_context("forkserver")
     ) as pool:
-        limits = [args.timeout] * len(jobs)
+        limits = [
+            args.timeout * len(row["scope"]["calls"] or [0]) for _, _, row, _ in jobs
+        ]
         wpcorpus.pool_map(pool, replay, jobs, limits, "replay", record)
     out = args.out or args.run / "replay.json"
     out.write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")

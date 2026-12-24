@@ -204,19 +204,24 @@ def test_timeout_stage(tmp_path, monkeypatch):
     assert row["stage"] == "worker"
 
 
-def test_replay(tmp_path):
+def test_replay(tmp_path, monkeypatch):
     """A saved lift replays its SID, and one whose C writes another value is caught."""
     sid = tmp_path / "tiny.sid"
-    sid.write_bytes(residue.fuzz_psid("fuzz-loop-0"))
+    psid = bytearray(residue.fuzz_psid("fuzz-loop-0"))
+    psid[14:16] = (2).to_bytes(2, "big")
+    sid.write_bytes(psid)
     key, row = survey.catalog(tmp_path, [(sid, ["player"])])["files"].popitem()
     out = tmp_path / "out"
-    row.update(hvsc_batch.measure(tmp_path, out / key, row, runscope.Asked(calls=4)))
+    asked = runscope.Asked(calls=(4, 3))
+    row.update(hvsc_batch.measure(tmp_path, out / key, row, asked))
     sample = {"selected": {key: row, "bad": {"failure": "timeout"}}}
     (out / "sample.json").write_text(json.dumps(sample), encoding="utf-8")
     args = [str(tmp_path), str(out)]
     assert hvsc_replay.main(args) == 0
     rows = json.loads((out / "replay.json").read_text(encoding="utf-8"))
-    assert rows.keys() == {key} and rows[key]["calls"] == 4 and rows[key]["writes"]
+    assert rows.keys() == {key}
+    assert [x["calls"] for x in rows[key]["songs"]] == [4, 3]
+    assert all(x["writes"] for x in rows[key]["songs"])
     source = out / key / "lift.c"
     text = source.read_text(encoding="utf-8")
     store = "*(volatile uint8_t *)a = v;"
@@ -233,10 +238,19 @@ def test_replay(tmp_path):
     assert outcome(text.replace(store, "trap(1);")).startswith("trap")
     assert outcome("int x = 0x - 1;").startswith("compile:")
     assert hvsc_replay.main(args) == 1
+    compare = hvsc_replay.sidtrace.compare
+    monkeypatch.setattr(
+        hvsc_replay.sidtrace,
+        "compare",
+        lambda psid, prg, calls, song, sites: (
+            (calls, 9, (2, [], [])) if song else compare(psid, prg, calls, song, sites)
+        ),
+    )
+    assert outcome(text) == "writes differ"
 
 
 def test_replay_interrupt(tmp_path, monkeypatch):
-    """An interrupt lift runs its first song for the cycles recorded."""
+    """An interrupt lift runs every song for the cycles recorded."""
     (tmp_path / "info.json").write_text(
         json.dumps({"cycles": {"10": 5, "2": 7}}), encoding="utf-8"
     )
@@ -249,7 +263,9 @@ def test_replay_interrupt(tmp_path, monkeypatch):
 
     monkeypatch.setattr(hvsc_replay.irqrun, "measure", measure)
     got = hvsc_replay.replay(tmp_path, tmp_path, row, 1)
-    assert got == {"outcome": hvsc_replay.OK, "writes": 3} and seen == [{"2": 7}]
+    assert got == {"outcome": hvsc_replay.OK, "writes": 3} and seen == [
+        {"10": 5, "2": 7}
+    ]
     stop = {"stage": "run", "cause": "run: x", "detail": "y"}
     monkeypatch.setattr(hvsc_replay.irqrun, "measure", lambda *_: stop)
     assert hvsc_replay.replay(tmp_path, tmp_path, row, 1)["outcome"] == "run: x"
