@@ -172,12 +172,53 @@ pair must come from the same known word and lane. A private macro such
 as `sid_frequency_delta(lo, hi)` exposes the adjustment while preserving
 the original unsigned shift and leaving any carry input visible.
 
+### Cell machines
+
+The `cells` pass classifies each persistent cell that play reaches by its
+stores and its consumers, and aliases the generated spelling to a role.
+The evidence is structural:
+
+| evidence | role | name |
+| --- | --- | --- |
+| stores step by a negative or positive constant | countdown, counter | `<what it gates>_countdown`, `<table>_pos` |
+| stores add a non-constant value to the cell | accumulator | `<register>_accumulator` |
+| stores are constants or restores only | mode | `<what its guards decide>_mode`, `_flag` |
+| the value reaches one SID register | latch | `stored_<register>` |
+| the value is copied whole into one named cell | latch, constant | `stored_<cell>`, `<cell>_reload`, `<cell>_preset` |
+| the value is added into one named cell | parameter | `<cell>_step`, `<cell>_offset` |
+| the value is compared with one named cell | parameter | `<cell>_limit` |
+| the byte forms half of an address into one stream | cursor half | `<stream>_base_lo`, `<stream>_base_hi` |
+| a read-only table read through one cursor at one offset | operand | `<cursor>_<consumer>`, `<cursor>_operand<address>` |
+| a constant used as an `io_write` address | register | `SID_V2_CONTROL` |
+
+A value is followed through immutable copies, reassigned locals, helper
+parameters and helper results. A voice register offset counts only when it
+is a constant, a parameter whose every call passes one, or a table of voice
+strides that play never stores into. Conflicting evidence keeps the
+generated name, as does a block subscripted at more than one displacement.
+Names resolve in rounds, so a cell named in one round is evidence in the
+next.
+
+The literals a mode is compared with or set to become macros named by the
+transition their arm performs, e.g. `PLAY_MODE_WRITE_CONTROL`. A local that
+only holds comparison results and enters sums with one sign is `carry` or
+`borrow`. Enumerators and extent macros of a renamed cell follow its name.
+
+`cells.machines` records each named cell's generated spelling, role,
+transition counts, values, state names and source lines.
+[stategraph](flowgraph.md#guarded-updates) writes the same summary for
+every cell of a reading pair.
+
 ### Helper names and SID addresses
 
 The `routines` pass names generated static helpers by direct state stores
 and SID writes. For example, `subtract_frequency` requires a typed word
 subtraction followed by a matching low-byte writeback. Private aliases
-expand to the original function names. Inspect `routines.evidence` for
+expand to the original function names. Other helpers and labels take the
+one transition their stores perform on one cell machine: `advance_` and
+`tick_` for constant steps, `modulate_` for accumulation, `load_` for
+copies and `reset_` for constants. A helper without effects whose result
+has one consumer is `compute_<consumer>`. Inspect `routines.evidence` for
 the action and its source lines.
 
 The `registers` pass names literal SID addresses. In

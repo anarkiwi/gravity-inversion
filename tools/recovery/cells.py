@@ -258,6 +258,17 @@ class Roles:
         }
 
 
+def machines(source, header, entry="cgen_play"):
+    """Report the machine of every cell that play stores or tests."""
+    roles = Roles(Unit(source, header, entry))
+    keys = sorted(set(roles.facts.stores) | set(roles.facts.evidence))
+    found = {key: roles.report(key) for key in keys if roles.kind(key) == "cell"}
+    for key, machine in found.items():
+        if machine["role"] == "mode":
+            machine["states"] = {v: a for v, (a, _) in roles.states(key).items()}
+    return found
+
+
 def _definitions(fn, name):
     """Every value assigned to a local, by declaration or store."""
     for node in fn.ids[name]:
@@ -341,7 +352,7 @@ def _related(unit, aliases, taken):
     return names
 
 
-def _states(roles, taken, machines):
+def _states(roles, taken, found):
     """Replace the literals of each mode with macros named by their arms."""
     edits, values = set(), {}
     for key in sorted(roles.facts.stores):
@@ -351,14 +362,14 @@ def _states(roles, taken, machines):
             name = unique(f"{stem(key)}_{action}".upper(), taken)
             values[name] = text(nodes[0])
             edits.update((n.start_byte, n.end_byte, name) for n in nodes)
-            machine = machines.setdefault(key, roles.report(key))
+            machine = found.setdefault(key, roles.report(key))
             machine.setdefault("states", {})[name] = value
     return sorted(edits), values
 
 
 def rewrite(source, header):
-    """Alias each classified cell and report the machines behind the names."""
-    aliases, machines = {}, {}
+    """Alias each classified cell and report the found behind the names."""
+    aliases, found = {}, {}
     taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
     unit = Unit(source, header)
     local = {
@@ -375,7 +386,7 @@ def rewrite(source, header):
                 break
             final = True
             continue
-        machines.update({name: roles.report(key) for key, name in names.items()})
+        found.update({name: roles.report(key) for key, name in names.items()})
         names.update(_related(unit, names, taken))
         updated = splice(source, list(_edits(unit, names, carried)))
         source = format_changes(updated, source)
@@ -383,10 +394,10 @@ def rewrite(source, header):
         aliases.update(names)
         final, carried = False, {}
         unit = Unit(source, header)
-    edits, values = _states(roles, taken, machines)
+    edits, values = _states(roles, taken, found)
     if edits:
         source = format_changes(splice(source, edits), source)
         defines = [f"#define {name} {value}" for name, value in values.items()]
         header = extend_header(header, {}, defines)
-    stats = {"aliases": aliases, "locals": local, "machines": machines}
+    stats = {"aliases": aliases, "locals": local, "machines": found}
     return source, header, dict(stats, states=values)

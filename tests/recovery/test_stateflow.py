@@ -52,7 +52,10 @@ def test_switch(tmp_path):
         "guard",
         "hold",
     ]
-    assert 'label="case 1"' in (tmp_path / "state.dot").read_text(encoding="utf8")
+    dot = (tmp_path / "state.dot").read_text(encoding="utf8")
+    assert 'label="case 1"' in dot and 'label="mode [mode]"' in dot
+    assert report["machines"]["mode"]["transitions"] == {"set": 2}
+    assert report["machines"]["mode"]["values"] == [1, 2]
 
 
 def test_remote(tmp_path):
