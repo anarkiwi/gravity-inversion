@@ -1,0 +1,65 @@
+"""End-to-end reading pairs and C64 view selection."""
+
+from types import SimpleNamespace
+
+import pytest
+
+import reading
+from recovery import pipeline
+from recovery.check_layout_c import fingerprint
+
+
+@pytest.mark.parametrize("stem", ["example", "example_play"])
+def test_generated_pair(tmp_path, stem):
+    """Recover a persistent byte cursor and a typed table in both unit layouts."""
+    path = tmp_path / (stem + ".c")
+    header = tmp_path / "example.h"
+    original = """#include "example.h"
+CGEN_STORAGE
+static const uint8_t table1[256]={0};
+void cgen_play(void) {
+  uint8_t v1 = array1[0];
+  array1[0] = v1 + 1;
+  sink = table1[v1];
+}
+"""
+    declarations = (
+        "#include <stdint.h>\n#define CGEN_STORAGE\nextern uint8_t array1[8],sink;\n"
+    )
+    path.write_text(original, encoding="ascii")
+    header.write_text(declarations, encoding="ascii")
+    result = reading.emit(path)
+    view = result.read_text(encoding="ascii")
+    assert "rows1_col1[rows1_index]" in view
+    assert "stored_up_counter[0]++" in view
+    assert "#define stored_up_counter array1" in (
+        result.parent / header.name
+    ).read_text(encoding="ascii")
+    assert path.read_text(encoding="ascii") == original
+    assert header.read_text(encoding="ascii") == declarations
+    assert fingerprint(result, {}, True) == fingerprint(result, {}, False)
+
+
+@pytest.mark.parametrize("match", [True, False])
+def test_view_selection(monkeypatch, match):
+    """Reject differing objects and fall back to the original if every mode differs."""
+    source = '#include "lift.h"\nCGEN_STORAGE\nvoid f(uint8_t i){R0[4]+=R0[8+i];}\n'
+    header = "#include <stdint.h>\n#define R0_LEN 512\n#define CGEN_STORAGE uint8_t R0[R0_LEN];\n"
+    site = SimpleNamespace(cls="raw-memory", detail="R0 reference")
+    monkeypatch.setattr(pipeline, "census", lambda *_: SimpleNamespace(sites=[site]))
+
+    def compile_view(path, target):
+        assert target
+        data = path.read_text(encoding="ascii")
+        return (
+            b"ok"
+            if data == source or (match and "static uint8_t" not in data)
+            else b"changed"
+        )
+
+    monkeypatch.setattr(pipeline, "object_bytes", compile_view)
+    result, selection = pipeline.views(source, header, "lift.h", True)
+    if match:
+        assert selection["mode"] == "accessors" and "#define column_r0_08" in result
+    else:
+        assert selection["mode"] == "unchanged" and result == source

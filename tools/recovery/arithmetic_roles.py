@@ -3,25 +3,18 @@
 import re
 from collections import defaultdict
 from bisect import bisect_left
-from roleflow import base, hardware, propagate
-from roleast import copies, field, line, operator, text, unwrap, walk
+from recovery.global_roles import Flow, base, emit, hardware, propagate
+from recovery.index_flow import operator
+from recovery.record_fields import copies, unwrap
+from recovery.state_fields import source, adjustments
+from recovery.traversal import field, line, text, walk
+from recovery.typed_views import number
 
 DOMAIN = re.compile(
     r"(?:stored_|voice_|saved_)?(frequency_(?:lo|hi)|pulse_width_(?:lo|hi|bits)"
     r"|cutoff_(?:lo|hi)|mode_volume|control|resonance_routing)(?:_bits)?(?:_\d+)?"
 )
 INDEX = re.compile(r"rows\d+_freq_(?:index|lo|hi)")
-
-
-def source(node, defs):
-    """Follow only immutable local snapshots."""
-    node = unwrap(node)
-    while node.type == "identifier" and text(node) in defs:
-        value = defs[text(node)]
-        if value.end_byte > node.start_byte:
-            break
-        node = unwrap(value)
-    return node
 
 
 def domain(node):
@@ -84,10 +77,7 @@ def stable(positions, left, read, store):
 def constant(node, symbols):
     """Read integer literals and direct numeric definitions."""
     val = text(node)
-    val = symbols.get(val, val)
-    return (
-        int(val, 0) if re.fullmatch(r"0[xX][0-9a-fA-F]+|0|[1-9][0-9]*", val) else None
-    )
+    return number(symbols.get(val, val), {})
 
 
 def update(positions, store, defs, symbols):
@@ -289,6 +279,11 @@ class Arithmetic:
     def collect(self, fn):
         """Analyze writes, arithmetic at hardware outputs and table indices."""
         defs = copies(fn)
+        for name, role, expr in adjustments(fn, defs):
+            if name in self.flow.names:
+                stem, direction, part = role.rsplit("_", 2)
+                key = self.flow.positions.get(name, name)
+                self.inputs[key].add((f"{stem}_{part}_{direction}", line(expr)))
         self.stores(fn, defs)
         for decl in fn.nodes["init_declarator"]:
             if domain(field(decl, "declarator")) == "frequency_index":
@@ -299,14 +294,16 @@ class Arithmetic:
         for value, role in hardware(fn, self.flow.symbols, self.flow.lanes):
             self.offset(fn, value, role, defs)
 
-    def infer(self, previous):
+    def infer(self, previous=None):
         """Propagate arithmetic operands only over proven whole-byte copies."""
+        if previous is None:
+            previous = self.flow.infer()
         for fn in self.flow.funcs.values():
             self.collect(fn)
         inputs = propagate(self.flow.graph.reverse, self.inputs)
         result = {}
         for name in sorted(self.flow.names):
-            key = name
+            key = self.flow.positions.get(name, name)
             direct = self.dest[key]
             uses = inputs[key]
             if not uses and not direct:
@@ -320,3 +317,9 @@ class Arithmetic:
                 "uses": sorted(uses),
             }
         return result
+
+
+def rewrite(source_text, header):
+    """Apply arithmetic evidence without changing storage, widths or operations."""
+    flow = Flow(source_text, header)
+    return emit(source_text, header, flow, Arithmetic(flow).infer())

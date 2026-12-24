@@ -31,8 +31,7 @@ def test_transitions(tmp_path):
     """Distinguish a reset, a hold, and a separate unclassified assignment."""
     dev = cohort(tmp_path / "dev", "a", "first")
     test = cohort(tmp_path / "test", "b", "second")
-    (test / "b/lift.c").write_text(
-        """typedef unsigned char byte;
+    (test / "b/lift.c").write_text("""typedef unsigned char byte;
 static byte pos[3], data[256];
 void tick(byte lane, byte skip) {
     if (skip) { pos[lane] = 7; return; }
@@ -43,8 +42,7 @@ void tick(byte lane, byte skip) {
         break;
     }
 }
-"""
-    )
+""")
     (cursor,) = study(dev, test)["b"]["cursors"]
     assert cursor["cell"] == "pos[lane]"
     assert [s["line"] for s in cursor["other_writes"]] == [4]

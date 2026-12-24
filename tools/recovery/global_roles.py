@@ -3,26 +3,22 @@
 import re
 from collections import defaultdict, deque
 from dataclasses import dataclass, field as member
-from roleast import arguments, field, functions, line, operator, text, unwrap
+from recovery.index_flow import operator
+from recovery.indirect import functions
+from recovery.layout_rewrite import extend_header, format_changes, unique
+from recovery.layout_types import DEFINE, binding
+from recovery.record_fields import copies, outputs, unwrap, VOICE
+from recovery.share_records import splice
+from recovery.state_fields import columns, sid_views
+from recovery.typed_views import Storage, affine
+from recovery.timers import expiry
+from recovery.traversal import arguments, field, line, text, PARSER
 
-DEFINE = re.compile(r"^#[ \t]*define[ \t]+(\w+)[ \t]+([^\n]+)", re.M)
 ANONYMOUS = re.compile(
     r"(?P<S>S_[A-F0-9]+)|(?P<V>V\d+_f[\dA-F]+)|(?P<rv>rv\d+)"
     r"|(?P<block>[RCB]\d+)|(?P<array>array\d+)"
     r"|(?P<state>state_[a-z]\d+_[a-f0-9]+)|(?P<column>column_[a-z]\d+_[a-f0-9]+)"
 )
-
-
-VOICE = (
-    "frequency_lo",
-    "frequency_hi",
-    "pulse_width_lo",
-    "pulse_width_hi",
-    "control",
-    "attack_decay",
-    "sustain_release",
-)
-FILTER = ("cutoff_lo", "cutoff_hi", "resonance_routing", "mode_volume")
 
 
 ROLE = re.compile(
@@ -64,20 +60,13 @@ def base(node):
 
 def hardware(fn, symbols, lanes):
     """Use the emitted SID register definitions for strided voice calls."""
+    yield from outputs(fn, symbols)
     for call in fn.nodes["call_expression"]:
         if text(field(call, "function")) != "io_write" or len(arguments(call)) != 2:
             continue
         addr, value = arguments(call)
         if addr.type == "binary_expression" and operator(addr) == "+":
             addr = field(addr, "left")
-            if addr.type != "call_expression":
-                continue
-        token = text(addr)
-        literal = symbols.get(token, token)
-        if re.fullmatch(r"0[xX][0-9a-fA-F]+|[1-9][0-9]*", literal):
-            offset = int(literal, 0) - 0xD400
-            if 0 <= offset < 25:
-                yield value, (VOICE * 3 + FILTER)[offset]
         if addr.type == "call_expression" and base(addr) in lanes:
             yield value, lanes[base(addr)]
 
@@ -100,6 +89,31 @@ def labels(roles):
     return {r for r in values if not (r.endswith("_bits") and r[:-5] in values)}
 
 
+def terminal(store, defs, fn):
+    """Recognize an old-byte decrement tested at expiry."""
+    rhs = unwrap(field(store, "right"))
+    if (
+        rhs.type != "binary_expression"
+        or operator(rhs) != "-"
+        or text(field(rhs, "right")) != "1"
+    ):
+        return False
+    old = text(field(rhs, "left"))
+    return (
+        old in defs
+        and text(unwrap(defs[old])) == text(field(store, "left"))
+        and not any(
+            defs[old].end_byte < n.start_byte < store.start_byte
+            for key in (
+                text(field(store, "left")),
+                text(field(field(store, "left"), "index")),
+            )
+            for n in fn.writes.get(key, ())
+        )
+        and expiry(store, old)
+    )
+
+
 @dataclass
 class Transfers:
     """Directed copies and their independent evidence sets."""
@@ -108,6 +122,7 @@ class Transfers:
     reverse: dict = member(default_factory=lambda: defaultdict(set))
     sinks: dict = member(default_factory=lambda: defaultdict(set))
     sources: dict = member(default_factory=lambda: defaultdict(set))
+    ticking: set = member(default_factory=set)
 
 
 class Flow:
@@ -125,6 +140,8 @@ class Flow:
             for name in fn.ids
             if ANONYMOUS.fullmatch(name) and not re.fullmatch(r"[RCB]\d+", name)
         }
+        self.names.update(singletons(self.funcs.values(), header))
+        self.positions = columns(header)
         self.names.difference_update(
             name for fn in self.funcs.values() for name in fn.bindings
         )
@@ -132,12 +149,12 @@ class Flow:
         self.locals = {}
 
     def key(self, fn, node):
-        """Keep local bindings distinct from global storage."""
+        """Use a shared key for identical physical array bases."""
         name = base(node)
         if name in fn.bindings:
             return self.locals[fn.name].get(name)
         if name in self.names:
-            return name
+            return self.positions.get(name, name)
         if node.type == "call_expression" and name in self.funcs:
             return (fn_return(name),)
         return None
@@ -173,12 +190,19 @@ class Flow:
 
     def collect(self, fn):
         """Summarize transfers without merging reassigned local temporaries."""
+        defs = copies(fn)
         for n in fn.nodes["init_declarator"]:
             self.transfer(fn, field(n, "declarator"), field(n, "value"))
         for n in fn.nodes["assignment_expression"]:
             if operator(n) == "=":
                 left = field(n, "left")
                 self.transfer(fn, left, field(n, "right"))
+                if terminal(n, defs, fn):
+                    self.graph.ticking.add(self.key(fn, left))
+                    self.consume(fn, left, "countdown")
+        for name, role, call in sid_views(fn, defs):
+            if role == "pulse_width_bits" and name in self.names:
+                self.graph.sinks[self.positions.get(name, name)].add((role, line(call)))
         for node, role in hardware(fn, self.symbols, self.lanes):
             self.consume(fn, node, role)
         for call in fn.nodes["call_expression"]:
@@ -208,10 +232,10 @@ class Flow:
         origins = propagate(self.graph.forward, self.graph.sources)
         result = {}
         for name in sorted(self.names):
-            key = name
+            key = self.positions.get(name, name)
             consumers = labels(uses[key])
             producers = labels(origins[key])
-            choices = select(consumers, producers)
+            choices = select(consumers, producers, key in self.graph.ticking)
             if choices:
                 result[name] = {
                     "role": next(iter(choices)) if len(choices) == 1 else None,
@@ -221,8 +245,33 @@ class Flow:
         return result
 
 
-def select(consumers, producers):
-    """Reject contradictory register roles."""
+def singletons(funcs, header):
+    """Exclude wider blocks and any view used beyond its declared byte."""
+    candidates = set(re.findall(r"^#define ([RCB]\d+)_LEN 1$", header, re.M))
+    values = Storage(header, set()).values
+    used = set()
+    for fn in funcs:
+        for name in candidates.intersection(fn.ids):
+            used.add(name)
+            for n in fn.ids[name]:
+                sub = n.parent
+                if sub.type != "subscript_expression" or field(sub, "argument") != n:
+                    candidates.discard(name)
+                    break
+                expr = field(sub, "index")
+                if (
+                    expr.type == "cast_expression"
+                    and text(field(expr, "type")) == "uint16_t"
+                ):
+                    expr = field(expr, "value")
+                if affine(expr, values, set()) != (0, None, 0):
+                    candidates.discard(name)
+                    break
+    return used & candidates
+
+
+def select(consumers, producers, ticking):
+    """Keep reload sources distinct and reject contradictory register roles."""
     registers = set(VOICE) | {
         "cutoff_lo",
         "cutoff_hi",
@@ -234,9 +283,71 @@ def select(consumers, producers):
     } & registers
     if len(hardware_roles) > 1:
         return hardware_roles
+    if consumers == {"countdown"} and not ticking:
+        return {"countdown_source"}
     return consumers or producers
 
 
 def fn_return(name):
     """Distinguish a returned byte from an argument."""
     return name + "_return"
+
+
+def rewrite(source, header):
+    """Preserve external storage symbols with private source aliases."""
+    flow = Flow(source, header)
+    result = flow.infer()
+    return emit(source, header, flow, result)
+
+
+def emit(source, header, flow, result):
+    """Apply proven roles to declarations, references and scoped snapshots."""
+    taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
+    names = {}
+    for name, data in result.items():
+        if data["role"]:
+            prefix = "result_" if name.startswith("rv") else "stored_"
+            names[name] = unique(prefix + data["role"], taken)
+    edits, local = scoped(flow, names, result, taken)
+    edits.extend(declarations(source, names))
+    if names:
+        header = extend_header(header, names, [])
+    return (
+        format_changes(splice(source, edits), source),
+        header,
+        {"locals": local, "aliases": names, "evidence": result},
+    )
+
+
+def scoped(flow, names, result, taken):
+    """Keep function scopes separate when naming unmodified byte snapshots."""
+    edits = []
+    local = {}
+    for fn in flow.funcs.values():
+        mapping = {}
+        occupied = taken.copy()
+        for var, value in copies(fn).items():
+            name = base(value)
+            if name in names and name not in fn.bindings and re.fullmatch(r"v\d+", var):
+                mapping[var] = unique(result[name]["role"] + "_value", occupied)
+        if mapping:
+            local[fn.name] = mapping
+        for old, new in (names | mapping).items():
+            if old not in fn.bindings or old in mapping:
+                edits.extend((n.start_byte, n.end_byte, new) for n in fn.ids[old])
+    return edits, local
+
+
+def declarations(source, names):
+    """Change visible declarators while keeping macro-backed linker names."""
+    root = PARSER.parse(source.replace("CGEN_STORAGE", " " * 12).encode()).root_node
+    for node in root.named_children:
+        if node.type != "declaration":
+            continue
+        for decl in node.children_by_field_name("declarator"):
+            name = binding(decl)
+            if name in names:
+                ident = decl
+                while field(ident, "declarator"):
+                    ident = field(ident, "declarator")
+                yield ident.start_byte, ident.end_byte, names[name]

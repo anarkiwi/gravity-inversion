@@ -1,0 +1,1789 @@
+{
+  "38e57395ddbc1352a8e347719f7505b74919a318388b5e9ad341e2fd11a8b499": {
+    "family": "DMC_V6.x",
+    "pairs": [
+      [
+        "table1",
+        "table2"
+      ],
+      [
+        "V0_f00",
+        "V0_f01"
+      ]
+    ],
+    "groups": [
+      [
+        "table1",
+        "table2"
+      ],
+      [
+        "V0_f00",
+        "V0_f01"
+      ],
+      [
+        "O0_0",
+        "O0_1",
+        "O0_2",
+        "O0_3",
+        "O0_4",
+        "O0_5",
+        "O0_6",
+        "O0_7",
+        "O0_8"
+      ],
+      [
+        "table5",
+        "table6",
+        "table7",
+        "table8",
+        "table13",
+        "table14",
+        "table15",
+        "table16",
+        "table17"
+      ],
+      [
+        "table3",
+        "table4"
+      ],
+      [
+        "table9",
+        "table10"
+      ],
+      [
+        "table11",
+        "table12"
+      ]
+    ],
+    "lane_groups": [
+      [
+        "O0_0",
+        "O0_1",
+        "O0_2"
+      ],
+      [
+        "O0_3",
+        "O0_4",
+        "O0_5"
+      ],
+      [
+        "O0_6",
+        "O0_7",
+        "O0_8"
+      ]
+    ],
+    "constants": [
+      "R7_K409",
+      "R7_K41D",
+      "R7_K44A"
+    ],
+    "names": {
+      "f1": "dmc_select_pattern",
+      "V0_f00": "dmc_pattern_lo",
+      "table1": "dmc_pattern_ptr_lo",
+      "V0_f01": "dmc_pattern_hi",
+      "table2": "dmc_pattern_ptr_hi",
+      "V2_f00": "dmc_pattern_pos",
+      "table0": "dmc_orders",
+      "S_10": "dmc_order_pos",
+      "R7_K409": "dmc_first_order_0",
+      "O0_6": "dmc_event_0",
+      "S_1C": "dmc_note_0",
+      "S_16": "dmc_onset_0",
+      "V3_f00": "dmc_duration",
+      "O0_8": "dmc_duration_arg_0",
+      "V4_f00": "dmc_instrument",
+      "O0_7": "dmc_instrument_arg_0",
+      "V1_f00": "dmc_ticks",
+      "table5": "dmc_instrument_ad",
+      "table6": "dmc_instrument_sr",
+      "R7_K41D": "dmc_first_order_1",
+      "O0_3": "dmc_event_1",
+      "O0_5": "dmc_duration_arg_1",
+      "O0_4": "dmc_instrument_arg_1",
+      "S_17": "dmc_onset_1",
+      "R7_K44A": "dmc_first_order_2",
+      "O0_0": "dmc_event_2",
+      "O0_2": "dmc_duration_arg_2",
+      "O0_1": "dmc_instrument_arg_2",
+      "S_18": "dmc_onset_2",
+      "table3": "dmc_wave_control",
+      "S_19": "dmc_wave_pos_0",
+      "table4": "dmc_wave_value",
+      "S_3E": "dmc_pulse_pos_0",
+      "S_42": "dmc_pulse_step_0",
+      "table9": "dmc_pulse_lo",
+      "table10": "dmc_pulse_hi",
+      "S_1A": "dmc_wave_pos_1",
+      "S_3F": "dmc_pulse_pos_1",
+      "S_43": "dmc_pulse_step_1",
+      "S_1B": "dmc_wave_pos_2",
+      "table7": "dmc_instrument_wave",
+      "table13": "dmc_instrument_pulse",
+      "table14": "dmc_instrument_pulse_step",
+      "table15": "dmc_instrument_cutoff",
+      "S_45": "dmc_cutoff",
+      "S_44": "dmc_filter_ticks",
+      "table16": "dmc_instrument_filter_ticks",
+      "table8": "dmc_instrument_cutoff_step",
+      "table17": "dmc_instrument_pitch_delay",
+      "S_40": "dmc_pitch_delay",
+      "S_3D": "dmc_note_1",
+      "table11": "dmc_frequency_lo",
+      "table12": "dmc_frequency_hi",
+      "R0": "dmc_pitch_offset",
+      "S_41": "dmc_pitch_phase",
+      "S_2E8": "dmc_pitch_direction",
+      "S_C": "dmc_tempo_ticks"
+    },
+    "cursors": {
+      "S_10": "dmc_order_pos",
+      "V2_f00": "dmc_pattern_pos",
+      "S_19": "dmc_wave_pos_0",
+      "S_1A": "dmc_wave_pos_1",
+      "S_1B": "dmc_wave_pos_2",
+      "S_3E": "dmc_pulse_pos_0",
+      "S_3F": "dmc_pulse_pos_1"
+    },
+    "fields": {
+      "table0": "dmc_orders",
+      "R7_K409": "dmc_first_order_0",
+      "R7_K41D": "dmc_first_order_1",
+      "R7_K44A": "dmc_first_order_2",
+      "table1": "dmc_pattern_ptr_lo",
+      "table2": "dmc_pattern_ptr_hi",
+      "V0_f00": "dmc_pattern_lo",
+      "V0_f01": "dmc_pattern_hi",
+      "O0_6": "dmc_event_0",
+      "O0_3": "dmc_event_1",
+      "O0_0": "dmc_event_2",
+      "O0_8": "dmc_duration_arg_0",
+      "O0_5": "dmc_duration_arg_1",
+      "O0_2": "dmc_duration_arg_2",
+      "O0_7": "dmc_instrument_arg_0",
+      "O0_4": "dmc_instrument_arg_1",
+      "O0_1": "dmc_instrument_arg_2",
+      "table5": "dmc_instrument_ad",
+      "table6": "dmc_instrument_sr",
+      "table13": "dmc_instrument_pulse",
+      "table14": "dmc_instrument_pulse_step",
+      "table7": "dmc_instrument_wave",
+      "table17": "dmc_instrument_pitch_delay",
+      "table15": "dmc_instrument_cutoff",
+      "table16": "dmc_instrument_filter_ticks",
+      "table8": "dmc_instrument_cutoff_step",
+      "table3": "dmc_wave_control",
+      "table4": "dmc_wave_value",
+      "table9": "dmc_pulse_lo",
+      "table10": "dmc_pulse_hi",
+      "table11": "dmc_frequency_lo",
+      "table12": "dmc_frequency_hi"
+    },
+    "records": {
+      "order": [
+        "table0",
+        "R7_K409",
+        "R7_K41D",
+        "R7_K44A"
+      ],
+      "pattern": [
+        "table1",
+        "table2",
+        "V0_f00",
+        "V0_f01",
+        "O0_6",
+        "O0_3",
+        "O0_0",
+        "O0_8",
+        "O0_5",
+        "O0_2",
+        "O0_7",
+        "O0_4",
+        "O0_1"
+      ],
+      "instrument": [
+        "table5",
+        "table6",
+        "table13",
+        "table14",
+        "table7",
+        "table17",
+        "table15",
+        "table16",
+        "table8"
+      ],
+      "wave": [
+        "table3",
+        "table4"
+      ],
+      "pulse": [
+        "table9",
+        "table10"
+      ],
+      "frequency": [
+        "table11",
+        "table12"
+      ]
+    },
+    "types": {
+      "V0_f00": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "table1": {
+        "type": "uint8_t",
+        "count": 7,
+        "origin": 6220,
+        "writable": false
+      },
+      "V0_f01": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "table2": {
+        "type": "uint8_t",
+        "count": 7,
+        "origin": 6251,
+        "writable": false
+      },
+      "V2_f00": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "table0": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": 6150,
+        "writable": false
+      },
+      "S_10": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "O0_6": {
+        "type": "uint8_t",
+        "count": 5,
+        "origin": 6282,
+        "writable": false
+      },
+      "S_1C": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_16": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "V3_f00": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "O0_8": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": 6285,
+        "writable": false
+      },
+      "V4_f00": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "O0_7": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": 6283,
+        "writable": false
+      },
+      "V1_f00": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "table5": {
+        "type": "uint8_t",
+        "count": 13,
+        "origin": 5629,
+        "writable": false
+      },
+      "table6": {
+        "type": "uint8_t",
+        "count": 13,
+        "origin": 5658,
+        "writable": false
+      },
+      "O0_3": {
+        "type": "uint8_t",
+        "count": 30,
+        "origin": 6288,
+        "writable": false
+      },
+      "O0_5": {
+        "type": "uint8_t",
+        "count": 24,
+        "origin": 6291,
+        "writable": false
+      },
+      "O0_4": {
+        "type": "uint8_t",
+        "count": 28,
+        "origin": 6289,
+        "writable": false
+      },
+      "S_17": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "O0_0": {
+        "type": "uint8_t",
+        "count": 39,
+        "origin": 6505,
+        "writable": false
+      },
+      "O0_2": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": 6508,
+        "writable": false
+      },
+      "O0_1": {
+        "type": "uint8_t",
+        "count": 37,
+        "origin": 6506,
+        "writable": false
+      },
+      "S_18": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "table3": {
+        "type": "uint8_t",
+        "count": 75,
+        "origin": 5890,
+        "writable": false
+      },
+      "S_19": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "table4": {
+        "type": "uint8_t",
+        "count": 75,
+        "origin": 6020,
+        "writable": false
+      },
+      "S_3E": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_42": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "table9": {
+        "type": "uint8_t",
+        "count": 64,
+        "origin": 5117,
+        "writable": false
+      },
+      "table10": {
+        "type": "uint8_t",
+        "count": 256,
+        "origin": 5181,
+        "writable": false
+      },
+      "S_1A": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_3F": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_43": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_1B": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "table7": {
+        "type": "uint8_t",
+        "count": 13,
+        "origin": 5745,
+        "writable": false
+      },
+      "table13": {
+        "type": "uint8_t",
+        "count": 10,
+        "origin": 5687,
+        "writable": false
+      },
+      "table14": {
+        "type": "uint8_t",
+        "count": 10,
+        "origin": 5716,
+        "writable": false
+      },
+      "table15": {
+        "type": "uint8_t",
+        "count": 2,
+        "origin": 5803,
+        "writable": false
+      },
+      "S_45": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_44": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "table16": {
+        "type": "uint8_t",
+        "count": 2,
+        "origin": 5832,
+        "writable": false
+      },
+      "table8": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": 5861,
+        "writable": false
+      },
+      "table17": {
+        "type": "uint8_t",
+        "count": 10,
+        "origin": 5774,
+        "writable": false
+      },
+      "S_40": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_3D": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "table11": {
+        "type": "uint8_t",
+        "count": 46,
+        "origin": 5437,
+        "writable": false
+      },
+      "table12": {
+        "type": "uint8_t",
+        "count": 46,
+        "origin": 5533,
+        "writable": false
+      },
+      "R0": {
+        "type": "uint8_t",
+        "count": 2,
+        "origin": 254,
+        "writable": true
+      },
+      "S_41": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_2E8": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_C": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      }
+    },
+    "tables": [
+      "table1",
+      "table2",
+      "table0",
+      "O0_6",
+      "O0_8",
+      "O0_7",
+      "table5",
+      "table6",
+      "O0_3",
+      "O0_5",
+      "O0_4",
+      "O0_0",
+      "O0_2",
+      "O0_1",
+      "table3",
+      "table4",
+      "table9",
+      "table10",
+      "table7",
+      "table13",
+      "table14",
+      "table15",
+      "table16",
+      "table8",
+      "table17",
+      "table11",
+      "table12"
+    ],
+    "sha256": {
+      "lift.c": "e310e5cf0c41ca11a1189c4410f4d120e40f29dfa2f7216828feefbe3be8d5a4",
+      "lift.h": "bd02ac9470d1877ee09316efc43fd080488e4ce48657a42c6382b0fd68d69129"
+    }
+  },
+  "6c0c0e5191f1a2e3d8263502388cb050cf81456569350738fb490cdd6f9fce68": {
+    "family": "DefMon",
+    "pairs": [
+      [
+        "V1_f3C",
+        "V1_f3D"
+      ],
+      [
+        "V1_f58",
+        "V1_f59"
+      ],
+      [
+        "V1_f4A",
+        "V1_f4B"
+      ],
+      [
+        "table7",
+        "table8"
+      ],
+      [
+        "table10",
+        "table9"
+      ]
+    ],
+    "groups": [
+      [
+        "table0",
+        "table1",
+        "table2"
+      ],
+      [
+        "table7",
+        "table8"
+      ],
+      [
+        "table9",
+        "table10",
+        "table11"
+      ],
+      [
+        "O0_0",
+        "O0_1",
+        "O0_3",
+        "O0_2"
+      ],
+      [
+        "O1_0",
+        "O1_2",
+        "O1_3",
+        "O1_4",
+        "O1_5",
+        "O1_7",
+        "O1_9",
+        "O1_1",
+        "O1_6",
+        "O1_8",
+        "O1_10",
+        "O1_11",
+        "O1_12"
+      ],
+      [
+        "table3",
+        "table4"
+      ],
+      [
+        "table6",
+        "table5"
+      ],
+      [
+        "K1",
+        "K2"
+      ]
+    ],
+    "constants": [],
+    "names": {
+      "V1_f3C": "dm_pattern_lo",
+      "table7": "dm_patterns_lo",
+      "V1_f3D": "dm_pattern_hi",
+      "table8": "dm_patterns_hi",
+      "f2": "dm_start_pattern",
+      "S_D6": "dm_pattern_end",
+      "V1_f00": "dm_step_wait",
+      "S_E8": "dm_order_cursor",
+      "table0": "dm_order_a",
+      "table1": "dm_order_b",
+      "table2": "dm_order_c",
+      "cgen_play_update_3": "dm_next_order",
+      "V1_f58": "dm_note_ptr_lo",
+      "V1_f4A": "dm_second_ptr_lo",
+      "V1_f21": "dm_flag_ptr_lo",
+      "V1_f59": "dm_note_ptr_hi",
+      "V1_f4B": "dm_second_ptr_hi",
+      "O0_0": "dm_step_flags",
+      "V1_f6B": "dm_step_header",
+      "V1_f38": "dm_gate_a",
+      "V1_f46": "dm_gate_b",
+      "V1_f54": "dm_gate_note",
+      "V2_f0F": "dm_sidtab_cursor",
+      "O0_1": "dm_step_a",
+      "V2_f00": "dm_sidtab_wait",
+      "rv2": "dm_step_bytes",
+      "rv5": "dm_reader_status",
+      "f3": "dm_read_step",
+      "O0_2": "dm_step_note",
+      "V3_f00": "dm_note_base",
+      "V4_f00": "dm_note",
+      "V0_f02": "dm_pitch_mode",
+      "f4": "dm_finish_step",
+      "O0_3": "dm_step_b",
+      "cgen_play_update_4": "dm_read_second_table",
+      "table9": "dm_rows_hi",
+      "table10": "dm_rows_lo",
+      "R0": "dm_row_ptr",
+      "table11": "dm_row_delay",
+      "rv0": "dm_row_result",
+      "f5": "dm_next_sidtab",
+      "V0_f22": "dm_wave_high",
+      "O1_2": "dm_row_wave_high",
+      "V0_f24": "dm_wave_low",
+      "O1_3": "dm_row_wave_low",
+      "V0_f20": "dm_attack_decay",
+      "O1_4": "dm_row_ad",
+      "V0_f1E": "dm_sustain_release",
+      "O1_5": "dm_row_sr",
+      "O1_7": "dm_row_transpose",
+      "O1_9": "dm_row_mode",
+      "f6_value": "dm_read_sidtab_low",
+      "S_A7": "dm_filter_res",
+      "table12": "dm_filter_bits",
+      "f6_value_2": "dm_merge_filter",
+      "O1_6": "dm_row_res",
+      "f6_value_3": "dm_read_filter",
+      "O1_0": "dm_row_low_mask",
+      "O1_1": "dm_row_high_mask",
+      "S_AC": "dm_filter_volume",
+      "O1_8": "dm_row_volume",
+      "S_C7": "dm_cut_offset",
+      "O1_10": "dm_row_cut_offset",
+      "O1_11": "dm_row_acid_lo",
+      "O1_12": "dm_row_acid_hi",
+      "S_B3": "dm_cut_lo",
+      "S_BB": "dm_cut_hi",
+      "S_B6": "dm_cut_step_lo",
+      "S_BD": "dm_cut_step_hi",
+      "S_B5": "dm_cut_op_lo",
+      "S_BC": "dm_cut_op_hi",
+      "f6": "dm_read_sidtab",
+      "K0": "dm_sid_offsets",
+      "K1": "dm_pulse_lo",
+      "K2": "dm_pulse_hi",
+      "V0_f16": "dm_frequency_hi",
+      "V0_f14": "dm_frequency_lo",
+      "f1": "dm_write_voice",
+      "table5": "dm_interval_hi",
+      "table6": "dm_interval_lo",
+      "table3": "dm_pitch_lo",
+      "table4": "dm_pitch_hi",
+      "cgen_play_update": "dm_pitch_step",
+      "V0_f06": "dm_detune",
+      "V0_f05": "dm_pulse_depth"
+    },
+    "cursors": {
+      "S_E8": "dm_order_cursor",
+      "V1_f3C": "dm_pattern_lo",
+      "V1_f3D": "dm_pattern_hi",
+      "V2_f0F": "dm_sidtab_cursor"
+    },
+    "fields": {
+      "table0": "dm_order_a",
+      "table1": "dm_order_b",
+      "table2": "dm_order_c",
+      "table7": "dm_patterns_lo",
+      "table8": "dm_patterns_hi",
+      "O0_0": "dm_step_flags",
+      "O0_1": "dm_step_a",
+      "O0_3": "dm_step_b",
+      "O0_2": "dm_step_note",
+      "table9": "dm_rows_hi",
+      "table10": "dm_rows_lo",
+      "table11": "dm_row_delay",
+      "O1_0": "dm_row_low_mask",
+      "O1_2": "dm_row_wave_high",
+      "O1_3": "dm_row_wave_low",
+      "O1_4": "dm_row_ad",
+      "O1_5": "dm_row_sr",
+      "O1_7": "dm_row_transpose",
+      "O1_9": "dm_row_mode",
+      "O1_1": "dm_row_high_mask",
+      "O1_6": "dm_row_res",
+      "O1_8": "dm_row_volume",
+      "O1_10": "dm_row_cut_offset",
+      "O1_11": "dm_row_acid_lo",
+      "O1_12": "dm_row_acid_hi"
+    },
+    "records": {
+      "order": [
+        "table0",
+        "table1",
+        "table2",
+        "table7",
+        "table8"
+      ],
+      "step": [
+        "O0_0",
+        "O0_1",
+        "O0_3",
+        "O0_2"
+      ],
+      "sidtab": [
+        "table9",
+        "table10",
+        "table11"
+      ],
+      "row": [
+        "O1_0",
+        "O1_2",
+        "O1_3",
+        "O1_4",
+        "O1_5",
+        "O1_7",
+        "O1_9",
+        "O1_1",
+        "O1_6",
+        "O1_8",
+        "O1_10",
+        "O1_11",
+        "O1_12"
+      ]
+    },
+    "types": {
+      "V1_f3C": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "table7": {
+        "type": "uint8_t",
+        "count": 4,
+        "origin": 6656,
+        "writable": false
+      },
+      "V1_f3D": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "table8": {
+        "type": "uint8_t",
+        "count": 4,
+        "origin": 6784,
+        "writable": false
+      },
+      "S_D6": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "V1_f00": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "S_E8": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "table0": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": 6912,
+        "writable": false
+      },
+      "table1": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": 7168,
+        "writable": false
+      },
+      "table2": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": 7424,
+        "writable": false
+      },
+      "V1_f58": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "V1_f4A": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "V1_f21": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "V1_f59": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "V1_f4B": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "O0_0": {
+        "type": "uint8_t",
+        "count": 74,
+        "origin": 7947,
+        "writable": false
+      },
+      "V1_f6B": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "V1_f38": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "V1_f46": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "V1_f54": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "V2_f0F": {
+        "type": "uint8_t",
+        "count": 4,
+        "origin": null,
+        "writable": true
+      },
+      "O0_1": {
+        "type": "uint8_t",
+        "count": 63,
+        "origin": 7949,
+        "writable": false
+      },
+      "V2_f00": {
+        "type": "uint8_t",
+        "count": 4,
+        "origin": null,
+        "writable": true
+      },
+      "rv2": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "rv5": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "O0_2": {
+        "type": "uint8_t",
+        "count": 63,
+        "origin": 7950,
+        "writable": false
+      },
+      "V3_f00": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "V4_f00": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "V0_f02": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "O0_3": {
+        "type": "uint8_t",
+        "count": 8,
+        "origin": 8009,
+        "writable": false
+      },
+      "table9": {
+        "type": "uint8_t",
+        "count": 12,
+        "origin": 6400,
+        "writable": false
+      },
+      "table10": {
+        "type": "uint8_t",
+        "count": 12,
+        "origin": 6144,
+        "writable": false
+      },
+      "R0": {
+        "type": "uint8_t",
+        "count": 2,
+        "origin": 251,
+        "writable": true
+      },
+      "table11": {
+        "type": "uint8_t",
+        "count": 12,
+        "origin": 7680,
+        "writable": false
+      },
+      "rv0": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "V0_f22": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "O1_2": {
+        "type": "uint8_t",
+        "count": 43,
+        "origin": 8699,
+        "writable": false
+      },
+      "V0_f24": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "O1_3": {
+        "type": "uint8_t",
+        "count": 25,
+        "origin": 8718,
+        "writable": false
+      },
+      "V0_f20": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "O1_4": {
+        "type": "uint8_t",
+        "count": 25,
+        "origin": 8719,
+        "writable": false
+      },
+      "V0_f1E": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "O1_5": {
+        "type": "uint8_t",
+        "count": 45,
+        "origin": 8700,
+        "writable": false
+      },
+      "O1_7": {
+        "type": "uint8_t",
+        "count": 33,
+        "origin": 8721,
+        "writable": false
+      },
+      "O1_9": {
+        "type": "uint8_t",
+        "count": 28,
+        "origin": 8727,
+        "writable": false
+      },
+      "S_A7": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "table12": {
+        "type": "uint8_t",
+        "count": 0,
+        "origin": 4226,
+        "writable": false
+      },
+      "O1_6": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": 8704,
+        "writable": false
+      },
+      "O1_0": {
+        "type": "uint8_t",
+        "count": 55,
+        "origin": 8698,
+        "writable": false
+      },
+      "O1_1": {
+        "type": "uint8_t",
+        "count": 55,
+        "origin": 8701,
+        "writable": false
+      },
+      "S_AC": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "O1_8": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": 8705,
+        "writable": false
+      },
+      "S_C7": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "O1_10": {
+        "type": "uint8_t",
+        "count": 13,
+        "origin": 8723,
+        "writable": false
+      },
+      "O1_11": {
+        "type": "uint8_t",
+        "count": 5,
+        "origin": 8706,
+        "writable": false
+      },
+      "O1_12": {
+        "type": "uint8_t",
+        "count": 5,
+        "origin": 8707,
+        "writable": false
+      },
+      "S_B3": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_BB": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_B6": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_BD": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_B5": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_BC": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "K0": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": false
+      },
+      "K1": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": false
+      },
+      "K2": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": false
+      },
+      "V0_f16": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "V0_f14": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "table5": {
+        "type": "uint8_t",
+        "count": 103,
+        "origin": 5628,
+        "writable": false
+      },
+      "table6": {
+        "type": "uint8_t",
+        "count": 103,
+        "origin": 5472,
+        "writable": false
+      },
+      "table3": {
+        "type": "uint8_t",
+        "count": 87,
+        "origin": 5497,
+        "writable": false
+      },
+      "table4": {
+        "type": "uint8_t",
+        "count": 87,
+        "origin": 5653,
+        "writable": false
+      },
+      "V0_f06": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      },
+      "V0_f05": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": true
+      }
+    },
+    "tables": [
+      "table7",
+      "table8",
+      "table0",
+      "table1",
+      "table2",
+      "O0_0",
+      "O0_1",
+      "O0_2",
+      "O0_3",
+      "table9",
+      "table10",
+      "table11",
+      "O1_2",
+      "O1_3",
+      "O1_4",
+      "O1_5",
+      "O1_7",
+      "O1_9",
+      "table12",
+      "O1_6",
+      "O1_0",
+      "O1_1",
+      "O1_8",
+      "O1_10",
+      "O1_11",
+      "O1_12",
+      "K0",
+      "K1",
+      "K2",
+      "table5",
+      "table6",
+      "table3",
+      "table4"
+    ],
+    "sha256": {
+      "lift.c": "9899909879ce7601cc3bdb0a1e7954b2930d09f6fc48c0138360d763d28b0dfc",
+      "lift.h": "b617e12d3ea918afc4fa4384c10df2ae99ae22f53a09d9b9c2010a999bae4479"
+    }
+  },
+  "ea5cbb6f48006692ff5983db588a980f108a8756267061fd4e320554a28a221b": {
+    "family": "NinjaTracker_V2.x",
+    "pairs": [
+      [
+        "table4",
+        "table3"
+      ],
+      [
+        "S_118",
+        "S_11C"
+      ]
+    ],
+    "groups": [
+      [
+        "table2",
+        "table12"
+      ],
+      [
+        "table4",
+        "table3"
+      ],
+      [
+        "O0_0",
+        "O0_1",
+        "O0_2",
+        "O0_3"
+      ],
+      [
+        "table5",
+        "table6"
+      ],
+      [
+        "table7",
+        "table8"
+      ],
+      [
+        "table9",
+        "table10"
+      ],
+      [
+        "table0",
+        "table1"
+      ],
+      [
+        "S_118",
+        "S_11C"
+      ]
+    ],
+    "constants": [
+      "C0_AT16A"
+    ],
+    "aliases": {
+      "stream_pos_14": "array14"
+    },
+    "names": {
+      "array5": "gate_mask",
+      "f1_update": "finish_pattern_row",
+      "f1_write_sid_v_ad_2": "apply_restart",
+      "array10": "wave_pos",
+      "f1_write_sid_v_freq_hi": "step_wave",
+      "f1_write_sid_v_ctrl": "write_gate",
+      "f1_update_3": "update_wave",
+      "array11": "wave_ticks",
+      "f1_step": "hold_wave",
+      "S_87": "filter_mode",
+      "f1": "tick_voice",
+      "cgen_play_write_sid_mode_vol": "tick_channels",
+      "O0_2": "duration_view",
+      "array7": "duration_code",
+      "array3": "pattern_pos",
+      "O0_3": "next_row_view",
+      "array2": "pattern_id",
+      "table3": "pattern_hi",
+      "table4": "pattern_lo",
+      "O0_0": "row_view",
+      "array4": "note_code",
+      "array6": "command_id",
+      "O0_1": "command_view",
+      "f1_update_2": "decode_pattern_row",
+      "stream_pos_14": "track_pos",
+      "S_11C": "track_hi",
+      "S_118": "track_lo",
+      "array8": "transpose",
+      "decode_redirected_record_14": "read_track",
+      "table12": "track_start",
+      "S_3": "song_id",
+      "f2": "start_track",
+      "table7": "pulse_control",
+      "table8": "pulse_operand",
+      "array12": "pulse_pos",
+      "array13": "pulse_ticks",
+      "array15": "pulse_width",
+      "f1_write_sid_v_pw_hi": "step_pulse",
+      "table9": "wave_control",
+      "array18": "waveform",
+      "array19": "wave_resume",
+      "table10": "wave_operand",
+      "array9": "note_offset",
+      "table11": "frequency_bytes",
+      "array17": "frequency_lo",
+      "array16": "frequency_hi",
+      "table5": "command_ad",
+      "table6": "command_sr",
+      "f1_write_sid_v_ad": "write_envelope",
+      "array1": "row_tick",
+      "C0_AT16A": "command_origin",
+      "K0": "command_offsets",
+      "rv0": "command_value",
+      "rv5": "has_command_value",
+      "f3": "load_command_field",
+      "S_48": "filter_pos",
+      "f1_value": "apply_command",
+      "array0": "voice_reset_bytes",
+      "table2": "song_track_address",
+      "table0": "filter_control",
+      "S_387": "filter_ticks",
+      "S_7C": "filter_cutoff",
+      "table1": "filter_operand"
+    },
+    "cursors": {
+      "stream_pos_14": "track_pos",
+      "array3": "pattern_pos",
+      "array10": "wave_pos",
+      "array19": "wave_resume",
+      "array12": "pulse_pos",
+      "S_48": "filter_pos"
+    },
+    "fields": {
+      "table2": "song_track_address",
+      "table12": "track_start",
+      "S_118": "track_lo",
+      "S_11C": "track_hi",
+      "table4": "pattern_lo",
+      "table3": "pattern_hi",
+      "O0_0": "row_view",
+      "O0_1": "command_view",
+      "O0_2": "duration_view",
+      "O0_3": "next_row_view",
+      "table5": "command_ad",
+      "table6": "command_sr",
+      "C0_AT16A": "command_origin",
+      "K0": "command_offsets",
+      "table9": "wave_control",
+      "table10": "wave_operand",
+      "table7": "pulse_control",
+      "table8": "pulse_operand",
+      "table0": "filter_control",
+      "table1": "filter_operand",
+      "table11": "frequency_bytes"
+    },
+    "records": {
+      "song": [
+        "table2",
+        "table12"
+      ],
+      "track": [
+        "S_118",
+        "S_11C"
+      ],
+      "pattern": [
+        "table4",
+        "table3",
+        "O0_0",
+        "O0_1",
+        "O0_2",
+        "O0_3"
+      ],
+      "command": [
+        "table5",
+        "table6",
+        "C0_AT16A",
+        "K0"
+      ],
+      "wave": [
+        "table9",
+        "table10"
+      ],
+      "pulse": [
+        "table7",
+        "table8"
+      ],
+      "filter": [
+        "table0",
+        "table1"
+      ],
+      "frequency": [
+        "table11"
+      ]
+    },
+    "types": {
+      "array5": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4976,
+        "writable": true
+      },
+      "array10": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4958,
+        "writable": true
+      },
+      "array11": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 5000,
+        "writable": true
+      },
+      "S_87": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "O0_2": {
+        "type": "uint8_t",
+        "count": 23,
+        "origin": 5532,
+        "writable": false
+      },
+      "array7": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4981,
+        "writable": true
+      },
+      "array3": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4955,
+        "writable": true
+      },
+      "O0_3": {
+        "type": "uint8_t",
+        "count": 22,
+        "origin": 5533,
+        "writable": false
+      },
+      "array2": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4980,
+        "writable": true
+      },
+      "table3": {
+        "type": "uint8_t",
+        "count": 11,
+        "origin": 5354,
+        "writable": false
+      },
+      "table4": {
+        "type": "uint8_t",
+        "count": 11,
+        "origin": 5317,
+        "writable": false
+      },
+      "O0_0": {
+        "type": "uint8_t",
+        "count": 23,
+        "origin": 5531,
+        "writable": false
+      },
+      "array4": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4957,
+        "writable": true
+      },
+      "array6": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4978,
+        "writable": true
+      },
+      "O0_1": {
+        "type": "uint8_t",
+        "count": 18,
+        "origin": 5534,
+        "writable": false
+      },
+      "stream_pos_14": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4979,
+        "writable": true
+      },
+      "S_11C": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_118": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "array8": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4977,
+        "writable": true
+      },
+      "table12": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": 5394,
+        "writable": false
+      },
+      "S_3": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "table7": {
+        "type": "uint8_t",
+        "count": 16,
+        "origin": 5141,
+        "writable": false
+      },
+      "table8": {
+        "type": "uint8_t",
+        "count": 16,
+        "origin": 5172,
+        "writable": false
+      },
+      "array12": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4959,
+        "writable": true
+      },
+      "array13": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": 5001,
+        "writable": true
+      },
+      "array15": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": 4999,
+        "writable": true
+      },
+      "table9": {
+        "type": "uint8_t",
+        "count": 60,
+        "origin": 5015,
+        "writable": false
+      },
+      "array18": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4960,
+        "writable": true
+      },
+      "array19": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4961,
+        "writable": true
+      },
+      "table10": {
+        "type": "uint8_t",
+        "count": 60,
+        "origin": 5078,
+        "writable": false
+      },
+      "array9": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4982,
+        "writable": true
+      },
+      "table11": {
+        "type": "uint8_t",
+        "count": 134,
+        "origin": 4763,
+        "writable": false
+      },
+      "array17": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4997,
+        "writable": true
+      },
+      "array16": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4998,
+        "writable": true
+      },
+      "table5": {
+        "type": "uint8_t",
+        "count": 12,
+        "origin": 5249,
+        "writable": false
+      },
+      "table6": {
+        "type": "uint8_t",
+        "count": 12,
+        "origin": 5262,
+        "writable": false
+      },
+      "array1": {
+        "type": "uint8_t",
+        "count": 15,
+        "origin": 4956,
+        "writable": true
+      },
+      "K0": {
+        "type": "uint8_t",
+        "count": 3,
+        "origin": null,
+        "writable": false
+      },
+      "rv0": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "rv5": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_48": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "array0": {
+        "type": "uint8_t",
+        "count": 22,
+        "origin": 4954,
+        "writable": true
+      },
+      "table2": {
+        "type": "uint8_t",
+        "count": 2,
+        "origin": 5392,
+        "writable": false
+      },
+      "table0": {
+        "type": "uint8_t",
+        "count": 24,
+        "origin": 5203,
+        "writable": false
+      },
+      "S_387": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "S_7C": {
+        "type": "uint8_t",
+        "count": 1,
+        "origin": null,
+        "writable": true
+      },
+      "table1": {
+        "type": "uint8_t",
+        "count": 24,
+        "origin": 5226,
+        "writable": false
+      }
+    },
+    "tables": [
+      "O0_2",
+      "O0_3",
+      "table3",
+      "table4",
+      "O0_0",
+      "O0_1",
+      "table12",
+      "table7",
+      "table8",
+      "table9",
+      "table10",
+      "table11",
+      "table5",
+      "table6",
+      "K0",
+      "table2",
+      "table0",
+      "table1"
+    ],
+    "sha256": {
+      "lift.c": "e9d68943e716acec54bc02014f8b437bec4c44cd4f9b42b09b47619eb5727e67",
+      "lift.h": "cc095dbc6b751b026a5220a1a54412b7f90859b3fa53ffaa7b3ceda869e82787"
+    }
+  }
+}

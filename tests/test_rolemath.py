@@ -2,14 +2,10 @@
 
 import pytest
 import branchroles
+from recovery.arithmetic_roles import rewrite
+from expanded_c import BYTE_ARRAYS, assert_expansion
 
-HEADER = """#include <stdint.h>
-#define C0_LEN 256
-extern uint8_t C0[C0_LEN];
-#define array1 (C0 + 4)
-#define array2 (C0 + 12)
-#define array3 (C0 + 20)
-extern uint8_t voice_frequency_lo[8];
+HEADER = BYTE_ARRAYS + """extern uint8_t voice_frequency_lo[8];
 """
 
 
@@ -102,3 +98,47 @@ def test_compound():
     }
     assert roles("array1[i]+=array2[i];") == roles("array1[i]=array1[i]+array2[i];")
     assert roles("array1[i]&=array3[i];")["array3"] == "mask"
+
+
+def test_word():
+    """A full word adjustment provides separate evidence for both bytes."""
+    code = """uint16_t x=(((uint16_t)voice_frequency_hi[i]<<8)|voice_frequency_lo[i])
+             - (((uint16_t)array1[i]<<8)|array2[i]);"""
+    assert roles(code) == {
+        "array1": "frequency_hi_decrement",
+        "array2": "frequency_lo_decrement",
+    }
+    assert not roles(code.replace("array1[i]", "array1[j]"))
+
+
+@pytest.mark.parametrize(
+    "statement, role",
+    [
+        ("voice_frequency_lo[i] = voice_frequency_lo[i] + array1[i];", "frequency"),
+        ("array1[i] = array1[i] + array2[i];", "accumulator"),
+    ],
+)
+@pytest.mark.parametrize("host", [False, True])
+def test_recurrence(tmp_path, statement, role, host):
+    """A recurrence names the operand while preserving expanded syntax."""
+    code = function(statement)
+    result, header, stats = rewrite(code, HEADER)
+    alias = stats["aliases"]["array1"]
+    assert role in alias
+    assert alias in result
+    assert_expansion(tmp_path, (code, HEADER), (result, header, stats), host)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "array1[i] = array1[j] + array2[i];",
+        "array1[i] = array2[i] + array3[i];",
+    ],
+)
+def test_independent_inputs(statement):
+    """Distinct indices or independent inputs leave the assignment unchanged."""
+    code = function(statement)
+    result, header, stats = rewrite(code, HEADER)
+    assert (result, header) == (code, HEADER)
+    assert not stats["aliases"]

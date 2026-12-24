@@ -81,7 +81,7 @@ on captured calls (wayward-eagle's `tools/reduce_bench.py`), and `tools/translat
 
 A normal tune build writes `gen/reading/<tune>_play.c` alongside the original
 units. The readability command writes `out/readability/reading/<name>.c`.
-Use the parent directory for headers. These reading copies are excluded from
+Keep the reading copy with its matching header. Reading copies are excluded from
 the compiler unit list and the baseline census. CI sets `READING_ARGS=--no-reading`
 to omit these copies while retaining every input to discovery and the census.
 
@@ -100,3 +100,26 @@ switch fallthrough, jumps, arguments and return values. It skips ambiguous
 local bindings and keeps the original spelling for conflicting register uses.
 Arithmetic updates can identify counters, increments, masks and accumulators.
 The aliases expand to the original symbols and require no header changes.
+
+### Cursor and layout recovery
+
+For generated players with a matching header, `reading.emit` runs
+`recovery.pipeline.recover` before the region and SID annotation passes.
+The reading directory contains a private copy of the header with aliases
+and field accessors. The compiler continues using the source and header
+in the parent directory. Single files without a generated header still
+receive storage names where the evidence permits.
+
+1. Track saved cursor positions, strides, redirects and helper returns.
+   Recover shared decoder bodies and command prefixes.
+2. Infer table extents, record columns and split addresses from declarations,
+   index expressions and the flow of stored values. Give typed byte pointers
+   to fixed and indexed locations in backing storage.
+3. Resolve indirect accesses and name fields, timers, mode selectors and
+   global byte roles. Propagate roles across branches using the definitions
+   reaching each read.
+
+The default reading copy uses both fixed and indexed views without invoking
+a C64 compiler. The [cohort benchmark](cursor-study.md#automatic-recovery)
+also offers object comparisons and records its choice of views. Neither path
+uses a player family identifier to infer layouts.

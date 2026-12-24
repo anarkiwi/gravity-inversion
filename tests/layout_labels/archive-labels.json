@@ -1,0 +1,1197 @@
+{
+  "9a508c2f80692da6806f65611f254a16f31ad0163196452132e38f3157beca98": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_19",
+      "S_1A",
+      "S_1B",
+      "S_3E",
+      "S_3F",
+      "V2_f00",
+      "V3_f00"
+    ]
+  },
+  "778685732617179bf52d335fd5844c83e45cd6834c1498c564f6a3801ae5504f": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "6cb59a05ba20504f4718c42e7abc9d4bdc4ea053b0f80e5a99d7566c49ae4c8e": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_1B",
+      "V2_f00",
+      "V3_f00",
+      "V4_f00",
+      "V5_f00"
+    ]
+  },
+  "6518f7346dee689695fee92e4b0d6f6c3f62560f9a858b016ebe8029abe17fd4": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "89417337d744b038ad6861b1d023498a945be247af9bc5038a85f8b835d366ae": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_1B",
+      "V2_f00",
+      "V3_f00",
+      "V4_f00",
+      "V5_f00"
+    ]
+  },
+  "c52c11ce169520a5771e0da63014690adfd5490e1395e535652a10a2639b4939": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "339c685a27f4fbeb80605d152464217428eed9a5a0618cc4692f16885d44b16a": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_19",
+      "S_1A",
+      "S_1B",
+      "S_3E",
+      "S_3F",
+      "V2_f00",
+      "V3_f00"
+    ]
+  },
+  "e46066c58fbb8ba8b98a3ad1c82e240eb9af8f11b9a351e5ed7cd7a224f4713c": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "af9d4a0b899f0b1ce2ffb83265aacc743c6f37424178859344544cea2fcd741f": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_19",
+      "S_1A",
+      "S_1B",
+      "S_3E",
+      "S_3F",
+      "V2_f00",
+      "V3_f00"
+    ]
+  },
+  "bc16f5a9a85dbe0f97c38cc1a9defc81d9b6bc56c9a5c8e3846711f9c169eea0": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "e868b35a1bc0cdf5eb4fd05e0f0d3379b2a641868c0fa3ea97fa3a8a9a704d3e": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_45",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "2af6005c471d8f96c51358a36512be4cc2ea3b41338db155e0ab9ac44b410fd8": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "b2411abf02919d34d208e5fd97f4875a358ded8a09d9cbd6da07e9bf7df22f0d": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_1B",
+      "V2_f00",
+      "V3_f00",
+      "V4_f00",
+      "V5_f00"
+    ]
+  },
+  "534633c2659a7f19fd41f763589bf2ffc377f969004f451c58a442807966356c": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "array10",
+      "array12",
+      "array14",
+      "array3"
+    ]
+  },
+  "6b5e2a3d47d910f5da27d444bca1ea833cc53e5db85e2bf42b350eaf08a12a2d": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "8fdf8d23f0a49c592290394f495feb369bdcb25d27a3d3eed860feaabc4e1511": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_1B",
+      "V2_f00",
+      "V3_f00",
+      "V4_f00",
+      "V5_f00"
+    ]
+  },
+  "f0f3972dde1e49b3d0e9c9c246eca9a59daaf6154c51873459260282f9e83bfc": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V3_f0F"
+    ]
+  },
+  "79ac2a501b1e599d4054885fbb98f2310e5ce271a48f3a31c3221282b06f4406": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_1B",
+      "V2_f00",
+      "V3_f00",
+      "V4_f00",
+      "V5_f00"
+    ]
+  },
+  "7234aeab6cb0e54a5a8be112f596adcb4ecd9974bf707eafa10d2475bb997001": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array1",
+      "array11",
+      "array13",
+      "array7"
+    ]
+  },
+  "accfc9f8716e9526d200b34326bde5d88e77ddd996378baa7acae4abe9922755": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_19",
+      "S_1A",
+      "S_1B",
+      "S_3E",
+      "S_3F",
+      "V2_f00",
+      "V3_f00"
+    ]
+  },
+  "084873e119e15707a3ac9d9463ec47c53a8f8682fb7b7a1886b73535ba74b1c1": {
+    "family": "DefMon",
+    "cursors": []
+  },
+  "c42a0b4bf5099815f4f906b5cbd010f141f484cc9ca9afaaec95032961ae71af": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_1B",
+      "V2_f00",
+      "V3_f00",
+      "V4_f00",
+      "V5_f00"
+    ]
+  },
+  "3fe00a7ceca0bdc94694ecb783b3c841241e5a4a6b1834d4b102cde19530d2c0": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "e4d8abd95bd32330f5d3ef570ffb24b8c4a5dd83eb991fc8401e5384f394c3ce": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_19",
+      "S_1A",
+      "S_1B",
+      "S_3E",
+      "S_3F",
+      "V2_f00",
+      "V3_f00"
+    ]
+  },
+  "98badb29757f7930edd27b10541f30652fd17af2ef822e41cc294d83b6eb7d3c": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "bd2a24880e3ee679a30fbfbb7015652995762f43a1917e08e82e8e41513d924d": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_3F",
+      "S_5E",
+      "V2_f00",
+      "V3_f00",
+      "V4_f00",
+      "V5_f00"
+    ]
+  },
+  "653de76523ba67f5aabb6d5ec4939f4e99c291a7e60c8259ac7c3a634d9c598a": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "e4b04940b0273e7eb74d01c1be632c5880d4ff02f5849fa4dbcb22d468e17a43": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "array7"
+    ]
+  },
+  "81d5577c68e81ca84f5fb438f4cd69f048079c8821acaa6a17676ad8dbcb0eb8": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_1B",
+      "V2_f00",
+      "V3_f00",
+      "V4_f00",
+      "V5_f00"
+    ]
+  },
+  "85e51439033f0c4380ba725ede6d5396f3c90c7c9697e52cbbe32f2c2710df58": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_1B",
+      "V2_f00",
+      "V3_f00",
+      "V4_f00",
+      "V5_f00"
+    ]
+  },
+  "c76506af4424b78724c3547a06dc71b2ccbb09a2c5dc12dc1a9a3c09fc71295a": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D"
+    ]
+  },
+  "5cafa0eb781c5de7ace23b4eb0c36064f2f4d530f6a3048673e261b63b398e21": {
+    "family": "DMC_V6.x",
+    "cursors": [
+      "S_19",
+      "S_1A",
+      "S_1B",
+      "S_3E",
+      "S_3F",
+      "V2_f00",
+      "V3_f00"
+    ]
+  },
+  "06ab9c4ee667bd029e231c49f7b394b494a8b933751ff3cfe3a8c7dde13a7f7d": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "ec596e260c2cdc760097d48626e625d3c217cbe95bd288ac787bea9c80023b53": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_45",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "1c6c3db7a64d02bd2bf14fe7bf45517dd14d1e43c8a05206462910f80a8ef369": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "8e949f7f1f6b3bbf5d2e6d3c30d53d43ee5545ed3e63bdfc4193a81a9dc4fa5a": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array3"
+    ]
+  },
+  "e3852894f45f686b7c5e05954788f8de2a91a75e0e0baa204aee770ae427d72f": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "97a695cdb11895270d48b6e1b8a3955e7497e939c5375606eb93103f48c5d90c": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "a8ca64f1679a3d8f033379c1e88d449a17826ac5d870c24baf5818b816047f9c": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "97e580ddc44424e7ad336b8aafb06356f830940a380268650c33b4dd91f2bdd4": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "9c757509e26e2eac8cc3fac64e4bdf1c476cd1f236220bdef14efa7a7d5a11e2": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "315877555f7269eaca93c3a134b2396c9bad4530df67d0e150cee1e7d4795e20": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V2_f3C",
+      "V2_f3D"
+    ]
+  },
+  "84904246833ea2c08cc52830508ed515bd9e05641ad1e9f36454ed6f2238bef3": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_45",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "954fbc118963566693c07d01474f44336b75c25b4588770c8dd96882b010b360": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "bcf4ffea0aed09866102c9603608bdbac669c3bb889a32b5079c5300af797a16": {
+    "family": "DefMon",
+    "cursors": []
+  },
+  "66b70bb6765c89fbe27bb6b6ac74bf8d6de51fcacf654884572fad2b03c0a97e": {
+    "family": "DefMon",
+    "cursors": []
+  },
+  "aada5f053f13441dd0c8139540ac2c627c714eb87b1ebdf8014a23dfe7a4b02b": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "fed5f503142a8acd97a4f685bd9f785999f84a4debe53281766d2dc76a2d3271": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array3"
+    ]
+  },
+  "caefdc18ba8bc48e8200c9fe702de5652fb65686db85547409683333e0c3dc3f": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "array10",
+      "array14"
+    ]
+  },
+  "5292f70789f2084b43c95faa7a9eb6801c68ea24e19984c7526ecb6aa6e50ab0": {
+    "family": "DefMon",
+    "cursors": []
+  },
+  "0cd8c88e52f0734333b499ff152ab45eab7149027245aa99e1b541e704942b65": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D"
+    ]
+  },
+  "6732011e3761495c73b782443db7fab99bccbf864e16b02388b50864dc8f4092": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array13",
+      "array17",
+      "array3"
+    ]
+  },
+  "767eb5b522114b62f7ec58d5ee3273ae94cfd7d997ed7c3624203122f08852a1": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "6f3901a7c41ecf0549c440078500ba01ba084f59bccf97d1d61f2f25b4f79725": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "7aba733f61c47ba773df3847fe3564eb5a48d9c4cdeece25b5d2fa0c1e0580e2": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "2f10b551c0c355fcb5e1004e12beb0d085c54dcca7d607a9d0d4afb75232d5d0": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "6616d185572f874763e9602df2cae45d1587bc023efc10ce4b4c5ee04e6b0246": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_45",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "e277fe0c58870f574bd734c10d0f7fdd388b5a4e67dad103723a34eeb243f2a3": {
+    "family": "DefMon",
+    "cursors": []
+  },
+  "d3bb602436a010d31c377d7b8403e89082dd66b7bc3712be983b05b52bbea2b0": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": []
+  },
+  "47ccddaede062621b223d97990dffae971e9c2acf87550dbaac92af9b569dc54": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "d6e8d3838a6416ff35d8ea20f411bd250ec0ec4d256ff90159cd420ebda36af4": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_45",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "2147a046292e63a1beb94bb3238e543fb03ab635735e50eeb64ea669836ea425": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "148b024c6b4236d04e1a12984b616a3c5402047a2fc2f44fc94cc0b0c8fcad88": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "f7a48a10fbb74d38935233c7fbf5f6c0e39864210ff00184e17f74a4b0d06b93": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "R26[0x7CCD + lane - R26_ORG]"
+    ]
+  },
+  "84e18ea14fa9af3b96c119af50d78b89e016a5093bc67c62a65ec665cc5824dd": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "7ae0f0a2b482fcffc2319427a7bddc6df7586f04421ffcc59c61fb32dafe0385": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "array1",
+      "array3"
+    ]
+  },
+  "1a09c07741b4cd64763464231afb875191a47173e35d4f92ed526b8060559008": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "ddbe34484a2299c3f74bf826cfb0ce4e3d920e0f13728e02623b3d03e397177f": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_45",
+      "array10",
+      "array12",
+      "array14",
+      "array3"
+    ]
+  },
+  "f7154c1ebf5520250fd05035e91b647edc7a58e384a6f36c159e3b686f7d7611": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "19775122108e17f072755624fc44e4e864051e4d1d8851e1c39c1c0a16a2afd7": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array3"
+    ]
+  },
+  "1b6d70d23629edc6f798b52d72a4cbb4b0a0e9b03e3ffdbb2129507d182b14cd": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "bddfa53d40bb537a6c34109a06f5d71232011e63cfe27574c80add5aa20fbd4b": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "925eda80ba8e973bb303e819f0254046c541fae24467f0f3446e3f193cbd7578": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "44f6328ab8202a3eb3093b8be5aea0faec568062a46b56dad6dd712d297a6886": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "R23[0xBE62 + lane - R23_ORG]"
+    ]
+  },
+  "ce1f888b9b6ef834e0e1519408ab368158f95ef4fd4dd4f0e653619c849a6fd0": {
+    "family": "DefMon",
+    "cursors": []
+  },
+  "69fdbc56bf69c62ef1ace136d5222f763ec68ac576bceb21bdc097bd19bb9f03": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "46b4a39842bae64116a6236674275a6f16e42542f2117ba4814d0c54bc9bb493": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "5807d2d911e7920b4a2238fbf2cd9368cf7bb8cb14dc679cb08857cb3fc994c7": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D"
+    ]
+  },
+  "c7646210b4b091e3d2f014d54e106fd4d7f777c793c4daf02aaddca1e0aefd15": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "fa340897de09ba8f3237e644874df180ac43a452456e68c222145a2924936efa": {
+    "family": "DefMon",
+    "cursors": []
+  },
+  "b0ff22bce2f9a664c573b6505bcb27c8454a2674b9dff84a75f957f6605bf9a8": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "bd38eedac9626fbe1ac7e5362e2c01773ec222f0c78be47a3489d2dcb52b715a": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "76e65e693c3d98294e2c851cde99d6998802c05d47e39ca1941e46d3b2b8406d": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_45",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "c6e6d004d7a93c3d74070167542055e115abb73ae5038af869d898be6af770ba": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "fc8e8b29eeacbb772bfa2924c9a38538de76ff879fa112a885f92554d0842c51": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "0fb9bb115014077a4cd11d207cdbf0ac3bcb301db74ae40d8205c003647e22ae": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "3f5208a524ecb3e90106d2641433baa86861fa44cd4b36da04fa7a651e0626a8": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "945f4c8db7d9163da1659d79abdd55dff89359cb8850e7f23ff8491aa4bd4d65": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "b33459d373ba4a0ebeaa15a0c8a2d724fdb4eee050c1da3949569c1b681a9bb9": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "0ef74f695d2516ff261cdb73a038fb18f41f22d2975d3ae3f86a267cf1a1c636": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "7f8a8c6cdff4e6262386f00c7c0ae6332b366ad02aeefe778979042a755888d8": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "fd0d6cdb3255f3d16a23d16e252664fef4208a50697d8f718d9c3a3e88c26990": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "2fd341aa8725c4b2ccacde6263bd11e66d670b3aaf5445b316febff49c7bb074": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array3"
+    ]
+  },
+  "7b34aedbbc6be7b58889afe96dac73a9cdfd5a8b591519483cb54c525e0ca0eb": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "f61dba7f61bea11b00533f82e3a706befacb75effc07cc374f35de0d507efc90": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array3"
+    ]
+  },
+  "d7028c152a2d43d3172e02d418d23639fb888b85679f1a611e5df221bbc8ffb1": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "71cb6540a9436718c756fd1bd9652ff6fedc67bf1c815c6720ded6fe6ca28c5b": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array3"
+    ]
+  },
+  "99a2c3af2a3f0e8882930cbd27fe2b939cad1db76ef4bc6c558fc04ca5fcb9c7": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "fe97bcde1569f1c4dfcfe7c5d3fe5ab60b890792fe505ebc1aeaa30976e8f7f6": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "array12",
+      "array14",
+      "array3"
+    ]
+  },
+  "0dd687b5806c332d33a4addfc6e3fbc6cdd22170581801d2339f402a07d81476": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "05e50e0ba70c4c4ca2d6fe47acddaef7e2ef32bc9938e406798ce88f486047be": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "8736827d3d2f6569bec961a57b16f4a897ff2ccd2c1bccd0779e0572b407da7a": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D"
+    ]
+  },
+  "3d6055a8f52ccae2d9ed62b934befba746b92e4981e15d60ca73c6bc9e8c4adf": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "66307e7da4a2f4c75143b341f84dd35bc84c690a1a8337ff21472c60f7f6e7da": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_45",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "e2e84f0e2ed17ff4bdbebf2f2beb917b5db9074ebe932c91529e4920e52b120a": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "42a3b544eb6b9720a90061e5da23f90d23ae76fb768769543ae20856395f505b": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "2dad9133adf0e6fd4edcf772937d3b803d59750a3ed7e50c71c4a49ab5191bf2": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "c29dd9f42b0bf5e32b07b20d16e165c5bc3ba91a9dc744815dbf4c64060b5bb3": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_45",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "9de1c03b1d1f2e950d3ac515ab1c786d405e491d3e2addc2dbae639ec09940c1": {
+    "family": "DefMon",
+    "cursors": []
+  },
+  "dd234aeb542c91e82199753165f502814eb62aebffd1b7380f3b27c7d65ff29b": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array3"
+    ]
+  },
+  "46a28756565eb7d625e3f1c140a849be22f416a57bfaaacf50ae27d59b67bf45": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "3f6a66e2e69696ee78f7f58b447d39312b26bc8afca9c8e106f4f38cb6eb0d1d": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D"
+    ]
+  },
+  "8c2df4899387752841d8f7814c6b7944a148e98b18ffdd13157bae53cee1e3f2": {
+    "family": "DefMon",
+    "cursors": []
+  },
+  "23801819a42ddd167aea06b5195a6c04ce6255cfce2016729423157d1cd0b19d": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "array10",
+      "array3"
+    ]
+  },
+  "9326b5dec6c1694415f914a76f7c688d66294b1f6be7c88ffbc1f245c28c5dec": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "array10",
+      "array14"
+    ]
+  },
+  "a38949709b7c50e3c2a9fdff4f188d165905566700c0dc7219764451e5ba6b18": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "33e19a4def3b1313d0499866a3351991c1f8625d655e1437766df8fa8bb58347": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "317dd8d20be0411027940cea446846e5905dad23c5ff58c9b52fc3a98305ee51": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "716ed539134a4d243db39e3c7e81bd1773a16bc4d920170143b7cba0460d2499": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "4b3fd47cdc3728652af5245578f95a82c235d8786253db9bd3ce419672c5ebb4": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "98dc884920b5fcdaa1615b23c7db64da20d417f72690da4a9c7413f8f1149ae1": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "844a6c93b03d9b476e640ac52b2c9dee204c01f6ea21a8d1266e879b356a04ba": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_48",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "69fb0e0113bb2af8a34ac17cfdc7eb681117c4e420f0385ce2f9ab5e4db243ce": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "67f305ae104228d2ce90326597739348711a03dddaa36a9e896f042f01e6adff": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_45",
+      "array10",
+      "array12",
+      "array14",
+      "array19",
+      "array3"
+    ]
+  },
+  "104762626b54297c6efd0e390c0436a7a597dc1d7ed92ec03dc244e8994190dc": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "241c941136d9a516eccd449e78500b8543b401d2262cbbd30ca672513553c363": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "4bcc205c81d2f3d9aade094ba51832be0a502a5cc7f535482b74f2896a3da3e1": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "f792c3ebe6a823e67dc7b7839ebd8b8df3beb23aad94688a9c0465826d85f444": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_BA",
+      "array1",
+      "array11",
+      "array13",
+      "array7"
+    ]
+  },
+  "2ff12e1013ec5cea81a87cef16fea3262ac2ecfb1a1af488a8fb7e5a7817c7e9": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "S_45",
+      "array10",
+      "array12",
+      "array14",
+      "array3"
+    ]
+  },
+  "ddf98306f7a9db8a2fe43283e55e750443badec139e1b44d1536202df2aa3acb": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D"
+    ]
+  },
+  "273170fd9be6d51b9eedfc0bdcff6d96e249031c2e65938037293d6057ce88a2": {
+    "family": "NinjaTracker_V2.x",
+    "cursors": [
+      "R19[0x3300 + lane - R19_ORG]"
+    ]
+  },
+  "57b1a006fac7ef1452717738a6cf52af8bc1ba4208bcfcb2ed57e917d0d6d8f8": {
+    "family": "DefMon",
+    "cursors": []
+  },
+  "21ee3d3f5bd6ce0200caf112221fbdc2a121885754b6f6a6b0e363b27b9ae24b": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "d6ef0e16796d0137a104d197e346ba9c497c93de620eece49b9f3cda6f951ae4": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "bb3e32e5a7760be63c78e676ed896631de6e7d00e3a3786bb33dd5b61d8818fe": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "59b07cba5d3a138501a5bfa985d80b7a1b242b83058fe7b4120af081a22c8cc9": {
+    "family": "DefMon",
+    "cursors": [
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "7c652bea4b0b97fa9c0e233b6b2d2f9da7447ef4304d762a36f77faf40e1fad7": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "4bbc647113947229cccd5688388e79df4bd6d96b397a5c9baffcd51046e9974b": {
+    "family": "DefMon",
+    "cursors": [
+      "S_E8",
+      "V1_f3C",
+      "V1_f3D",
+      "V2_f0F"
+    ]
+  },
+  "435580d1f62ec9fa397bda71062e6140e1c7d9adccc8a4e28c9ee9321c4d6158": {
+    "family": "DefMon",
+    "cursors": []
+  }
+}

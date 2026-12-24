@@ -7,7 +7,9 @@ from tempfile import TemporaryDirectory
 from wayward_eagle import sidstate
 from wayward_eagle.c import regions
 from wayward_eagle.census import COGNITIVE, Unit, census
+
 import branchroles
+from recovery.pipeline import recover
 
 C64 = Path(__file__).resolve().parents[1] / "c64"
 
@@ -37,22 +39,38 @@ def annotated(path, state, include):
     return b"\n".join(text.split(b"\n")[: play.count(b"\n") + 1])
 
 
+def simplify(path, candidate, include):
+    """Keep region changes only when every measured cost holds."""
+    original = Unit(path, args=[f"-I{directory}" for directory in include])
+    reduced = regions.rewrite(original.c)
+    candidate.write_bytes(reduced)
+    if reduced != original.c.text and costs(candidate, include) - costs(path, include):
+        candidate.write_bytes(original.c.text)
+
+
 def emit(path, state=None):
-    """Write the annotated player, accepting only non-regressing region rewrites."""
-    include = [path.parent, C64]
+    """Write a reading pair while leaving the compiler inputs untouched."""
     target = path.parent / "reading" / path.name
     target.parent.mkdir(exist_ok=True)
+    header = path.with_name(path.stem.removesuffix("_play") + ".h")
+    symbols = header.read_text(encoding="utf8") if header.exists() else ""
     with TemporaryDirectory() as tmp:
+        include = [Path(tmp), path.parent, C64]
         candidate = Path(tmp) / path.name
-        original = Unit(path, args=[f"-I{directory}" for directory in include])
-        reduced = regions.rewrite(original.c)
-        candidate.write_bytes(reduced)
-        if reduced != original.c.text and costs(candidate, include) - costs(
-            path, include
-        ):
-            candidate.write_bytes(original.c.text)
-        view = annotated(candidate, state, include).decode()
-        header = path.with_name(path.stem.removesuffix("_play") + ".h")
-        symbols = header.read_text(encoding="utf8") if header.exists() else ""
-        target.write_bytes(branchroles.rewrite(view, symbols)[0].encode())
+        generated = bool(
+            symbols and f'#include "{header.name}"' in path.read_text(encoding="utf8")
+        )
+        original = path
+        if generated:
+            body, symbols, _ = recover(path)
+            original = Path(tmp) / "recovered.c"
+            original.write_text(body, encoding="utf8")
+            (Path(tmp) / header.name).write_text(symbols, encoding="utf8")
+        simplify(original, candidate, include)
+        view = annotated(candidate, state, include)
+        if generated:
+            (target.parent / header.name).write_text(symbols, encoding="utf8")
+        else:
+            view = branchroles.rewrite(view.decode(), symbols)[0].encode()
+        target.write_bytes(view)
     return target
