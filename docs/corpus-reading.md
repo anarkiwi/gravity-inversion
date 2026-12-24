@@ -40,6 +40,17 @@ also read from `--baseline`.
    stage that costs bytes or cycles does not discard the others. `rejected` lists those
    stages and `reasons` why.
 
+Typed views are chosen by the same test. The first mode whose pair is `identical` or
+`replayed` is kept for every raw block; when a mode is refused, each block is offered on
+its own and the blocks whose views pass are kept (`views.blocks`).
+
+Both arms are compiled to `lift.o` and `driver.o` inside their own directory and linked
+with one linker thread. The llvm-mos LTO code generator still orders some decisions by
+address, so two links of the same objects can differ in size and cycles. The link runs
+under `setarch -R` where the host allows it, which makes it repeatable; a container with
+the default seccomp profile does not, and a refusal by a few bytes or cycles there can be
+that variation rather than the candidate.
+
 Census totals count a reading copy only for `identical` and `replayed` lifts; every other
 lift counts as its input. `summary.json` holds the tiers, the causes with an example case
 each, the stages refused, PRG bytes and cycles of both arms over the validated lifts, the
