@@ -3,7 +3,7 @@
 # at DEITY_INFORMANT (GI's pin) and emits the 6510 language into Ghidra, world-readable
 # so a non-root --user can load it.
 
-ARG GHIDRA_URL=https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.1.2_build/ghidra_12.1.2_PUBLIC_20260605.zip
+ARG GHIDRA_URL=https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip
 
 FROM eclipse-temurin:25-jdk AS ghidra
 ARG GHIDRA_URL
