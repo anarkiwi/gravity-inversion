@@ -119,6 +119,36 @@ receive storage names where the evidence permits.
    global byte roles. Propagate roles across branches using the definitions
    reaching each read.
 
+An indexed byte is read through a typed pointer, `column_r0_2c[voice]`, or,
+when that form is refused, as a member of the record its index selects:
+
+```c
+struct __attribute__((may_alias)) r0_row { uint8_t r0_row_pad_00[44]; uint8_t column_r0_2c; };
+#define r0_row(idx) ((struct r0_row *)(R0 + (idx)))
+#define column_r0_2c(idx) (r0_row(idx)->column_r0_2c)
+```
+
+The record starts at the array plus the index and its members lie at the
+constant displacements, the address arithmetic of the subscript it replaces.
+The index is any one byte operand: a byte variable, a conversion to
+`uint8_t`, or an element of byte storage. A sum converted to `uint8_t` before
+it indexes, `R0[(uint16_t)((uint8_t)(0x2E + x) - 2)]`, is read as `0x2E + x`
+only when no value of `x` reaching the subscript wraps it. `recovery.valuesets`
+proves that for a byte variable nothing stores into: the values of a `static`
+function's parameter are those its callers pass, those of a local the values
+of its initializer, each narrowed by the conditions of the branches enclosing
+the use and by earlier branches that always leave, unless a label or an outer
+`case` lets control into the region. Sets grow to a fixed point over the call
+graph.
+
+`record_views` runs last. A byte read through a 16-bit address, by the
+`*_record` and `*_indirect` accessors, `CGEN_IX`, `cell_at` or a subscript
+`block[(uint16_t)(address + k - block_ORG)]`, becomes a member of the record
+at that address: `c0_at(address)->field3` for a constant displacement,
+`c0_at(address)->bytes[offset]` otherwise. The accessor macros of the header
+are defined over the same records, so a call that stays reads them too. The
+stage is dropped when it leaves more raw-memory subscripts than it found.
+
 The default reading copy uses both fixed and indexed views without invoking
 a C64 compiler. The [cohort benchmark](cursor-study.md#automatic-recovery)
 also offers object comparisons and records its choice of views. Neither path

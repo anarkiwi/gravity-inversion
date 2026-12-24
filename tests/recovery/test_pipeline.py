@@ -79,8 +79,9 @@ def test_view_acceptance(monkeypatch):
         return len(offered) > 1
 
     result, selection = pipeline.views(source, header, "lift.h", True, accept)
-    assert selection["mode"] == "indexed" and result == offered[1]
-    assert "static uint8_t *const" in offered[0]
+    assert selection["mode"] == "rows" and result == offered[1]
+    assert "static uint8_t *const column_r0_08" in offered[0]
+    assert "r0_row(idx)->column_r0_08" in result and "*state_r0_04+=" in result
     refused = pipeline.views(source, header, "lift.h", True, lambda *_: False)
     assert refused == (source, {"mode": "unchanged"})
 
@@ -103,12 +104,31 @@ def test_view_blocks(monkeypatch):
     result, selection = pipeline.views(
         source, header, "lift.h", True, lambda text, _: "&R1[" not in text
     )
-    assert selection["mode"] == "both" and selection["blocks"] == ["R0"]
-    assert "&R0[" in result and "R1[4]+=R1[8+i]" in result.replace(" ", "")
+    assert selection["mode"] == "both"
+    assert selection["blocks"] == {"R0": "both", "R1": "accessors"}
+    assert "column_r0_08[i]" in result and "&R1[" not in result
+    assert "#define column_r1_08(idx) R1[8+(idx)]" in result
+    assert "#define state_r1_04 R1[4]" in result
 
 
 def test_cells_follow_local_names():
     """Cells run again once locals are named, so those names can be evidence."""
     labels = [label for label, _ in pipeline.stages("lift.h", False)]
-    assert labels.index("cells") < labels.index("local_names") < len(labels) - 1
-    assert labels[-1] == "cells_after_locals"
+    assert labels.index("cells") < labels.index("local_names")
+    assert labels[-2:] == ["cells_after_locals", "record_views"]
+
+
+def test_records_never_add_raw_memory(monkeypatch):
+    """Typed records are kept only while no more raw subscripts are counted."""
+    counts = {"old": ["R0"], "new": ["R0", "R0"]}
+    monkeypatch.setattr(
+        pipeline.record_views, "rewrite", lambda *_: ("new", "h", {"sites": {"R0": 1}})
+    )
+    monkeypatch.setattr(pipeline, "raw", lambda _, source, *__: (None, counts[source]))
+    assert pipeline.records("old", "h", "lift.h") == (
+        "old",
+        "h",
+        {"sites": {}, "refused": {"R0": 1}},
+    )
+    counts["new"] = []
+    assert pipeline.records("old", "h", "lift.h")[0] == "new"

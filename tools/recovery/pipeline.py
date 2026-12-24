@@ -17,6 +17,7 @@ from recovery import (
     modes,
     music,
     record_fields,
+    record_views,
     registers,
     routines,
     state_fields,
@@ -25,7 +26,7 @@ from recovery import (
 )
 from recovery.objects import object_bytes
 
-MODES = ("both", "indexed", "fixed", "accessors")
+MODES = ("both", "rows", "indexed", "fixed", "accessors")
 PASSES = (
     indirect,
     record_fields,
@@ -43,18 +44,22 @@ PASSES = (
 )
 
 
+def raw(directory, source, header, name):
+    """Write a pair and return the array of each raw-memory subscript in it."""
+    path = Path(directory) / "lift.c"
+    path.write_text(source, encoding="utf8")
+    (path.parent / name).write_text(header, encoding="utf8")
+    report = census(path, [path.parent, initial.C64])
+    return path, [s.detail.split()[0] for s in report.sites if s.cls == "raw-memory"]
+
+
 def views(source, header, name, verify, accept=None):
     """Select the first typed-view mode whose C64 object or run is accepted."""
     if "\nCGEN_STORAGE\n" not in source:
         return source, {"mode": "none"}
     with TemporaryDirectory() as directory:
-        path = Path(directory) / "lift.c"
-        path.write_text(source, encoding="utf8")
-        (path.parent / name).write_text(header, encoding="utf8")
-        report = census(path, [path.parent, initial.C64])
-        blocks = {
-            site.detail.split()[0] for site in report.sites if site.cls == "raw-memory"
-        }
+        path, sites = raw(directory, source, header, name)
+        blocks = set(sites)
         if not blocks:
             return source, {"mode": "none"}
         if accept:
@@ -70,20 +75,36 @@ def views(source, header, name, verify, accept=None):
     return source, {"mode": "unchanged"}
 
 
+def records(source, header, name):
+    """Type pointer records unless that leaves more raw-memory subscripts."""
+    result, extended, stats = record_views.rewrite(source, header)
+    if (result, extended) != (source, header):
+        with TemporaryDirectory() as directory:
+            before = len(raw(directory, source, header, name)[1])
+            if len(raw(directory, result, extended, name)[1]) > before:
+                return source, header, {"sites": {}, "refused": stats["sites"]}
+    return result, extended, stats
+
+
 def selected(source, header, blocks, accept):
-    """Type every block at once, else each block whose own views are accepted."""
+    """Type every block by the first mode accepted for it.
+
+    Each mode is offered for all blocks still untyped, then for one block
+    at a time, on top of the views already kept."""
+    chosen, used = {}, {}
     for mode in MODES:
-        result, _, stats = typed_views.rewrite(source, header, set(blocks), mode)
-        if result == source or accept(result, header):
-            return result, dict(stats, mode=mode)
-        kept, best = [], (source, {})
-        for block in blocks if len(blocks) > 1 else ():
-            trial = typed_views.rewrite(source, header, {*kept, block}, mode)
-            if trial[0] != best[0] and accept(trial[0], header):
-                kept, best = [*kept, block], (trial[0], trial[2])
-        if kept:
-            return best[0], dict(best[1], mode=mode, blocks=kept)
-    return source, {"mode": "unchanged"}
+        left = [block for block in blocks if block not in chosen]
+        for group in [left, *([[b] for b in left] if len(left) > 1 else [])]:
+            group = [block for block in group if block not in chosen]
+            result, _, stats = typed_views.rewrite(source, header, set(group), mode)
+            if result != source and accept(result, header):
+                source = result
+                chosen.update(dict.fromkeys(group, mode))
+                used.setdefault(mode, stats)
+    if not chosen:
+        return source, {"mode": "unchanged"}
+    mode = next(iter(used))
+    return source, dict(used[mode], mode=mode, blocks=chosen)
 
 
 def stages(name, verify, accept=None):
@@ -102,6 +123,7 @@ def stages(name, verify, accept=None):
     for stage in PASSES:
         yield stage.__name__.rsplit(".", 1)[-1], stage.rewrite
     yield "cells_after_locals", cells.rewrite
+    yield "record_views", lambda source, header: records(source, header, name)
 
 
 def chain(source, header, name, verify, accept=None):
