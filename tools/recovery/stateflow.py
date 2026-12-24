@@ -1,12 +1,20 @@
 """Persistent guarded updates of generated C, grouped by declaration and lane."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict, deque
 
 from pycparser import c_ast as c
-from wayward_eagle.cursors import CursorIndex, _constant, source_text
+from wayward_eagle.c import query as q
+from wayward_eagle.cursors import CursorIndex, _constant, _path, _step, source_text
 
-from recovery.cross import Site, _storage, call_effects, persistent_updates, witness
-from recovery.machines import _alternatives, _branches, _countdowns, _frontier, analyze
+from recovery.cross import (
+    Site,
+    _stops,
+    _storage,
+    call_effects,
+    persistent_updates,
+    witness,
+)
+from recovery.machines import _alternatives, _frontier, _updates, analyze
 
 
 def _arithmetic(index, i, key, node):
@@ -66,10 +74,55 @@ def _dispatches(index):
                     yield i, load, node.lvalue
 
 
-def _seeds(helpers, kinds):
+def _timers(index):
+    """Match post-decrement zero or a saved byte compared with one."""
+    cfg = index.graph.cfg
+    result = {}
+    for step, dest, key, load, stride in index.steps:
+        if stride != -1 or index.unit.sema[dest].type.canon != "unsigned char":
+            continue
+        for test in cfg.succ[step]:
+            if cfg.pred[test] != [step] or len(cfg.succ[test]) != 2:
+                continue
+            node = cfg.nodes[test]
+            if node in cfg.switches or q.stored(cfg.nodes[step]) is not dest:
+                continue
+            expired = _expiry(index, test, key, load)
+            if expired is not None:
+                result[test] = {
+                    "cell": source_text(index.unit, dest),
+                    "line": index.unit.line(dest),
+                    "expired": expired,
+                    "waiting": 1 - expired,
+                }
+    return result
+
+
+def _expiry(index, test, key, load):
+    expr = index.graph.cfg.nodes[test]
+    expired = 1
+    limit = 0
+    if isinstance(expr, c.BinaryOp) and expr.op in ("==", "!="):
+        expired = int(expr.op == "!=")
+        value, constant = expr.left, expr.right
+        if _constant(value) is not None:
+            value, constant = constant, value
+        limit = _constant(constant)
+        expr = value
+    elif isinstance(expr, c.UnaryOp) and expr.op == "!":
+        expired, expr = 0, expr.expr
+    origin, cell = index.source(test, expr)
+    if index.cell(cell) == key and (
+        (origin == test and limit == 0) or (origin == load and limit == 1)
+    ):
+        return expired
+    return None
+
+
+def _seeds(helpers, kinds, tests):
     for name, index in helpers.items():
         cfg = index.graph.cfg
-        timers = {cfg.pred[test][0] for test, _ in _countdowns(index)}
+        timers = {cfg.pred[test][0] for test in tests[name]}
         for i, dest, _, load, stride in index.steps:
             kinds[dest] = "countdown" if i in timers else "step"
             yield name, _storage(index, dest), Site(
@@ -94,70 +147,279 @@ def _seeds(helpers, kinds):
             yield name, _storage(index, dest), Site(name, i, dest, load, i)
 
 
-def _slice(index, stops, labels):
-    """Contract straight-line paths and decisions with identical first effects."""
+def _guard(index, vertex, targets, timers):
     cfg = index.graph.cfg
-    ends = stops | {cfg.exit}
+    labels = _alternatives(index, vertex)
+    node = {"kind": "guard"}
+    if vertex in timers:
+        node["countdown"] = timers[vertex]
+        for status in ("expired", "waiting"):
+            labels[timers[vertex][status]] += " (" + status + ")"
+    node["arms"] = [
+        {"label": label, "targets": sorted(targets[j])}
+        for label, j in zip(labels, cfg.succ[vertex])
+    ]
+    return node
+
+
+def _terminals(cfg, nodes):
+    """Distinguish early holds from returns following a write or call."""
+    pending = [j for node in nodes.values() for j in node.get("next", ())]
+    after = set()
+    while pending:
+        i = pending.pop()
+        if i not in after:
+            after.add(i)
+            pending.extend(
+                j for arm in nodes.get(i, {}).get("arms", ()) for j in arm["targets"]
+            )
+    exits = {}
+    for i, node in nodes.items():
+        edges = (
+            [a["targets"] for a in node["arms"]] if "arms" in node else [node["next"]]
+        )
+        for targets in edges:
+            if cfg.exit in targets:
+                if i in after or "next" in node:
+                    targets[targets.index(cfg.exit)] = len(cfg.nodes)
+                    exits[len(cfg.nodes)] = {"kind": "return"}
+                else:
+                    exits[cfg.exit] = {"kind": "hold"}
+    nodes.update(exits)
+
+
+def _store(root):
+    """Only expose a single effect in a declaration or a short-circuit comma arm."""
+    if isinstance(root, c.Decl) and isinstance(root.init, c.UnaryOp):
+        return root.init
+    if (
+        isinstance(root, c.BinaryOp)
+        and root.op in ("&&", "||")
+        and isinstance(root.right, c.ExprList)
+        and len(root.right.exprs) == 2
+        and sum(q.stored(n) is not None for n in q.walk(root, q.TYPES)) == 1
+    ):
+        return root.right.exprs[0]
+    return root
+
+
+def _conditional(index, i, targets, nodes, action):
+    """Split a short-circuit guard into its bypass, update and trailing test."""
+    cfg = index.graph.cfg
+    expr = cfg.nodes[i]
+    store, test = expr.right.exprs
+    write = len(cfg.nodes) + 2 * i + 1
+    guard = write + 1
+    nodes[i].update(
+        _guard(index, i, targets, {}), source=source_text(index.unit, expr.left)
+    )
+    nodes[i]["arms"][int(expr.op == "||")]["targets"] = [write]
+    nodes[write] = {
+        **action,
+        "line": index.unit.line(store),
+        "source": source_text(index.unit, store),
+        "next": [guard],
+    }
+    nodes[guard] = {
+        **_guard(index, i, targets, {}),
+        "line": index.unit.line(test),
+        "source": source_text(index.unit, test),
+    }
+
+
+def _slice(index, labels, timers):
+    """Preserve every write and decisions between successive effects."""
+    cfg = index.graph.cfg
+    ends = labels.keys() | {cfg.exit}
     reach = _frontier(cfg, ends)
-    tests = {i for i, _ in _branches(index, [cfg.entry], stops, reach)}
-    timers = dict(_countdowns(index))
+    tests = {
+        i
+        for i in cfg.order
+        if i not in ends
+        and len(cfg.succ[i]) > 1
+        and any(reach[j] != reach[i] for j in cfg.succ[i])
+    }
     targets = _frontier(cfg, ends | tests)
     nodes = {}
-    for i in sorted(tests | reach[cfg.entry]):
-        if i == cfg.exit:
-            nodes[i] = {"kind": "hold"}
-            continue
+    for i in sorted(tests | labels.keys()):
         expr = cfg.nodes[i]
         node = nodes[i] = {
             "line": index.unit.line(expr),
             "source": source_text(index.unit, expr),
         }
         if i in tests:
-            labels_for_test = _alternatives(index, i)
-            if i in timers:
-                node["countdown"] = timers[i]
-                for status in ("expired", "waiting"):
-                    labels_for_test[timers[i][status]] += " (" + status + ")"
-            node.update(
-                kind="guard",
-                arms=[
-                    {"label": label, "targets": sorted(targets[j])}
-                    for label, j in zip(labels_for_test, cfg.succ[i])
-                ],
-            )
+            node.update(_guard(index, i, targets, timers))
+        elif isinstance(expr, c.BinaryOp) and labels[i]["kind"] == "step":
+            _conditional(index, i, targets, nodes, labels[i])
         else:
-            node.update(labels.get(i, {"kind": "other write"}))
+            node.update(labels[i])
+            node["next"] = sorted(set().union(*(targets[j] for j in cfg.succ[i])))
+    _terminals(cfg, nodes)
     return {"start": sorted(targets[cfg.entry]), "nodes": nodes}
 
 
+def _reloads(index, timers, blocked):
+    """Find first stores reached exclusively on the expiry edge of a byte timer."""
+    cfg = index.graph.cfg
+    for test, timer in timers.items():
+        step = cfg.nodes[cfg.pred[test][0]]
+        key = index.cell(q.stored(step))
+        stops = blocked(index.graph.fd.decl.name, _storage(index, q.stored(step)))
+        reach = _frontier(cfg, stops | {cfg.exit})
+        expired = reach[cfg.succ[test][timer["expired"]]]
+        waiting = reach[cfg.succ[test][timer["waiting"]]]
+        for i in expired - waiting - {cfg.exit}:
+            node = cfg.nodes[i]
+            if (
+                isinstance(node, c.Assignment)
+                and node.op == "="
+                and index.cell(node.lvalue) == key
+                and not _path(cfg, cfg.entry, i, {test})
+            ):
+                yield i, {"kind": "reload", "timer": test}
+
+
+def _actions(index, kinds, cursors, timers, blocked):
+    """Distinguish feedback, direct replacement and unresolved compound effects."""
+    cfg = index.graph.cfg
+    actions = {}
+    for key, writes in index.writes.items():
+        updates = _updates(index, key)
+        for i in writes:
+            root = cfg.nodes[i]
+            store = _store(root)
+            dest = q.stored(store)
+            if index.cell(dest) != key or q.calls(root):
+                continue
+            if isinstance(root, c.BinaryOp):
+                if (
+                    len(cfg.succ[i]) == 2
+                    and root not in cfg.switches
+                    and (step := _step(store))
+                    and index.cell(index.source(i, step[0])[1]) == key
+                ):
+                    actions[i] = {"kind": "step", "stride": step[1]}
+            elif dest in kinds:
+                actions[i] = {"kind": "cursor" if i in cursors else kinds[dest]}
+            elif i in updates:
+                actions[i] = {
+                    ("operand" if k == "source" else k): v
+                    for k, v in updates[i].items()
+                    if k not in ("line", "vertex")
+                }
+            elif isinstance(root, c.Assignment) and root.op == "=":
+                actions[i] = {
+                    "kind": "load" if isinstance(root.rvalue, c.ArrayRef) else "replace"
+                }
+    for i, action in _reloads(index, timers, blocked):
+        if i in actions and actions[i]["kind"] in ("restart", "load", "replace"):
+            actions[i].update(action)
+    return actions
+
+
+class Transitions:
+    """Project reachable helpers once per declaration and bound lane."""
+
+    def __init__(self, helpers, effects, bindings, machines):
+        self.helpers = helpers
+        self.bindings = bindings
+        self.blocked = _stops(effects[1])
+        self.timers = {name: _timers(idx) for name, idx in helpers.items()}
+        kinds = {}
+        self.seeds = list(_seeds(helpers, kinds, self.timers))
+        cursors = defaultdict(set)
+        for machine in machines:
+            cursors[machine["function"]].add(machine["vertex"])
+        self.actions = {
+            name: _actions(idx, kinds, cursors[name], self.timers[name], self.blocked)
+            for name, idx in helpers.items()
+        }
+
+        for machine in machines:
+            actions = self.actions[machine["function"]]
+            for event in machine["transitions"]:
+                if event["kind"] == "terminate" or event.get("retry"):
+                    vertex = event["vertex"]
+                    if vertex in actions:
+                        actions[vertex].update(
+                            {
+                                key: value
+                                for key, value in event.items()
+                                if key in ("kind", "value", "retry", "guard")
+                            }
+                        )
+
+    def attach(self, groups, entry):
+        """Keep incoming witnesses distinct from all reachable transitions."""
+        for storage, group in groups.items():
+            group["graphs"] = list(self.graphs(entry, storage))
+            group["effects"] = dict(
+                Counter(
+                    node["kind"]
+                    for graph in group["graphs"]
+                    for node in graph["nodes"].values()
+                    if "next" in node and "callee" not in node
+                )
+            )
+            for update in group["updates"]:
+                update["kind"] = self.actions[update["function"]][update["vertex"]][
+                    "kind"
+                ]
+
+    def graphs(self, entry, storage):
+        """Bind each direct call to a helper graph and its own return continuation."""
+        pending = deque([(entry, storage)])
+        ids = {pending[0]: 0}
+        while pending:
+            name, cell = pending.popleft()
+            index = self.helpers[name]
+            labels = {}
+            for i in sorted(self.blocked(name, cell)):
+                dest = q.stored(_store(index.graph.cfg.nodes[i]))
+                callees = self.bindings.get((name, cell, i), ())
+                action = {"kind": "other write"}
+                if index.cell(dest) and _storage(index, dest) == cell:
+                    action = self.actions[name].get(i, action)
+                elif len(callees) == 1 and (
+                    dest is None
+                    or (
+                        isinstance(dest, c.ID)
+                        and index.unit.sema[dest].ref in index.graph.own
+                    )
+                ):
+                    (child,) = callees
+                    if child not in ids:
+                        ids[child] = len(ids)
+                        pending.append(child)
+                    action = {"kind": "call", "callee": ids[child]}
+                labels[i] = action
+            yield {"function": name, **_slice(index, labels, self.timers[name])}
+
+
 def recover(unit, entry="cgen_play"):
-    """Combine cursor evidence with isolated cross-call feedback and controller sites."""
+    """Combine cursor evidence with cross-call feedback and controller sites."""
     helpers = {f.decl.name: CursorIndex(unit.flow(f)) for f in unit.functions}
     if entry not in helpers:
         raise ValueError(f"missing entry {entry}")
-    effects = call_effects(helpers)
+    bindings = defaultdict(set)
+    effects = call_effects(helpers, bindings=bindings)
     report = analyze(unit, entry, helpers=helpers, effects=effects)
-    report["state"] = _groups(helpers, effects, entry, report["machines"])
-    return report
-
-
-def _groups(helpers, effects, entry, machines):
-    cursors = {(m["function"], m["vertex"]) for m in machines}
-    kinds = {}
     groups = {}
-    contexts = defaultdict(dict)
-    seeds = _seeds(helpers, kinds)
-    for site, lane, chain in persistent_updates(helpers, effects, seeds, entry):
+    transitions = Transitions(helpers, effects, bindings, report["machines"])
+    updates = persistent_updates(
+        helpers, effects, transitions.seeds, entry, trailing=True
+    )
+    for site, lane, _ in updates:
         index = helpers[site.function]
-        key = _storage(index, site.node)[0], lane
+        key = _storage(index, site.node)[0], (
+            ("constant", lane) if lane is not None else None
+        )
         group = groups.setdefault(
             key,
             {"cell": source_text(index.unit, site.node), "lane": lane, "updates": []},
         )
-        kind = "cursor" if (site.function, site.vertex) in cursors else kinds[site.node]
         group["updates"].append(
             {
-                "kind": kind,
                 "function": site.function,
                 "vertex": site.vertex,
                 "line": index.unit.line(site.node),
@@ -165,20 +427,6 @@ def _groups(helpers, effects, entry, machines):
                 "stride": site.stride or None,
             }
         )
-        _link(contexts[key], chain, kind)
-    for key, group in groups.items():
-        group["graphs"] = [
-            {"function": name, **_slice(helpers[name], stops, labels)}
-            for (name, stops), (_, labels) in contexts[key].items()
-        ]
-    return list(groups.values())
-
-
-def _link(contexts, chain, kind):
-    """Bind call edges to the matching callee and its lane-specific barriers."""
-    action = {"kind": kind}
-    for name, vertex, stops in reversed(chain):
-        key = name, stops
-        number, labels = contexts.setdefault(key, (len(contexts), {}))
-        labels[vertex] = action
-        action = {"kind": "call", "callee": number}
+    transitions.attach(groups, entry)
+    report["state"] = list(groups.values())
+    return report

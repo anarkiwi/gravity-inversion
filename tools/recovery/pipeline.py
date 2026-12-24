@@ -15,6 +15,8 @@ from recovery import (
     modes,
     music,
     record_fields,
+    registers,
+    routines,
     state_fields,
     timers,
     typed_views,
@@ -31,6 +33,8 @@ PASSES = (
     arithmetic_roles,
     branch_roles,
     music,
+    routines,
+    registers,
 )
 
 

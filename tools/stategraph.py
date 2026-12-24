@@ -1,6 +1,7 @@
 """Write guarded player transitions as JSON and Graphviz DOT."""
 
 import argparse
+from collections import defaultdict
 import json
 from pathlib import Path
 
@@ -18,28 +19,64 @@ def _graph(group, j, graph):
         yield f"{prefix}start -> {prefix}{i};"
     for i, node in graph["nodes"].items():
         kind = node["kind"]
-        label = kind
+        label = "restart and retry" if node.get("retry") else kind
         if "source" in node:
             label += f' L{node["line"]}\n{node["source"]}'
-        shape = "diamond" if kind == "guard" else "box"
-        yield f"{prefix}{i} [shape={shape},label={json.dumps(label)}];"
+        shape = {
+            "guard": "diamond",
+            "return": "oval",
+            "hold": "oval",
+            "call": "component",
+        }.get(kind, "box")
+        fill = {
+            "guard": "#fff3cf",
+            "other write": "#ffdfdf",
+            "call": "#e8f0fa",
+            "return": "#f4f5f7",
+            "hold": "#f4f5f7",
+        }.get(kind, "#def4e9")
+        yield (
+            f"{prefix}{i} [shape={shape},label={json.dumps(label)},"
+            f'style=filled,fillcolor="{fill}"];'
+        )
+        if j == 0 and kind in ("return", "hold"):
+            yield f'{prefix}{i} -> {prefix}start [label="next tick",constraint=false];'
         if "callee" in node:
             yield f'{prefix}{i} -> g{group}_{node["callee"]}_start [style=dashed];'
+        for dest in node.get("next", ()):
+            style = ' [label="after return",style=dotted]' if "callee" in node else ""
+            yield f"{prefix}{i} -> {prefix}{dest}{style};"
         for arm in node.get("arms", ()):
             for dest in arm["targets"]:
                 yield f'{prefix}{i} -> {prefix}{dest} [label={json.dumps(arm["label"])}];'
 
 
-def diagram(groups):
-    """Render first writes and exits for each declaration and bound lane."""
-    yield "digraph updates {"
-    for i, group in enumerate(groups):
+def _clusters(groups):
+    """Combine lanes only when vertices, predicates and call targets agree."""
+    clusters = defaultdict(list)
+    for group in groups:
+        key = group["cell"], json.dumps(group["graphs"], sort_keys=True)
+        clusters[key].append(group)
+    for peers in clusters.values():
+        group = peers[0]
+        lanes = sorted({p["lane"] for p in peers if p["lane"] is not None})
         title = group["cell"]
-        if group["lane"] is not None:
-            title += f' (lane {group["lane"]})'
+        if lanes:
+            label = "lane" if len(lanes) == 1 else "lanes"
+            title += f' ({label} {", ".join(map(str, lanes))})'
+        yield title, group["graphs"]
+
+
+def diagram(groups):
+    """Render the guarded sequence of writes with call-site continuations."""
+    yield "digraph updates {"
+    yield 'graph [rankdir=TB, bgcolor="white", fontname="Helvetica", pack=true];'
+    yield 'node [fontname="Helvetica", fontsize=10, color="#254768"];'
+    yield 'edge [fontname="Helvetica", fontsize=9, color="#406381"];'
+    for i, (title, graphs) in enumerate(_clusters(groups)):
         yield f"subgraph cluster_{i} {{"
         yield f"label={json.dumps(title)};"
-        for j, graph in enumerate(group["graphs"]):
+        for j, graph in enumerate(graphs):
             yield from _graph(i, j, graph)
         yield "}"
     yield "}"
@@ -51,18 +88,30 @@ def main(argv=None):
     parser.add_argument("source", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--entry", default="cgen_play")
+    parser.add_argument(
+        "--cell", help="only diagram this spelling, including its subscript"
+    )
+    parser.add_argument("--lane", type=int, help="only diagram this bound lane")
     args = parser.parse_args(argv)
     with tqdm(total=3, unit="stage") as progress:
         unit = Unit(args.source, args=[f"-I{C64}", f"-I{C64.parent}"])
         progress.update()
         report = recover(unit, args.entry)
         progress.update()
+        selected = [
+            group
+            for group in report["state"]
+            if (args.cell is None or group["cell"] == args.cell)
+            and (args.lane is None or group["lane"] == args.lane)
+        ]
+        if not selected and (args.cell is not None or args.lane is not None):
+            parser.error("no matching state")
         args.out.mkdir(exist_ok=True, parents=True)
         (args.out / "state.json").write_text(
             json.dumps(report, indent=2) + "\n", encoding="utf8"
         )
         (args.out / "state.dot").write_text(
-            "\n".join(diagram(report["state"])) + "\n", encoding="utf8"
+            "\n".join(diagram(selected)) + "\n", encoding="utf8"
         )
         progress.update()
 

@@ -148,7 +148,7 @@ definitions block the rename. Inspect the `definitions` list in
 `branch_roles.local_evidence` for each site's line, column, producers,
 consumers and inferred role.
 
-The final `music` pass recognizes paired low and high frequency or pulse
+The `music` pass recognizes paired low and high frequency or pulse
 columns on a stable lane. It follows additions and subtractions with paired
 adjustments, and recognizes inline arithmetic written back to the same low
 byte. For example, a split frequency update can read as
@@ -165,6 +165,25 @@ integer type. The pass preserves casts, byte truncation and operand order.
 A frequency table index describes a subscript. Its scale and tuning remain
 unknown. The `music` report records aliases in `types`, renames in `locals`
 and candidate roles by function and source line in `evidence`.
+
+For split arithmetic the low-byte comparison must supply the carry or
+borrow consumed by the high-byte operation. At least one low/high input
+pair must come from the same known word and lane. A private macro such
+as `sid_frequency_delta(lo, hi)` exposes the adjustment while preserving
+the original unsigned shift and leaving any carry input visible.
+
+### Helper names and SID addresses
+
+The `routines` pass names generated static helpers by direct state stores
+and SID writes. For example, `subtract_frequency` requires a typed word
+subtraction followed by a matching low-byte writeback. Private aliases
+expand to the original function names. Inspect `routines.evidence` for
+the action and its source lines.
+
+The `registers` pass names literal SID addresses. In
+`SID_V1_CONTROL + offset`, the name describes the literal base only.
+Gate and volume masks require a fixed register destination. The
+`registers.sites` map records each alias and its source lines.
 
 Use [stategraph](flowgraph.md#guarded-updates) on the reading pair to follow
 the resulting names through branches and helper calls.

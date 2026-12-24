@@ -70,3 +70,24 @@ void high(uint8_t v1) {
         "high": {"v1": "frequency_hi_value"},
     }
     assert_expansion(tmp_path, (code, HEADER), result)
+
+
+def test_fallthrough():
+    """An annotated fallthrough preserves the binding on the following case."""
+    code = """#include "lift.h"
+void play(uint8_t i) {
+    uint8_t v1 = rows1_col2[0];
+    switch (i) {
+    case 1:
+        io_write(0xD400, v1);
+        __attribute__((fallthrough));
+    case 2:
+        io_write(0xD400, v1);
+    }
+}
+"""
+    result = rewrite(code, HEADER)
+    assert "__attribute__((fallthrough));" in result[0]
+    assert result[0].count("frequency_lo_value") == 3
+    restored = result[0].replace("frequency_lo_value", "v1")
+    assert "".join(restored.split()) == "".join(code.split())
