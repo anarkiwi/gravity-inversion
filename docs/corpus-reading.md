@@ -97,3 +97,21 @@ by `<value>_from_<literal>`.
 Conflicting or missing evidence leaves the original spelling. Prototypes take the
 parameter names of their definitions. `stats["local_names"]["evidence"]` records each
 name's source and declaration line.
+
+## Cohort measurements
+
+Sums over the lifts the judge validated, at the commit that adds this section. "Main" is
+the reading copy of the pipeline before record views, value sets and block-scoped local
+names, accepted or refused by the same judge; opacity is opaque names plus twice the
+raw-memory subscripts.
+
+| cohort | lifts validated | opacity main → now | opaque names | raw-memory |
+| --- | --- | --- | --- | --- |
+| five curated | 5 of 5 | 319 → 81 | 263 → 73 | 28 → 4 |
+| dev sample | 178 of 300 | 8836 → 1891 | 5476 → 1637 | 1680 → 127 |
+| test sample | 167 of 300 | 8866 → 2042 | 5006 → 1562 | 1930 → 240 |
+
+Complexity, locals, statements and every other census class are equal or lower in each
+validated lift; lines grow by about 4%. PRG bytes, cycles and peak cycles of the validated
+lifts sum lower than the inputs' in both samples. The lifts not validated are those whose
+input does not link or run under the harness, most of them interrupt-path lifts.
