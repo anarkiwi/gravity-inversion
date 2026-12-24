@@ -143,7 +143,7 @@ the use and by earlier branches that always leave, unless a label or an outer
 `case` lets control into the region. Sets grow to a fixed point over the call
 graph.
 
-`record_views` runs last. A byte read through a 16-bit address, by the
+`record_views` runs after `local_names`. A byte read through a 16-bit address, by the
 `*_record` and `*_indirect` accessors, `CGEN_IX`, `cell_at` or a subscript
 `block[address + k - block_ORG]`, becomes a member of the record
 at that address: `c0_at(address)->field3` for a constant displacement,
@@ -240,9 +240,9 @@ transition their arm performs, e.g. `PLAY_MODE_WRITE_CONTROL`. A local that
 only holds comparison results and enters sums with one sign is `carry` or
 `borrow`. Enumerators and extent macros of a renamed cell follow its name.
 
-The pass runs again after `local_names` (`cells_after_locals` in the
-stats), so a constant compared only with a local can take that local's
-name. It repeats there until a round changes nothing, since a name one
+The pass runs again after `local_names` and `record_views`
+(`cells_after_locals` in the stats), so a constant compared only with a
+local or a record member can take its name. It repeats there until a round changes nothing, since a name one
 round gives is evidence for the next.
 
 `cells.machines` records each named cell's generated spelling, role,

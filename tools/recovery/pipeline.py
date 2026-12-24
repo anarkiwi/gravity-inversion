@@ -144,8 +144,8 @@ def stages(name, verify, accept=None):
     yield "views", select
     for stage in PASSES:
         yield stage.__name__.rsplit(".", 1)[-1], stage.rewrite
-    yield "cells_after_locals", settled
     yield "record_views", lambda source, header: records(source, header, name)
+    yield "cells_after_locals", settled
 
 
 def chain(source, header, name, verify, accept=None):

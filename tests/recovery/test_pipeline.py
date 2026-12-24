@@ -115,7 +115,7 @@ def test_cells_follow_local_names():
     """Cells run again once locals are named, so those names can be evidence."""
     labels = [label for label, _ in pipeline.stages("lift.h", False)]
     assert labels.index("cells") < labels.index("local_names")
-    assert labels[-2:] == ["cells_after_locals", "record_views"]
+    assert labels[-2:] == ["record_views", "cells_after_locals"]
 
 
 def test_records_never_add_raw_memory(monkeypatch):

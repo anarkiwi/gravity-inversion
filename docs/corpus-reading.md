@@ -69,7 +69,7 @@ the original SID file; `tools/liftcheck.py` does that for one tune.
 
 ## Local names
 
-`recovery.local_names` runs last and names the scalar locals and parameters the census
+`recovery.local_names` names the scalar locals and parameters the census
 still counts as opaque. Bindings that hold one value are solved together: a parameter and
 the bare arguments passed to it, and the two sides of a plain copy. A name is taken, in
 this order, from
