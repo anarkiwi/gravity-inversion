@@ -8,14 +8,16 @@ import pytest
 from wayward_eagle.census import Unit
 from recovery.cursorrewrite import rewrite
 
+PLAYER = """typedef unsigned char byte;
+static byte pos[8], data[256], sink;
+void play(void) {
+"""
+
 
 def source(tmp_path, body):
     """Build a player with a byte table and mutable position."""
     path = tmp_path / "walk.c"
-    path.write_text("""typedef unsigned char byte;
-static byte pos[8], data[256], sink;
-void play(void) {
-""" + body + "\n}\n")
+    path.write_text(PLAYER + body + "\n}\n")
     return path
 
 
@@ -55,7 +57,8 @@ def loop(tmp_path, terminal, extra="", after=""):
 def test_loop(tmp_path):
     """Both explicit breaks and returning tails have a dead counter."""
     assert b"for (byte i = 3; i != 0xFF; --i)" in loop(tmp_path, "break;")
-    assert b"}\n  sink = 4; return;" in loop(tmp_path, "sink = 4; return;")
+    tail = loop(tmp_path, "sink = 4; return;")
+    assert b"}\n  sink = 4;\n" in tail and b"return" not in tail
 
 
 @pytest.mark.parametrize(
@@ -104,7 +107,7 @@ def test_wrapping_exit(tmp_path, op):
     result = rewrite(Unit(path))
     assert b"do {" in result and b"return;" not in result
     exe = tmp_path / "walk"
-    program = result.decode() + f"""
+    driver = f"""
 int main(void) {{
     for (unsigned n=0;n<256;n++) data[n]=1;
     for (unsigned n=0;n<256;n++) {{
@@ -115,6 +118,7 @@ int main(void) {{
     }}
 }}
 """
+    program = result.decode() + driver
     subprocess.run(
         ["cc", "-std=c11", "-x", "c", "-", "-o", str(exe)],
         input=program,
