@@ -1,9 +1,10 @@
 """Replay the successful lifts of an hvsc_batch run against their SIDs, without lifting again.
 
-A play lift is linked with the C64 driver and every song's SID writes compared with the
-original's under the lift's overrun rule (sidtrace.compare); an interrupt lift runs in step
-with the original CPU (recovery.irqrun). OUT/replay.json holds a row per lift, its outcome
-that of the first song that fails.
+A play lift is linked with the C64 driver, once per song with that song's start state,
+and its SID writes compared with the original's under the lift's overrun rule
+(sidtrace.compare); an interrupt lift runs in step with the original CPU
+(recovery.irqrun). OUT/replay.json holds a row per lift, its outcome that of the first
+song that fails.
 """
 
 import argparse
@@ -21,24 +22,34 @@ from pypsid import parse_sid_header
 
 import sidtrace
 import stages
+import transliterate
 import wpcorpus
 from recovery import c64run, irqrun
 
 OK = "ok"
 
 
-def compared(psid, prg, song, calls, info):
-    """The outcome of `calls` calls of 0-based `song` of the linked `prg`."""
-    try:
-        _, writes, bad = sidtrace.compare(psid, prg, calls, song, info["overruns"])
-    except AssertionError as error:
-        stop = c64run.STOP.fullmatch(str(error))
-        if not stop:
-            raise
-        outcome = stop[2]
-        if outcome == "jam" and stop[3]:
-            outcome = f"trap {info['traps'].get(stop[3], ['unknown'])[0]}"
-        return {"outcome": outcome, "call": int(stop[1])}
+def compared(source, psid, song, calls, info):
+    """The outcome of `calls` calls of 0-based `song`, built with its own start state."""
+    with tempfile.TemporaryDirectory() as scratch:
+        shutil.copy(source / stages.C, scratch)
+        head = info["headers"][song]
+        (Path(scratch) / stages.HEADER).write_text(head, encoding="utf-8")
+        made = c64run.build(Path(scratch) / stages.C, scratch)
+        if "prg" not in made:
+            return {"outcome": made["cause"]}
+        try:
+            _, writes, bad = sidtrace.compare(
+                psid, str(made["prg"]), calls, song, info["overruns"]
+            )
+        except AssertionError as error:
+            stop = c64run.STOP.fullmatch(str(error))
+            if not stop:
+                raise
+            outcome = stop[2]
+            if outcome == "jam" and stop[3]:
+                outcome = f"trap {info['traps'].get(stop[3], ['unknown'])[0]}"
+            return {"outcome": outcome, "call": int(stop[1])}
     if bad:
         return {"outcome": "writes differ", "call": bad[0], "writes": writes}
     return {"outcome": OK, "calls": calls, "writes": writes}
@@ -47,14 +58,10 @@ def compared(psid, prg, song, calls, info):
 def play(source, psid, calls):
     """The outcome of the songs' plays, `calls` the count of each, and each song's own."""
     info = json.loads((source / stages.INFO).read_text(encoding="utf-8"))
-    with tempfile.TemporaryDirectory() as scratch:
-        for name in (stages.C, stages.HEADER):
-            shutil.copy(source / name, scratch)
-        made = c64run.build(Path(scratch) / stages.C, scratch)
-        if "prg" not in made:
-            return {"outcome": made["cause"]}
-        prg = str(made["prg"])
-        songs = [compared(psid, prg, k, n, info) for k, n in enumerate(calls)]
+    info["headers"] = {int(k): text for k, text in info["headers"].items()}
+    if transliterate.ENTRIES[1] in info.get("status", ()):
+        transliterate.play_header(info, psid)
+    songs = [compared(source, psid, k, n, info) for k, n in enumerate(calls)]
     outcome = next((x["outcome"] for x in songs if x["outcome"] != OK), OK)
     return {"outcome": outcome, "songs": songs}
 

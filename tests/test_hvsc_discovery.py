@@ -204,12 +204,20 @@ def test_timeout_stage(tmp_path, monkeypatch):
     assert row["stage"] == "worker"
 
 
-def test_replay(tmp_path, monkeypatch):
+def two_songs():
+    """A PSID whose init keeps the song number, which play toggles in its counter, adds the
+    carry it is entered with to, and writes."""
+    code = bytes.fromhex("8d1310 60 ee1410 ad1410 4d1310 6900 8d00d4 60 00 00")
+    psid = bytearray(residue.fuzz_psid("fuzz-loop-0")[:0x7C])
+    fields = (0, 0x1000, 0x1004, 2, 2)
+    psid[8:18] = b"".join(x.to_bytes(2, "big") for x in fields)
+    return bytes(psid) + (0x1000).to_bytes(2, "little") + code
+
+
+def test_replay(tmp_path):
     """A saved lift replays its SID, and one whose C writes another value is caught."""
     sid = tmp_path / "tiny.sid"
-    psid = bytearray(residue.fuzz_psid("fuzz-loop-0"))
-    psid[14:16] = (2).to_bytes(2, "big")
-    sid.write_bytes(psid)
+    sid.write_bytes(two_songs())
     key, row = survey.catalog(tmp_path, [(sid, ["player"])])["files"].popitem()
     out = tmp_path / "out"
     asked = runscope.Asked(calls=(4, 3))
@@ -238,14 +246,10 @@ def test_replay(tmp_path, monkeypatch):
     assert outcome(text.replace(store, "trap(1);")).startswith("trap")
     assert outcome("int x = 0x - 1;").startswith("compile:")
     assert hvsc_replay.main(args) == 1
-    compare = hvsc_replay.sidtrace.compare
-    monkeypatch.setattr(
-        hvsc_replay.sidtrace,
-        "compare",
-        lambda psid, prg, calls, song, sites: (
-            (calls, 9, (2, [], [])) if song else compare(psid, prg, calls, song, sites)
-        ),
-    )
+    path = out / key / "info.json"
+    info = json.loads(path.read_text(encoding="utf-8"))
+    info["headers"]["0"] = info["headers"]["1"]
+    path.write_text(json.dumps(info), encoding="utf-8")
     assert outcome(text) == "writes differ"
 
 
