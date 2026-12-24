@@ -335,3 +335,10 @@ def parse(source):
         and field(field(n, "declarator"), "parameters")
     ]
     return root, {f.name: f for f in funcs}
+
+
+def terminal(node):
+    """Only accept an unconditional final statement in a block."""
+    while node.type == "compound_statement" and node.named_children:
+        node = node.named_children[-1]
+    return node.type

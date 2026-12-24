@@ -242,7 +242,8 @@ only holds comparison results and enters sums with one sign is `carry` or
 
 The pass runs again after `local_names` (`cells_after_locals` in the
 stats), so a constant compared only with a local can take that local's
-name.
+name. It repeats there until a round changes nothing, since a name one
+round gives is evidence for the next.
 
 `cells.machines` records each named cell's generated spelling, role,
 transition counts, values, state names and source lines.

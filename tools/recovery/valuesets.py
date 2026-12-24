@@ -7,7 +7,7 @@ import re
 from pycparser import c_parser
 from wayward_eagle.c import ints
 
-from recovery.traversal import arguments, field, text, walk
+from recovery.traversal import arguments, field, terminal, text, walk
 
 BYTE = ints.FIXED["uint8_t"]
 EVERY = frozenset(range(256))
@@ -33,13 +33,6 @@ def evaluate(code, env):
     found = {ints.value(tree, env, bits) for bits in ints.MODELS} if tree else {None}
     values = {got and got[0] for got in found}
     return values.pop() if len(values) == 1 else None
-
-
-def exits(node):
-    """Whether control never runs off the end of a statement."""
-    while node.type == "compound_statement" and node.named_children:
-        node = node.named_children[-1]
-    return node.type in EXITS
 
 
 def entered(node):
@@ -72,7 +65,7 @@ def guards(node, body):
             if (
                 guard.type == "if_statement"
                 and not field(guard, "alternative")
-                and exits(field(guard, "consequence"))
+                and terminal(field(guard, "consequence")) in EXITS
                 and parent.type in ("compound_statement", "case_statement")
                 and not any(map(entered, parent.named_children[index + 1 : place + 1]))
             ):

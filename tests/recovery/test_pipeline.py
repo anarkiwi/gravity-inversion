@@ -154,3 +154,13 @@ def test_unproven_sums_are_a_fallback(monkeypatch):
     assert "column_r0_22[x]++" in offered[0] and len(offered) == 3
     assert selection["blocks"] == {"R0": "both"}
     assert "column_r0_02[(uint8_t)(0x20 + x)]++" in result
+
+
+def test_cells_run_until_settled(monkeypatch):
+    """The cell pass repeats while it still changes the pair, and stops on a cycle."""
+    steps = {"a": "b", "b": "c", "c": "c", "x": "y", "y": "x"}
+    monkeypatch.setattr(
+        pipeline.cells, "rewrite", lambda s, h: (steps[s], h, {"from": s})
+    )
+    assert pipeline.settled("a", "h") == ("c", "h", {"from": "a"})
+    assert pipeline.settled("x", "h")[0] == "x"

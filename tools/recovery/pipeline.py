@@ -119,6 +119,16 @@ def selected(source, header, blocks, accept):
     return source, dict(used[mode], mode=mode, blocks=chosen)
 
 
+def settled(source, header):
+    """Run the cell pass until a round leaves the pair as it found it."""
+    seen, stats = set(), {}
+    while (source, header) not in seen:
+        seen.add((source, header))
+        source, header, found = cells.rewrite(source, header)
+        stats = stats or found
+    return source, header, stats
+
+
 def stages(name, verify, accept=None):
     """Every rewrite in order, each from a pair to a pair and its evidence."""
 
@@ -134,7 +144,7 @@ def stages(name, verify, accept=None):
     yield "views", select
     for stage in PASSES:
         yield stage.__name__.rsplit(".", 1)[-1], stage.rewrite
-    yield "cells_after_locals", cells.rewrite
+    yield "cells_after_locals", settled
     yield "record_views", lambda source, header: records(source, header, name)
 
 
