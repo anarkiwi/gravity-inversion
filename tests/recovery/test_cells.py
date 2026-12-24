@@ -267,3 +267,32 @@ void cgen_play(void) {
 }
 """
     assert cells.rewrite(code, STREAM_HEADER)[:2] == (code, STREAM_HEADER)
+
+
+def test_compared_and_indexed_constants():
+    """A constant takes the one named value it bounds, matches or is indexed by."""
+    header = COMPARED_HEADER
+    code = COMPARED
+    names = cells.rewrite(code, header)[2]["aliases"]
+    assert names["K_1"] == "rows5_pos_match"
+    assert names["K_2"] == "rows5_pos_limit"
+    assert names["W_3"] == "rows5_pos_table_org"
+    assert not names.keys() & {"W_4", "K_5"}
+
+
+COMPARED_HEADER = STREAM_HEADER.replace(
+    "#define B0_LEN 64",
+    "#define B0_LEN 64\n#define B0_ORG 0x2000\n#define K_1 9\n#define K_2 4\n"
+    "#define W_3 0x2010\n#define W_4 0x2020\n#define K_5 7",
+)
+COMPARED = """#include "lift.h"
+CGEN_STORAGE
+uint8_t S_1;
+void cgen_play(uint8_t v1) {
+  uint8_t new_rows5_pos = rows5_pos[0] + 1;
+  if (new_rows5_pos == K_1 || rows5_pos[1] > K_2 || v1 < K_5) {
+    S_1 = B0[(uint16_t)(W_3 + rows5_pos[0] - B0_ORG)];
+    S_1 = B0[(uint16_t)(W_4 + S_1 - B0_ORG)];
+  }
+}
+"""

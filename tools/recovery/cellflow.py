@@ -446,8 +446,11 @@ class Unit:
         parent = node.parent
         op = operator(parent)
         left = field(parent, "left") == node
-        other = self.term(fn, field(parent, "right" if left else "left"))
-        if op in COMPARE:
+        side = unwrap(field(parent, "right" if left else "left"))
+        other = self.term(fn, side)
+        if op in COMPARE and text(side) in fn.bindings and legible(text(side)):
+            yield Use("relate", how, ("l", text(side)), fn, parent)
+        elif op in COMPARE:
             kind = "test" if other[0] == "k" else "relate"
             yield Use(kind, how, other, fn, parent)
         elif op in ("&&", "||"):

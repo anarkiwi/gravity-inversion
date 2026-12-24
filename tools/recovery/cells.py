@@ -176,13 +176,31 @@ class Roles:
         )
         suffix = "@_step" if feedback else "@_offset"
         yield one(names, suffix, suffix, suffix + "_table"), pending
-        related = [
-            use._replace(target=use.target[1])
-            for use in by["relate"]
-            if use.target[0] == "c"
+        yield from self._related(by, one)
+
+    def _related(self, by, one):
+        """Roles from the one named value a cell is compared or co-indexed with."""
+        whole = [use for use in by["relate"] if use.how == "whole"]
+        cells = [u._replace(target=u.target[1]) for u in whole if u.target[0] == "c"]
+        names, pending = self._names(cells)
+        local = {u.target[1] for u in whole if u.target[0] == "l"}
+        names |= {re.sub(r"_value$", "", stem(name)) for name in local}
+        if len(cells) == len(whole) or all(map(legible, local)):
+            equal = whole and all(operator(u.node) in ("==", "!=") for u in whole)
+            suffix = "@_match" if equal else "@_limit"
+            yield one(names, suffix, suffix, suffix + "_table"), pending
+        beside = set()
+        sums = [
+            use
+            for use in by["index"]
+            if use.how == "sum" and use.node.type == "subscript_expression"
         ]
-        names, pending = self._names(related, ("whole",))
-        yield one(names, "@_limit", "@_limit", "@_limit_table"), pending
+        for use in sums:
+            terms = addends(self.unit.term(use.fn, field(use.node, "index")))
+            beside |= {t[1] for _, t in terms if t[0] in ("c", "l", "?")}
+        if sums and len(sums) == len(by["index"]) and all(map(legible, beside)):
+            names = {re.sub(r"_value$", "", stem(name)) for name in beside}
+            yield one(names, None, "@_table_org"), False
 
     def _gate(self, key, tests, role, one):
         """Role of a tested cell: what its guards decide."""
