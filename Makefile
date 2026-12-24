@@ -1,7 +1,17 @@
 TUNES := $(sort $(dir $(wildcard tunes/*/Makefile)))
 
-all check fixture clean psid liftcheck:
+all clean psid liftcheck hand:
 	for t in $(TUNES); do $(MAKE) -C $$t $@ || exit 1; done
+
+CHECKS := $(addsuffix check,$(TUNES))
+.PHONY: $(CHECKS) tune-fixtures
+check: $(CHECKS)
+
+$(CHECKS): | tune-fixtures
+	$(MAKE) -C $(@D) check
+
+tune-fixtures:
+	for t in $(TUNES); do $(MAKE) -C $$t fixture || exit 1; done
 
 TEST = python3 -m pytest -n auto --dist loadgroup --durations=25 --cov=tools --cov=tunes
 AUDIT_DIR ?= out/strain
@@ -10,6 +20,13 @@ REPLAY_SECONDS ?= 300
 test: all
 	$(TEST) --cov-report=term-missing
 
+.PHONY: hand test-tools test-tunes
+test-tools: hand
+	$(TEST) --cov-report= --pysayme tests
+
+test-tunes: check
+	$(TEST) --cov-report= tunes
+
 test-audit: all
 	mkdir -p $(AUDIT_DIR)
 	$(TEST) --cov-branch --cov-context=test --strain --strain-warn-only \
@@ -17,6 +34,7 @@ test-audit: all
 		--strain-summary=$(AUDIT_DIR)/review.md --strain-report=$(AUDIT_DIR)/strain.json \
 		--junitxml=$(AUDIT_DIR)/tests.xml
 
+fixture: tune-fixtures
 fixture songs-smoke: gt2
 
 gt2:
@@ -26,7 +44,7 @@ songs-smoke:
 	PYTHONPATH=tools python3 tools/gensongs.py smoke out/songs-smoke
 
 discovery: psid
-	python3 tools/readability.py
+	python3 tools/readability.py $(READING_ARGS)
 	python3 tools/discovery.py out/readability/*.c --json out/discovery.json
 
 readability: discovery

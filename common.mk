@@ -14,7 +14,7 @@ MERGE := -flto -r -nostdlib -Wl,--lto-O0,--lto-emit-llvm
 DRIVER := $(ROOT)/c64/driver.c $(ROOT)/c64/driver.h
 SONGLENGTHS := $(FIX)/DOCUMENTS/Songlengths.md5
 SONGLENGTHS_URL := https://www.hvsc.c64.org/download/C64Music/DOCUMENTS/Songlengths.md5
-SONGLENGTHS_MD5 := 792a3e49c08f3c9908d3a5f097a6fb3b
+SONGLENGTHS_MD5 := 44943c7ba2dcdd04cf2ddd169244d0c5
 HVSC := https://www.hvsc.c64.org/download/C64Music
 
 # $(call fetch,file,url,md5)
@@ -63,7 +63,7 @@ $(B)/lifter.stamp: FORCE
 # documented lengths those of $(FIX).
 $(B)/gen/units $(B)/gen/$(TUNE).h $(B)/gen/cgen_trap.c $(B)/gen/overruns.json $(B)/gen/song_data.json &: $(PSID) $(ROOT)/tools/transliterate.py $(ROOT)/tools/reading.py $(B)/lifter.stamp $(SONGLENGTHS)
 	$(PY) $(ROOT)/tools/transliterate.py $< $(B)/gen --header $(TUNE).h --list $(B)/gen/units --overruns $(B)/gen/overruns.json \
-	  --song-data $(B)/gen/song_data.json --song-builds $(B) --hvsc $(FIX) $(LIFT_ARGS) $(if $(TABLES),--tables $(TABLES))
+	  --song-data $(B)/gen/song_data.json --song-builds $(B) --hvsc $(FIX) $(LIFT_ARGS) $(READING_ARGS) $(if $(TABLES),--tables $(TABLES))
 
 # Each unit's bitcode with one song's header, left for the whole program's optimization, linked
 # into one module (tools/transliterate.py UNIT and MERGE): the PRG is optimized as one file is.
@@ -83,6 +83,9 @@ check: check-gen
 
 # The hand C at -O0: each C read of its data is one load (tests/test_eventlog.py).
 all: $(B)/hand-O0.prg
+
+.PHONY: hand
+hand: $(B)/hand-O0.prg $(B)/$(TUNE).prg
 
 $(B)/hand-O0.prg: src/$(TUNE).c $(B)/$(TUNE)_data.h $(DRIVER)
 	$(CC) -O0 -Wall -Wextra -Werror $(CFLAGS_TUNE) -I$(B) -I$(ROOT)/c64 -o $@ $< $(ROOT)/c64/driver.c

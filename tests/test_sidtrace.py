@@ -176,6 +176,22 @@ def test_effects(tmp_path):
     assert sidtrace.read_song_data(None) is None
 
 
+def test_effects_separate_sites():
+    """An indexed read and store to the same byte count separately from the plain read."""
+    data = _code_psid(_overrun_code())
+    sites = [
+        {"pc": p, "ok": [[0x1000, 0x10FF]], "addr": [0x10F8, 0x11F7]}
+        for p in (0x1011, 0x1002)
+    ]
+    found = sidtrace.effects(data, 2, sites)
+    assert list(found) == [0x1002, 0x1011]
+    for first, count, mask in found.values():
+        assert (first, count) == (0, 3)
+        assert np.flatnonzero(mask).tolist() == [0x1108]
+    pointer = {"pc": 0x100A, "ok": [], "addr": [0xFB, 0xFC]}
+    assert not sidtrace.effects(data, 2, [pointer])
+
+
 def test_overrun_sources():
     """Outside its runs a site reads 0, or its `last` address, or the last record of the
     nearest run below, repeated; its runs and I/O read as they stand."""

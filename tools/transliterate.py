@@ -11,6 +11,7 @@ prologue (`cgen_init`) replaying init's I/O; each song builds with its own heade
 
 import argparse
 import functools
+import hashlib
 import json
 import os
 import pathlib
@@ -18,6 +19,7 @@ import re
 import subprocess
 import sys
 from dataclasses import replace
+from tempfile import TemporaryDirectory
 
 from awhbitahl import provenance, synth
 from darc_cyty import cells
@@ -263,7 +265,7 @@ def host_unit(header, status=False):
     return f'#include "{header}"\n{protos}{HOST_REPLAYED}'
 
 
-def write(out_dir, c, h, header):
+def write(out_dir, c, h, header, *, annotate=True):
     """The C paths of translation `c` (units `{file: text}`, or one text as <stem>.c) written
     into out_dir with its `header` text `h`."""
     out = pathlib.Path(out_dir)
@@ -272,7 +274,7 @@ def write(out_dir, c, h, header):
     for name, text in units.items():
         (out / name).write_text(text, encoding="utf-8")
     play = out / f"{stem(header)}_play.c"
-    if play.name in units:
+    if annotate and play.name in units:
         state = out / f"{stem(header)}_state.c"
         reading.emit(play, state if state.name in units else None)
     return [out / name for name in units]
@@ -306,6 +308,33 @@ def code(c):
     return TABLE.sub(sub, text)
 
 
+def compiler_inputs(psid, header, song, variants):
+    """Compact split units and the selected header, scoped to one installed lifter."""
+    directory = os.getenv("GI_LIFT_CACHE")
+    if directory:
+        variants = tuple(variants)
+        sources = [hashlib.sha256(data).hexdigest() for data in (psid, *variants)]
+        key = hashlib.sha256(json.dumps([sources, header, song]).encode())
+        path = pathlib.Path(directory) / f"{key.hexdigest()}.json"
+        if path.is_file():
+            c, h = json.loads(path.read_bytes())
+            if any(pathlib.Path(name).name != name for name in c):
+                raise ValueError("invalid cached translation unit")
+            return c, h
+    c, h, info = transliterate(
+        psid, header, compact=True, split=True, variants=variants
+    )
+    if song is not None:
+        h = info["headers"][song]
+    if directory:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=path.parent) as tmp:
+            staged = pathlib.Path(tmp) / path.name
+            staged.write_text(json.dumps([c, h]), encoding="utf-8")
+            staged.replace(path)
+    return c, h
+
+
 def build(  # pylint: disable=too-many-arguments
     psid, out_dir, name="gen", flags=(), song=None, *, variants=()
 ):
@@ -315,12 +344,9 @@ def build(  # pylint: disable=too-many-arguments
     """
     if not parse_sid_header(psid).play_address:
         raise ValueError("use the native interrupt translation for a SID without play")
-    c, h, info = transliterate(
-        psid, f"{name}.h", compact=True, split=True, variants=variants
-    )
-    if song is not None:
-        h = info["headers"][song]
-    return compile_prg(write(out_dir, c, h, f"{name}.h"), name, flags), c, h
+    c, h = compiler_inputs(psid, f"{name}.h", song, variants)
+    paths = write(out_dir, c, h, f"{name}.h", annotate=False)
+    return compile_prg(paths, name, flags), c, h
 
 
 #: $CC flags of a unit's bitcode left for the whole program's optimization (`-Os` kept).
@@ -352,7 +378,7 @@ def compile_prg(units, name="gen", flags=()):
     return prg
 
 
-def song_builds(root, psid, c, info, header):
+def song_builds(root, psid, c, info, header, *, annotate=True):
     """Each song but the start song of `psid` written into its `song_build` of `root` as
     gen/: the units `c` with its own header from ``info["headers"]``; `root`/songs lists
     those songs, one per line. The songs' units paths."""
@@ -361,7 +387,7 @@ def song_builds(root, psid, c, info, header):
     for k in others:
         gen = song_build(root, psid, k) / "gen"
         gen.mkdir(parents=True, exist_ok=True)
-        paths = write(gen, c, info["headers"][k], header)
+        paths = write(gen, c, info["headers"][k], header, annotate=annotate)
         (gen / "units").write_text("".join(f"{p}\n" for p in paths), encoding="utf-8")
         out.append(paths)
     pathlib.Path(root, "songs").write_text(
@@ -399,6 +425,11 @@ def main(argv=None):
         help="the tune's build directory: each other song's units and header in its "
         "song_build/gen, those songs listed in its `songs`",
     )
+    ap.add_argument(
+        "--no-reading",
+        action="store_true",
+        help="omit annotated copies for compiler-only builds",
+    )
     runscope.arguments(ap)
     args = ap.parse_args(argv)
     out = pathlib.Path(args.out)
@@ -423,7 +454,7 @@ def main(argv=None):
         tables=args.tables,
         scope=scope,
     )
-    paths = write(out, c, h, args.header)
+    paths = write(out, c, h, args.header, annotate=not args.no_reading)
     if "cycles" in info:
         (out / "interrupts.json").write_text(
             json.dumps({"cycles": info["cycles"], "scope": info["scope"]}),
@@ -438,7 +469,9 @@ def main(argv=None):
     else:
         trap_source(out)
     if args.song_builds:
-        song_builds(args.song_builds, psid, c, info, args.header)
+        song_builds(
+            args.song_builds, psid, c, info, args.header, annotate=not args.no_reading
+        )
     if args.list:
         pathlib.Path(args.list).write_text(
             "".join(f"{p}\n" for p in paths), encoding="utf-8"

@@ -82,7 +82,8 @@ on captured calls (wayward-eagle's `tools/reduce_bench.py`), and `tools/translat
 A normal tune build writes `gen/reading/<tune>_play.c` alongside the original
 units. The readability command writes `out/readability/reading/<name>.c`.
 Use the parent directory for headers. These reading copies are excluded from
-the compiler unit list and the baseline census.
+the compiler unit list and the baseline census. CI sets `READING_ARGS=--no-reading`
+to omit these copies while retaining every input to discovery and the census.
 
 The reading copy factors guards and independent regions when no census class,
 total cognitive complexity, local count or maximum function statement count

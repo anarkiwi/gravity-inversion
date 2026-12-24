@@ -106,7 +106,7 @@ def build(tune, out, flags=("-g",), lifted=None):
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
     c, h, info = lifted or translation(tune)
-    units = write(out, c, h, "gen.h")
+    units = write(out, c, h, "gen.h", annotate=False)
     elf = pathlib.Path(f"{compile_prg(units, 'gen', flags)}.elf")
     own = owners(elf)
     return (

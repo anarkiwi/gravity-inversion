@@ -15,6 +15,10 @@ describes for readability. They are the merge gate's size measure in place of PR
 
 ## Builds
 
+The ratchet runs `tools/codemetrics.py --jobs auto` with one worker per tune up to the
+available CPU count. The CLI defaults to serial measurement. Use `--jobs N` to limit
+concurrent builds. Compiler comparisons (`--cc`) always run serially.
+
 Each tune is translated with deity-informant's `#line` markers (as `tools/owners.py` does; a
 marker printed inside a statement, which does not compile, is dropped) and built by
 `transliterate.compile_prg` with `-g` and the tune's `CFLAGS_TUNE`, under `out/codemetrics/<tune>/`.

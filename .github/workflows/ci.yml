@@ -10,36 +10,37 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [tools, tunes]
     runs-on: ubuntu-latest
-    env:
-      VAGRANT_MOSES_ROMCACHE: ${{ github.workspace }}/.romcache
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Fixture inputs
+        id: inputs
+        run: echo "fixtures=${{ hashFiles('fixtures.toml', 'requirements.txt', 'Makefile', 'common.mk', 'tunes/*/Makefile') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: |
             fixtures
             .fixturecache/objects
-          key: fixtures-${{ hashFiles('fixtures.toml', 'requirements.txt', 'Makefile', 'tunes/*/Makefile') }}
-          restore-keys: fixtures-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - run: pip install "$(grep '^pyfixturecache==' requirements.txt)"
-      - run: make fixture
+          key: fixtures-${{ steps.inputs.outputs.fixtures }}
       - uses: docker/setup-buildx-action@v4
-      - name: Lint including pysayme behaviour, build and compare
+      - name: Load compiler and test dependencies
         uses: docker/build-push-action@v7
         with:
           context: .
-          target: test
+          target: discovery
           load: true
           tags: gravity-inversion-test
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: ${{ matrix.suite == 'tunes' && 'type=gha,mode=max' || '' }}
+      - name: Prepare fixtures
+        run: docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -w /src gravity-inversion-test make fixture
       - name: C64 ROM cache key
         id: roms
         run: >-
@@ -50,29 +51,83 @@ jobs:
       - name: C64 ROM cache
         uses: actions/cache@v6
         with:
-          path: ${{ env.VAGRANT_MOSES_ROMCACHE }}
+          path: ${{ runner.temp }}/roms
           key: ${{ steps.roms.outputs.key }}
       - name: Fetch and verify C64 ROMs
         run: >-
-          mkdir -p "$VAGRANT_MOSES_ROMCACHE"
+          mkdir -p "$RUNNER_TEMP/roms"
           && docker run --rm -u "$(id -u):$(id -g)" -e VAGRANT_MOSES_ROMCACHE=/roms
-          -v "$VAGRANT_MOSES_ROMCACHE:/roms" gravity-inversion-test python -c
+          -v "$RUNNER_TEMP/roms:/roms" gravity-inversion-test python -c
           "from vagrant_moses.roms import ASSETS, ROMS, fetch_rom;
           [fetch_rom(n) for n in {**ROMS, **ASSETS}]"
+      - name: Reference emulator identity
+        id: emulator
+        run: |
+          set -o pipefail
+          digest=$(docker run --rm gravity-inversion-test sh -ec 'python -VV && pip freeze --all' | sha256sum)
+          {
+            echo "maps=maps-${{ matrix.suite }}-${digest%% *}-${{ hashFiles('tools/playmap.py') }}"
+            echo "lifts=lifts-${digest%% *}-${{ hashFiles('tools/transliterate.py', 'tools/sidtrace.py', 'tools/runscope.py', 'tools/interrupt_lift.py') }}"
+            echo "songs=${{ hashFiles('tools/tunetest.py', 'tunes/**/*.py', 'tunes/*/constructs.json', 'fixtures/**') }}"
+          } >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/footprints" "$RUNNER_TEMP/lifts"
+      - name: Reference coverage maps
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/footprints
+          key: ${{ steps.emulator.outputs.maps }}-${{ steps.emulator.outputs.songs }}
+          restore-keys: ${{ steps.emulator.outputs.maps }}-
+      - name: Compact player translations
+        if: matrix.suite == 'tunes'
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/lifts
+          key: ${{ steps.emulator.outputs.lifts }}-${{ steps.emulator.outputs.songs }}
+          restore-keys: ${{ steps.emulator.outputs.lifts }}-
       # The ROMs are mounted into the test container, never into an image layer or the build cache.
       - name: Test
         env:
           AGENT_GUARDS_WORKSTEAL_EXEMPT: Keep each expensive tune translation and its consumers on the same xdist worker.
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src \
+            -e C64_ROMS=/roms -e VAGRANT_MOSES_ROMCACHE=/roms -v "$RUNNER_TEMP/roms:/roms:ro" \
+            -e GI_FOOTPRINT_CACHE=/footprints -v "$RUNNER_TEMP/footprints:/footprints" \
+            -e GI_LIFT_CACHE=/lifts -v "$RUNNER_TEMP/lifts:/lifts" \
+            -e OMP_NUM_THREADS=2 -e MKL_NUM_THREADS=2 -e OPENBLAS_NUM_THREADS=2 \
+            -e PYTEST_XDIST_AUTO_NUM_WORKERS="$(nproc)" -e COVERAGE_CORE=sysmon \
+            gravity-inversion-test make -j"$(nproc)" test-${{ matrix.suite }} READING_ARGS=--no-reading
+          mv .coverage .coverage.${{ matrix.suite }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.suite }}
+          path: .coverage.${{ matrix.suite }}
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Lint and check readability and code metrics
+        if: matrix.suite == 'tunes'
         run: >-
-          docker run --rm -e C64_ROMS=/roms -e VAGRANT_MOSES_ROMCACHE=/roms
-          -e FIXTURECACHE_DIR=/fixturecache -v "$PWD/.fixturecache:/fixturecache"
+          docker run --rm -v "$PWD:/src" -w /src
           -e OMP_NUM_THREADS=2 -e MKL_NUM_THREADS=2 -e OPENBLAS_NUM_THREADS=2
-          -v "$VAGRANT_MOSES_ROMCACHE:/roms:ro" -e COVERAGE_CORE=sysmon gravity-inversion-test make test
-      - name: Readability and code-metrics ratchets
+          gravity-inversion-test sh -c 'git config --global --add safe.directory /src
+          && make lint readability codemetrics READING_ARGS=--no-reading AGAINST=origin/main'
+  test:
+    needs: checks
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Require both test suites
+        if: needs.checks.result != 'success'
+        run: exit 1
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+      - name: Combined coverage
         run: >-
-          docker run --rm -v "$PWD:/src" -w /src gravity-inversion-test
-          sh -c 'git config --global --add safe.directory /src
-          && make readability codemetrics AGAINST=origin/main'
+          docker run --rm -v "$PWD:/src" -w /src python:3.13-slim
+          sh -ec 'pip install coverage==7.18.0 && coverage combine .coverage.tools .coverage.tunes
+          && coverage report --show-missing'
   vtools-integration:
     # SIDId, sidreloc and GoatTracker 2's gt2reloc (docker/vtools.Dockerfile, one cached stage per
     # tool) against each other on GoatTracker ground truth, tests/test_vtools_docker.py.

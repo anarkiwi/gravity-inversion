@@ -2,3 +2,6 @@ build/
 **/build/
 .git
 .claude
+out/
+**/__pycache__/
+.coverage*

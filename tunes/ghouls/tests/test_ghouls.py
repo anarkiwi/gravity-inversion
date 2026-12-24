@@ -4,6 +4,7 @@ songs."""
 import pytest
 
 from jennings_handler import playcoverage as disasm
+from playmap import coverage
 import gen_ghouls
 import sidtrace
 import tunetest
@@ -112,8 +113,8 @@ def test_variant_generated(variant, tmp_path):
 
 def test_variant_closes_branch_gaps(psid, variant):
     """Subtunes plus the variant take every reachable branch outcome."""
-    cov = disasm.coverage(variant[0], VARIANT_FRAMES, VARIANT_SONG)
-    cov |= disasm.coverage(
+    cov = coverage(variant[0], VARIANT_FRAMES, VARIANT_SONG)
+    cov |= coverage(
         psid, [sidtrace.song_calls(psid, s, HVSC) for s in SONGS], list(SONGS), 8
     )
     assert disasm.one_way(variant[0], cov) == UNREACHABLE

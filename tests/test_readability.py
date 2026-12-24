@@ -21,7 +21,9 @@ def test_generate_writes_c_and_header(tmp_path):
 
 def test_ratchet_config_counts_the_generated_c(tmp_path):
     """The ratchet's adapter options give each generated file's classes and complexity."""
-    readability.main(["fuzz-loop-0", "fuzz-jsr3-0", "--out", str(tmp_path), "-j", "2"])
+    targets = ["fuzz-loop-0", "fuzz-jsr3-0"]
+    readability.main([*targets, "--out", str(tmp_path), "-j", "2", "--no-reading"])
+    assert not (tmp_path / "reading").exists()
     cfg = tomllib.loads((ROOT / "virtuous-cycles.toml").read_text(encoding="utf-8"))
     metric = next(m for m in cfg["metric"] if m["name"] == "readability")
     assert metric["adapter"] == "wayward-census"

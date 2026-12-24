@@ -15,7 +15,8 @@ from cloudchaymber.flow.graph import LEN, successors
 from cloudchaymber.isa import OPCODES
 from pysidtracker.image import SidImage
 
-from jennings_handler.playcoverage import coverage, listing
+from jennings_handler.playcoverage import listing
+from playmap import coverage
 
 #: The opcode of each ``(mnemonic, mode)``: the lowest of cloudchaymber's that has it.
 OPCODE = {}
