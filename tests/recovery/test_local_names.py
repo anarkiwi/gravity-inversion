@@ -195,3 +195,20 @@ void third(void) { uint8_t v1 = wave & 3; sink = v1 + 1; }
         "second": {"v1": "wave_low2_2"},
         "third": {"v1": "wave_low2"},
     }
+
+
+def test_defaults_and_shared_storage():
+    """One literal default is stated; reads of related tables share their stem."""
+    source = """#include <stdint.h>
+extern uint8_t sink, flag, track_lo[9], track_hi[9], wave[9];
+void play(void) {
+  uint8_t v1 = 0;
+  uint8_t v2;
+  uint8_t v3 = 2;
+  uint8_t v4;
+  if (flag) { v1 = wave[1]; v2 = track_lo[1]; v3 = 3; v4 = wave[2]; }
+  else { v2 = track_hi[1]; v3 = wave[3]; v4 = track_lo[2]; }
+  sink = (v1 ^ v2) + (v3 ^ v4);
+}
+"""
+    assert names(source)[1] == {"play": {"v1": "wave_value_or_0", "v2": "track_value"}}

@@ -12,7 +12,9 @@ from recovery.objects import C64
 
 DRIVER = C64 / "driver.c"
 DIAGNOSTIC = re.compile(r"(?:fatal )?error: (.*)")
-QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"|\b(?:0x)?[0-9a-fA-F]*\d[0-9a-fA-F]*\b")
+QUOTED = re.compile(
+    r"\S+\.o:\([^)]*\): |'[^']*'|\"[^\"]*\"|\b(?:0x)?[0-9a-fA-F]*\d[0-9a-fA-F]*\b"
+)
 STOP = re.compile(r"call (\d+): (\w+) at \$[0-9a-f]{4}(?: \(trap (\d+)\))?")
 
 

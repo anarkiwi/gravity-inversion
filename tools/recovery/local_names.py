@@ -146,6 +146,16 @@ def step(write, var):
     return None
 
 
+def joined(names):
+    """One name, or what the storage read whole by every definition has in common."""
+    if len(names) == 1:
+        return next(iter(names))
+    if not names or not all(name and name.endswith("_value") for name in names):
+        return None
+    common = shared(map(stem, names))
+    return common + "_value" if named(common) else None
+
+
 def choose(roles):
     """The one name a set of consumer roles supports."""
     kinds = {role[0] for role in roles}
@@ -432,19 +442,25 @@ class Names(Values):
         return own + sum(self.depth[scope.name].get(text(n), 0) for n in operands(node))
 
     def defined(self, members):
-        """The one name every definition of a value agrees on."""
-        found, depth, stepped = set(), 0, False
+        """The name all definitions of a value give it, beside one literal default."""
+        found, literals, depth = set(), set(), 0
         for name, var in members:
             fn = self.funcs[name]
-            stepped |= any(step(write, var) for write in fn.writes[var])
+            if any(step(write, var) for write in fn.writes[var]):
+                return None
             for scope, node in self.definitions(fn, var):
+                value = node and self.number(strip(unwrap(node)))
+                if value is not None:
+                    literals.add(value)
+                    continue
                 found.add(node and self.expression(scope, node, scope is not fn))
                 depth = max(depth, node and self.operations(scope, node) or 0)
-        if len(found) != 1 or depth > DEPTH or stepped:
+        role = joined(found)
+        if not role or depth > DEPTH or len(literals) > 1:
             return None
         for name, var in members:
             self.depth[name][var] = depth
-        return next(iter(found))
+        return role + "".join(f"_or_{value}" for value in literals)
 
     def counted(self, members):
         """A value every write of which steps it one way is a counter."""
