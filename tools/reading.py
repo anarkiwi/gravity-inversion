@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from wayward_eagle import sidstate
 from wayward_eagle.c import regions
 from wayward_eagle.census import COGNITIVE, Unit, census
+import branchroles
 
 C64 = Path(__file__).resolve().parents[1] / "c64"
 
@@ -50,5 +51,8 @@ def emit(path, state=None):
             path, include
         ):
             candidate.write_bytes(original.c.text)
-        target.write_bytes(annotated(candidate, state, include))
+        view = annotated(candidate, state, include).decode()
+        header = path.with_name(path.stem.removesuffix("_play") + ".h")
+        symbols = header.read_text(encoding="utf8") if header.exists() else ""
+        target.write_bytes(branchroles.rewrite(view, symbols)[0].encode())
     return target

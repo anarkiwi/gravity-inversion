@@ -1,5 +1,6 @@
 """Tests for tools/readability.py: the generated C the readability census ratchets."""
 
+import subprocess
 import tomllib
 
 from wayward_eagle.adapter import adapter
@@ -83,3 +84,27 @@ def test_guard_costs(tmp_path, monkeypatch):
     path.write_text(head + "{}", encoding="utf8")
     monkeypatch.setattr(reading.regions, "rewrite", lambda _: (head + body).encode())
     assert reading.emit(path).read_bytes() == path.read_bytes()
+
+
+def test_reading_branch(tmp_path):
+    """Private aliases preserve preprocessed tokens and the original translation."""
+    path = tmp_path / "player.c"
+    source = """#include <stdint.h>
+void io_write(uint16_t, uint8_t);
+uint8_t S_A, S_B;
+void update(uint8_t i) {
+    uint8_t x=S_A;
+    if(i) x=S_B;
+    io_write(0xd404,x);
+}
+"""
+    path.write_text(source, encoding="utf8")
+    view = reading.emit(path)
+    assert path.read_text(encoding="utf8") == source
+    assert "stored_control" in view.read_text(encoding="utf8")
+    assert preprocess(path) == preprocess(view)
+
+
+def preprocess(path):
+    """Compare expanded tokens independently of formatting."""
+    return subprocess.check_output(["gcc", "-E", "-P", path]).split()
