@@ -5,6 +5,8 @@ import tomllib
 from wayward_eagle.adapter import adapter
 
 import readability
+import reading
+from transliterate import write
 from constructs import ROOT
 
 
@@ -14,6 +16,7 @@ def test_generate_writes_c_and_header(tmp_path):
     assert path == tmp_path / "fuzz-loop-0.c"
     assert '#include "fuzz-loop-0.h"' in path.read_text(encoding="utf-8")
     assert (tmp_path / "fuzz-loop-0.h").is_file()
+    assert (tmp_path / "reading" / path.name).is_file()
 
 
 def test_ratchet_config_counts_the_generated_c(tmp_path):
@@ -47,3 +50,34 @@ def test_report_rows_pick_the_targets_and_their_verdict():
     assert not rows and not worse
     _, worse = readability.report_rows(text.replace("worse", "better"), {"ghouls"})
     assert not worse
+
+
+def test_reading_split(tmp_path):
+    """Reading copies resolve sibling offsets without changing the compiler input."""
+
+    play = """typedef unsigned char byte;
+void io_write(unsigned short,byte);
+extern const byte offsets[];
+byte x;
+void cgen_play(byte i){io_write(0xd402+offsets[i],x);}
+"""
+    units = {"a_play.c": play, "a_state.c": "const byte offsets[]={0,7,14};"}
+    paths = write(tmp_path, units, "", "a.h")
+    assert paths == [tmp_path / name for name in units]
+    assert paths[0].read_text(encoding="utf8") == play
+    text = (tmp_path / "reading/a_play.c").read_text(encoding="utf8")
+    assert "pulse_low_register_input" in text and "{0,7,14}" not in text
+
+
+def test_guard_costs(tmp_path, monkeypatch):
+    """Simplify dead control and reject a rewrite that adds a branch."""
+
+    path = tmp_path / "play.c"
+    head = "void trap(int); void cgen_play(int q)"
+    body = "{ if (q) { if (0) { trap(1); } } }"
+    path.write_text(head + body, encoding="utf8")
+    view = reading.emit(path)
+    assert "trap(1)" not in view.read_text(encoding="utf8")
+    path.write_text(head + "{}", encoding="utf8")
+    monkeypatch.setattr(reading.regions, "rewrite", lambda _: (head + body).encode())
+    assert reading.emit(path).read_bytes() == path.read_bytes()

@@ -14,6 +14,7 @@ import sys
 from tqdm import tqdm
 
 import memorysites
+import reading
 from constructs import ROOT
 from residue import FUZZ, TUNES, target
 from transliterate import transliterate
@@ -34,6 +35,7 @@ def lift(name, out=OUT):
     path = out / f"{name}.c"
     path.write_text(c, encoding="utf-8")
     memorysites.save(path, keep.get("layout"))
+    reading.emit(path)
     return path, info
 
 

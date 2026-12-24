@@ -16,5 +16,5 @@ vagrant-moses[cpu]==0.53.0
 tqdm==4.70.2
 pebble==5.2.3
 zstandard==0.26.0
-wayward-eagle==0.8.0
+wayward-eagle==0.9.0
 packaging==26.4

@@ -23,6 +23,7 @@ from awhbitahl import provenance, synth
 from darc_cyty import cells
 from deity_informant import cgen
 import numpy as np
+import reading
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
 from pysidtracker.psid import psid_play_p
 from pypsid import parse_sid_header
@@ -270,6 +271,10 @@ def write(out_dir, c, h, header):
     units = {f"{stem(header)}.c": c} if isinstance(c, str) else c
     for name, text in units.items():
         (out / name).write_text(text, encoding="utf-8")
+    play = out / f"{stem(header)}_play.c"
+    if play.name in units:
+        state = out / f"{stem(header)}_state.c"
+        reading.emit(play, state if state.name in units else None)
     return [out / name for name in units]
 
 

@@ -61,7 +61,7 @@ $(B)/lifter.stamp: FORCE
 # declared layout's JSON path, relative to the tune's directory) chooses the lift's tables;
 # LIFT_ARGS its scope (every call unless --scope length or --calls asks: docs/scope.md), the
 # documented lengths those of $(FIX).
-$(B)/gen/units $(B)/gen/$(TUNE).h $(B)/gen/cgen_trap.c $(B)/gen/overruns.json $(B)/gen/song_data.json &: $(PSID) $(ROOT)/tools/transliterate.py $(B)/lifter.stamp $(SONGLENGTHS)
+$(B)/gen/units $(B)/gen/$(TUNE).h $(B)/gen/cgen_trap.c $(B)/gen/overruns.json $(B)/gen/song_data.json &: $(PSID) $(ROOT)/tools/transliterate.py $(ROOT)/tools/reading.py $(B)/lifter.stamp $(SONGLENGTHS)
 	$(PY) $(ROOT)/tools/transliterate.py $< $(B)/gen --header $(TUNE).h --list $(B)/gen/units --overruns $(B)/gen/overruns.json \
 	  --song-data $(B)/gen/song_data.json --song-builds $(B) --hvsc $(FIX) $(LIFT_ARGS) $(if $(TABLES),--tables $(TABLES))
 
