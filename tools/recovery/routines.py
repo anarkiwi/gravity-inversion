@@ -4,7 +4,7 @@ import re
 
 from wayward_eagle.legible import opaque
 
-from recovery.cells import Unit, group
+from recovery.cellflow import Unit, group
 from recovery.global_roles import LANE, base, hardware
 from recovery.index_flow import operator
 from recovery.indirect import translation_unit
