@@ -215,7 +215,8 @@ def two_songs():
 
 
 def test_replay(tmp_path):
-    """A saved lift replays its SID, and one whose C writes another value is caught."""
+    """A saved lift replays its SID, each song over its own calls, and one whose C writes
+    another value is caught."""
     sid = tmp_path / "tiny.sid"
     sid.write_bytes(two_songs())
     key, row = survey.catalog(tmp_path, [(sid, ["player"])])["files"].popitem()
@@ -228,7 +229,7 @@ def test_replay(tmp_path):
     assert hvsc_replay.main(args) == 0
     rows = json.loads((out / "replay.json").read_text(encoding="utf-8"))
     assert rows.keys() == {key}
-    assert [x["calls"] for x in rows[key]["songs"]] == [4, 3]
+    assert [(x["song"], x["calls"]) for x in rows[key]["songs"]] == [(1, 4), (0, 3)]
     assert all(x["writes"] for x in rows[key]["songs"])
     source = out / key / "lift.c"
     text = source.read_text(encoding="utf-8")
