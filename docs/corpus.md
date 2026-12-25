@@ -304,7 +304,8 @@ Replay every saved lift against its SID without lifting again. A play lift is li
 the C64 driver and every song's writes are compared for at most `--limit` calls of its
 scope, `--timeout` seconds per song. An interrupt lift runs in step with the original CPU.
 `replay.json` holds each lift's outcome, that of its first failing song, and a play lift's
-per song: `ok`, `writes differ`, `trap KIND`, `cycles`, a compile or link failure, or a
+per song: `ok`, `writes differ`, `overrun rule changes the original` (the lift matches only an
+original altered by its own overrun rule), `trap KIND`, `cycles`, a compile or link failure, or a
 timeout, with the first call that shows it. The saved C is the readable form, which can
 exceed the C64's memory where the compact build of `tools/liftcheck.py` fits, so a link
 failure is no verdict on the lift.

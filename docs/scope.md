@@ -59,6 +59,13 @@ dependencies with the awhbitahl checkout `AWHBITAHL` built and installed over th
 
 ## Interrupt-driven SIDs
 
+Where jennings-handler's `player.find` gives every song a player at one entry
+(`tools/interrupt_play.py`), the lift is that player's, as a declared play routine's: from the
+RAM of its first call, over the documented length in calls at the player's own period, or over
+`--calls` calls of it. The player has to make the machine's SID writes in every call of the
+scope, and `tools/sidtrace.py` judges the build by those writes. Any other tune takes the
+interrupt route below, as does one whose player the certifier refuses for loading a device.
+
 Use a non-BASIC RSID or a PSID with a zero play address. For example, to
 translate Soundmonitor's foreground sample loop and raster handler together,
 set `HVSC_ROOT` to the local `C64Music` directory and run
