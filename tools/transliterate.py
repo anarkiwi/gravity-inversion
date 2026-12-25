@@ -242,6 +242,7 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
         if facts is None:
             return timed()
         play = got[start].entry
+        synthetic = False
         ram, loaded = states[0].memory, interrupt_play.program(facts, states)
     else:
         states = song_states(psid)
