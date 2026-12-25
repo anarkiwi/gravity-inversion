@@ -3,7 +3,7 @@ awhbitahl==0.14.0
 cloudchaymber==0.16.2
 darc-cyty==0.11.0
 dejennings==0.8.0
-jennings-handler[sid]==0.45.0
+jennings-handler[sid]==0.45.2
 llvmlite==0.50.0
 pyelftools==0.33
 pypsid==0.1.1
