@@ -55,6 +55,25 @@ def test_documented_is_the_length_in_calls(psid, tmp_path):
     assert runscope.documented(psid, 0, tmp_path / "none") is None
 
 
+def test_a_limit_shortens_a_length_and_stands_for_one(psid, tmp_path):
+    """Each song is held to the limit where it is longer or not listed."""
+    root = hvsc(tmp_path, {psid: "0:10 0:02"})
+    songs = [(psid, 0), (psid, 1)]
+    held = runscope.held(runscope.Asked("length", None, root, 5), songs)
+    whole = runscope.documented(psid, 1, root)
+    assert held.calls == (251, whole) and held.why.endswith(f"{root}, at most 5 s")
+    other = runscope.held(runscope.Asked("length", None, root, 5), [(psid + b"x", 1)])
+    assert other.mode == "length" and other.calls == (251,)
+    assert runscope.seconds(psid, 1, tmp_path / "none", 5) == 5
+    parser = argparse.ArgumentParser()
+    runscope.arguments(parser)
+    args = ["--scope", "length", "--limit", "2.5"]
+    assert runscope.asked(parser.parse_args(args), root).limit == 2.5
+    for wrong in (["--limit", "2"], [*args, "--calls", "3"], [*args[:3], "0"]):
+        with pytest.raises(SystemExit):
+            runscope.asked(parser.parse_args(wrong))
+
+
 def test_held_by_what_is_asked(psid, tmp_path, capsys):
     """Calls given win; forever is the default and may be asked; a length is each song's
     documented calls."""

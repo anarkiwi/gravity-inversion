@@ -8,6 +8,7 @@ caller asks:
 |---|---|---|
 | `--scope length` | each song's documented length in calls | `certify(..., calls=[N per state])`: those calls played, no claim past them; each record has `form` `played` and `scope` `{"calls": N}` |
 | `--scope forever` | every call | `certify(...)`: a proof of all calls, or `Unproven` |
+| `--scope length --limit SECONDS` | as a length, of at most that much machine time a song, and of just that much where none is documented | as a length |
 | `--calls N` or `--calls N,N,...` | that count from each start state, or one per state in the facts' order | as a length |
 
 Forever is the default scope (`runscope.DEFAULT`): with nothing asked, the facts hold over
@@ -80,12 +81,13 @@ python tools/transliterate.py "$HVSC_ROOT/DEMOS/0-9/3_Oversample.sid" \
 The command searches the tune's ancestors for `DOCUMENTS/Songlengths.md5`.
 Supply `--hvsc ROOT` for a separate collection or `--calls N` for unlisted
 material. A comma-separated list sets a separate count for each song.
-The interrupt route defaults to the documented duration and requires a
+The interrupt route defaults to the documented duration, counted in calls
+at the pace the machine is measured to play the song at, and requires a
 finite scope. The manifest `interrupts.json` records the scope and cycle
 endpoints indexed by one-based song number.
 
 Gravity Inversion uses jennings-handler to collect observed instruction
-sites under the SID driver. It emits C from cloudchaymber instruction
+sites under the SID driver, each song run once and the songs side by side. It emits C from cloudchaymber instruction
 templates for those sites. The program reads live operands and shares
 registers, the hardware stack and banked memory between handlers and
 foreground code. Execution outside the translated instruction set stops

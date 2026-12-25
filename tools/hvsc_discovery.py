@@ -131,7 +131,7 @@ def failure(result):
 
 def run(args, selected):
     """Keep each sampled failure in the denominator of the coverage report."""
-    scope = runscope.Asked(args.scope, args.calls, args.root)
+    scope = runscope.asked(args, args.root)
     jobs = [(args.root, args.out / key, row, scope) for key, row in selected.items()]
     groups = defaultdict(list)
 
@@ -185,7 +185,7 @@ def paired(previous, report, rows):
     """Compare only successful lifts of matching content and scope."""
     old = json.loads((previous / "sample.json").read_text(encoding="utf-8"))
     if (
-        any(old[k] != report[k] for k in ("scope", "calls"))
+        any(old.get(k) != report.get(k) for k in ("scope", "calls", "limit"))
         or old["selected"].keys() != report["selected"].keys()
     ):
         raise ValueError("comparison requires identical sample and scope")
@@ -276,6 +276,7 @@ def _execute(args, ap):
         "lifter": lifterstamp.identity(),
         "scope": args.scope,
         "calls": args.calls,
+        "limit": args.limit,
     }
     manifest = args.out / "sample.json"
     manifest.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")

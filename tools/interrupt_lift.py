@@ -1,8 +1,8 @@
 """Lift executed instructions to C at the timed C64 CPU boundaries."""
 
 from collections import defaultdict
-from dataclasses import replace
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import re
@@ -178,6 +178,11 @@ def source(fetches, header):
     return "\n".join(lines + ["  default: return 0;", "  }", "}", ""])
 
 
+def workers():
+    """The songs run at a time: one in a worker of a pool of tunes, else one per CPU."""
+    return 1 if multiprocessing.parent_process() else len(os.sched_getaffinity(0))
+
+
 def translate(raw, header, split, scope, keep, *, info_path):
     """A bounded translation shared by every song, including the boot driver."""
     img = sid_image(raw)
@@ -185,26 +190,38 @@ def translate(raw, header, split, scope, keep, *, info_path):
     asked = scope or runscope.Asked()
     if asked.mode == runscope.FOREVER and asked.calls is None:
         raise ValueError("interrupt playback requires a bounded scope")
-    held = runscope.held(
-        replace(asked, mode=runscope.LENGTH), [(raw, s - 1) for s in songs]
-    )
-    if not held.calls:
-        raise ValueError("unlisted interrupt tune: supply --calls or --hvsc")
+    calls = seconds = None
+    if asked.calls is None:
+        seconds = {
+            s: runscope.seconds(raw, s - 1, asked.hvsc, asked.limit) for s in songs
+        }
+        if None in seconds.values():
+            raise ValueError("unlisted interrupt tune: supply --calls or --hvsc")
+        mode, why = runscope.LENGTH, asked.source()
+    else:
+        held = runscope.held(asked, [(raw, s - 1) for s in songs])
+        calls = dict(zip(songs, held.calls, strict=True))
+        mode, why = held.mode, held.why
     start = perf_counter()
-    data = run.interrupt_analysis(
-        img, dict(zip(songs, held.calls, strict=True)), progress=True
+    ran = run.interrupt_fetches(
+        img,
+        calls=calls,
+        seconds=seconds,
+        workers=workers(),
+        progress=True,
     )
-    c = source(data.observed.fetches, header)
+    held = runscope.Held(mode, tuple(ran.calls.values()), why)
+    c = source(ran.fetches, header)
     info = {
         "headers": dict.fromkeys(range(len(songs)), ABI),
         "scope": held.json(),
-        "cycles": {s: r.cycles for s, r in data.interrupts.items()},
+        "cycles": ran.cycles,
         "times": {"lift": perf_counter() - start},
         "traps": [],
         "overruns": [],
     }
     if keep is not None:
-        keep.update(observed=data.observed, interrupts=data.interrupts, scope=held)
+        keep.update(fetches=ran.fetches, scope=held)
     if info_path:
         Path(info_path).write_text(json.dumps(info), encoding="utf8")
     return ({Path(header).stem + ".c": c} if split else c), ABI, info

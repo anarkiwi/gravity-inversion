@@ -1,5 +1,6 @@
 """Timed translations of interrupt-driven machine-code SIDs."""
 
+import hashlib
 import json
 import os
 import pathlib
@@ -15,15 +16,17 @@ import runscope
 import transliterate
 
 
-def _tune(kind="RSID", songs=1):
+def _tune(kind="RSID", songs=1, setup="", more=""):
     # Install CINV and a raster IRQ. Change the immediate operand on each visit.
-    init = bytes.fromhex("78 a9308d1403 a9108d1503 a97f8d0ddc ad0ddc a9018d1ad0 58 60")
+    init = bytes.fromhex(
+        f"78 a9308d1403 a9108d1503 a97f8d0ddc ad0ddc a9018d1ad0 {setup} 58 60"
+    )
     irq = bytes.fromhex("ee3410 a900 8d00d4 0e19d0 4c81ea")
     return write_psid(
         load=0x1000,
         init=0x1000,
         play=0,
-        image=init.ljust(48, b"\xea") + irq,
+        image=(init.ljust(48, b"\xea") + irq).ljust(96, b"\xea") + bytes.fromhex(more),
         name="irq",
         kind=kind,
         embed_load=True,
@@ -91,7 +94,7 @@ def test_shared_sites(tmp_path):
     text, header, info = transliterate.transliterate(
         raw, "a.h", scope=runscope.Asked(calls=(3, 4)), keep=keep, info_path=info_path
     )
-    assert set(keep["interrupts"]) == {1, 2}
+    assert set(info["cycles"]) == {1, 2} and 0x1030 in keep["fetches"]
     assert info["cycles"][1] < info["cycles"][2]
     paths = transliterate.write(tmp_path, text, header, "a.h")
     assert interrupt_lift.verify(raw, paths, info, tmp_path / "a.so") == {1: 4, 2: 5}
@@ -99,6 +102,27 @@ def test_shared_sites(tmp_path):
     paths = transliterate.write(tmp_path, bad, header, "a.h")
     with pytest.raises(RuntimeError, match="untranslated opcode"):
         interrupt_lift.verify(raw, paths, info, tmp_path / "bad.so")
+
+
+def test_a_song_is_run_for_its_documented_seconds(tmp_path):
+    """A tune that plays from the raster after 256 samples from a fast timer NMI is run for
+    its seconds, not for as many frames as the timer would make calls."""
+    sample = "48 ad0ddd a90f 8d18d4 ce0011 d005 a97f 8d0ddd 68 40"
+    timer = "a9008d0011 a9608d1803 a9108d1903 a9008d04dd a9028d05dd a9818d0ddd a9118d0edd 60"
+    raw = _tune(setup="207510", more=sample + timer)
+    listed = tmp_path / runscope.LISTED
+    listed.parent.mkdir()
+    listed.write_text(f"[Database]\n{hashlib.md5(raw).hexdigest()}=0:02.500\n")
+    assert runscope.documented(raw, 0, tmp_path) > 1000
+    assert runscope.seconds(raw, 0, tmp_path) == 2.5
+    assert runscope.seconds(raw, 1, tmp_path) is None
+    asked = runscope.Asked(hvsc=tmp_path)
+    _, _, info = interrupt_lift.translate(
+        raw, "a.h", False, asked, None, info_path=None
+    )
+    assert info["cycles"] == {1: round(2.5 * 985248)}
+    assert info["scope"]["mode"] == "length" and 120 <= info["scope"]["calls"][0] <= 126
+    assert info["scope"]["why"] == f"Songlengths.md5 under {tmp_path}"
 
 
 def test_unsupported_scope(tmp_path):
