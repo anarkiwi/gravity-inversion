@@ -25,10 +25,13 @@ from jennings_handler.psid import (
     songs,
     trace_psid,
 )
+from pypsid import parse_sid_header
 from pysidtracker.emu import SidWriteLog
 from pysidtracker.reglog import first_divergence
 from tqdm import tqdm
 from vagrant_moses import memmap as mm
+
+import interrupt_play
 
 __all__ = [
     "MODEL_FLAGS",
@@ -287,7 +290,12 @@ def hidden(sites, found, song_data):
 
 def reference(data, frames, sites=(), **kw):
     """:func:`trace_psid` of `data` under the overrun rule of `sites` (:func:`overrun_remap`):
-    what a translation lifted under them is judged against."""
+    what a translation lifted under them is judged against. A tune without a play address is
+    traced on the machine its interrupts run on (:func:`interrupt_play.trace`)."""
+    if not parse_sid_header(data).play_address:
+        song = kw.pop("song", None)
+        song = default_song(data) if song is None else song
+        return interrupt_play.trace(data, frames, song, **kw)
     return trace_psid(data, frames, remap=overrun_remap(sites), **kw)
 
 

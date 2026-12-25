@@ -21,7 +21,7 @@ import sys
 from dataclasses import replace
 from tempfile import TemporaryDirectory
 
-from awhbitahl import provenance, synth
+from awhbitahl import provenance, runfacts, synth
 from darc_cyty import cells
 from deity_informant import cgen
 import numpy as np
@@ -34,8 +34,16 @@ from levytayshun.devices import MODEL
 from vagrant_moses.memmap import VOLATILE
 
 import interrupt_lift
+import interrupt_play
 import runscope
-from sidtrace import MAX_CYCLES, boot_ram, default_song, header_model, psid_parts
+from sidtrace import (
+    MAX_CYCLES,
+    boot_ram,
+    default_song,
+    header_model,
+    overrun_remap,
+    psid_parts,
+)
 
 DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
 #: deity-informant's overrun rule, as `cgen` takes it (`info["overruns"]` are the sites the rule
@@ -95,6 +103,23 @@ def play_facts(states, play, scope):
     return runscope.certify([s.memory for s in states], play, VOLATILE, scope)
 
 
+def called(psid, got, scope):
+    """``(start states, scope held, certified facts)`` of the players `got` a tune without a
+    play address runs from its interrupts (:mod:`interrupt_play`); the facts None where there
+    are none or they are refused."""
+    if got:
+        states, held = interrupt_play.states(got), interrupt_play.scope(
+            psid, got, scope
+        )
+        try:
+            interrupt_play.check(psid, got, held)
+            entry = got[states[0].label].entry
+            return states, held, play_facts(states, entry, held)
+        except runfacts.Unproven as error:
+            print(f"interrupt player refused: {error}", file=sys.stderr)
+    return None, None, None
+
+
 def _source(psid, variants, label):
     """PSID bytes and zero-based song of a lifted state's label."""
     return (variants[label[0]], label[1]) if isinstance(label, tuple) else (psid, label)
@@ -103,7 +128,11 @@ def _source(psid, variants, label):
 def play_header(info, psid, variants=()):
     """Set each song's driver status in its header and return the start song's."""
     for label, text in info["headers"].items():
-        p = psid_play_p(*_source(psid, variants, label))
+        raw, song = _source(psid, variants, label)
+        if parse_sid_header(raw).play_address:
+            p = psid_play_p(raw, song)
+        else:
+            p = interrupt_play.found(raw, song).registers[3]
         info["headers"][label] = text + f"\n#define CGEN_PLAY_P {p}\n"
     return info["headers"][default_song(psid)]
 
@@ -195,35 +224,46 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
     held in ``info["scope"]``.
     """
     head = parse_sid_header(psid)
+    start = default_song(psid)
+    load, _, play, image = psid_parts(psid)
+    got, facts, ram, loaded = None, None, boot_ram(psid), (load, load + len(image))
     if not head.play_address:
         if head.is_basic or variants or tables is not None or lines:
             raise ValueError(
                 "machine-code SID required without variants, tables or line directives"
             )
-        return interrupt_lift.translate(
-            psid, header, split, scope, keep, info_path=info_path
+        timed = functools.partial(
+            interrupt_lift.translate,
+            *(psid, header, split, scope, keep),
+            info_path=info_path,
         )
-    load, _, play, image = psid_parts(psid)
-    states = song_states(psid)
-    start = default_song(psid)
-    states.sort(key=lambda s: s.label != start)
-    hi = load + len(image)
+        got = interrupt_play.players(psid)
+        states, held, facts = called(psid, got, scope)
+        if facts is None:
+            return timed()
+        play = got[start].entry
+        synthetic = False
+        ram, loaded = states[0].memory, interrupt_play.program(facts, states)
+    else:
+        states = song_states(psid)
+        states.sort(key=lambda s: s.label != start)
     for i, v in enumerate(variants):
         states += [replace(s, label=(i, s.label)) for s in song_states(v)]
-        hi = max(hi, load + len(psid_parts(v)[3]))
-    held = play_scope(states, psid, variants, scope)
-    facts = play_facts(states, play, held)
+        loaded = load, max(loaded[1], load + len(psid_parts(v)[3]))
+    if facts is None:
+        held = play_scope(states, psid, variants, scope)
+        facts = play_facts(states, play, held)
     if keep is None:
         paths = play_synthetic(states, play, facts) if synthetic else None
     else:
         keep.update(states=states, facts=facts, scope=held)
         paths = play_synthetic(states, play, facts, keep, synthetic)
     c, h, info = cgen.translate(
-        boot_ram(psid),
+        ram,
         [(play, ENTRIES[1])],
         VOLATILE,
         SENSITIVE,
-        loaded=(load, hi),
+        loaded=loaded,
         header=header,
         states=states,
         prologue=ENTRIES[0],
@@ -237,6 +277,16 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
         **({} if tables is None else {"tables": tables}),
         **({} if info_path is None else {"info_path": info_path}),
     )
+    if got and info["unbounded"]:
+        print(
+            "interrupt player refused: its lift has unbounded accesses", file=sys.stderr
+        )
+        return timed()
+    if got and not interrupt_play.same(
+        psid, got, held, overrun_remap(info["overruns"])
+    ):
+        print("interrupt player refused: its overrun rule changes it", file=sys.stderr)
+        return timed()
     info["scope"] = held.json()
     status = ENTRIES[1] in info.get("status", ())
     if status:

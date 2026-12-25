@@ -1,10 +1,10 @@
 """Replay the successful lifts of an hvsc_batch run against their SIDs, without lifting again.
 
-A play lift is linked with the C64 driver, once per song with that song's start state,
-and its SID writes compared with the original's under the lift's overrun rule
-(sidtrace.compare); an interrupt lift runs in step with the original CPU
-(recovery.irqrun). OUT/replay.json holds a row per lift, its outcome that of the first
-song that fails.
+A play lift is linked with the C64 driver, once per song with that song's start state, and
+its SID writes compared with the original's under the lift's overrun rule (sidtrace.compare),
+which has to leave the original's own writes as they are; an interrupt lift runs in step with
+the original CPU (recovery.irqrun).
+OUT/replay.json holds a row per lift, its outcome that of the first song that fails.
 """
 
 import argparse
@@ -19,6 +19,7 @@ import tempfile
 
 from pebble import ProcessPool
 from pypsid import parse_sid_header
+from pysidtracker.reglog import first_divergence
 
 import sidtrace
 import stages
@@ -27,6 +28,8 @@ import wpcorpus
 from recovery import c64run, irqrun
 
 OK = "ok"
+#: The lift matches an original its overrun rule makes play something else.
+RULE = "overrun rule changes the original"
 
 
 def compared(source, psid, song, calls, info):
@@ -52,6 +55,13 @@ def compared(source, psid, song, calls, info):
             return {"outcome": outcome, "call": int(stop[1])}
     if bad:
         return {"outcome": "writes differ", "call": bad[0], "writes": writes}
+    if info["overruns"]:
+        bad = first_divergence(
+            sidtrace.reference(psid, calls, song=song),
+            sidtrace.reference(psid, calls, info["overruns"], song=song),
+        )
+        if bad:
+            return {"outcome": RULE, "call": bad[0], "writes": writes}
     return {"outcome": OK, "calls": calls, "writes": writes}
 
 
