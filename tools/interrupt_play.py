@@ -81,6 +81,8 @@ def check(psid, got, held):
         last = found(psid, song, calls)
         if not last:
             raise Unproven(f"song {song}: {last.kind} within {calls} calls")
+        if last.calls < calls:
+            raise Unproven(f"song {song}: {last.calls} of {calls} calls come")
 
 
 def program(facts, starts):

@@ -1,6 +1,7 @@
 """Tunes without a play address, lifted as calls of the player their interrupts run."""
 
 import json
+from dataclasses import replace
 
 import pytest
 from awhbitahl.runfacts import Unproven
@@ -77,6 +78,17 @@ def test_a_setup_write_to_a_read_only_register_is_no_state():
     assert 0xD419 in dict(got.sid)
     assert [a for a, *_ in interrupt_play.states({0: got})[0].io] == [0xD418]
     assert sidtrace.reference(raw, 1)[0] == [(0x18, 0x0F)]
+
+
+def test_a_player_called_too_seldom_is_refused(monkeypatch):
+    """The machine reaches fewer calls than the scope in the time they may take."""
+    raw = tune()
+    got = interrupt_play.players(raw)
+    held = runscope.Held(runscope.CALLS, (300,), "given")
+    few = replace(got[0], calls=299, writes=got[0].writes[:299])
+    monkeypatch.setattr(interrupt_play, "found", lambda *_: few)
+    with pytest.raises(Unproven, match="299 of 300 calls"):
+        interrupt_play.check(raw, got, held)
 
 
 def test_a_length_is_taken_at_the_players_period(monkeypatch):
