@@ -12,7 +12,7 @@ pyfixturecache==0.1.0
 pygoattracker==0.15.0
 deity-informant==0.95.1
 levytayshun==0.3.2
-vagrant-moses[cpu]==0.59.1
+vagrant-moses[cpu]==0.60.2
 tqdm==4.70.2
 pebble==5.2.3
 zstandard==0.26.0
