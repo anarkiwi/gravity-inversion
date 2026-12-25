@@ -277,6 +277,11 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
         **({} if tables is None else {"tables": tables}),
         **({} if info_path is None else {"info_path": info_path}),
     )
+    if got and info["unbounded"]:
+        print(
+            "interrupt player refused: its lift has unbounded accesses", file=sys.stderr
+        )
+        return timed()
     if got and not interrupt_play.same(
         psid, got, held, overrun_remap(info["overruns"])
     ):

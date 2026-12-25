@@ -65,7 +65,7 @@ RAM of its first call, over the documented length in calls at the player's own p
 `--calls` calls of it. The player has to make the machine's SID writes in every call of the
 scope, and `tools/sidtrace.py` judges the build by those writes. Any other tune takes the
 interrupt route below, as does one whose player the certifier refuses for loading a device, or
-whose writes the lift's overrun rule changes. The lift of a player found this
+whose lift has an unbounded access or an overrun rule that changes its writes. The lift of a player found this
 way holds the branches its songs run over the scope, with no synthetic facts for the others.
 
 Use a non-BASIC RSID or a PSID with a zero play address. For example, to
