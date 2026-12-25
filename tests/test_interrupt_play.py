@@ -159,4 +159,6 @@ def test_a_rule_that_changes_the_original_is_no_match(tmp_path, monkeypatch):
         lambda psid, n, sites=(), song=0: ruled if sites else plain,
     )
     got = hvsc_replay.play(tmp_path, tune(), [2])
-    assert got["songs"] == [{"outcome": hvsc_replay.RULE, "call": 2, "writes": 2}]
+    assert got["songs"] == [
+        {"song": 0, "outcome": hvsc_replay.RULE, "call": 2, "writes": 2}
+    ]

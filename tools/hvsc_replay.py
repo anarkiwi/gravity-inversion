@@ -66,12 +66,16 @@ def compared(source, psid, song, calls, info):
 
 
 def play(source, psid, calls):
-    """The outcome of the songs' plays, `calls` the count of each, and each song's own."""
+    """The outcome of the songs' plays, `calls` the count of each in the order of the lift's
+    headers (the start song first), and each song's own."""
     info = json.loads((source / stages.INFO).read_text(encoding="utf-8"))
     info["headers"] = {int(k): text for k, text in info["headers"].items()}
     if transliterate.ENTRIES[1] in info.get("status", ()):
         transliterate.play_header(info, psid)
-    songs = [compared(source, psid, k, n, info) for k, n in enumerate(calls)]
+    songs = [
+        {"song": k, **compared(source, psid, k, n, info)}
+        for k, n in zip(info["headers"], calls, strict=True)
+    ]
     outcome = next((x["outcome"] for x in songs if x["outcome"] != OK), OK)
     return {"outcome": outcome, "songs": songs}
 
