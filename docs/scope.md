@@ -85,7 +85,7 @@ finite scope. The manifest `interrupts.json` records the scope and cycle
 endpoints indexed by one-based song number.
 
 Gravity Inversion uses jennings-handler to collect observed instruction
-sites under the SID driver. It emits C from cloudchaymber instruction
+sites under the SID driver, each song run once and the songs side by side. It emits C from cloudchaymber instruction
 templates for those sites. The program reads live operands and shares
 registers, the hardware stack and banked memory between handlers and
 foreground code. Execution outside the translated instruction set stops

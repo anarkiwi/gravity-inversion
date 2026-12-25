@@ -3,6 +3,7 @@
 from collections import defaultdict
 from dataclasses import replace
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import re
@@ -178,6 +179,11 @@ def source(fetches, header):
     return "\n".join(lines + ["  default: return 0;", "  }", "}", ""])
 
 
+def workers():
+    """The songs run at a time: one in a worker of a pool of tunes, else one per CPU."""
+    return 1 if multiprocessing.parent_process() else len(os.sched_getaffinity(0))
+
+
 def translate(raw, header, split, scope, keep, *, info_path):
     """A bounded translation shared by every song, including the boot driver."""
     img = sid_image(raw)
@@ -191,20 +197,23 @@ def translate(raw, header, split, scope, keep, *, info_path):
     if not held.calls:
         raise ValueError("unlisted interrupt tune: supply --calls or --hvsc")
     start = perf_counter()
-    data = run.interrupt_analysis(
-        img, dict(zip(songs, held.calls, strict=True)), progress=True
+    ran = run.interrupt_fetches(
+        img,
+        calls=dict(zip(songs, held.calls, strict=True)),
+        workers=workers(),
+        progress=True,
     )
-    c = source(data.observed.fetches, header)
+    c = source(ran.fetches, header)
     info = {
         "headers": dict.fromkeys(range(len(songs)), ABI),
         "scope": held.json(),
-        "cycles": {s: r.cycles for s, r in data.interrupts.items()},
+        "cycles": ran.cycles,
         "times": {"lift": perf_counter() - start},
         "traps": [],
         "overruns": [],
     }
     if keep is not None:
-        keep.update(observed=data.observed, interrupts=data.interrupts, scope=held)
+        keep.update(fetches=ran.fetches, scope=held)
     if info_path:
         Path(info_path).write_text(json.dumps(info), encoding="utf8")
     return ({Path(header).stem + ".c": c} if split else c), ABI, info

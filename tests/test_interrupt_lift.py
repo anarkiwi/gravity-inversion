@@ -91,7 +91,7 @@ def test_shared_sites(tmp_path):
     text, header, info = transliterate.transliterate(
         raw, "a.h", scope=runscope.Asked(calls=(3, 4)), keep=keep, info_path=info_path
     )
-    assert set(keep["interrupts"]) == {1, 2}
+    assert set(info["cycles"]) == {1, 2} and 0x1030 in keep["fetches"]
     assert info["cycles"][1] < info["cycles"][2]
     paths = transliterate.write(tmp_path, text, header, "a.h")
     assert interrupt_lift.verify(raw, paths, info, tmp_path / "a.so") == {1: 4, 2: 5}
