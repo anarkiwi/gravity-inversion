@@ -5,15 +5,23 @@ import functools
 import math
 from dataclasses import replace
 
+from awhbitahl.components import MAX_CYCLES
+from awhbitahl.facts import footprint
 from awhbitahl.provenance import State
 from awhbitahl.runfacts import Unproven
+from cloudchaymber import masks
+from jennings.devices.mpu6502 import MPU
+from jennings.memory import ObservableMemory
 from jennings_handler import player, sid_image
 from pypsid import parse_sid_header
+from pysidtracker.emu import SidWriteLog
 from pysidtracker.songlength import calls_per_second
 from vagrant_moses import memmap as mm
 
 import runscope
 
+#: The end of the zero page and the stack.
+PAGES = 0x200
 #: The addresses a SID write log keeps.
 SIDS = range(mm.SID_BASE, mm.SID_BASE + 0x400)
 
@@ -68,6 +76,33 @@ def check(psid, got, held):
         last = found(psid, song, calls)
         if not last:
             raise Unproven(f"song {song}: {last.kind} within {calls} calls")
+
+
+def program(facts, starts):
+    """``(lo, hi)`` of the code the calls of `facts` run and the data they read and never store
+    from the `starts` states, the zero page and the stack aside."""
+    held = masks.mask()
+    for start in starts:
+        loaded, stored, code = footprint(facts, start.memory)
+        held |= code | loaded & ~stored
+    held[:PAGES] = False
+    return masks.hull(held)
+
+
+def same(psid, got, held, remap):
+    """Whether the players `got` still make the machine's SID writes over `held` with their
+    accesses under the jennings Remap `remap`."""
+    for song, calls in zip(got, held.calls or [p.calls for p in got.values()]):
+        p = got[song]
+        mpu = MPU(memory=ObservableMemory(subject=bytearray(p.image)))
+        _, mpu.x, mpu.y, mpu.p = p.registers
+        log = SidWriteLog(mpu, detail=False)
+        for writes in trace(psid, calls, song)[1:]:
+            log.start()
+            mpu.run_to_rts(p.entry, 0, MAX_CYCLES, remap)
+            if log.calls[-1] != writes:
+                return False
+    return True
 
 
 def trace(psid, calls, song):

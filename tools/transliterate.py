@@ -36,7 +36,14 @@ from vagrant_moses.memmap import VOLATILE
 import interrupt_lift
 import interrupt_play
 import runscope
-from sidtrace import MAX_CYCLES, boot_ram, default_song, header_model, psid_parts
+from sidtrace import (
+    MAX_CYCLES,
+    boot_ram,
+    default_song,
+    header_model,
+    overrun_remap,
+    psid_parts,
+)
 
 DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
 #: deity-informant's overrun rule, as `cgen` takes it (`info["overruns"]` are the sites the rule
@@ -96,22 +103,21 @@ def play_facts(states, play, scope):
     return runscope.certify([s.memory for s in states], play, VOLATILE, scope)
 
 
-def called(psid, scope):
-    """``(entry, start states, scope held, certified facts)`` of the player a tune without a
-    play address calls from its interrupts (:mod:`interrupt_play`); the facts None where there
-    is none or they are refused."""
-    got = interrupt_play.players(psid)
+def called(psid, got, scope):
+    """``(start states, scope held, certified facts)`` of the players `got` a tune without a
+    play address runs from its interrupts (:mod:`interrupt_play`); the facts None where there
+    are none or they are refused."""
     if got:
-        entry = next(iter(got.values())).entry
         states, held = interrupt_play.states(got), interrupt_play.scope(
             psid, got, scope
         )
         try:
             interrupt_play.check(psid, got, held)
-            return entry, states, held, play_facts(states, entry, held)
+            entry = got[states[0].label].entry
+            return states, held, play_facts(states, entry, held)
         except runfacts.Unproven as error:
             print(f"interrupt player refused: {error}", file=sys.stderr)
-    return None, None, None, None
+    return None, None, None
 
 
 def _source(psid, variants, label):
@@ -220,18 +226,23 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
     head = parse_sid_header(psid)
     start = default_song(psid)
     load, _, play, image = psid_parts(psid)
-    facts, ram, loaded = None, boot_ram(psid), (load, load + len(image))
+    got, facts, ram, loaded = None, None, boot_ram(psid), (load, load + len(image))
     if not head.play_address:
         if head.is_basic or variants or tables is not None or lines:
             raise ValueError(
                 "machine-code SID required without variants, tables or line directives"
             )
-        play, states, held, facts = called(psid, scope)
+        timed = functools.partial(
+            interrupt_lift.translate,
+            *(psid, header, split, scope, keep),
+            info_path=info_path,
+        )
+        got = interrupt_play.players(psid)
+        states, held, facts = called(psid, got, scope)
         if facts is None:
-            return interrupt_lift.translate(
-                psid, header, split, scope, keep, info_path=info_path
-            )
-        ram, loaded = states[0].memory, None
+            return timed()
+        play = got[start].entry
+        ram, loaded = states[0].memory, interrupt_play.program(facts, states)
     else:
         states = song_states(psid)
         states.sort(key=lambda s: s.label != start)
@@ -265,6 +276,11 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
         **({} if tables is None else {"tables": tables}),
         **({} if info_path is None else {"info_path": info_path}),
     )
+    if got and not interrupt_play.same(
+        psid, got, held, overrun_remap(info["overruns"])
+    ):
+        print("interrupt player refused: its overrun rule changes it", file=sys.stderr)
+        return timed()
     info["scope"] = held.json()
     status = ENTRIES[1] in info.get("status", ())
     if status:

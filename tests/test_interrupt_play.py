@@ -57,6 +57,19 @@ def test_the_player_is_lifted_and_replays(tmp_path, songs):
     assert second[0][1] == first[0][1] + 1
 
 
+def test_data_far_from_the_code_is_lifted(tmp_path):
+    """The player reads through a pointer into a page init fills away from the program."""
+    fill = "a200 8a 9d0030 e8 d0f9 a900 85fb a930 85fc"
+    raw = tune(play="ac0011 c8 8c0011 b1fb 8d00d4 60", setup=fill)
+    sid = tmp_path / "irq.sid"
+    sid.write_bytes(raw)
+    key, row = survey.catalog(tmp_path, [(sid, ["x"])], True)["files"].popitem()
+    out = tmp_path / "out" / key
+    row.update(hvsc_batch.measure(tmp_path, out, row, runscope.Asked(calls=300)))
+    assert not row["interrupt"] and row["unbounded"] == 0
+    assert hvsc_replay.replay(tmp_path, out, row, 300)["outcome"] == hvsc_replay.OK
+
+
 def test_a_length_is_taken_at_the_players_period(monkeypatch):
     """Ten seconds hold the calls the timer makes in them."""
     raw = tune()
@@ -78,6 +91,19 @@ def test_a_length_is_taken_at_the_players_period(monkeypatch):
 )
 def test_other_tunes_keep_the_interrupt_route(raw):
     """A silent tune has no player, and the certifier refuses one that loads a device."""
+    _, _, info = transliterate.transliterate(raw, "t.h", scope=runscope.Asked(calls=3))
+    assert "cycles" in info
+
+
+def test_a_rule_that_changes_the_player_is_refused(monkeypatch):
+    """A lift whose overrun rule changes what is played gives way to the interrupt route."""
+    raw = tune()
+    got = interrupt_play.players(raw)
+    held = runscope.Held(runscope.CALLS, (5,), "given")
+    assert interrupt_play.same(raw, got, held, None)
+    site = {"pc": 0x1081, "ok": [[0x1101, 0x1102]], "addr": [0x1100, 0x1102]}
+    assert not interrupt_play.same(raw, got, held, sidtrace.overrun_remap([site]))
+    monkeypatch.setattr(interrupt_play, "same", lambda *_: False)
     _, _, info = transliterate.transliterate(raw, "t.h", scope=runscope.Asked(calls=3))
     assert "cycles" in info
 

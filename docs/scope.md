@@ -64,7 +64,8 @@ Where jennings-handler's `player.find` gives every song a player at one entry
 RAM of its first call, over the documented length in calls at the player's own period, or over
 `--calls` calls of it. The player has to make the machine's SID writes in every call of the
 scope, and `tools/sidtrace.py` judges the build by those writes. Any other tune takes the
-interrupt route below, as does one whose player the certifier refuses for loading a device.
+interrupt route below, as does one whose player the certifier refuses for loading a device, or
+whose writes the lift's overrun rule changes.
 
 Use a non-BASIC RSID or a PSID with a zero play address. For example, to
 translate Soundmonitor's foreground sample loop and raster handler together,
