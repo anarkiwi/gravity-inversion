@@ -160,6 +160,32 @@ def test_checkpoint(tmp_path):
         hvsc_batch.main([*args, "--seed", "2"])
 
 
+def test_a_number_of_tunes(tmp_path, capsys):
+    """A run of so many tunes counts its failures, holds each song to the limit and lists
+    the longest lifts first."""
+    for i in range(3):
+        name = f"fuzz-loop-{i}"
+        (tmp_path / f"{i}.sid").write_bytes(residue.fuzz_psid(name))
+    sids = sorted(tmp_path.glob("*.sid"))
+    catalog = survey.catalog(tmp_path, [(p, [p.stem]) for p in sids])
+    catalog["files"]["bad"] = {"family": "other", "variants": [], "path": "missing.sid"}
+    source, out = tmp_path / "catalog.json", tmp_path / "out"
+    source.write_text(json.dumps(catalog), encoding="utf-8")
+    args = [str(tmp_path), "--catalog", str(source), "--out", str(out), "--jobs", "2"]
+    args += ["--scope", "length", "--limit", "0.1", "--slowest", "2"]
+    with pytest.raises(SystemExit):
+        hvsc_batch.main([*args, "--tunes", "4", "--minimum", "4"])
+    assert hvsc_batch.main([*args, "--tunes", "4"]) == 0
+    report = json.loads((out / "sample.json").read_text(encoding="utf-8"))
+    assert len(report["selected"]) == 4 and report["lifted"] == 3
+    good = [r for r in report["selected"].values() if "failure" not in r]
+    assert {tuple(r["scope"]["calls"]) for r in good} == {(6,)}
+    rows = json.loads((out / "slowest.json").read_text(encoding="utf-8"))
+    took = sorted((r["seconds"] for r in report["selected"].values()), reverse=True)
+    assert [r["seconds"] for r in rows] == took[:2]
+    assert "3 successful of 4 tunes" in capsys.readouterr().out
+
+
 def test_measure_scope_and_errors(tmp_path):
     """Preserve a bounded lift and distinguish changed content from a failed scan."""
     sid = tmp_path / "tiny.sid"
@@ -198,6 +224,9 @@ def test_timeout_stage(tmp_path, monkeypatch):
     hvsc_batch._record(job, None)  # pylint: disable=protected-access
     assert row["error"] == "timeout" and 1 <= row["sampled"] <= 2.5
     assert row["stage"] == f"{Path(__file__).name}._spin"
+    (longest,) = hvsc_batch.slowest(tmp_path, {"slow": row, "none": {}}, 5)
+    assert longest["seconds"] == row["sampled"] and longest["error"] == "timeout"
+    assert longest["busiest"][0] == row["stage"] and longest["busiest"][1] > 0.5
     row = {}
     job = (tmp_path, tmp_path / "unsampled", row, None)
     hvsc_batch._record(job, None)  # pylint: disable=protected-access

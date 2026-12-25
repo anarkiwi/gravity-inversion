@@ -275,6 +275,17 @@ sample. A nonzero exit signals a shortfall or a runner error.
 This pass does not perform compiled replay. Follow it with the replay below: a lift
 that compiles can still issue the wrong writes.
 
+`--tunes N` lifts the next N tunes of that order once each instead, whatever fails. `--limit
+SECONDS` plays each song for at most that much machine time, and for that long where no
+length is documented, so no tune's scope is every call:
+
+    python3 tools/hvsc_batch.py "$HVSC" --catalog out/all.json --scope length --limit 2 \
+        --tunes 10000 --jobs 20 --out out/short
+
+`--slowest N` (default 10) lists the longest lifts, with the function most of their stack
+samples were in; `slowest.json` keeps them. A lift that was stopped counts for as long as it
+was sampled.
+
 - Each digest directory has an atomic `status.json` checkpoint. A successful
   lift also has `discovery.json`, `discovery.triage.json` and the ordinary
   lift files. `seconds` is its duration and `stacks.jsonl` samples the working thread

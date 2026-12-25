@@ -8,6 +8,7 @@ caller asks:
 |---|---|---|
 | `--scope length` | each song's documented length in calls | `certify(..., calls=[N per state])`: those calls played, no claim past them; each record has `form` `played` and `scope` `{"calls": N}` |
 | `--scope forever` | every call | `certify(...)`: a proof of all calls, or `Unproven` |
+| `--scope length --limit SECONDS` | as a length, of at most that much machine time a song, and of just that much where none is documented | as a length |
 | `--calls N` or `--calls N,N,...` | that count from each start state, or one per state in the facts' order | as a length |
 
 Forever is the default scope (`runscope.DEFAULT`): with nothing asked, the facts hold over

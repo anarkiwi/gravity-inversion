@@ -192,11 +192,12 @@ def translate(raw, header, split, scope, keep, *, info_path):
         raise ValueError("interrupt playback requires a bounded scope")
     calls = seconds = None
     if asked.calls is None:
-        seconds = {s: runscope.seconds(raw, s - 1, asked.hvsc) for s in songs}
+        seconds = {
+            s: runscope.seconds(raw, s - 1, asked.hvsc, asked.limit) for s in songs
+        }
         if None in seconds.values():
             raise ValueError("unlisted interrupt tune: supply --calls or --hvsc")
-        root = runscope.FIXTURES if asked.hvsc is None else asked.hvsc
-        mode, why = runscope.LENGTH, f"{runscope.LISTED.name} under {root}"
+        mode, why = runscope.LENGTH, asked.source()
     else:
         held = runscope.held(asked, [(raw, s - 1) for s in songs])
         calls = dict(zip(songs, held.calls, strict=True))
