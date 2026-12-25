@@ -8,6 +8,7 @@ length that has none falls back to forever, and says so.
 
 import dataclasses
 import functools
+import hashlib
 import pathlib
 import sys
 
@@ -71,6 +72,18 @@ def spell(record):
 @functools.lru_cache(maxsize=4)
 def _listed(path, _mtime):
     return read_songlengths(path)
+
+
+def seconds(psid, song, hvsc=None):
+    """The documented length in seconds of 0-based `song` of the SID file `psid`; None where
+    `hvsc` (default the fixtures) has no Songlengths.md5 or it does not list the song.
+    """
+    path = pathlib.Path(FIXTURES if hvsc is None else hvsc) / LISTED
+    if not path.is_file():
+        return None
+    listed = _listed(str(path), path.stat().st_mtime_ns)
+    lengths = listed.get(hashlib.md5(psid).hexdigest(), ())
+    return lengths[song] if song < len(lengths) else None
 
 
 def documented(psid, song, hvsc=None):

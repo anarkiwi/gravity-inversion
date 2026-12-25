@@ -1,7 +1,6 @@
 """Lift executed instructions to C at the timed C64 CPU boundaries."""
 
 from collections import defaultdict
-from dataclasses import replace
 import json
 import multiprocessing
 import os
@@ -191,18 +190,26 @@ def translate(raw, header, split, scope, keep, *, info_path):
     asked = scope or runscope.Asked()
     if asked.mode == runscope.FOREVER and asked.calls is None:
         raise ValueError("interrupt playback requires a bounded scope")
-    held = runscope.held(
-        replace(asked, mode=runscope.LENGTH), [(raw, s - 1) for s in songs]
-    )
-    if not held.calls:
-        raise ValueError("unlisted interrupt tune: supply --calls or --hvsc")
+    calls = seconds = None
+    if asked.calls is None:
+        seconds = {s: runscope.seconds(raw, s - 1, asked.hvsc) for s in songs}
+        if None in seconds.values():
+            raise ValueError("unlisted interrupt tune: supply --calls or --hvsc")
+        root = runscope.FIXTURES if asked.hvsc is None else asked.hvsc
+        mode, why = runscope.LENGTH, f"{runscope.LISTED.name} under {root}"
+    else:
+        held = runscope.held(asked, [(raw, s - 1) for s in songs])
+        calls = dict(zip(songs, held.calls, strict=True))
+        mode, why = held.mode, held.why
     start = perf_counter()
     ran = run.interrupt_fetches(
         img,
-        calls=dict(zip(songs, held.calls, strict=True)),
+        calls=calls,
+        seconds=seconds,
         workers=workers(),
         progress=True,
     )
+    held = runscope.Held(mode, tuple(ran.calls.values()), why)
     c = source(ran.fetches, header)
     info = {
         "headers": dict.fromkeys(range(len(songs)), ABI),

@@ -80,7 +80,8 @@ python tools/transliterate.py "$HVSC_ROOT/DEMOS/0-9/3_Oversample.sid" \
 The command searches the tune's ancestors for `DOCUMENTS/Songlengths.md5`.
 Supply `--hvsc ROOT` for a separate collection or `--calls N` for unlisted
 material. A comma-separated list sets a separate count for each song.
-The interrupt route defaults to the documented duration and requires a
+The interrupt route defaults to the documented duration, counted in calls
+at the pace the machine is measured to play the song at, and requires a
 finite scope. The manifest `interrupts.json` records the scope and cycle
 endpoints indexed by one-based song number.
 
