@@ -45,10 +45,15 @@ def players(psid):
     return out
 
 
+def held_sid(got):
+    """The ``(address, value)`` the player `got` finds its SIDs' writable registers set to."""
+    return [(a, v) for a, v in got.sid if a % player.SPAN < mm.SID_REGS]
+
+
 def states(got):
     """The start state of each of the players `got`, its SID set as the machine's was."""
     return [
-        State(song, p.image, tuple((addr, value, True) for addr, value in p.sid))
+        State(song, p.image, tuple((addr, value, True) for addr, value in held_sid(p)))
         for song, p in got.items()
     ]
 
@@ -113,5 +118,5 @@ def trace(psid, calls, song):
         raise ValueError(f"song {song}: {got.kind} after {got.calls} of {calls} calls")
     return [
         [(addr % player.SPAN, value) for addr, value in writes if addr in SIDS]
-        for writes in (got.sid, *got.writes)
+        for writes in (held_sid(got), *got.writes)
     ]

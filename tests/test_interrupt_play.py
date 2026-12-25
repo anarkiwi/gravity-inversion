@@ -70,6 +70,15 @@ def test_data_far_from_the_code_is_lifted(tmp_path):
     assert hvsc_replay.replay(tmp_path, out, row, 300)["outcome"] == hvsc_replay.OK
 
 
+def test_a_setup_write_to_a_read_only_register_is_no_state():
+    """Init clears the paddle register with the volume."""
+    raw = tune(setup="a900 8d18d4 8d19d4 a90f 8d18d4")
+    ((_, got),) = interrupt_play.players(raw).items()
+    assert 0xD419 in dict(got.sid)
+    assert [a for a, *_ in interrupt_play.states({0: got})[0].io] == [0xD418]
+    assert sidtrace.reference(raw, 1)[0] == [(0x18, 0x0F)]
+
+
 def test_a_length_is_taken_at_the_players_period(monkeypatch):
     """Ten seconds hold the calls the timer makes in them."""
     raw = tune()
