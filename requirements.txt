@@ -1,9 +1,9 @@
 jennings==0.58.0
 awhbitahl==0.15.0
-cloudchaymber==0.16.2
-darc-cyty==0.11.0
-dejennings==0.8.0
-jennings-handler[sid]==0.45.2
+cloudchaymber==0.20.0
+darc-cyty==0.11.1
+dejennings==0.13.1
+jennings-handler[sid]==0.47.2
 llvmlite==0.50.0
 pyelftools==0.33
 pypsid==0.1.1
@@ -12,7 +12,7 @@ pyfixturecache==0.1.0
 pygoattracker==0.15.0
 deity-informant==0.95.3
 levytayshun==0.3.2
-vagrant-moses[cpu]==0.60.2
+vagrant-moses[cpu]==0.64.0
 tqdm==4.70.2
 pebble==5.2.3
 zstandard==0.26.0
