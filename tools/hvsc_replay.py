@@ -32,6 +32,21 @@ OK = "ok"
 RULE = "overrun rule changes the original"
 
 
+def trapped(info, key):
+    """The outcome of trap `key` of a lift's `info`, loaded or just made (its keys text or
+    integers): the kind and the instruction of its first guard, or the kind of a trap
+    the runtime's helpers take."""
+    static, runtime = (
+        {int(k): v for k, v in (info.get(name) or {}).items()}
+        for name in ("trap_info", "runtime_traps")
+    )
+    if key in static:
+        trap = static[key]
+        at = next((g["at"] for g in trap.get("guards", ())), trap["pc"])
+        return {"outcome": f"trap {trap['kind']}", "at": f"${at:04x}"}
+    return {"outcome": f"trap {runtime.get(key, 'unknown')}"}
+
+
 def compared(source, psid, song, calls, info):
     """The outcome of `calls` calls of 0-based `song`, built with its own start state."""
     with tempfile.TemporaryDirectory() as scratch:
@@ -50,9 +65,10 @@ def compared(source, psid, song, calls, info):
             if not stop:
                 raise
             outcome = stop[2]
+            row = {"outcome": outcome, "call": int(stop[1])}
             if outcome == "jam" and stop[3]:
-                outcome = f"trap {info['traps'].get(stop[3], ['unknown'])[0]}"
-            return {"outcome": outcome, "call": int(stop[1])}
+                row |= trapped(info, int(stop[3]))
+            return row
     if bad:
         return {"outcome": "writes differ", "call": bad[0], "writes": writes}
     if info["overruns"]:

@@ -22,12 +22,16 @@ from dataclasses import replace
 from tempfile import TemporaryDirectory
 
 from awhbitahl import provenance, runfacts, synth
+from awhbitahl.entry import entered, stub
+from cloudchaymber import isa
+from cloudchaymber.flow.semantics import REGISTERS, role
 from darc_cyty import cells
 from deity_informant import cgen
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 import reading
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
-from pysidtracker.psid import psid_play_p
+from pysidtracker.poweron import psid_play_bank
 from pypsid import parse_sid_header
 from levytayshun.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP
 from levytayshun.devices import MODEL
@@ -42,6 +46,7 @@ from sidtrace import (
     default_song,
     header_model,
     overrun_remap,
+    play_entry,
     psid_parts,
 )
 
@@ -51,17 +56,24 @@ DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
 OVERRUN = "trap"
 #: The write bit of a key of jennings' access log (``pc << 17 | write << 16 | addr``).
 STORE = np.uint64(1 << 16)
+#: The windows ROM is read through, each with the `$01` bits that all set map it in.
+ROMS = {range(0xA000, 0xC000): 3, range(0xE000, 0x10000): 2}
+#: The CPU port.
+PORT = 1
+#: Each flag's bit of the status byte, by the name :mod:`cloudchaymber.flow.semantics` gives it.
+FLAGS = {REGISTERS[i]: bit for i, bit in isa.STATUS_BITS}
 #: The stack page.
 STACK = range(0x100, 0x200)
 #: The prototypes of the entries the host calls: init replayed, play called with ``A = 0``.
 PROTOS = f"void {ENTRIES[0]}(void);\nvoid {ENTRIES[1]}(uint8_t a{{status}});\n"
 
 
-def c64_init(mem, pc, a, sid_model="6581", trace=None):
+def c64_init(mem, pc, a, sid_model="6581", trace=None, *, returns=True):
     """Init machine: init at ``pc`` with ``A = a`` on sidtrace's C64 (its `sid_model`
     SID answers hardware probes), ``mem`` left as init leaves it; (volatile writes, addresses
     stored), from the core's access log, which with its instruction starts `trace` (a list)
-    gets as ``(pcs, access keys)``; only volatile and stack page writes reach Python."""
+    gets as ``(pcs, access keys)``; only volatile and stack page writes reach Python.
+    Unproven where an init that is to return (`returns`) does not."""
     io, stored = [], set()
 
     def on_write(addr, value):
@@ -73,7 +85,10 @@ def c64_init(mem, pc, a, sid_model="6581", trace=None):
     mpu, _ = wire_mpu(mem, sid_model=sid_model)
     writes = [STACK, *(range(lo, hi) for lo, hi in VOLATILE)]
     observe_data_access(mpu, on_write=on_write, writes=writes)
-    ran, log = mpu.run_to_rts_accesses(pc, a, MAX_CYCLES)
+    sp, limit = mpu.sp, provenance.MAX_CYCLES if returns else MAX_CYCLES
+    ran, log = mpu.run_to_rts_accesses(pc, a, limit)
+    if returns and mpu.sp < sp:
+        raise runfacts.Unproven(f"init does not return within {limit} cycles")
     sync_ram(mpu)
     log = np.asarray(log, np.uint64)
     if trace is not None:
@@ -84,15 +99,18 @@ def c64_init(mem, pc, a, sid_model="6581", trace=None):
 def song_states(psid, songs=None, trace=None):
     """The :class:`~awhbitahl.provenance.State` init leaves on sidtrace's C64
     (`c64_init` on the header's SID model) for each of 0-based `songs` (default every song of
-    `psid`) from its boot RAM, labelled by song; `trace` as `c64_init`'s, one entry per
-    distinct song, ascending."""
-    _, init, _, _ = psid_parts(psid)
+    `psid`) from its boot RAM, labelled by song, `$01` the bank the PSID driver sets around
+    play; `trace` as `c64_init`'s, one entry per distinct song, ascending."""
+    _, init, play, _ = psid_parts(psid)
     songs = range(parse_sid_header(psid).songs) if songs is None else songs
     if not songs:
         return []
-    machine = functools.partial(c64_init, sid_model=header_model(psid), trace=trace)
+    machine = functools.partial(
+        c64_init, sid_model=header_model(psid), trace=trace, returns=bool(play)
+    )
     got = provenance.starts(bytes(boot_ram(psid)), init, VOLATILE, songs, machine)
-    by = {s.label: s for s in got}
+    bank = bytes([psid_play_bank(play or init)])
+    by = {s.label: replace(s, memory=s.memory[:1] + bank + s.memory[2:]) for s in got}
     return [by[song] for song in songs]
 
 
@@ -101,6 +119,129 @@ def play_facts(states, play, scope):
     each of `states` over `scope` (a :class:`runscope.Held`: `play_scope`);
     :class:`awhbitahl.runfacts.Unproven` where they are refused."""
     return runscope.certify([s.memory for s in states], play, VOLATILE, scope)
+
+
+def entry_reads(facts, states, play):
+    """``(read, written)``: the registers, flags and :data:`PORT` that `play` called from
+    `states` may read before it writes them, and those it writes, over the instructions and
+    transfers `facts` ran."""
+    ops = {}
+    for q in facts.executed:
+        held = {s.memory[q] for s in states}.union(facts.fetches.get(q, ()))
+        ops[q] = [role(op) for op in held]
+    before = {}
+    for q, r in facts.edges:
+        before.setdefault(r, []).append(q)
+    live = {q: frozenset().union(*(r.reads for r in rs)) for q, rs in ops.items()}
+    kept = {q: frozenset.intersection(*(r.writes for r in rs)) for q, rs in ops.items()}
+    todo = list(live)
+    while todo:
+        q = todo.pop()
+        for r in before.get(q, ()):
+            more = live[r] | live[q] - kept[r]
+            if more != live[r]:
+                live[r] = more
+                todo.append(r)
+    port = [
+        any(PORT in at for (_, w), at in facts.accesses.items() if w is s)
+        for s in (False, True)
+    ]
+    read = live[play] | ({PORT} if port[0] and PORT not in facts.scratch else set())
+    written = frozenset().union(*(r.writes for rs in ops.values() for r in rs))
+    return read, written | ({PORT} if port[1] else set())
+
+
+def entry_room(states, psid, facts, size):
+    """The address of `size` bytes for play's entry stub: the first after the loaded image, else
+    the last before it, in RAM no bank setting hides, that are not loaded, that init left as it
+    found them in `states` and that the runs of `facts` take none of. By the image's place, so a
+    tune at another address is lifted to the same code."""
+    load, _, _, image = psid_parts(psid)
+    end, boot = load + len(image), np.frombuffer(bytes(boot_ram(psid)), np.uint8)
+    used = np.zeros(0x10000, bool)
+    for lo, hi in (
+        (0, STACK.stop),
+        (load, end),
+        *((w.start, w.stop) for w in ROMS),
+        *VOLATILE,
+    ):
+        used[lo:hi] = True
+    for s in states:
+        used |= np.frombuffer(s.memory, np.uint8) != boot
+    for at in facts.accesses.values():
+        used[list(at)] = True
+    free = np.flatnonzero(~sliding_window_view(used, size).any(axis=1))
+    if not free.size:
+        raise runfacts.Unproven("no memory is free for play's entry")
+    after = np.searchsorted(free, end)
+    return int(free[after] if after < free.size else free[-1])
+
+
+def driven(states, psid, variants, scope, facts):
+    """``(entry, states, facts)`` of play called from `states` as the PSID driver enters it
+    (`play_entry`) at every call, `facts` its certified facts where each call starts with the
+    registers and ``$01`` the last one left. Where those are all play reads (`entry_reads`),
+    the three as given; else a stub in memory the tune leaves alone (`entry_room`) sets the
+    driver's and jumps to play, and the entry is the stub's: what the facts certify, the lift
+    reads and the C calls."""
+    play = psid_parts(psid)[2]
+    read, written = entry_reads(facts, states, play)
+    read -= {"A", "SP"}
+    if not read:
+        return play, states, facts
+    entries = []
+    for s, n in zip(states, scope.calls or [None] * len(states)):
+        raw, song = _source(psid, variants, s.label)
+        entries.append(play_entry(raw, song, *([] if n is None else [n])))
+    given = set()
+    for regs, _ in entries:
+        given |= {r for r, v in zip("XY", regs[1:]) if v}
+        given |= {r for r, bit in FLAGS.items() if regs[3] >> bit & 1}
+    if not read & (written | given):
+        return play, states, facts
+    codes = [
+        bytes([0xA9, bank, 0x85, PORT] if PORT in read & written else [])
+        + stub(play, regs)
+        for regs, bank in entries
+    ]
+    at = entry_room(states, psid, facts, len(codes[0]))
+    states = [
+        replace(s, memory=entered(s.memory, at, code)) for s, code in zip(states, codes)
+    ]
+    facts = play_facts(states, at, scope)
+    own = range(at, at + len(codes[0]))
+    if any(
+        q not in own and not a.isdisjoint(own) for (q, _), a in facts.accesses.items()
+    ):
+        raise runfacts.Unproven("play uses the bytes of its entry")
+    return at, states, facts
+
+
+def rom_view(states, play, scope, facts):
+    """(`states`, their `play_facts`) as `play` reads them: the ROM of each window (`ROMS`) the
+    start states' `$01` maps in and `facts` show play loading from, in place of the RAM below
+    it. Both as given where play loads from no such window or stores to `$00`/`$01`;
+    :class:`awhbitahl.runfacts.Unproven` where it loads an address of one it also stores to,
+    as the store goes to the RAM."""
+
+    def taken(store):
+        return set().union(*(at for (_, s), at in facts.accesses.items() if s is store))
+
+    bank = states[0].memory[1]
+    shown = [w for w, bits in ROMS.items() if bank & bits == bits]
+    if {0, 1} & taken(True) or not any(a in w for a in taken(False) for w in shown):
+        return states, facts
+    _, view = wire_mpu(bytearray(states[0].memory))
+    images = {}
+    for s in states:
+        image = images[s.memory] = bytearray(s.memory)
+        for w in shown:
+            image[w.start : w.stop] = bytes(view[a] for a in w)
+    states = [replace(s, memory=bytes(images[s.memory])) for s in states]
+    facts = play_facts(states, play, scope)
+    if any(a in w for a in taken(False) & taken(True) for w in shown):
+        raise runfacts.Unproven("play loads ROM over RAM it stores to")
+    return states, facts
 
 
 def called(psid, scope):
@@ -123,11 +264,12 @@ def _source(psid, variants, label):
 
 
 def play_header(info, psid, variants=()):
-    """Set each song's driver status in its header and return the start song's."""
+    """Set the status each song's play is entered with in its header and return the start
+    song's."""
     for label, text in info["headers"].items():
         raw, song = _source(psid, variants, label)
         if parse_sid_header(raw).play_address:
-            p = psid_play_p(raw, song)
+            p = play_entry(raw, song)[0][3]
         else:
             p = interrupt_play.found(raw, song).registers[3]
         info["headers"][label] = text + f"\n#define CGEN_PLAY_P {p}\n"
@@ -249,6 +391,8 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
     if facts is None:
         held = play_scope(states, psid, variants, scope)
         facts = play_facts(states, play, held)
+        play, states, facts = driven(states, psid, variants, held, facts)
+        states, facts = rom_view(states, play, held, facts)
     if keep is None:
         paths = play_synthetic(states, play, facts) if synthetic else None
     else:

@@ -62,6 +62,14 @@ def _translate_spy(monkeypatch):
     monkeypatch.setattr(
         transliterate, "play_synthetic", lambda states, play, facts: "synthetic"
     )
+    monkeypatch.setattr(
+        transliterate,
+        "driven",
+        lambda states, psid, variants, scope, facts: (0, states, facts),
+    )
+    monkeypatch.setattr(
+        transliterate, "rom_view", lambda states, play, scope, facts: (states, facts)
+    )
     monkeypatch.setattr(transliterate.cgen, "translate", translate)
     return calls
 
