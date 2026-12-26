@@ -59,8 +59,14 @@ def _translate_spy(monkeypatch):
     monkeypatch.setattr(
         transliterate, "play_facts", lambda states, play, scope: "facts"
     )
+    monkeypatch.setattr(transliterate, "play_synthetic", lambda *_, **__: "synthetic")
     monkeypatch.setattr(
-        transliterate, "play_synthetic", lambda states, play, facts: "synthetic"
+        transliterate,
+        "driven",
+        lambda states, psid, variants, scope, facts: (0, states, facts),
+    )
+    monkeypatch.setattr(
+        transliterate, "rom_view", lambda states, play, scope, facts: (states, facts)
     )
     monkeypatch.setattr(transliterate.cgen, "translate", translate)
     return calls
@@ -85,7 +91,7 @@ def test_transliterate_cli_takes_tables(monkeypatch, tmp_path, sample_psid):
         info = {"traps": [], "headers": {0: ""}, "times": {}}
         return {"t_play.c": ""}, "", info | {"scope": runscope.Held("forever").json()}
 
-    monkeypatch.setattr(transliterate, "transliterate", lift)
+    monkeypatch.setattr(transliterate, "lifts", lambda *a, **kw: [lift(*a, **kw)])
     psid = tmp_path / "t.sid"
     psid.write_bytes(sample_psid)
     for value in ("none", "detected"):
@@ -104,7 +110,7 @@ def test_liftcheck_lift_writes_its_extents(monkeypatch, tmp_path):
 
     def lift(*_, tables, **__):
         got.append(tables)
-        info = {"overruns": [], "starts": [], "extents": EXTENTS}
+        info = {"overruns": [], "starts": [], "extents": EXTENTS, "headers": {0: ""}}
         return {"t_play.c": "void play(void) {}\n"}, "", info
 
     monkeypatch.setattr(transliterate, "transliterate", lift)

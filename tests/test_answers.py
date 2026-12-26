@@ -1,0 +1,70 @@
+"""Tests for tools/answers.py and the RAM below the C64's devices (tools/transliterate.py)."""
+
+import pytest
+from pypsid import write_psid
+from vagrant_moses.memmap import VOLATILE
+
+import runscope
+import sidtrace
+import transliterate
+from answers import Answers
+
+PLAY = 0x1001
+CALLS = 6
+
+
+def _tune(*play):
+    """A PSID whose init returns at once and whose play is the bytes `play`."""
+    image = bytes([0x60, *play])
+    return write_psid(load=0x1000, init=0x1000, play=PLAY, image=image)
+
+
+def _heard(data, seed=0):
+    one = Answers(seed)
+    sidtrace.trace_psid(data, CALLS, observe=one)
+    return one.writes(CALLS + 1)
+
+
+@pytest.mark.parametrize("low", [0x1B, 0x12])
+def test_players_of_other_speeds_read_alike(low):
+    """lda $d41b (or the raster line): sta $d400: rts, and the same after a delay."""
+    page = 0xD4 if low == 0x1B else 0xD0
+    read = [0xAD, low, page, 0x8D, 0x00, 0xD4, 0x60]
+    slow = [0xA2, 0x40, 0xCA, 0xD0, 0xFD, *read]
+    # voice 3 as noise at full rate, so the oscillator moves
+    noise = [0xA9, 0xFF, 0x8D, 0x0F, 0xD4, 0xA9, 0x80, 0x8D, 0x12, 0xD4]
+    one, two = _tune(*noise, *read), _tune(*noise, *slow)
+    assert sidtrace.trace_psid(one, CALLS) != sidtrace.trace_psid(two, CALLS)
+    assert _heard(one) == _heard(two) != _heard(one, 1)
+
+
+def test_a_read_modify_write_writes_back_what_it_read():
+    """inc $d400: rts."""
+    calls = _heard(_tune(0xEE, 0x00, 0xD4, 0x60))[1:]
+    assert all(b == (0, (a[1] + 1) & 0xFF) for a, b in calls)
+
+
+#: lda #$34: sta $01: lda $d508: inc $d508: tax: lda #$37: sta $01: stx $d400: rts
+BELOW = bytes.fromhex("a9348501ad08d5ee08d5aaa93785018e00d460")
+
+
+def test_ram_below_the_devices_is_memory():
+    """A load where the port maps RAM is no device read, for replay or certification."""
+    data = _tune(*BELOW)
+    first, *calls = _heard(data)[1:]
+    assert calls == [[(0, (first[0][1] + k) & 0xFF)] for k in range(1, CALLS)]
+    states = transliterate.song_states(data)
+    held = runscope.Held(runscope.CALLS, (CALLS,))
+    spans = transliterate.device_spans(states, PLAY, held)
+    assert spans == ((VOLATILE[0][0], 0xD508), (0xD509, VOLATILE[0][1]))
+    facts = transliterate.play_facts(states, PLAY, held)
+    assert (0x1005, False) in facts.accesses and 0xD508 in facts.cells
+
+
+def test_init_replays_device_writes_alone():
+    """Init stores to the RAM below the SID, then to the SID."""
+    init = [0xA9, 0x34, 0x85, 0x01, 0x8D, 0x00, 0xD5, 0xA9, 0x37, 0x85, 0x01]
+    init += [0x8D, 0x18, 0xD4, 0x60]
+    data = write_psid(load=0x1000, init=0x1000, play=0x100E, image=bytes(init))
+    (state,) = transliterate.song_states(data)
+    assert [x[:2] for x in state.io] == [(0xD418, 0x37)]

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import pathlib
 import sys
 
 import numpy as np
@@ -20,18 +21,21 @@ from jennings_handler.psid import (
     header_model,
     machine,
     patched,
+    init_entry,
+    play_entry,
+    played,
     psid_parts,
     song_calls,
     songs,
     trace_psid,
 )
-from pypsid import parse_sid_header
 from pysidtracker.emu import SidWriteLog
 from pysidtracker.reglog import first_divergence
 from tqdm import tqdm
 from vagrant_moses import memmap as mm
 
 import interrupt_play
+from answers import Answers
 
 __all__ = [
     "MODEL_FLAGS",
@@ -42,6 +46,9 @@ __all__ = [
     "header_model",
     "machine",
     "patched",
+    "init_entry",
+    "play_entry",
+    "played",
     "psid_parts",
     "song_calls",
     "songs",
@@ -290,21 +297,33 @@ def hidden(sites, found, song_data):
 
 def reference(data, frames, sites=(), **kw):
     """:func:`trace_psid` of `data` under the overrun rule of `sites` (:func:`overrun_remap`):
-    what a translation lifted under them is judged against. A tune without a play address is
-    traced on the machine its interrupts run on (:func:`interrupt_play.trace`)."""
-    if not parse_sid_header(data).play_address:
+    what a translation lifted under them is judged against. A tune its interrupts
+    play (:func:`played`) is traced on the machine they run on (:func:`interrupt_play.trace`).
+    """
+    if not played(bytes(data)):
         song = kw.pop("song", None)
         song = default_song(data) if song is None else song
         return interrupt_play.trace(data, frames, song, **kw)
     return trace_psid(data, frames, remap=overrun_remap(sites), **kw)
 
 
-def compare(psid, prg, frames, song, sites=()):
+def compare(
+    psid, prg, frames, song, sites=(), seed=0
+):  # pylint: disable=too-many-arguments,too-many-positional-arguments
     """(frames, writes, first mismatch or None) of one subtune, the C build on the PSID's
-    SID model; the reference under the overrun rule of `sites` (:func:`reference`).
+    SID model; the reference under the overrun rule of `sites` (:func:`reference`). Both read
+    the devices' same answers (:class:`answers.Answers` of `seed`), but for a tune played from
+    its interrupts, whose reference is the machine itself.
     """
-    ref = reference(psid, frames, sites, song=song)
-    got = trace_prg(prg, frames, song, sid_model=header_model(psid))
+    model = header_model(psid)
+    if not played(bytes(psid)):
+        ref = reference(psid, frames, sites, song=song)
+        got = trace_prg(prg, frames, song, sid_model=model)
+    else:
+        one, two = Answers(seed), Answers(seed)
+        reference(psid, frames, sites, song=song, observe=one)
+        trace_prg(prg, frames, song, sid_model=model, observe=two)
+        ref, got = one.writes(frames + 1), two.writes(frames + 1)
     return frames, sum(map(len, ref)), first_divergence(ref, got)
 
 
@@ -363,15 +382,26 @@ def main(argv=None):
         metavar=("SONG", "PRG"),
         help="0-based SONG's own C build in place of prg (a song built with its own header)",
     )
+    ap.add_argument(
+        "--song-lift",
+        nargs=2,
+        action="append",
+        default=[],
+        metavar=("SONG", "DIR"),
+        help="0-based SONG's own lift (a song of another player): the overruns.json and "
+        "song_data.json of DIR in place of --overruns and --song-data",
+    )
     args = ap.parse_args(argv)
     prgs = {int(k): path for k, path in args.song_prg}
     with open(args.psid, "rb") as f:
         psid = f.read()
-    sites = read_sites(args.overruns)
-    song_data = read_song_data(args.song_data)
+    lifted = {int(k): pathlib.Path(d) for k, d in args.song_lift}
     picked = songs(args.songs, psid) if args.songs else [default_song(psid)]
     failed = 0
     for song in picked:
+        own = lifted.get(song)
+        sites = read_sites(own / "overruns.json" if own else args.overruns)
+        song_data = read_song_data(own / "song_data.json" if own else args.song_data)
         frames = args.frames
         if args.hvsc:
             frames = song_calls(psid, song, args.hvsc)

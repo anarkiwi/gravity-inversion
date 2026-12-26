@@ -85,8 +85,8 @@ def test_lift_cache(tmp_path, monkeypatch, sample_psid):
 
     calls = []
 
-    def lift(data, header, *, compact, split, variants):
-        calls.append((data, header, compact, split, variants))
+    def lift(data, header, *, compact, split, variants, song):
+        calls.append((data, header, compact, split, variants, song))
         return {"unit.c": header}, "default", {"headers": {(0, 0): "variant"}}
 
     monkeypatch.setattr(transliterate, "transliterate", lift)

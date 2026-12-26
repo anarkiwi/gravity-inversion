@@ -350,7 +350,8 @@ def returns(data, song):
         box["cycles"] = int(mpu.processorCycles - start)
         box["returns"] = bool(mpu.sp >= depth and box["cycles"] < max_cycles)
 
-    sidtrace.boot(data, song, run_init=run_init)
+    with contextlib.suppress(SidError):
+        sidtrace.boot(data, song, run_init=run_init)
     return box
 
 

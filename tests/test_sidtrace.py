@@ -5,10 +5,13 @@ import pathlib
 
 import numpy as np
 import pytest
+from awhbitahl import runfacts
 from pypsid import write_psid
+from pysidtracker.emu import SidWriteLog, wire_mpu
 from pysidtracker.survey import hvsc_capture
 from vagrant_moses.memmap import PAL
 
+import runscope
 import sidtrace
 import transliterate
 
@@ -66,6 +69,151 @@ def test_song_states_in_the_songs_order():
     assert all(0x1010 in s.stored for s in got) and len(trace) == 2
     assert [s.label for s in transliterate.song_states(data)] == [0, 1, 2]
     assert transliterate.song_states(data, []) == []
+
+
+def test_song_states_hold_the_bank_play_runs_in():
+    """Whatever bank init leaves, a start state's $01 is the one the PSID driver sets around
+    play, by play's address."""
+    code = [0xA9, 0x35, 0x85, 0x01, 0x60]  # lda #$35: sta $01: rts
+    for load, bank in ((0x1000, 0x37), (0xB000, 0x36)):
+        (state,) = transliterate.song_states(_code_psid(code, load))
+        assert state.memory[1] == bank
+
+
+#: ldx #0: ldy #0: lda #4: sta $fb, then a wait of $fb * 65536 turns of dex: bne.
+SLOW = "a200a000a90485fbcad0fd88d0fac6fbd0f6"
+
+
+def test_init_runs_until_it_returns():
+    """A start state and a reference are those of init's end, however long it takes; an init
+    that never returns has none."""
+    code = bytes.fromhex(SLOW + "a9558502" + "60" + "a5028d00d460")
+    data = write_psid(load=0x1000, init=0x1000, play=0x1000 + len(code) - 6, image=code)
+    (state,) = transliterate.song_states(data)
+    assert state.memory[2] == 0x55
+    assert sidtrace.reference(data, 1)[1] == [(0, 0x55)]
+    stuck = write_psid(load=0x1000, init=0x1000, play=0x1003, image=b"\x4c\0\x10\x60")
+    with pytest.raises(runfacts.Unproven, match="init does not return"):
+        transliterate.song_states(stuck)
+
+
+#: init: sta $a010: rts; play: lda $a010: sta $d418: rts, `more` before its rts.
+UNDER_ROM = [0x8D, 0x10, 0xA0, 0x60, 0xAD, 0x10, 0xA0, 0x8D, 0x18, 0xD4]
+
+
+def _rom_view(*more):
+    """(play's start states, `rom_view`'s, its facts) of UNDER_ROM with `more`."""
+    data = write_psid(
+        load=0x1000,
+        init=0x1000,
+        play=0x1004,
+        image=bytes([*UNDER_ROM, *more, 0x60]),
+        songs=2,
+    )
+    states = transliterate.song_states(data)
+    scope = transliterate.play_scope(states, data, scope=runscope.Asked("calls", 2))
+    facts = transliterate.play_facts(states, 0x1004, scope)
+    return data, states, *transliterate.rom_view(states, 0x1004, scope, facts)
+
+
+def test_play_reads_the_rom_over_the_data_init_leaves():
+    """A byte play reads through a ROM window is the ROM's in the state it is lifted from, as
+    the machine reads it, not the RAM's init stored below."""
+    data, states, seen, _ = _rom_view()
+    assert [s.memory[0xA010] for s in states] == [0, 1]
+    for song, state in enumerate(seen):
+        ref = sidtrace.trace_psid(data, 1, song=song)
+        assert ref[1] == [(24, state.memory[0xA010])]
+
+
+def test_play_banking_memory_itself_keeps_the_ram():
+    """Play that stores to $01 reads what it banks in: its states are init's."""
+    _, states, seen, _ = _rom_view(0xA9, 0x37, 0x85, 0x01)
+    assert seen is states
+
+
+def test_rom_read_over_ram_play_stores_to_is_refused():
+    """One memory cannot hold both the ROM a byte is read from and the RAM it is stored to."""
+    with pytest.raises(runfacts.Unproven):
+        _rom_view(0x8D, 0x10, 0xA0)
+
+
+#: One play each: what it stores to $d400 is a register, a flag or the bank it is entered with.
+ENTERED = {
+    "X": "8e00d4a24060",  # stx $d400: ldx #$40: rts
+    "Y": "8c00d4a04060",  # sty $d400: ldy #$40: rts
+    "C": "a90169008d00d43860",  # lda #1: adc #0: sta $d400: sec: rts
+    "PORT": "a5018d00d4a935850160",  # lda $01: sta $d400: lda #$35: sta $01: rts
+}
+
+
+def _entered(play, init="a219a00718"):
+    """(data, start states, play's address, its scope and facts) of an init that by default
+    leaves X = $19, Y = 7 and the carry clear."""
+    code = bytes.fromhex(init + "60")
+    data = write_psid(
+        load=0x1000,
+        init=0x1000,
+        play=0x1000 + len(code),
+        image=code + bytes.fromhex(play),
+    )
+    states = transliterate.song_states(data)
+    scope = transliterate.play_scope(states, data, scope=runscope.Asked("calls", 3))
+    at = 0x1000 + len(code)
+    return data, states, at, scope, transliterate.play_facts(states, at, scope)
+
+
+@pytest.mark.parametrize("held", ENTERED)
+def test_every_call_is_entered_as_the_driver_enters_it(held):
+    """The state the lift starts from sets what play reads of its entry state, and calling it
+    from registers of 0 writes what the reference does, at every call."""
+    data, states, play, scope, facts = _entered(ENTERED[held])
+    name = transliterate.PORT if held == "PORT" else held
+    assert name in transliterate.entry_reads(facts, states, play)[0]
+    at, (state,), _ = transliterate.driven(states, data, (), scope, facts)
+    assert at != play
+    want = {"X": 0x19, "Y": 7, "C": 1, "PORT": 0x37}[held]
+    assert sidtrace.reference(data, 3)[1:] == [[(0, want)]] * 3
+    mpu, _ = wire_mpu(bytearray(state.memory))
+    log = SidWriteLog(mpu, detail=False)
+    for _ in range(3):
+        mpu.x = mpu.y = 0
+        log.start()
+        mpu.run_to_rts(at, 0, 1000)
+    assert log.calls == [[(0, want)]] * 3
+
+
+@pytest.mark.parametrize(
+    "play,init",
+    [
+        ("a2008e00d4e860", "a219"),  # ldx #0: stx $d400: inx: rts
+        ("8e00d460", "a200"),  # stx $d400: rts, entered with X = 0
+        ("18a90065028d00d460", "a200"),  # clc: adc with the driver's D, which is clear
+    ],
+)
+def test_play_that_needs_no_entry_state_is_lifted_as_it_is(play, init):
+    """Play that sets a register before it reads it, or is entered with the lift's own value
+    of it at every call, keeps its entry, start states and facts."""
+    data, states, at, scope, facts = _entered(play, init + "18")
+    got = transliterate.driven(states, data, (), scope, facts)
+    assert got == (at, states, facts) and got[1] is states and got[2] is facts
+
+
+def test_the_entry_stub_leaves_plays_bytes_alone():
+    """The stub follows the image, past any byte play takes, wherever the tune is loaded; play
+    that takes its bytes only once it is entered through it is refused."""
+
+    def entry(play):
+        data, states, _, scope, facts = _entered(play)
+        return transliterate.driven(states, data, (), scope, facts)[0]
+
+    # stx $d400: lda operand: ldx #$40: rts, `lda` by its opcode
+    play = "8e00d4{:02x}{:02x}{:02x}a24060".format
+    end = 0x1000 + 6 + 9
+    assert entry(play(0xAD, 0, 0)) == end
+    assert entry(play(0xAD, end + 2 & 255, end >> 8)) == end + 3
+    with pytest.raises(runfacts.Unproven, match="bytes of its entry"):
+        entry(play(0xBD, end - 0x18 & 255, end - 0x18 >> 8))
 
 
 def test_detail():

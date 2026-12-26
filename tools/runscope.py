@@ -11,6 +11,7 @@ import dataclasses
 import functools
 import hashlib
 import math
+import os
 import pathlib
 import sys
 
@@ -23,6 +24,9 @@ MODES = (LENGTH, FOREVER)
 DEFAULT = FOREVER
 #: The HVSC root read where none is given: the fixtures `make fixture` fetches.
 FIXTURES = pathlib.Path(__file__).resolve().parent.parent / "fixtures"
+#: The one cache the machines of a lift and of its replay start from (pysidtracker's): the
+#: booted KERNAL's RAM, which an RSID's init may read, is in it.
+os.environ.setdefault("PYSID_TUNECACHE", str(FIXTURES / "tunecache"))
 #: The documented lengths' file under an HVSC root.
 LISTED = pathlib.PurePath("DOCUMENTS", "Songlengths.md5")
 
@@ -111,10 +115,11 @@ def documented(psid, song, hvsc=None, limit=None):
     return song_calls(psid, song + 1, lengths)
 
 
-def held(ask, songs):
+def held(ask, songs, count=documented):
     """The :class:`Held` of `ask` (an :class:`Asked`, None the default) for the start
-    states `songs`, each ``(SID file bytes, 0-based song)``. A length asked of a song with
-    no documented one is forever, said on stderr."""
+    states `songs`, each ``(SID file bytes, 0-based song)``, a length as `count` gives it
+    (:func:`documented`'s calls, or :func:`seconds`). A length asked of a song with no
+    documented one is forever, said on stderr."""
     ask = ask or Asked()
     if ask.calls is not None:
         one = isinstance(ask.calls, int)
@@ -124,7 +129,7 @@ def held(ask, songs):
         return Held(CALLS, each, "given")
     if (ask.mode or DEFAULT) == FOREVER:
         return Held(FOREVER, None, "asked" if ask.mode else "default")
-    each = [documented(psid, song, ask.hvsc, ask.limit) for psid, song in songs]
+    each = [count(psid, song, ask.hvsc, ask.limit) for psid, song in songs]
     lacking = [str(i) for i, n in enumerate(each) if n is None]
     if lacking:
         why = f"no documented length of state {' '.join(lacking)} under {ask.root}"

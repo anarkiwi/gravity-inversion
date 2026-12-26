@@ -429,7 +429,6 @@ def tune_layout(tune):
         states=states,
         prologue=ENTRIES[0],
         devices=MODEL,
-        overrun=transliterate.OVERRUN,
         proof=transliterate.play_facts(
             states, play, transliterate.play_scope(states, psid)
         ),
