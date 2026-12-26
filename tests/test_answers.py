@@ -1,6 +1,7 @@
 """Tests for tools/answers.py and the RAM below the C64's devices (tools/transliterate.py)."""
 
 import pytest
+from deity_informant import underlay
 from pypsid import write_psid
 from vagrant_moses.memmap import VOLATILE
 
@@ -55,10 +56,11 @@ def test_ram_below_the_devices_is_memory():
     assert calls == [[(0, (first[0][1] + k) & 0xFF)] for k in range(1, CALLS)]
     states = transliterate.song_states(data)
     held = runscope.Held(runscope.CALLS, (CALLS,))
-    spans = transliterate.device_spans(states, PLAY, held)
-    assert spans == ((VOLATILE[0][0], 0xD508), (0xD509, VOLATILE[0][1]))
     facts = transliterate.play_facts(states, PLAY, held)
-    assert (0x1005, False) in facts.accesses and 0xD508 in facts.cells
+    at = {k[0]: v for k, v in facts.bank_accesses.items() if 0xD508 in v}
+    assert set(at) == {0x1005, 0x1008}
+    assert not underlay.uses_ram([facts], underlay.Port(frozenset(range(8))), VOLATILE)
+    assert underlay.uses_ram([facts], transliterate.C64, VOLATILE)
 
 
 def test_init_replays_device_writes_alone():

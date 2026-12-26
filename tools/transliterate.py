@@ -27,7 +27,7 @@ from awhbitahl.entry import entered, stub
 from cloudchaymber import isa, masks
 from cloudchaymber.flow.semantics import REGISTERS, role
 from darc_cyty import cells
-from deity_informant import cgen
+from deity_informant import cgen, underlay
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 import reading
@@ -41,7 +41,6 @@ from vagrant_moses.memmap import VOLATILE
 import interrupt_lift
 import interrupt_play
 import runscope
-import underlay
 from answers import io_mapped
 from sidtrace import (
     MAX_CYCLES,
@@ -62,6 +61,8 @@ STORE = np.uint64(1 << 16)
 ROMS = {range(0xA000, 0xC000): 3, range(0xE000, 0x10000): 2}
 #: The CPU port.
 PORT = 1
+#: What the 6510 port maps at the devices' addresses.
+C64 = underlay.Port(frozenset(v for v in range(8) if io_mapped(7, v)))
 #: Each flag's bit of the status byte, by the name :mod:`cloudchaymber.flow.semantics` gives it.
 FLAGS = {REGISTERS[i]: bit for i, bit in isa.STATUS_BITS}
 #: The stack page.
@@ -130,87 +131,59 @@ def song_states(psid, songs=None, trace=None):
     return [by[song] for song in songs]
 
 
-def device_spans(states, play, scope):
-    """:data:`VOLATILE` less the addresses that the calls of `play` from `states` over `scope`
-    reach only while the 6510 port maps RAM there: that RAM is memory as any other. All of it
-    where `scope` is every call."""
+@functools.lru_cache(maxsize=16)
+def _runs(images, play, calls):
+    """:func:`deity_informant.underlay.runs` of `play` on the C64."""
+    return underlay.runs(images, play, C64, calls)
+
+
+def under(states, play, scope, facts):
+    """The :class:`deity_informant.underlay.Under` of `play` called from `states` over `scope`
+    with its certified `facts`: the port the driver sets and, where those do not follow it to
+    each use of a device's address, what the calls find it to be."""
     images, held = distinct(states, scope)
-    if held.calls is None:
-        return tuple(VOLATILE)
-    ram, io = map(underlay.reached, underlay.sites(_runs(images, held, play)))
-    return tuple((lo, lo + n) for lo, n in masks.runs(underlay.DEVICE & ~(ram & ~io)))
+    got = underlay.Under(C64, {play: {C64.value(image) for image in images}})
+    if facts.banks is not None or (
+        held.calls is None and underlay.below(images, facts, got, VOLATILE) is None
+    ):
+        return got
+    return replace(got, runs=_runs(tuple(images), play, held.calls))
 
 
-def _runs(images, held, play):
-    """:func:`underlay.runs` of `play` from `images` over `held` (`distinct`'s)."""
-    return underlay.runs(tuple(images), play, held.calls)
-
-
-def overlaps(states, play, scope):
-    """(the distinct images of `states`, their `underlay.runs`, the instructions of `play` over
-    `scope` that use RAM at an address `device_spans` gives a device: `underlay.below`).
-    """
+def _below(states, play, scope):
+    """Whether the calls of `play` from `states` over `scope` use RAM below a device."""
     images, held = distinct(states, scope)
-    ran = _runs(images, held, play)
-    device = masks.mask(device_spans(states, play, scope))
-    return images, ran, underlay.below(ran, device)
-
-
-def separated(states, psid, play, scope, end):
-    """(`states`, their `play_facts`, None), or where `play` uses both a device and the RAM
-    below it, both of the same program with that RAM elsewhere and its
-    :class:`underlay.Underlay`; `end` that of the loaded images."""
-    refused = None
-    if scope.calls is None:
-        try:
-            facts = play_facts(states, play, scope)
-            if underlay.keeps_io([s.memory for s in states], facts, play):
-                return states, facts, None
-        except runfacts.Unproven as error:
-            refused = error
-    try:
-        if refused:
-            some = replace(scope, calls=(observe.FIRST,) * len(states))
-            ran = _runs(*distinct(states, some), play)
-            if not underlay.below(ran, underlay.DEVICE):
-                raise refused
-        images, ran, found = overlaps(states, play, scope)
-    except runfacts.Unproven as error:
-        raise refused or error from error
-    if not found:
-        return states, play_facts(states, play, scope), None
-    insns = underlay.separable(images, ran, found)
-    taken = [at for f in ran for at in f.accesses.values()]
-    bases = {b for f in ran for got in f.bank_bases.values() for b, _ in got}
-    used = taken_memory(states, psid, taken, bases, end)
-    moved = underlay.place(insns, found, ran, used, end)
-    added = moved.to().tolist()
-    states = [
-        replace(
-            s,
-            memory=moved.image(s.memory),
-            stored=tuple(sorted({*(s.stored or ()), *added})),
-        )
-        for s in states
-    ]
-    if overlaps(states, play, scope)[2]:
-        raise runfacts.Unproven("play finds the RAM below the devices by other runs")
-    return states, play_facts(states, play, scope), moved
+    return underlay.uses_ram(_runs(tuple(images), play, held.calls), C64, VOLATILE)
 
 
 def play_facts(states, play, scope):
     """The certified run facts (:func:`awhbitahl.runfacts.certify`) of `play` called from
-    each of `states` over `scope` (a :class:`runscope.Held`: `play_scope`), its devices at
-    their `device_spans`; :class:`awhbitahl.runfacts.Unproven` where they are refused.
-    """
-    volatile = device_spans(states, play, scope)
-    return runscope.certify([s.memory for s in states], play, volatile, scope)
+    each of `states` over `scope` (a :class:`runscope.Held`: `play_scope`), of memory mapped by
+    the port where play uses the RAM below a device (docs/scope.md);
+    :class:`awhbitahl.runfacts.Unproven` where they are refused."""
+    images = [s.memory for s in states]
+    if scope.calls is None:
+        try:
+            facts = runscope.certify(images, play, VOLATILE, scope)
+            flat = not underlay.uses_ram(
+                under(states, play, scope, facts).runs, C64, VOLATILE
+            )
+        except runfacts.Unproven:
+            first = replace(scope, calls=(observe.FIRST,) * len(states))
+            if not _below(states, play, first):
+                raise
+            flat = False
+        if flat:
+            return facts
+    elif not _below(states, play, scope):
+        return runscope.certify(images, play, VOLATILE, scope)
+    return underlay.certify(images, play, VOLATILE, C64, scope.calls)
 
 
 def entry_reads(facts, states, play):
     """``(read, written)``: the registers, flags and :data:`PORT` that `play` called from
     `states` may read before it writes them, and those it writes, over the instructions and
-    transfers `facts` ran."""
+    transfers `facts` ran. Memory the port maps is read by it."""
     ops = {}
     for q in facts.executed:
         held = {s.memory[q] for s in states}.union(facts.fetches.get(q, ()))
@@ -232,7 +205,8 @@ def entry_reads(facts, states, play):
         any(PORT in at for (_, w), at in facts.accesses.items() if w is s)
         for s in (False, True)
     ]
-    read = live[play] | ({PORT} if port[0] and PORT not in facts.scratch else set())
+    by_port = facts.banks is not None or port[0] and PORT not in facts.scratch
+    read = live[play] | ({PORT} if by_port else set())
     written = frozenset().union(*(r.writes for rs in ops.values() for r in rs))
     return read, written | ({PORT} if port[1] else set())
 
@@ -265,7 +239,8 @@ def entry_room(states, psid, facts, size):
     address is lifted to the same code."""
     load, _, _, image = psid_parts(psid)
     end = load + len(image)
-    bases = {b for got in (facts.bases or {}).values() for b, _ in got}
+    pairs = facts.bases or facts.bank_bases or {}
+    bases = {b for got in pairs.values() for b, _ in got}
     used = taken_memory(states, psid, facts.accesses.values(), bases, end)
     free = np.flatnonzero(~sliding_window_view(used, size).any(axis=1))
     if not free.size:
@@ -351,9 +326,9 @@ def called(psid, scope):
         states = interrupt_play.states(got)
         entry = got[states[0].label].entry
         facts = play_facts(states, entry, held)
-        timed = masks.mask(device_spans(states, entry, held))
+        timed = masks.mask(VOLATILE)
         for (pc, store), at in facts.accesses.items():
-            if not store and timed[list(at)].any():
+            if facts.banks is None and not store and timed[list(at)].any():
                 raise runfacts.Unproven(
                     f"it loads a device at ${pc:04X}, timed as it is"
                 )
@@ -401,24 +376,25 @@ def distinct(states, scope):
 
 
 def play_synthetic(  # pylint: disable=too-many-arguments,too-many-positional-arguments
-    states, play, facts, keep=None, synthetic=True, volatile=VOLATILE, ran=()
+    states, play, facts, keep=None, synthetic=True
 ):
     """The synthetic facts (:func:`awhbitahl.synth.synth`) of `play`'s frontier over the song
     set `states` with their certified `facts`, as a function of the song set's table layout
     (a :class:`darc_cyty.extents.Layout`, or None): its objects, dispatch tables and tables
     bound the synthesized states (:func:`darc_cyty.cells.synth_bounds`). `keep` (a dict)
     gets the `layout`, the `bounds` and the result as `synth`: None where not `synthetic`.
-    `ran` (images and their :func:`underlay.runs`) leaves out what may use the RAM below a
-    device.
     """
+    volatile, machine = VOLATILE, {}
+    if facts.banks is not None:
+        volatile, machine = (), {"machine": C64.machine(VOLATILE)}
 
     def run(layout):
         bounds = {} if layout is None else cells.synth_bounds(layout)
         got = None
         if synthetic:
-            got = synth.synth(states, play, volatile, facts, quiet=True, **bounds)
-            if left := ran and underlay.unplaced(*ran, got.facts):
-                got = got._replace(facts=underlay.without(got.facts, left))
+            got = synth.synth(
+                states, play, volatile, facts, quiet=True, **machine, **bounds
+            )
         if keep is not None:
             keep.update(layout=layout, bounds=bounds, synth=got)
         return got
@@ -483,8 +459,7 @@ def player_dir(root, songs, every):
 class Player:
     """What one lift is made from: the `states` play at `play` is called from, a song each,
     `held` their scope and `facts` their certified facts; `end` that of the loaded images, `got`
-    the songs' :mod:`interrupt_play` players where the tune's interrupts call it, `moved` the
-    :class:`underlay.Underlay` of its states."""
+    the songs' :mod:`interrupt_play` players where the tune's interrupts call it."""
 
     play: int
     states: list
@@ -492,7 +467,6 @@ class Player:
     facts: object
     end: int
     got: dict = None
-    moved: underlay.Underlay = None
 
     def part(self, at):
         """The player of the songs at the indices `at`, its facts those of their runs alone."""
@@ -579,8 +553,7 @@ def lifts(  # pylint: disable=too-many-arguments,too-many-locals
         states += [replace(s, label=(i, s.label)) for s in song_states(v)]
         end = max(end, load + len(psid_parts(v)[3]))
     held = play_scope(states, psid, variants, scope)
-    states, facts, moved = separated(states, psid, play, held, end)
-    whole = Player(play, states, held, facts, end, moved=moved)
+    whole = Player(play, states, held, play_facts(states, play, held), end)
     yield from _lifted(psid, header, whole, song, info_path, options)
 
 
@@ -634,24 +607,15 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
         ram, loaded = boot_ram(psid), (psid_parts(psid)[0], one.end)
         play, states, facts = driven(states, psid, variants, one.held, facts)
         states, facts = rom_view(states, play, one.held, facts)
-    volatile = device_spans(states, play, one.held)
-    ran = ()
-    if synthetic and (one.moved or one.held.calls is not None):
-        images, held = distinct(states, one.held)
-        ran = images, _runs(images, held, play)
     if keep is None:
-        paths = (
-            play_synthetic(states, play, facts, volatile=volatile, ran=ran)
-            if synthetic
-            else None
-        )
+        paths = play_synthetic(states, play, facts) if synthetic else None
     else:
         keep.update(states=states, facts=facts, scope=one.held)
-        paths = play_synthetic(states, play, facts, keep, synthetic, volatile, ran)
+        paths = play_synthetic(states, play, facts, keep, synthetic)
     c, h, info = cgen.translate(
         ram,
         [(play, ENTRIES[1])],
-        volatile,
+        VOLATILE,
         SENSITIVE,
         loaded=loaded,
         header=header,
@@ -663,6 +627,7 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
         compact=compact,
         proof=facts,
         synthetic=paths,
+        under=under(states, play, one.held, facts),
         **({} if tables is None else {"tables": tables}),
         **path,
     )
@@ -680,10 +645,6 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
         print("interrupt player refused: its overrun rule changes it", file=sys.stderr)
         return None
     info["scope"], info["entry"] = one.held.json(), play
-    if one.moved:
-        info["underlay"] = one.moved.json()
-        if any(site["pc"] in one.moved.insns for site in info["overruns"]):
-            raise runfacts.Unproven("play overruns a table in the RAM below a device")
     status = ENTRIES[1] in info.get("status", ())
     if status:
         play_header(info, psid, variants)
