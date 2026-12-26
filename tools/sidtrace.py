@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import pathlib
 import sys
 
 import numpy as np
@@ -381,15 +382,26 @@ def main(argv=None):
         metavar=("SONG", "PRG"),
         help="0-based SONG's own C build in place of prg (a song built with its own header)",
     )
+    ap.add_argument(
+        "--song-lift",
+        nargs=2,
+        action="append",
+        default=[],
+        metavar=("SONG", "DIR"),
+        help="0-based SONG's own lift (a song of another player): the overruns.json and "
+        "song_data.json of DIR in place of --overruns and --song-data",
+    )
     args = ap.parse_args(argv)
     prgs = {int(k): path for k, path in args.song_prg}
     with open(args.psid, "rb") as f:
         psid = f.read()
-    sites = read_sites(args.overruns)
-    song_data = read_song_data(args.song_data)
+    lifted = {int(k): pathlib.Path(d) for k, d in args.song_lift}
     picked = songs(args.songs, psid) if args.songs else [default_song(psid)]
     failed = 0
     for song in picked:
+        own = lifted.get(song)
+        sites = read_sites(own / "overruns.json" if own else args.overruns)
+        song_data = read_song_data(own / "song_data.json" if own else args.song_data)
         frames = args.frames
         if args.hvsc:
             frames = song_calls(psid, song, args.hvsc)

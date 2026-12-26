@@ -1,6 +1,7 @@
 """Replay the successful lifts of an hvsc_batch run against their SIDs, without lifting again.
 
-A play lift is linked with the C64 driver, once per song with that song's start state, and
+A play lift (one for each player of the tune) is linked with the C64 driver, once per song
+with that song's start state, and
 its SID writes compared with the original's under the lift's overrun rule (sidtrace.compare),
 which has to leave the original's own writes as they are; an interrupt lift runs in step with
 the original CPU (recovery.irqrun).
@@ -81,16 +82,25 @@ def compared(source, psid, song, calls, info):
     return {"outcome": OK, "calls": calls, "writes": writes}
 
 
+def players(source, psid):
+    """``(directory, info)`` of each player's lift in `source`, the start song's first."""
+    others = [p.parent for p in source.glob(f"song*/{stages.INFO}")]
+    others.sort(key=lambda p: int(p.name.removeprefix("song")))
+    for path in [source, *others]:
+        info = json.loads((path / stages.INFO).read_text(encoding="utf-8"))
+        info["headers"] = {int(k): text for k, text in info["headers"].items()}
+        if transliterate.ENTRIES[1] in info.get("status", ()):
+            transliterate.play_header(info, psid)
+        yield path, info
+
+
 def play(source, psid, calls):
-    """The outcome of the songs' plays, `calls` the count of each in the order of the lift's
+    """The outcome of the songs' plays, `calls` the count of each in the order of the lifts'
     headers (the start song first), and each song's own."""
-    info = json.loads((source / stages.INFO).read_text(encoding="utf-8"))
-    info["headers"] = {int(k): text for k, text in info["headers"].items()}
-    if transliterate.ENTRIES[1] in info.get("status", ()):
-        transliterate.play_header(info, psid)
+    headed = [(k, *made) for made in players(source, psid) for k in made[1]["headers"]]
     songs = [
-        {"song": k, **compared(source, psid, k, n, info)}
-        for k, n in zip(info["headers"], calls, strict=True)
+        {"song": k, **compared(path, psid, k, n, info)}
+        for (k, path, info), n in zip(headed, calls, strict=True)
     ]
     outcome = next((x["outcome"] for x in songs if x["outcome"] != OK), OK)
     return {"outcome": outcome, "songs": songs}

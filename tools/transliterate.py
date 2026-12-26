@@ -7,6 +7,7 @@ into OUT_DIR, with the song data in the header. Init runs once per song on sidtr
 leaves, with play's run facts from those states certified (`play_facts`, over the calls
 `play_scope` holds) as the lift's proof, into one set of units, a header per song and a
 prologue (`cgen_init`) replaying init's I/O; each song builds with its own header (`song_build`).
+Songs whose calls run different players (`players`) are lifted apart, a set of units each.
 """
 
 import argparse
@@ -18,7 +19,7 @@ import pathlib
 import re
 import subprocess
 import sys
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from tempfile import TemporaryDirectory
 
 from awhbitahl import provenance, runfacts, synth
@@ -310,7 +311,7 @@ def _source(psid, variants, label):
 
 def play_header(info, psid, variants=()):
     """Set the status each song's play is entered with in its header and return the start
-    song's."""
+    song's, None where `info` is of another player."""
     for label, text in info["headers"].items():
         raw, song = _source(psid, variants, label)
         if played(raw):
@@ -318,7 +319,7 @@ def play_header(info, psid, variants=()):
         else:
             p = interrupt_play.found(raw, song).registers[3]
         info["headers"][label] = text + f"\n#define CGEN_PLAY_P {p}\n"
-    return info["headers"][default_song(psid)]
+    return info["headers"].get(default_song(psid))
 
 
 def play_scope(states, psid, variants=(), scope=None):
@@ -378,7 +379,77 @@ def tables_arg(value):
     return json.loads(pathlib.Path(value).read_text(encoding="utf-8"))
 
 
-def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
+def instructions(record, state, play):
+    """The instructions the calls of `play` from one start state ran, ``{pc << 8 | opcode}``:
+    `record` its certificate, `state` its image."""
+    own = record["own"]
+    ran = {play}.union(*own["edges"])
+    return {pc << 8 | op for pc in ran for op in own["fetches"].get(pc, (state[pc],))}
+
+
+def players(ran):
+    """The songs of each player, ascending lists of the indices of `ran` (each song's
+    `instructions`), by their first: two songs are of one player where most of the
+    instructions the shorter of them runs are the other's too, and so are the songs such
+    pairs join."""
+    size = [len({k >> 8 for k in own}) for own in ran]
+    out = []
+    for i, own in enumerate(ran):
+        near, far = [i], []
+        for songs in out:
+            if any(
+                2 * len({k >> 8 for k in own & ran[j]}) > min(size[i], size[j])
+                for j in songs
+            ):
+                near += songs
+            else:
+                far.append(songs)
+        out = [*far, near]
+    return sorted(map(sorted, out))
+
+
+def player_dir(root, songs, every):
+    """The directory in `root` of the lift of the player of `songs`: `root` itself for the
+    first of `every` (``info["players"]``, None one player), else its first song's."""
+    return pathlib.Path(
+        root, *([] if not every or songs == every[0] else [f"song{songs[0]}"])
+    )
+
+
+@dataclass(frozen=True)
+class Player:
+    """What one lift is made from: the `states` play at `play` is called from, a song each,
+    `held` their scope and `facts` their certified facts; `end` that of the loaded images, `got`
+    the songs' :mod:`interrupt_play` players where the tune's interrupts call it."""
+
+    play: int
+    states: list
+    held: runscope.Held
+    facts: object
+    end: int
+    got: dict = None
+
+    def part(self, at):
+        """The player of the songs at the indices `at`, its facts those of their runs alone."""
+        if len(at) == len(self.states):
+            return self
+        states = [self.states[i] for i in at]
+        held = self.held.over(self.held.calls[i] for i in at)
+        facts = play_facts(states, self.play, held)
+        return replace(self, states=states, held=held, facts=facts)
+
+    def songs(self):
+        """The labels of its songs."""
+        return [s.label for s in self.states]
+
+
+def transliterate(psid, header, **options):
+    """(c, h, info) of one player of `psid`: the first of its `lifts`, whose `options` it
+    takes, by default the start song's."""
+    return next(lifts(psid, header, **options))
+
+
+def lifts(  # pylint: disable=too-many-arguments,too-many-locals
     psid,
     header,
     lines=False,
@@ -391,56 +462,113 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
     info_path=None,
     keep=None,
     scope=None,
+    song=None,
 ):
-    """(c, h, info) of `psid` lifted once from every song's start state (`song_states`) on
-    its boot RAM, with play's certified run facts from them (`play_facts`); the C includes
-    `header`, `h` the start song's (each song's in ``info["headers"]`` by its 0-based
-    number); `lines`: with deity-informant's `#line` markers (docs/sizes.md, *Byte
-    ownership*); `compact` retains byte operations for C64 builds; `split`: `c` the
-    translation units `{file: text}` with the host's
+    """(c, h, info) of each player of `psid` (`players`), the one of `song` (default the start
+    song) first: lifted once from the start state of every song it plays (`song_states`) on
+    the boot RAM, with play's certified run facts from them (`play_facts`); the C includes
+    `header`, `h` the start song's or, of another player, its first song's (each of its songs'
+    in ``info["headers"]`` by its 0-based number); ``info["players"]``, where there are
+    several, the songs of each as they are lifted; `lines`: with deity-informant's `#line`
+    markers (docs/sizes.md, *Byte ownership*); `compact` retains byte operations for C64
+    builds; `split`: `c` the translation units `{file: text}` with the host's
     (:func:`host_unit`), else one text; `tables` the proof's table layout (`tables_arg`:
     None detected, ``none`` or a declared layout); `variants` PSIDs of the same player with
     other song data, their songs' start states in the song set too, each song's header by
     ``(i, song)`` for the `i`-th variant; `synthetic` joins play's synthetic facts
     (`play_synthetic`) for the code's paths, folding the sides they find unreachable
     (`False`: the song set's facts alone); `info_path`: where the lift writes its info as
-    JSON, its construct records beside it (deity-informant docs/folds.md); `keep` (a dict)
-    gets the stages' products: `states`, `facts`, and `play_synthetic`'s; `scope` (a
-    :class:`runscope.Asked`, None the default) the calls the facts hold over, the scope
-    held in ``info["scope"]``.
+    JSON, its construct records beside it (deity-informant docs/folds.md), that name in its
+    `player_dir` for another player; `keep` (a dict) gets the products of the last lift's
+    stages: `states`, `facts`, and `play_synthetic`'s; `scope` (a :class:`runscope.Asked`,
+    None the default) the calls the facts hold over, the scope held in ``info["scope"]``.
     """
     head = parse_sid_header(psid)
     start = default_song(psid)
     load, _, play, image = psid_parts(psid)
-    got, facts, ram, loaded = None, None, boot_ram(psid), (load, load + len(image))
+    options = {"lines": lines, "split": split, "tables": tables, "compact": compact}
+    options.update(variants=variants, synthetic=synthetic, keep=keep)
     if not played(psid):
         if head.is_basic or variants or tables is not None or lines:
             raise ValueError(
                 "machine-code SID required without variants, tables or line directives"
             )
-        timed = functools.partial(
-            interrupt_lift.translate,
-            *(psid, header, split, scope, keep),
-            info_path=info_path,
-        )
+        options["synthetic"] = False
         got, states, held, facts = called(psid, scope)
-        if facts is None:
-            return timed()
-        play = got[start].entry
-        synthetic = False
-        ram, loaded = states[0].memory, interrupt_play.program(facts, states)
-    else:
-        states = song_states(psid)
-        states.sort(key=lambda s: s.label != start)
+        made = [None]
+        if facts is not None:
+            whole = Player(got[start].entry, states, held, facts, 0, got)
+            made = list(_lifted(psid, header, whole, song, info_path, options))
+        if None in made:
+            made = [
+                interrupt_lift.translate(
+                    psid, header, split, scope, keep, info_path=info_path
+                )
+            ]
+        yield from made
+        return
+    states = song_states(psid)
+    states.sort(key=lambda s: s.label != start)
+    end = load + len(image)
     for i, v in enumerate(variants):
         states += [replace(s, label=(i, s.label)) for s in song_states(v)]
-        loaded = load, max(loaded[1], load + len(psid_parts(v)[3]))
-    if facts is None:
-        held = play_scope(states, psid, variants, scope)
-        facts = play_facts(states, play, held)
-        play, states, facts = driven(states, psid, variants, held, facts)
-        states, facts = rom_view(states, play, held, facts)
-    volatile = device_spans(states, play, held)
+        end = max(end, load + len(psid_parts(v)[3]))
+    held = play_scope(states, psid, variants, scope)
+    whole = Player(play, states, held, play_facts(states, play, held), end)
+    yield from _lifted(psid, header, whole, song, info_path, options)
+
+
+def _lifted(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    psid, header, whole, song, info_path, options
+):
+    """The :func:`_lift` of each player among the songs of `whole`, that of `song` first."""
+    own = [range(len(whole.states))]
+    if len(whole.states) > 1:
+        records = zip(whole.facts.certificates, whole.states)
+        own = players([instructions(r, s.memory, whole.play) for r, s in records])
+    labels = whole.songs()
+    own.sort(key=lambda at: song not in [labels[i] for i in at])
+    songs = [[labels[i] for i in at] for at in own]
+    for at, mine in zip(own, songs):
+        path = {}
+        if info_path is not None:
+            info_path = pathlib.Path(info_path)
+            folder = player_dir(info_path.parent, mine, songs)
+            folder.mkdir(parents=True, exist_ok=True)
+            path["info_path"] = folder / info_path.name
+        made = _lift(psid, header, whole.part(at), path, **options)
+        if made and len(songs) > 1:
+            made[2]["players"] = songs
+        yield made
+        if made is None:
+            return
+
+
+def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals
+    psid,
+    header,
+    one,
+    path,
+    *,
+    lines,
+    split,
+    tables,
+    compact,
+    variants,
+    synthetic,
+    keep,
+):
+    """(c, h, info) of the :class:`Player` `one`, `path` the keywords of where the lift writes
+    its info and the others as `lifts` takes them; None where the tune's interrupts call it
+    and its lift is no translation of what they run."""
+    play, states, facts = one.play, one.states, one.facts
+    if one.got:
+        ram, loaded = states[0].memory, interrupt_play.program(facts, states)
+    else:
+        ram, loaded = boot_ram(psid), (psid_parts(psid)[0], one.end)
+        play, states, facts = driven(states, psid, variants, one.held, facts)
+        states, facts = rom_view(states, play, one.held, facts)
+    volatile = device_spans(states, play, one.held)
     if keep is None:
         paths = (
             play_synthetic(states, play, facts, volatile=volatile)
@@ -448,7 +576,7 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
             else None
         )
     else:
-        keep.update(states=states, facts=facts, scope=held)
+        keep.update(states=states, facts=facts, scope=one.held)
         paths = play_synthetic(states, play, facts, keep, synthetic, volatile)
     c, h, info = cgen.translate(
         ram,
@@ -467,22 +595,26 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
         proof=facts,
         synthetic=paths,
         **({} if tables is None else {"tables": tables}),
-        **({} if info_path is None else {"info_path": info_path}),
+        **path,
     )
-    if got and info["unbounded"]:
+    if one.got and info["unbounded"]:
         print(
             "interrupt player refused: its lift has unbounded accesses", file=sys.stderr
         )
-        return timed()
-    if got and not interrupt_play.same(
-        psid, got, held, overrun_remap(info["overruns"])
+        return None
+    if one.got and not interrupt_play.same(
+        psid,
+        {k: one.got[k] for k in one.songs()},
+        one.held,
+        overrun_remap(info["overruns"]),
     ):
         print("interrupt player refused: its overrun rule changes it", file=sys.stderr)
-        return timed()
-    info["scope"] = held.json()
+        return None
+    info["scope"] = one.held.json()
     status = ENTRIES[1] in info.get("status", ())
     if status:
-        h = play_header(info, psid, variants)
+        play_header(info, psid, variants)
+        h = info["headers"][states[0].label]
     if split:
         return {**c, f"{stem(header)}_host.c": host_unit(header, status)}, h, info
     return c + HOST_REPLAYED, h, info
@@ -564,7 +696,7 @@ def compiler_inputs(psid, header, song, variants):
                 raise ValueError("invalid cached translation unit")
             return c, h
     c, h, info = transliterate(
-        psid, header, compact=True, split=True, variants=variants
+        psid, header, compact=True, split=True, variants=variants, song=song
     )
     if song is not None:
         h = info["headers"][song]
@@ -620,22 +752,42 @@ def compile_prg(units, name="gen", flags=()):
     return prg
 
 
-def song_builds(root, psid, c, info, header, *, annotate=True):
-    """Each song but the start song of `psid` written into its `song_build` of `root` as
-    gen/: the units `c` with its own header from ``info["headers"]``; `root`/songs lists
-    those songs, one per line. The songs' units paths."""
-    others = [k for k in info["headers"] if k != default_song(psid)]
-    out = []
-    for k in others:
-        gen = song_build(root, psid, k) / "gen"
-        gen.mkdir(parents=True, exist_ok=True)
-        paths = write(gen, c, info["headers"][k], header, annotate=annotate)
-        (gen / "units").write_text("".join(f"{p}\n" for p in paths), encoding="utf-8")
-        out.append(paths)
-    pathlib.Path(root, "songs").write_text(
-        "".join(f"{k}\n" for k in others), encoding="utf-8"
-    )
+def song_builds(root, psid, made, header, *, annotate=True):
+    """Each song but the start song of `psid` written into its `song_build` of `root` as gen/:
+    the units of its player's lift among `made` (`lifts`) with its own header from
+    ``info["headers"]``, and of another player than the start song's its overruns.json and
+    song_data.json (`reports`); `root`/songs lists those songs, one per line, and
+    `root`/players those of another player. The songs' units paths."""
+    out, listed = [], {"songs": [], "players": []}
+    for i, (c, _, info) in enumerate(made):
+        for k in info["headers"]:
+            if k == default_song(psid):
+                continue
+            gen = song_build(root, psid, k) / "gen"
+            gen.mkdir(parents=True, exist_ok=True)
+            paths = write(gen, c, info["headers"][k], header, annotate=annotate)
+            units = "".join(f"{p}\n" for p in paths)
+            (gen / "units").write_text(units, encoding="utf-8")
+            out.append(paths)
+            listed["songs"].append(k)
+            if i:
+                reports(info, gen / "overruns.json", gen / "song_data.json")
+                listed["players"].append(k)
+    for name, songs in listed.items():
+        text = "".join(f"{k}\n" for k in songs)
+        pathlib.Path(root, name).write_text(text, encoding="utf-8")
     return out
+
+
+def reports(info, overruns=None, song_data=None):
+    """Write a lift's ``info["overruns"]`` and ``info["song_data"]`` (null where the lifter has
+    none) as JSON to the paths given."""
+    if overruns:
+        text = json.dumps(info["overruns"])
+        pathlib.Path(overruns).write_text(text, encoding="utf-8")
+    if song_data:
+        text = json.dumps(info.get("song_data"))
+        pathlib.Path(song_data).write_text(text, encoding="utf-8")
 
 
 def main(argv=None):
@@ -688,14 +840,17 @@ def main(argv=None):
             None,
         )
         scope = replace(scope, hvsc=root)
-    c, h, info = transliterate(
-        psid,
-        args.header,
-        compact=True,
-        split=True,
-        tables=args.tables,
-        scope=scope,
+    made = list(
+        lifts(
+            psid,
+            args.header,
+            compact=True,
+            split=True,
+            tables=args.tables,
+            scope=scope,
+        )
     )
+    c, h, info = made[0]
     paths = write(out, c, h, args.header, annotate=not args.no_reading)
     if "cycles" in info:
         (out / "interrupts.json").write_text(
@@ -712,26 +867,20 @@ def main(argv=None):
         trap_source(out)
     if args.song_builds:
         song_builds(
-            args.song_builds, psid, c, info, args.header, annotate=not args.no_reading
+            args.song_builds, psid, made, args.header, annotate=not args.no_reading
         )
     if args.list:
         pathlib.Path(args.list).write_text(
             "".join(f"{p}\n" for p in paths), encoding="utf-8"
         )
-    if args.overruns:
-        pathlib.Path(args.overruns).write_text(
-            json.dumps(info["overruns"]), encoding="utf-8"
+    reports(info, args.overruns, args.song_data)
+    for c, _, info in made:
+        times = " ".join(f"{k} {v:.2f}s" for k, v in info["times"].items())
+        size = sum(len(t) for t in c.values())
+        print(
+            f"{out}: {len(c)} units, {size} B, {len(info['traps'])} traps, "
+            f"{len(info['headers'])} songs; scope {runscope.spell(info['scope'])}; {times}"
         )
-    if args.song_data:
-        pathlib.Path(args.song_data).write_text(
-            json.dumps(info.get("song_data")), encoding="utf-8"
-        )
-    times = " ".join(f"{k} {v:.2f}s" for k, v in info["times"].items())
-    size = sum(len(t) for t in c.values())
-    print(
-        f"{out}: {len(c)} units, {size} B, {len(info['traps'])} traps, "
-        f"{len(info['headers'])} songs; scope {runscope.spell(info['scope'])}; {times}"
-    )
     return 0
 
 

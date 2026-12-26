@@ -54,10 +54,13 @@ def has(module, name=None):
 
 
 class Lifted(ask.Stack):
-    """`ask.Stack` filled by one lift of the PSID (`transliterate.transliterate`), the lift
-    writing its info to `info_path` and its construct records beside it."""
+    """`ask.Stack` filled by one lift of the PSID (`transliterate.transliterate`), of the
+    player of `song` (default the start song), the lift writing its info to `info_path` and
+    its construct records beside it."""
 
-    def __init__(self, psid, info_path, synthetic=True, tables=None, scope=None):
+    def __init__(  # pylint: disable=too-many-arguments
+        self, psid, info_path, synthetic=True, tables=None, scope=None, *, song=None
+    ):
         super().__init__(psid, scope)
         keep = {}
         self.c, self.h, info = transliterate.transliterate(
@@ -68,6 +71,7 @@ class Lifted(ask.Stack):
             info_path=info_path,
             keep=keep,
             scope=scope,
+            song=song,
         )
         self.layout = keep.get("layout")
         vars(self).update(
@@ -144,12 +148,12 @@ def states_summary(stack):
 
 def snapshot(psid, out, song=None, synthetic=True, tables=None, *, scope=None):
     """Lift `psid` once and write its stages into directory `out`: the names written. `song`
-    (0-based, default the start song) picks the header; `synthetic`, `tables` and `scope` as
-    `transliterate.transliterate` takes them."""
+    (0-based, default the start song) picks the player and the header; `synthetic`, `tables`
+    and `scope` as `transliterate.transliterate` takes them."""
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
     with tqdm(total=3, desc="stages", unit="stage") as steps:
-        stack = Lifted(psid, out / INFO, synthetic, tables, scope)
+        stack = Lifted(psid, out / INFO, synthetic, tables, scope, song=song)
         steps.update()
         headers = stack.info["headers"]
         if song is not None and song not in headers:

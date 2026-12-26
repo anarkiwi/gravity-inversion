@@ -31,7 +31,7 @@ the variant's own file. Tools that certify distinct images (`tools/ledger.py`,
 
 | Tool | Shows |
 |---|---|
-| `tools/transliterate.py` | `scope ...` in its summary line; `info["scope"]` |
+| `tools/transliterate.py` | `scope ...` in its summary line, one a [player](players.md); `info["scope"]` |
 | `tools/stages.py` | a `scope ...` line; `scope` in `stamp.json` and `facts.json`, and each certificate record's `form`, `kind`, `calls` and `scope` |
 | `tools/why.py` | a `scope ...` line after `origin`; `scope` in `--json` |
 | `tools/stagediff.py` | `scope A -> B` where the two snapshots' scopes differ |
