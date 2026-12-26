@@ -57,9 +57,6 @@ from sidtrace import (
 )
 
 DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
-#: deity-informant's overrun rule, as `cgen` takes it (`info["overruns"]` are the sites the rule
-#: bounds, which `tools/sidtrace.py` applies to the reference).
-OVERRUN = "trap"
 #: The write bit of a key of jennings' access log (``pc << 17 | write << 16 | addr``).
 STORE = np.uint64(1 << 16)
 #: The windows ROM is read through, each with the `$01` bits that all set map it in.
@@ -591,7 +588,6 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
         lines=lines,
         split=split,
         compact=compact,
-        overrun=OVERRUN,
         proof=facts,
         synthetic=paths,
         **({} if tables is None else {"tables": tables}),
