@@ -1,6 +1,8 @@
 """Recover stream transfers and rewrite byte cursors in frozen generated C."""
 
-import re
+import string
+
+from csyntax import names, rename, state_array
 from recovery import crosshelpers
 from recovery.commandloop import project
 from recovery.shared_steps import edits as shared_edits
@@ -102,7 +104,7 @@ def local_edits(fn, var):
             yield node.start_byte, node.end_byte, name.encode()
 
 
-def rewrite(source, header, funcs, report):
+def rewrite(source, header, funcs, report, arrays=None):
     """Rename only generated array macros and unique local byte positions."""
     edits = list(set(shared_edits(funcs, report, header)))
     bindings = {}
@@ -118,19 +120,18 @@ def rewrite(source, header, funcs, report):
         boundary = start
         source = source[:start] + update + source[end:]
     for cell, role in sorted(set(roles(report))):
-        match = re.fullmatch(r"array([0-9]+)", cell.split("[")[0])
-        if not match:
+        key = cell.split("[")[0]
+        if not state_array(key, arrays):
             continue
-        key = match[0].encode()
-        name = f"{role}_{match[1]}".encode()
-        if b"#define " + key + b" " in header and name not in source + header:
-            token = rb"\b" + key + rb"\b"
-            source = re.sub(token, name, source)
-            header = re.sub(token, name, header)
+        name = f"{role}_{key[len(key.rstrip(string.digits)):]}"
+        if b"#define %s " % key.encode() in header and name not in names(
+            source, header
+        ):
+            source, header = (rename(code, {key: name}) for code in (source, header))
     return source, header
 
 
-def analyze(source, header):
+def analyze(source, header, arrays=None):
     """Return witness records and a readable source pair."""
     root, functions = parse(source)
     report = {
@@ -152,4 +153,4 @@ def analyze(source, header):
                     if line(c) == helper["call"]
                     and text(field(c, "function")) == helper["function"]
                 ]
-    return report, rewrite(source, header, functions, report)
+    return report, rewrite(source, header, functions, report, arrays)

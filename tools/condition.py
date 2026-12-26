@@ -46,7 +46,7 @@ def run(family, out, frames=None):
     d.mkdir(parents=True, exist_ok=True)
     c, h, info = transliterate.transliterate(psid, "gen.h", compact=True, split=True)
     row = {"family": family, "tune": tune}
-    units = transliterate.write(d, c, h, "gen.h")
+    units = transliterate.write(d, c, h, "gen.h", arrays=info.get("arrays"))
     prg = transliterate.compile_prg(units)
     song = sidtrace.default_song(psid)
     frames = frames or sidtrace.song_calls(psid, song, str(HVSC))

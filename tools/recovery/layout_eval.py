@@ -4,8 +4,8 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
-import re
 from tqdm import tqdm
+import csyntax
 from recovery.derive_layout import derive
 from recovery.initial import rewrite
 from recovery.layout_oracle import load, score
@@ -32,26 +32,27 @@ def translate(value, names):
     return names.get(value, value)
 
 
-def disguised(source, header):
-    """Alpha-rename globals and helpers without knowing which roles they have."""
-    names = set(
-        re.findall(
-            r"\b(?:array\d+|table\d+|[SVOKR]\d*_[A-Fa-f0-9]+|"
-            r"K\d+|rv\d+|v\d+|f\d+\w*|stream_pos_\d+)\b",
-            source,
-        )
+def generated(name, arrays=None):
+    """Whether the lifter numbered or addressed this name."""
+    return (
+        csyntax.state_array(name, arrays)
+        or csyntax.numbered(name, "table", "K", "rv", "v", "stream_pos_")
+        or csyntax.addressed(name, *"SVOKR")
+        or csyntax.numbered(name.partition("_")[0], "f")
     )
-    replacements = {name: "z" + str(i) for i, name in enumerate(sorted(names))}
 
-    def renamed(code):
-        return re.sub(
-            r"\b(\w+?)(_ORG|_LEN|_INIT|_ADC|_SBC)?\b",
-            lambda m: replacements.get(m[1], m[1]) + (m[2] or ""),
-            code,
-        )
 
+def disguised(source, header, arrays=None):
+    """Alpha-rename globals and helpers without knowing which roles they have."""
+    found = sorted(n for n in csyntax.names(source) if generated(n, arrays))
+    replacements = {name: f"z{i}" for i, name in enumerate(found)}
+    new = {
+        name + suffix: z + suffix
+        for name, z in replacements.items()
+        for suffix in ("", "_ORG", "_LEN", "_INIT", "_ADC", "_SBC")
+    }
     return translate(
-        derive(renamed(source), renamed(header)),
+        derive(csyntax.rename(source, new), csyntax.rename(header, new)),
         {v: k for k, v in replacements.items()},
     )
 
@@ -65,7 +66,12 @@ def evaluate(cases=None, raw=RAW, study=STUDY):
         load(labels if labels.exists() else LABELS / "expected.json").items(),
         unit="layout",
     ):
-        src, hdr = inputs(cases / case) if cases else rewrite(*inputs(raw / case))
+        arrays = csyntax.lifted_arrays(raw / case / "lift.c")
+        src, hdr = (
+            inputs(cases / case)
+            if cases
+            else rewrite(*inputs(raw / case), arrays=arrays)
+        )
         for name, body in zip(("lift.c", "lift.h"), (src, hdr)):
             if hashlib.sha256(body.encode()).hexdigest() != expected["sha256"][name]:
                 raise ValueError(name)
@@ -76,7 +82,7 @@ def evaluate(cases=None, raw=RAW, study=STUDY):
             for k, v in (
                 ("input", derive(src, hdr)),
                 ("raw", translate(original, aliases)),
-                ("renamed", disguised(src, hdr)),
+                ("renamed", disguised(src, hdr, arrays)),
             )
         }
     (study / "scores.json").write_text(json.dumps(results, indent=2), encoding="ascii")

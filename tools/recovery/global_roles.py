@@ -3,6 +3,7 @@
 import re
 from collections import defaultdict, deque
 from dataclasses import dataclass, field as member
+from csyntax import state_array
 from recovery.index_flow import operator
 from recovery.indirect import functions
 from recovery.layout_rewrite import extend_header, format_changes, unique
@@ -16,7 +17,6 @@ from recovery.traversal import arguments, field, line, text, PARSER
 
 ANONYMOUS = re.compile(
     r"(?P<S>S_[A-F0-9]+)|(?P<V>V\d+_f[\dA-F]+)|(?P<rv>rv\d+)"
-    r"|(?P<block>[RCB]\d+)|(?P<array>array\d+)"
     r"|(?P<state>state_[a-z]\d+_[a-f0-9]+)|(?P<column>column_[a-z]\d+_[a-f0-9]+)"
 )
 
@@ -129,7 +129,7 @@ class Transfers:
 class Flow:
     """Each function gets distinct immutable bindings and a return node."""
 
-    def __init__(self, source, header):
+    def __init__(self, source, header, arrays=None):
         self.funcs = {f.name: f for f in functions(source)}
         self.symbols = dict(DEFINE.findall(header + "\n" + source))
         self.lanes = {
@@ -139,10 +139,10 @@ class Flow:
             name
             for fn in self.funcs.values()
             for name in fn.ids
-            if ANONYMOUS.fullmatch(name) and not re.fullmatch(r"[RCB]\d+", name)
+            if ANONYMOUS.fullmatch(name) or state_array(name, arrays)
         }
         self.names.update(singletons(self.funcs.values(), header))
-        self.positions = columns(header)
+        self.positions = columns(header, arrays)
         self.names.difference_update(
             name for fn in self.funcs.values() for name in fn.bindings
         )
@@ -315,9 +315,9 @@ def fn_return(name):
     return name + "_return"
 
 
-def rewrite(source, header):
+def rewrite(source, header, arrays=None):
     """Preserve external storage symbols with private source aliases."""
-    flow = Flow(source, header)
+    flow = Flow(source, header, arrays)
     result = flow.infer()
     return emit(source, header, flow, result)
 

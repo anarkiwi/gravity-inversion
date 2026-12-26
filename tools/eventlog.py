@@ -127,7 +127,7 @@ def regions_of(
     origins_, text, cells=None, arrays=None, tables=None
 ):  # pylint: disable=too-many-arguments,too-many-positional-arguments
     """``{global: {byte offset: origin}}`` (:func:`irmodule.instrument`) of the arrays at
-    ``origins_``, the constant tables ``arrays`` maps element by element (``info["arrays"]``),
+    ``origins_``, the constant tables ``arrays`` maps element by element
     the parts of the tables of pointers ``tables`` (:func:`pointer_tables`) and the promoted
     ``cells`` (C ``text`` declaring their records)."""
     regions = {g: {0: org} for g, org in {**origins_, "cgen_k": 0}.items()}
@@ -197,7 +197,7 @@ def unfolded(c_path, out, *, view=None):
 class Player:  # pylint: disable=too-few-public-methods
     """The generated C built natively with its song data read sites instrumented; ``cells``
     maps its promoted variables (``S_8``, ``V0[1].f13``) to their original addresses,
-    ``arrays`` its constant tables to the address each element reads (``info["arrays"]``) and
+    ``arrays`` its constant tables to the address each element reads and
     ``tables`` its tables of pointers to the bytes each element is (:func:`pointer_tables`).
     """
 
@@ -505,8 +505,7 @@ def run_tune(psid, frames, song=None, *, lifted=None):
             mask,
             copies,
             info["state"].get("vars"),
-            info.get("arrays"),
-            pointer_tables(info.get("ptr_tables"), psid),
+            tables=pointer_tables(info.get("ptr_tables"), psid),
         )
         rec = player.run(song, frames, io)
     log = Log(rec, player.sites, player.origins)

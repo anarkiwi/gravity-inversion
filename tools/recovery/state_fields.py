@@ -2,6 +2,7 @@
 
 import re
 from collections import defaultdict, deque
+from csyntax import state_array
 from recovery.indirect import functions
 from recovery.index_flow import halves, operator
 from recovery.layout_rewrite import unique, extend_header, format_changes
@@ -20,7 +21,7 @@ from recovery.traversal import arguments, field, line, text
 from recovery.typed_views import Storage
 
 
-def columns(header):
+def columns(header, arrays=None):
     """Group byte views by physical base without merging overlapping spans."""
     blocks = set(re.findall(r"uint8_t\s+(\w+)\[\1_LEN\]", header))
     storage = Storage(header, blocks)
@@ -31,7 +32,7 @@ def columns(header):
     return {
         key: base
         for key in storage.defs
-        if re.fullmatch(r"array\d+", key) and (base := storage.resolve(key))
+        if state_array(key, arrays) and (base := storage.resolve(key))
     }
 
 
@@ -142,8 +143,8 @@ def sid_views(fn, defs):
 class Graph:
     """Collect consumer evidence and propagate it backwards over byte copies."""
 
-    def __init__(self, header, source_text=""):
-        self.keys = columns(header)
+    def __init__(self, header, source_text="", arrays=None):
+        self.keys = columns(header, arrays)
         self.roles = defaultdict(set)
         self.edges = defaultdict(set)
         self.records = defaultdict(list)
@@ -220,11 +221,11 @@ class Graph:
                 )
 
 
-def rewrite(source_text, header):
+def rewrite(source_text, header, arrays=None):
     """Use aliases so all external storage and index expressions stay unchanged."""
     if not re.search(r"\bc\d+_record\(", source_text):
         return source_text, header, {"locals": {}, "sites": []}
-    graph = Graph(header, source_text)
+    graph = Graph(header, source_text, arrays)
     funcs = list(functions(source_text))
     for fn in funcs:
         for key in graph.keys.keys() & fn.bindings.keys():

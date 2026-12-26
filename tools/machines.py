@@ -9,6 +9,7 @@ import re
 from awhbitahl import runfacts
 
 import condition
+import csyntax
 import machinecheck
 import machineflow
 import machinestep
@@ -45,8 +46,9 @@ def _report(families, effects, steps, text):
     return {"families": families, "steps": commands, "effects": dict(count)}
 
 
-def extract(source, out):
-    """Write the outlined C beside its header, with the full structural report."""
+def extract(source, out, arrays=None):
+    """Write the outlined C beside its header, with the full structural report; ``arrays`` the
+    lift's ``info["arrays"]``."""
     source = Path(source)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -54,7 +56,9 @@ def extract(source, out):
     if result.resolve() == source.resolve():
         raise ValueError("source and output must differ")
     families, effects, users, consumers = machineflow.analyze(source)
-    text, steps, schedule, order = machinestep.outline(source, effects, consumers)
+    text, steps, schedule, order = machinestep.outline(
+        source, effects, consumers, arrays
+    )
     header = source.with_suffix(".h")
     if header.resolve() != (out / header.name).resolve():
         (out / header.name).write_bytes(header.read_bytes())
@@ -111,8 +115,8 @@ def check(psid, out, frames):
     trace = out / "trace.json"
     trace.unlink(missing_ok=True)
     c, h, info = _lift(psid, frames)
-    (source,) = transliterate.write(out, c, h, "gen.h")
-    report, users = extract(source, out)
+    (source,) = transliterate.write(out, c, h, "gen.h", arrays=info.get("arrays"))
+    report, users = extract(source, out, info.get("arrays"))
     row = machinecheck.verify(out, psid, info, frames, report["steps"], users=users)
     row["certified"] = bool(info["certified"])
     row["objects"] = {name: a for a, name in machineflow.song_labels(h).items()}
@@ -142,7 +146,9 @@ def main(argv=None):
     if args.source.endswith(".c"):
         if args.frames is not None:
             parser.error("a frame check requires a PSID")
-        report, _ = extract(args.source, args.out)
+        report, _ = extract(
+            args.source, args.out, csyntax.lifted_arrays(Path(args.source))
+        )
     else:
         path = (
             condition.tune_path(condition.FAMILIES[args.source])

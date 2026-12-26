@@ -48,8 +48,9 @@ def simplify(path, candidate, include):
         candidate.write_bytes(original.c.text)
 
 
-def emit(path, state=None):
-    """Write a reading pair while leaving the compiler inputs untouched."""
+def emit(path, state=None, arrays=None):
+    """Write a reading pair while leaving the compiler inputs untouched; ``arrays`` the lift's
+    ``info["arrays"]``."""
     target = path.parent / "reading" / path.name
     target.parent.mkdir(exist_ok=True)
     header = path.with_name(path.stem.removesuffix("_play") + ".h")
@@ -62,7 +63,7 @@ def emit(path, state=None):
         )
         original = path
         if generated:
-            body, symbols, _ = recover(path)
+            body, symbols, _ = recover(path, arrays=arrays)
             original = Path(tmp) / "recovered.c"
             original.write_text(body, encoding="utf8")
             (Path(tmp) / header.name).write_text(symbols, encoding="utf8")

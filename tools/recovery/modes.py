@@ -235,10 +235,10 @@ def plans(funcs, keys, register):
             yield name, domain, values, tokens
 
 
-def rewrite(source_text, header):
+def rewrite(source_text, header, arrays=None):
     """Preserve branch expressions, ABI and literal types with private macros."""
     funcs = list(functions(source_text))
-    keys = columns(header)
+    keys = columns(header, arrays)
     counts = Counter(keys.values())
     keys = {name: key for name, key in keys.items() if counts[key] == 1}
     for fn in funcs:

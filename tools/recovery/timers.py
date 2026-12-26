@@ -251,10 +251,10 @@ def fields(funcs, names):
             yield call, targets.pop()
 
 
-def rewrite(source_text, header):
+def rewrite(source_text, header, arrays=None):
     """Emit private aliases and keep the original lvalues and field offsets."""
     funcs = list(functions(source_text))
-    keys = columns(header)
+    keys = columns(header, arrays)
     for fn in funcs:
         for key in keys.keys() & fn.bindings.keys():
             del keys[key]

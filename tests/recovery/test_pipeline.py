@@ -1,9 +1,11 @@
 """End-to-end reading pairs and C64 view selection."""
 
+import json
 from types import SimpleNamespace
 
 import pytest
 
+from csyntax import rename
 import reading
 from recovery import pipeline
 from recovery.check_layout_c import fingerprint
@@ -38,6 +40,42 @@ void cgen_play(void) {
     assert path.read_text(encoding="ascii") == original
     assert header.read_text(encoding="ascii") == declarations
     assert fingerprint(result, {}, True) == fingerprint(result, {}, False)
+
+
+def test_named_arrays(tmp_path):
+    """Arrays the lift lists as state recover as numbered ones do, whatever their names."""
+    source = """#include "lift.h"
+CGEN_STORAGE
+static const uint8_t table1[256]={0};
+void cgen_play(void) {
+  uint8_t v1 = array1[0];
+  array1[0] = v1 + 1;
+  uint8_t v2 = array2[0];
+  array2[0] = v2 - 1;
+  if (v2 == 1) array2[0] = table1[v1];
+  io_write(0xD400, array3[0]);
+}
+"""
+    header = """#include <stdint.h>
+#define B0_LEN 8
+extern uint8_t B0[B0_LEN];
+void io_write(uint16_t address, uint8_t value);
+#define array1 ((uint8_t *)(B0 + 0))
+#define array2 ((uint8_t *)(B0 + 2))
+#define array3 ((uint8_t *)(B0 + 4))
+#define CGEN_STORAGE
+"""
+    names = {"array1": "pos0", "array2": "counter0", "array3": "freq_lo0"}
+    given = pipeline.chain(source, header, "lift.h", False)[:2]
+    assert "stored_countdown" in given[0] and "stored_frequency_lo" in given[0]
+    path = tmp_path / "lift.c"
+    path.write_text(rename(source, names), encoding="utf8")
+    path.with_suffix(".h").write_text(rename(header, names), encoding="utf8")
+    unnamed = pipeline.recover(path)[:2]
+    assert "counter0[0]" in unnamed[0]
+    listed = {"arrays": {name: 4096 for name in names.values()}}
+    path.with_name("info.json").write_text(json.dumps(listed), encoding="utf8")
+    assert pipeline.recover(path)[:2] == tuple(rename(text, names) for text in given)
 
 
 @pytest.mark.parametrize("match", [True, False])

@@ -36,7 +36,7 @@ def lift(name, out=OUT, *, annotate=True):
     path.write_text(c, encoding="utf-8")
     memorysites.save(path, keep.get("layout"))
     if annotate:
-        reading.emit(path)
+        reading.emit(path, arrays=info.get("arrays"))
     return path, info
 
 

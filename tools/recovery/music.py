@@ -3,6 +3,7 @@
 from collections import defaultdict
 import re
 
+from csyntax import numbered, state_array
 from recovery.index_flow import operator
 from recovery.indirect import functions
 from recovery.layout_rewrite import extend_header, format_changes, unique
@@ -180,7 +181,7 @@ def _writebacks(fn, bindings, defs, roles):
     return deltas
 
 
-def _infer(fn, bindings):
+def _infer(fn, bindings, arrays):
     """Distinguish table subscripts, word values and same-lane adjustments."""
     defs = copies(fn)
     values, operands = {}, {}
@@ -200,7 +201,8 @@ def _infer(fn, bindings):
                 if not match[1] and lane in bindings:
                     roles[lane].add("frequency_index")
             elif low != high and all(
-                re.fullmatch(r"array\d+|[RCB]\d+", s) for s in (low, high)
+                state_array(s, arrays) or numbered(s, "R", "C", "B")
+                for s in (low, high)
             ):
                 operands[name] = lane, None
             elif high == low[:-2] + "hi" and (
@@ -242,14 +244,23 @@ def _delta_edits(delta, macros, taken):
     yield hi.end_byte, expr.end_byte, ")"
 
 
-def rewrite(source, header):
+def _typed(value, role, aliases, taken):
+    """Give a binding the type alias of its role at its declared width."""
+    node = field(value.parent, "type")
+    key = role, text(node)
+    if key not in aliases:
+        aliases[key] = unique("sid_" + role + "_t", taken)
+    return node.start_byte, node.end_byte, aliases[key]
+
+
+def rewrite(source, header, arrays=None):
     """Render scoped names and exact-width type aliases in the reading pair."""
     taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
     edits, aliases, evidence, names = [], {}, {}, {}
     macros = {}
     for fn in functions(source):
         bindings = dict(_bindings(fn))
-        roles, deltas = _infer(fn, bindings)
+        roles, deltas = _infer(fn, bindings, arrays)
         occupied = taken.copy()
         for name, options in roles.items():
             evidence.setdefault(fn.name, {})[name] = {
@@ -258,18 +269,16 @@ def rewrite(source, header):
             }
             if len(options) != 1:
                 continue
-            role = next(iter(options))
-            node = field(bindings[name].parent, "type")
-            key = role, text(node)
-            if key not in aliases:
-                aliases[key] = unique("sid_" + role + "_t", taken)
-            edits.append((node.start_byte, node.end_byte, aliases[key]))
+            (role,) = options
+            edits.append(_typed(bindings[name], role, aliases, taken))
             if name in deltas:
                 edits.extend(_delta_edits(deltas[name], macros, taken))
             if re.fullmatch(r"[cv]\d+", name):
-                new = unique(role, occupied)
-                names.setdefault(fn.name, {})[name] = new
-                edits.extend((n.start_byte, n.end_byte, new) for n in fn.ids[name])
+                local = names.setdefault(fn.name, {})
+                local[name] = unique(role, occupied)
+                edits.extend(
+                    (n.start_byte, n.end_byte, local[name]) for n in fn.ids[name]
+                )
     types = {alias: width for (_, width), alias in aliases.items()}
     if types:
         header = extend_header(

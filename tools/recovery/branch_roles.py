@@ -144,8 +144,8 @@ def definitions(fn, var, cfg):
 class BranchFlow(Flow):
     """Version mutable locals by write and join versions at reads."""
 
-    def __init__(self, source, header):
-        super().__init__(source, header)
+    def __init__(self, source, header, arrays=None):
+        super().__init__(source, header, arrays)
         self.versions = {}
         self.bindings = defaultdict(dict)
 
@@ -248,9 +248,9 @@ class BranchFlow(Flow):
                     self.bind(fn, cfg, var, live)
 
 
-def rewrite(source, header):
+def rewrite(source, header, arrays=None):
     """Use branch-sensitive evidence for both byte transfers and arithmetic."""
-    flow = BranchFlow(source, header)
+    flow = BranchFlow(source, header, arrays)
     arithmetic = Arithmetic(flow)
     roles = flow.infer(include_locals=True)
     extra = arithmetic.infer(roles)

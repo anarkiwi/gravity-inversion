@@ -321,7 +321,7 @@ class Arithmetic:
         return result
 
 
-def rewrite(source_text, header):
+def rewrite(source_text, header, arrays=None):
     """Apply arithmetic evidence without changing storage, widths or operations."""
-    flow = Flow(source_text, header)
+    flow = Flow(source_text, header, arrays)
     return emit(source_text, header, flow, Arithmetic(flow).infer())
