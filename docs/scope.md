@@ -64,8 +64,9 @@ Where jennings-handler's `player.find` gives every song a player at one entry
 (`tools/interrupt_play.py`), the lift is that player's, as a declared play routine's: from the
 RAM of its first call, over the documented length in calls at the player's own period, or over
 `--calls` calls of it. The player has to make the machine's SID writes in every call of the
-scope, and `tools/sidtrace.py` judges the build by those writes. Any other tune takes the
-interrupt route below, as does one whose player the certifier refuses for loading a device, or
+scope, and `tools/sidtrace.py` judges the build by those writes. Songs are taken one at a time,
+the start song first, each compared over its whole scope before the next is run, so the first
+one refused ends the search. Any other tune takes the interrupt route below, as does one whose player the certifier refuses for loading a device, or
 whose lift has an unbounded access or an overrun rule that changes its writes. The lift of a player found this
 way holds the branches its songs run over the scope, with no synthetic facts for the others.
 

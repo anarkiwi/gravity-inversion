@@ -1,6 +1,7 @@
 """Tunes without a play address, lifted as calls of the player their interrupts run."""
 
 import json
+import math
 from dataclasses import replace
 
 import pytest
@@ -74,7 +75,7 @@ def test_data_far_from_the_code_is_lifted(tmp_path):
 def test_a_setup_write_to_a_read_only_register_is_no_state():
     """Init clears the paddle register with the volume."""
     raw = tune(setup="a900 8d18d4 8d19d4 a90f 8d18d4")
-    ((_, got),) = interrupt_play.players(raw).items()
+    got = interrupt_play.players(raw)[0][0]
     assert 0xD419 in dict(got.sid)
     assert [a for a, *_ in interrupt_play.states({0: got})[0].io] == [0xD418]
     assert sidtrace.reference(raw, 1)[0] == [(0x18, 0x0F)]
@@ -83,23 +84,44 @@ def test_a_setup_write_to_a_read_only_register_is_no_state():
 def test_a_player_called_too_seldom_is_refused(monkeypatch):
     """The machine reaches fewer calls than the scope in the time they may take."""
     raw = tune()
-    got = interrupt_play.players(raw)
-    held = runscope.Held(runscope.CALLS, (300,), "given")
-    few = replace(got[0], calls=299, writes=got[0].writes[:299])
+    got = interrupt_play.found(raw, 0)
+    few = replace(got, calls=299, writes=got.writes[:299])
     monkeypatch.setattr(interrupt_play, "found", lambda *_: few)
-    with pytest.raises(Unproven, match="299 of 300 calls"):
-        interrupt_play.check(raw, got, held)
+    with pytest.raises(Unproven, match="song 0: 299 of 300 calls"):
+        interrupt_play.players(raw, runscope.Asked(calls=300))
 
 
-def test_a_length_is_taken_at_the_players_period(monkeypatch):
-    """Ten seconds hold the calls the timer makes in them."""
-    raw = tune()
-    got = interrupt_play.players(raw)
-    held = runscope.Held(runscope.LENGTH, (500,), "listed")
-    monkeypatch.setattr(runscope, "held", lambda asked, _: held)
-    monkeypatch.setattr(interrupt_play, "calls_per_second", lambda *_: 50)
-    ((calls),) = interrupt_play.scope(raw, got, None).calls
-    assert calls == pytest.approx(500 / 50 * 985248 / got[0].period, abs=1)
+def test_a_length_is_taken_at_the_players_period():
+    """Two seconds hold the calls the timer makes in them."""
+    got, held = interrupt_play.players(tune(), runscope.Asked("length", limit=2.0))
+    assert held.mode == runscope.LENGTH
+    assert held.calls == (math.ceil(2 * 985248 / got[0].period),)
+
+
+@pytest.mark.parametrize(
+    "stop, why, asked",
+    [
+        ({"calls": 4}, "4 of 5 calls come", [(2, 300), (2, 5), (0, 300), (0, 5)]),
+        ({"entry": 0}, "another entry", [(2, 300), (2, 5), (0, 300)]),
+        ({"kind": "silent"}, "silent", [(2, 300), (2, 5), (0, 300)]),
+    ],
+    ids=["ends", "another entry", "none"],
+)
+def test_no_song_is_looked_for_past_a_refused_one(monkeypatch, stop, why, asked):
+    """The start song, 2, is found and compared first; song 0 is refused, song 1 never run."""
+    whole = interrupt_play.found(tune(), 0)
+    seen = []
+
+    def found(_, song, calls=player.CALLS):
+        seen.append((song, calls))
+        return replace(whole, **{"calls": calls, **({} if song else stop)})
+
+    monkeypatch.setattr(interrupt_play, "found", found)
+    raw = bytearray(tune(songs=3))
+    raw[0x10:0x12] = (3).to_bytes(2, "big")
+    with pytest.raises(Unproven, match=f"song 0: {why}"):
+        interrupt_play.players(bytes(raw), runscope.Asked(calls=5))
+    assert seen == asked
 
 
 @pytest.mark.parametrize(
@@ -119,8 +141,7 @@ def test_other_tunes_keep_the_interrupt_route(raw):
 def test_a_rule_that_changes_the_player_is_refused(monkeypatch):
     """A lift whose overrun rule changes what is played gives way to the interrupt route."""
     raw = tune()
-    got = interrupt_play.players(raw)
-    held = runscope.Held(runscope.CALLS, (5,), "given")
+    got, held = interrupt_play.players(raw, runscope.Asked(calls=5))
     assert interrupt_play.same(raw, got, held, None)
     site = {"pc": 0x1081, "ok": [[0x1101, 0x1102]], "addr": [0x1100, 0x1102]}
     assert not interrupt_play.same(raw, got, held, sidtrace.overrun_remap([site]))
@@ -132,14 +153,12 @@ def test_a_rule_that_changes_the_player_is_refused(monkeypatch):
 def test_a_player_that_stops_being_the_machines_is_refused(monkeypatch):
     """The player is compared over the whole scope, not the calls that find it."""
     raw = tune()
-    got = interrupt_play.players(raw)
-    held = runscope.Held(runscope.CALLS, (5,), "given")
-    interrupt_play.check(raw, got, held)
+    interrupt_play.check(raw, 0, 5)
     monkeypatch.setattr(
         interrupt_play, "found", lambda *_: player.Player("foreground", calls=5)
     )
     with pytest.raises(Unproven, match="foreground within 5 calls"):
-        interrupt_play.check(raw, got, held)
+        interrupt_play.check(raw, 0, 5)
     with pytest.raises(ValueError, match="foreground after 5 of 9 calls"):
         interrupt_play.trace(raw, 9, 0)
 

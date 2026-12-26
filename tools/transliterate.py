@@ -103,21 +103,18 @@ def play_facts(states, play, scope):
     return runscope.certify([s.memory for s in states], play, VOLATILE, scope)
 
 
-def called(psid, got, scope):
-    """``(start states, scope held, certified facts)`` of the players `got` a tune without a
-    play address runs from its interrupts (:mod:`interrupt_play`); the facts None where there
-    are none or they are refused."""
-    if got:
-        states, held = interrupt_play.states(got), interrupt_play.scope(
-            psid, got, scope
-        )
-        try:
-            interrupt_play.check(psid, got, held)
-            entry = got[states[0].label].entry
-            return states, held, play_facts(states, entry, held)
-        except runfacts.Unproven as error:
-            print(f"interrupt player refused: {error}", file=sys.stderr)
-    return None, None, None
+def called(psid, scope):
+    """``(players, start states, scope held, certified facts)`` of the players a tune without
+    a play address runs from its interrupts (:func:`interrupt_play.players`), each None where
+    a song has none or they are refused."""
+    try:
+        got, held = interrupt_play.players(psid, scope)
+        states = interrupt_play.states(got)
+        entry = got[states[0].label].entry
+        return got, states, held, play_facts(states, entry, held)
+    except runfacts.Unproven as error:
+        print(f"interrupt player refused: {error}", file=sys.stderr)
+    return None, None, None, None
 
 
 def _source(psid, variants, label):
@@ -237,8 +234,7 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
             *(psid, header, split, scope, keep),
             info_path=info_path,
         )
-        got = interrupt_play.players(psid)
-        states, held, facts = called(psid, got, scope)
+        got, states, held, facts = called(psid, scope)
         if facts is None:
             return timed()
         play = got[start].entry
