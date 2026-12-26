@@ -60,6 +60,10 @@ dependencies with the awhbitahl checkout `AWHBITAHL` built and installed over th
 
 ## Interrupt-driven SIDs
 
+A tune is interrupt-driven where the PSID driver does not call a play of it again and again
+(`sidtrace.played`): its header has no play address, the start song's init takes the driver's
+interrupt over, or its play never returns.
+
 Where jennings-handler's `player.find` gives every song a player at one entry
 (`tools/interrupt_play.py`), the lift is that player's, as a declared play routine's: from the
 RAM of its first call, over the documented length in calls at the player's own period, or over

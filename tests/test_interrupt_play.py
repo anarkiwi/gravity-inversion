@@ -181,3 +181,57 @@ def test_a_rule_that_changes_the_original_is_no_match(tmp_path, monkeypatch):
     assert got["songs"] == [
         {"song": 0, "outcome": hvsc_replay.RULE, "call": 2, "writes": 2}
     ]
+
+
+def psid_tune(code):
+    """A PSID of `code` at $1000, its play at $1003."""
+    return write_psid(
+        load=0x1000, init=0x1000, play=0x1003, image=code, name="p", embed_load=True
+    )
+
+
+def replayed(tmp_path, raw, calls):
+    """The outcome of `raw` lifted over `calls` calls and replayed."""
+    sid = tmp_path / "p.sid"
+    sid.write_bytes(raw)
+    key, row = survey.catalog(tmp_path, [(sid, ["x"])], True)["files"].popitem()
+    out = tmp_path / "out" / key
+    row.update(hvsc_batch.measure(tmp_path, out, row, runscope.Asked(calls=calls)))
+    assert "failure" not in row
+    return hvsc_replay.replay(tmp_path, out, row, calls)["outcome"]
+
+
+def test_a_declared_play_the_driver_never_calls_is_not_played(tmp_path):
+    """Init takes the driver's interrupt over, so the header's play is no entry of the tune:
+    the player its handler runs is lifted. The declared play jams."""
+    irq = tune()
+    body = bytearray(irq[irq.index(bytes.fromhex("78a940")) :])
+    code = bytes.fromhex("4c0610 020000") + body
+    code = code.replace(bytes.fromhex("a9408d1403"), bytes.fromhex("a9468d1403"))
+    code = code.replace(bytes.fromhex("208010"), bytes.fromhex("208610"))
+    raw = psid_tune(code)
+    assert any(sidtrace.reference(raw, 5)[1:])
+    assert replayed(tmp_path, raw, 5) == hvsc_replay.OK
+    assert sidtrace.played(raw) == 0 and sidtrace.played(tune()) == 0
+
+
+def test_init_is_entered_with_the_drivers_registers(tmp_path):
+    """Init keeps the X and Y it is entered with where play writes them: the reference and
+    the lift hold the driver's."""
+    init, play = "4c1010 4c2010", "ad0011 8d00d4 ad0111 8d01d4 60"
+    code = bytes.fromhex(init).ljust(16, b"\xea")
+    code += bytes.fromhex("8e0011 8c0111 60").ljust(16, b"\xea") + bytes.fromhex(play)
+    raw = psid_tune(code)
+    _, x, y, _ = sidtrace.init_entry(raw, 0)
+    assert x and sidtrace.played(raw) == 0x1003
+    assert sidtrace.reference(raw, 2)[1] == [(0, x), (1, y)]
+    state = transliterate.song_states(raw)[0]
+    assert tuple(state.memory[0x1100:0x1102]) == (x, y)
+    assert replayed(tmp_path, raw, 3) == hvsc_replay.OK
+
+
+def test_a_play_that_never_returns_plays_itself():
+    """Play called once, which then writes on for ever, is a program of its own."""
+    raw = psid_tune(bytes.fromhex("60eaea ee0011 ad0011 8d00d4 4c0310"))
+    assert sidtrace.played(raw) == 0
+    assert sidtrace.played(psid_tune(bytes.fromhex("60eaea ee0011 60"))) == 0x1003

@@ -45,8 +45,10 @@ from sidtrace import (
     boot_ram,
     default_song,
     header_model,
+    init_entry,
     overrun_remap,
     play_entry,
+    played,
     psid_parts,
 )
 
@@ -68,8 +70,11 @@ STACK = range(0x100, 0x200)
 PROTOS = f"void {ENTRIES[0]}(void);\nvoid {ENTRIES[1]}(uint8_t a{{status}});\n"
 
 
-def c64_init(mem, pc, a, sid_model="6581", trace=None, *, returns=True):
-    """Init machine: init at ``pc`` with ``A = a`` on sidtrace's C64 (its `sid_model`
+def c64_init(
+    mem, pc, a, sid_model="6581", trace=None, *, returns=True, entry=None
+):  # pylint: disable=too-many-arguments,too-many-locals
+    """Init machine: init at ``pc`` with ``A = a`` and the other registers `entry` gives for
+    it (`init_entry`'s; 0 without one) on sidtrace's C64 (its `sid_model`
     SID answers hardware probes), ``mem`` left as init leaves it; (volatile writes, addresses
     stored), from the core's access log, which with its instruction starts `trace` (a list)
     gets as ``(pcs, access keys)``; only volatile and stack page writes reach Python.
@@ -83,6 +88,8 @@ def c64_init(mem, pc, a, sid_model="6581", trace=None, *, returns=True):
             io.append((addr, value))
 
     mpu, _ = wire_mpu(mem, sid_model=sid_model)
+    if entry is not None:
+        _, mpu.x, mpu.y, mpu.p = entry(a)
     writes = [STACK, *(range(lo, hi) for lo, hi in VOLATILE)]
     observe_data_access(mpu, on_write=on_write, writes=writes)
     sp, limit = mpu.sp, provenance.MAX_CYCLES if returns else MAX_CYCLES
@@ -106,7 +113,11 @@ def song_states(psid, songs=None, trace=None):
     if not songs:
         return []
     machine = functools.partial(
-        c64_init, sid_model=header_model(psid), trace=trace, returns=bool(play)
+        c64_init,
+        sid_model=header_model(psid),
+        trace=trace,
+        returns=bool(play),
+        entry=functools.partial(init_entry, psid) if play else None,
     )
     got = provenance.starts(bytes(boot_ram(psid)), init, VOLATILE, songs, machine)
     bank = bytes([psid_play_bank(play or init)])
@@ -268,7 +279,7 @@ def play_header(info, psid, variants=()):
     song's."""
     for label, text in info["headers"].items():
         raw, song = _source(psid, variants, label)
-        if parse_sid_header(raw).play_address:
+        if played(raw):
             p = play_entry(raw, song)[0][3]
         else:
             p = interrupt_play.found(raw, song).registers[3]
@@ -366,7 +377,7 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
     start = default_song(psid)
     load, _, play, image = psid_parts(psid)
     got, facts, ram, loaded = None, None, boot_ram(psid), (load, load + len(image))
-    if not head.play_address:
+    if not played(psid):
         if head.is_basic or variants or tables is not None or lines:
             raise ValueError(
                 "machine-code SID required without variants, tables or line directives"
@@ -532,7 +543,7 @@ def build(  # pylint: disable=too-many-arguments
     `song`'s header (default the start song's; ``(i, song)`` a song of the `i`-th of
     `variants`, as `transliterate` takes them), built for the C64 by `compile_prg`.
     """
-    if not parse_sid_header(psid).play_address:
+    if not played(psid):
         raise ValueError("use the native interrupt translation for a SID without play")
     c, h = compiler_inputs(psid, f"{name}.h", song, variants)
     paths = write(out_dir, c, h, f"{name}.h", annotate=False)
@@ -626,7 +637,7 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     psid = pathlib.Path(args.psid).read_bytes()
     scope = runscope.asked(args)
-    if not parse_sid_header(psid).play_address and not scope.hvsc:
+    if not played(psid) and not scope.hvsc:
         root = next(
             (
                 p
