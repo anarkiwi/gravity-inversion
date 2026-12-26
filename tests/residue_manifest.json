@@ -1,6 +1,6 @@
 {
  "pins": {
-  "deity-informant": "0.96.1",
+  "deity-informant": "0.96.2",
   "jennings-handler": "0.49.0",
   "vagrant-moses": "0.65.0",
   "levytayshun": "0.3.2",
@@ -852,24 +852,8 @@
      "table-read table0 $1866, $1868-$186B, $1874, $1879, $187E, $1880-$1890, $1892, $1894 (27 B)"
     ],
     [
-     "$1355",
-     "table-read array0 $1029-$102E, $1030-$1035 (12 B)"
-    ],
-    [
-     "$1358",
-     "table-write array0 $1029-$102E, $1030-$1035 (12 B)"
-    ],
-    [
      "$1476",
      "table-read table1 $186A-$186F, $1871-$1876 (12 B)"
-    ],
-    [
-     "$1480",
-     "table-write array0 $1029-$102E, $1030-$1035 (12 B)"
-    ],
-    [
-     "$1491",
-     "table-write array1 $107B-$1080, $1082-$1087 (12 B)"
     ],
     [
      "$14E6",
@@ -912,30 +896,6 @@
      "table-read table1 $1880-$1895, $189A-$189B, $189D, $18A0, $18A2, $18A6-$18A7, $18A9, $18AB (31 B)"
     ],
     [
-     "$15A7",
-     "table-read array2 $1065-$106A, $106C-$1071 (12 B)"
-    ],
-    [
-     "$15B6",
-     "table-read array2 $1065-$106A (6 B)"
-    ],
-    [
-     "$15C2",
-     "table-read array2 $1065-$106A, $106C-$1071 (12 B)"
-    ],
-    [
-     "$1679",
-     "table-read array3 $1028-$102D, $102F-$1034 (12 B)"
-    ],
-    [
-     "$1685",
-     "table-read array3 $1028-$102D, $102F-$1034 (12 B)"
-    ],
-    [
-     "$16A1",
-     "table-write array3 $1028-$102D, $102F-$1034 (12 B)"
-    ],
-    [
      "$16C4",
      "table-read table0 $1887-$188B, $1890-$1891, $1893, $1896, $1898, $189C-$189D, $189F, $18A1, $18A4 (15 B)"
     ],
@@ -944,36 +904,8 @@
      "table-read table0 $1886-$188A, $188F-$1890, $1892, $1895, $1897, $189B-$189C, $189E, $18A0, $18A3 (15 B)"
     ],
     [
-     "$16CA",
-     "table-read array3 $1028-$102D, $102F-$1034 (12 B)"
-    ],
-    [
-     "$16D6",
-     "table-read array4 $1040-$1045, $1047-$104C (12 B)"
-    ],
-    [
-     "$16DB",
-     "table-read array1 $107B-$1080, $1082-$1087 (12 B)"
-    ],
-    [
-     "$16E0",
-     "table-write array4 $1040-$1045, $1047-$104C (12 B)"
-    ],
-    [
-     "$16F5",
-     "table-write array4 $1040-$1045, $1047-$104C (12 B)"
-    ],
-    [
-     "$1708",
-     "table-write array0 $1029-$102E, $1030-$1035 (12 B)"
-    ],
-    [
-     "$172B",
-     "table-write array5 $1094-$1099, $109B-$10A0 (12 B)"
-    ],
-    [
      "$175A",
-     "table-read R9 $2426-$2428, $242A-$242D, $242F-$2432 (11 B)"
+     "table-read R4 $2426-$2428, $242A-$242D, $242F-$2432 (11 B)"
     ],
     [
      "$176A",
@@ -984,32 +916,8 @@
      "table-read table1 $186F-$1870, $1872-$1875, $1877, $188A-$188F, $1892-$1899, $189B, $18A6, $18A9, $18BF, $18C2-$18C6, $18C9-$18DD (51 B)"
     ],
     [
-     "$17BA",
-     "table-read array0 $1029-$102E, $1030-$1035 (12 B)"
-    ],
-    [
      "$1817",
      "table-read table0 $1873-$1879, $1881-$1882, $1886-$1887, $188B-$188E, $1890-$1891, $1893-$1897, $1899, $189D-$18A7, $18AA, $18AD, $18BA, $18BD-$18BF (40 B)"
-    ],
-    [
-     "$181A",
-     "table-write array2 $1065-$106A, $106C-$1071 (12 B)"
-    ],
-    [
-     "$194D",
-     "table-read array0 $1029-$102E, $1030-$1035 (12 B)"
-    ],
-    [
-     "$196C",
-     "table-write array0 $1029-$102E (6 B)"
-    ],
-    [
-     "$1989",
-     "table-read array0 $1029-$102E, $1030-$1035 (12 B)"
-    ],
-    [
-     "$198C",
-     "table-write array0 $1029-$102E, $1030-$1035 (12 B)"
     ]
    ],
    "replayed-init": [
@@ -1049,47 +957,47 @@
     ],
     [
      "$124D",
-     "subscript by address R11[(uint16_t)(W_33F + v54 - R11_ORG)]"
+     "subscript by address R4[(uint16_t)(W_253 + (uint8_t)(v2 + 1) - R4_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R11[(uint16_t)(W_382 + v58 - R11_ORG)]"
+     "subscript by address R4[(uint16_t)(W_72F + sid_v_state4_f05[index_v1] - R4_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R11[(uint16_t)(W_412 + v17 - R11_ORG)]"
+     "subscript by address R4[(uint16_t)(W_758 + v112 - R4_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R11[(uint16_t)(W_52D + v60 - R11_ORG)]"
+     "subscript by address R6[(uint16_t)(W_33F + v54 - R6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R12[(uint16_t)(W_276 + v8 - R12_ORG)]"
+     "subscript by address R6[(uint16_t)(W_382 + v58 - R6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R12[(uint16_t)(W_27F + v8 - R12_ORG)]"
+     "subscript by address R6[(uint16_t)(W_412 + v17 - R6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R12[(uint16_t)(W_394 + v46 - R12_ORG)]"
+     "subscript by address R6[(uint16_t)(W_52D + v60 - R6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R12[(uint16_t)(W_39D + v46 - R12_ORG)]"
+     "subscript by address R7[(uint16_t)(W_276 + v8 - R7_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R9[(uint16_t)(W_253 + (uint8_t)(v2 + 1) - R9_ORG)]"
+     "subscript by address R7[(uint16_t)(W_27F + v8 - R7_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R9[(uint16_t)(W_72F + sid_v_state4_f05[index_v1] - R9_ORG)]"
+     "subscript by address R7[(uint16_t)(W_394 + v46 - R7_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R9[(uint16_t)(W_758 + v112 - R9_ORG)]"
+     "subscript by address R7[(uint16_t)(W_39D + v46 - R7_ORG)]"
     ],
     [
      "$17C8",
