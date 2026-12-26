@@ -58,6 +58,37 @@ dependencies with the awhbitahl checkout `AWHBITAHL` built and installed over th
 (`docker/stack.Dockerfile`). `IMAGE=TAG tools/awstack.sh - CMD...` runs `CMD` in it
 ([reduce.md](reduce.md#questions)).
 
+## RAM below the devices
+
+A play that stores to `$01` can use the RAM at `$D000-$DFFF`, a shadow of the SID's registers
+say, and the devices there too. A lift tells the two apart by the address alone, so
+`transliterate.separated` gives that RAM addresses of its own before anything is certified
+(`tools/underlay.py`), and the facts, the tables and the C see one flat program:
+
+1. awhbitahl's banked orbit (`awhbitahl.banked`) over the scope records what the port maps at
+   each access of each instruction, each call entered with the port the driver sets. With every
+   call in scope it runs only where it is needed: the certified facts, followed along their
+   transfers (`underlay.keeps_io`), do not show the devices mapped in at each use of their
+   addresses, or they are refused and a first look at the calls finds such RAM.
+2. An instruction that reaches a device's address only with I/O out moves, with every
+   instruction sharing its memory: the high byte of its operand and the bytes in each start
+   state go to free pages, `info["underlay"]` (`pcs`, `from`, `to`). One that always runs with
+   I/O in stays a device access.
+3. The moved program is run again and may show no such access.
+
+An address a counted scope reaches only with I/O out is memory where it is, and nothing moves
+(`transliterate.device_spans`).
+
+`Unproven` names the instruction where no operand separates the two: one that runs with I/O
+both in and out (a C access is of one kind), a pointer or a store by the address's high byte,
+an operand play reads or stores to, RAM that is code. So are a scope of every call whose banked
+orbit does not repeat, no free memory, and an overrun of a table that moved. A player that
+interrupts call is refused before that, as its stores there are no SID writes of the machine, and
+takes the interrupt route.
+
+The port is followed from the runs into the synthetic paths: an instruction there that uses a
+device's address without I/O shown to be in is left out, and a path to it traps.
+
 ## Interrupt-driven SIDs
 
 A tune is interrupt-driven where the PSID driver does not call a play of it again and again

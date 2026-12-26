@@ -22,7 +22,7 @@ class Answers:
     """An ``observe`` hook of ``sidtrace``'s traces: every device read of a play call answers
     by ``seed``, and :meth:`writes` gives the SID writes the bus sees, with the byte a
     read-modify-write writes back before its result and without those the port gives to the
-    RAM below the SID."""
+    RAM below the SID, which a write to a device leaves as it is."""
 
     def __init__(self, seed=0):
         self.seed = seed
@@ -33,9 +33,12 @@ class Answers:
     def __call__(self, mpu, _, log):
         mem, state, last = mpu.memory, State(MODEL), [()]
         spans = [a for lo, hi in mm.VOLATILE for a in range(lo, hi)]
+        ram = {a: mem[a] for a in spans}
 
         def read(addr):
-            if len(log.calls) < 2 or not io_mapped(mem[0], mem[1]):
+            if not io_mapped(mem[0], mem[1]):
+                return ram[addr]
+            if len(log.calls) < 2:
                 return None
             reg, call = MODEL.canon(addr), len(log.calls) - 1
             self.read.add(reg)
@@ -47,6 +50,7 @@ class Answers:
 
         def write(addr, value):
             if not io_mapped(mem[0], mem[1]):
+                ram[addr] = value
                 return
             state.write(addr, value, None)
             if log.calls and addr in log.registers:
