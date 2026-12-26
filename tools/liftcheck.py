@@ -135,11 +135,11 @@ def measure(d, psid, frames):
     return out
 
 
-def song_states(psid):
-    """(play's PC, the distinct states init leaves for the songs of `psid`) on the machine
-    tools/transliterate.py lifts from."""
+def song_states(psid, songs=None):
+    """(play's PC, the distinct states init leaves for `songs` of `psid`, default all) on the
+    machine tools/transliterate.py lifts from."""
     play = sidtrace.psid_parts(psid)[2]
-    return play, sorted({s.memory for s in transliterate.song_states(psid)})
+    return play, sorted({s.memory for s in transliterate.song_states(psid, songs)})
 
 
 def violations(accesses, succ, sites, tables, starts):
@@ -248,13 +248,13 @@ def walks(states, play, sites, calls):
 
 
 def check_orbit(d, psid, calls=ORBIT_CALLS):
-    """`OK` and the calls play's orbits from each song's state ran under the lift in `d`'s
+    """`OK` and the calls play's orbits from the states of the songs lifted ran under `d`'s
     overrun sites, or the PCs whose accesses leave its bounds and the branches that take an
     arm it deleted."""
     d = pathlib.Path(d)
     sites = json.loads((d / "overruns.json").read_text("utf-8"))
     bounds = json.loads((d / "bounds.json").read_text("utf-8"))
-    play, states = song_states(psid)
+    play, states = song_states(psid, bounds.get("songs"))
     bad, arms, ran, ends = set(), set(), 0, {}
     for how, n, got, succ in walks(states, play, sites, calls):
         got = data_accesses(got, states[0])
@@ -301,6 +301,7 @@ def lift(psid, out, tables=None):
     (out / "overruns.json").write_text(json.dumps(info["overruns"]), "utf-8")
     (out / "song_data.json").write_text(json.dumps(info.get("song_data")), "utf-8")
     bounds = {"tables": extent_bounds(info.get("extents")), "starts": info["starts"]}
+    bounds["songs"] = list(info["headers"])
     (out / "bounds.json").write_text(json.dumps(bounds), "utf-8")
     (out / "extents.json").write_text(json.dumps(info.get("extents")), "utf-8")
     found, bare = info.get("unbounded"), info.get("unmirrored")

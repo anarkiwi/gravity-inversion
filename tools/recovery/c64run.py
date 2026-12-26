@@ -12,6 +12,9 @@ import sidtrace
 from recovery.objects import C64
 
 DRIVER = C64 / "driver.c"
+#: No global lies in the zero page: llvm-mos gives the address of one less a constant a zero
+#: high byte, so the program reads the wrong page or fails to link.
+LINK = ["-Wl,--threads=1", "-mlto-zp=0"]
 DIAGNOSTIC = re.compile(r"(?:fatal )?error: (.*)")
 QUOTED = re.compile(
     r"\S+\.o:\([^)]*\): |'[^']*'|\"[^\"]*\"|\b(?:0x)?[0-9a-fA-F]*\d[0-9a-fA-F]*\b"
@@ -48,7 +51,7 @@ def build(source, directory):
     prg = Path(directory) / "lift.prg"
     source = Path(source).resolve()
     command = ["mos-c64-clang", "-Os", "-I", source.parent, "-I", C64]
-    link = fixed_layout() + command + ["-Wl,--threads=1"]
+    link = fixed_layout() + command + LINK
     for stage, arguments in (
         ("compile", command + ["-c", source, "-o", "lift.o"]),
         ("compile", command + ["-c", DRIVER, "-o", "driver.o"]),

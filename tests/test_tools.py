@@ -256,14 +256,13 @@ def test_opclass():
 
 
 def test_ownership(tmp_path, capsys):
-    """Every byte of a translation is an instruction class's or an artifact's; the check bytes
-    split between the least the code needs and the sites past it; the CLI prints a row.
-    """
+    """Every byte of a translation is an instruction class's or an artifact's; the CLI prints
+    a row."""
     r = owners.ownership("commando", tmp_path / "commando")
     classes = sum(b for b, _ in r["classes"].values())
     assert r["total"] == classes + sum(r["artifacts"].values()) > r["original"] > 0
     assert set(r["artifacts"]) <= {*owners.ARTIFACTS, "unmarked"}
-    assert sum(r["checks"].values()) == r["artifacts"].get("check", 0) and r["hand"] > 0
+    assert r["hand"] > 0
     assert (
         all(n <= b for b, n in r["classes"].values()) and r["classes"]["load/store"][1]
     )

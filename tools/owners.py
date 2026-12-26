@@ -12,7 +12,7 @@ import re
 import subprocess
 from collections import Counter
 
-from deity_informant.cgen import cost, marks
+from deity_informant.cgen import marks
 from elftools.elf.elffile import ELFFile
 from cloudchaymber.isa import OPCODES
 from tqdm import tqdm
@@ -121,20 +121,17 @@ def ownership(tune, out):
     info, own, _ = build(tune, out)
     mem, e = memory((ROOT / load(tune)["psid"]).read_bytes()), info["emission"]
     found = {"classes": {k: [0, 0] for k in CLASSES}, "artifacts": Counter()}
-    redundant, checks = set(cost.redundant(e)), Counter()
     for (f, n), size in own.items():
         if f == "6502":
             row = found["classes"][opclass(int(mem[n]))]
             row[0] += size
             row[1] += 1
-        elif f == "check":
-            checks["sites" if n - 1 in redundant else "least"] += size
         found["artifacts"][f if f in ARTIFACTS else "unmarked"] += size * (f != "6502")
 
     def what(f, n):
         if f == "check":
             c = e["checks"][n - 1]
-            return f"{c['kind']} at ${c['at']:04X}{' (site)' if n - 1 in redundant else ''}"
+            return f"{c['kind']} at ${c['at']:04X}"
         return f"trap({n - 1})" if f == "trap" else f
 
     largest = sorted(
@@ -144,7 +141,6 @@ def ownership(tune, out):
     return {
         **found,
         "largest": [[size, what(*k)] for size, k in largest[:TOP]],
-        "checks": dict(checks),
         "total": sum(own.values()),
         "original": sizes.original(tune)[0],
         "hand": hand_bytes(tune, out),
@@ -157,7 +153,6 @@ def table(found):
         "Tune",
         *(f"{k} B/insn" for k in CLASSES),
         *ARTIFACTS,
-        "check sites",
         "total",
     ]
     rows = [
@@ -168,7 +163,6 @@ def table(found):
         per = [f"{b / n:.1f} ({n})" if n else "-" for b, n in r["classes"].values()]
         arts = [str(r["artifacts"].get(k, 0)) for k in ARTIFACTS]
         rest = [
-            str(r["checks"].get("sites", 0)),
             str(r["total"]),
             str(r["original"]),
             str(r["hand"]),

@@ -31,7 +31,7 @@ One lift, as `tools/transliterate.py` does it (`transliterate.transliterate` wit
 | `layout.json`, `cells.json` | darc-cyty's `Layout.json()` as the lift took it, and `Cells.json()` of `cells.cells(layout)`: its decision from the facts alone, over the bytes the runs store |
 | `because.json` | darc-cyty's `because` record of each byte of the image and each address a certified access takes (darc-cyty docs/because.md) |
 | `info.json`, `info.prov.json` | the lift's whole `info` and its construct records (deity-informant docs/folds.md) |
-| `lift.c`, `lift.h` | the single-text C the readability census reads, and song `N`'s header (default the start song's) |
+| `lift.c`, `lift.h` | the single-text C the readability census reads, and song `N`'s header (default the start song's), of the [player](players.md) song `N` runs |
 
 `--no-synth` lifts from the song set's facts alone; `--tables`, `--scope`, `--calls` and
 `--hvsc` are `transliterate.py`'s, and the scope held is printed on a second line. A

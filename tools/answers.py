@@ -1,0 +1,64 @@
+"""One device under two players: the answers a player and its translation read alike.
+
+A read of a device answers by the time it is made at, which a translation does not keep. For
+a comparison both sides read through :class:`Answers`: a byte the C64's device model
+(:data:`levytayshun.devices.MODEL`) lets the register hold after the writes made to it, drawn
+by the seed, the call, the register and the SID writes the call made before it.
+"""
+
+import zlib
+
+from deity_informant.devices import State
+from levytayshun.devices import MODEL
+from vagrant_moses import memmap as mm
+
+
+def io_mapped(ddr, port):
+    """Whether the 6510 port's direction and data bytes map I/O at ``$D000``."""
+    return mm.banking((port | ~ddr) & (mm.LORAM | mm.HIRAM | mm.CHAREN))[-1]
+
+
+class Answers:
+    """An ``observe`` hook of ``sidtrace``'s traces: every device read of a play call answers
+    by ``seed``, and :meth:`writes` gives the SID writes the bus sees, with the byte a
+    read-modify-write writes back before its result and without those the port gives to the
+    RAM below the SID."""
+
+    def __init__(self, seed=0):
+        self.seed = seed
+        #: The registers read, by canonical address.
+        self.read = set()
+        self._calls = {}
+
+    def __call__(self, mpu, _, log):
+        mem, state, last = mpu.memory, State(MODEL), [()]
+        spans = [a for lo, hi in mm.VOLATILE for a in range(lo, hi)]
+
+        def read(addr):
+            if len(log.calls) < 2 or not io_mapped(mem[0], mem[1]):
+                return None
+            reg, call = MODEL.canon(addr), len(log.calls) - 1
+            self.read.add(reg)
+            may = sorted(state.read(addr) or range(0x100))
+            at = self.seed, call, reg, len(self._calls.get(call, ()))
+            value = may[zlib.crc32(repr(at).encode()) % len(may)]
+            last[0] = mpu.pc, addr, value
+            return value
+
+        def write(addr, value):
+            if not io_mapped(mem[0], mem[1]):
+                return
+            state.write(addr, value, None)
+            if log.calls and addr in log.registers:
+                seen = self._calls.setdefault(len(log.calls) - 1, [])
+                if last[0][:2] == (mpu.pc, addr):
+                    seen.append((log.registers[addr], last[0][2]))
+                seen.append((log.registers[addr], value))
+            last[0] = ()
+
+        mem.subscribe_to_write(spans, write)
+        mem.subscribe_to_read(spans, read)
+
+    def writes(self, calls):
+        """The ``(register, value)`` writes of each of the first ``calls`` calls."""
+        return [self._calls.get(k, []) for k in range(calls)]

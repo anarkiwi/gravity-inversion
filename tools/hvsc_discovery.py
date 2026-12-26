@@ -79,7 +79,9 @@ def sample(files, seed, fold=0, folds=1):
 
 
 def lift(root, dest, row, scope, metadata=None, *, snapshot=None):
-    """Write a single translation with construct evidence, checking its content identity."""
+    """Write the start song's translation with construct evidence, checking its content
+    identity, and each other player's into its `transliterate.player_dir` of `dest`;
+    `metadata` gets the first's info, its scope the songs' of every player."""
     data = (root / row["path"]).read_bytes()
     if hashlib.sha256(data).hexdigest() != dest.name:
         raise ValueError("SID changed since catalog")
@@ -90,9 +92,10 @@ def lift(root, dest, row, scope, metadata=None, *, snapshot=None):
         )
         return list(discovery.scan(dest / stages.C))
     keep = {}
-    c, h, info = transliterate.transliterate(
+    made = transliterate.lifts(
         data, stages.HEADER, info_path=dest / stages.INFO, scope=scope, keep=keep
     )
+    c, h, info = next(made)
     memorysites.save(dest / stages.C, keep.get("layout"))
     if metadata is not None:
         metadata.update(info)
@@ -103,6 +106,12 @@ def lift(root, dest, row, scope, metadata=None, *, snapshot=None):
         (dest / stages.FACTS).write_text(json.dumps(summary), encoding="utf-8")
     (dest / stages.C).write_text(c, encoding="utf-8")
     (dest / stages.HEADER).write_text(h, encoding="utf-8")
+    for c, h, other in made:
+        out = transliterate.player_dir(dest, list(other["headers"]), other["players"])
+        (out / stages.C).write_text(c, encoding="utf-8")
+        (out / stages.HEADER).write_text(h, encoding="utf-8")
+        if info["scope"]["calls"]:
+            info["scope"]["calls"] += other["scope"]["calls"]
     return list(discovery.scan(dest / stages.C))
 
 

@@ -55,9 +55,10 @@ SONG_PRGS = $$(sed 's,.*,$(B)/song&/gen.prg,' $(B)/songs 2>/dev/null)
 $(B)/lifter.stamp: FORCE
 	$(PY) $(ROOT)/tools/lifterstamp.py $@
 
-# The translation units of one lift from every song's start state, their paths listed in
-# $(B)/gen/units beside the start song's header; every other song's units and header in its
-# own build directory's gen, those songs listed in $(B)/songs. TABLES (detected, none or a
+# The translation units of one lift a player from the start state of every song it plays: the
+# start song's listed in $(B)/gen/units beside its header; every other song's units and header
+# in its own build directory's gen, those songs listed in $(B)/songs, and those of another
+# player, with their lift's overruns.json and song_data.json, in $(B)/players. TABLES (detected, none or a
 # declared layout's JSON path, relative to the tune's directory) chooses the lift's tables;
 # LIFT_ARGS its scope (every call unless --scope length or --calls asks: docs/scope.md), the
 # documented lengths those of $(FIX).
@@ -94,7 +95,8 @@ $(B)/hand-O0.prg: src/$(TUNE).c $(B)/$(TUNE)_data.h $(DRIVER)
 check-gen: $(B)/gen.prg gen-songs $(B)/gen/overruns.json $(B)/gen/song_data.json
 	$(PY) $(ROOT)/tools/sidtrace.py $(PSID) $< $(CHECK_ARGS) --overruns $(B)/gen/overruns.json \
 	  --song-data $(B)/gen/song_data.json \
-	  $$(sed 's,.*,--song-prg & $(B)/song&/gen.prg,' $(B)/songs 2>/dev/null)
+	  $$(sed 's,.*,--song-prg & $(B)/song&/gen.prg,' $(B)/songs 2>/dev/null) \
+	  $$(sed 's,.*,--song-lift & $(B)/song&/gen,' $(B)/players 2>/dev/null)
 
 # The lift judged by tools/liftcheck.py in $(B)/liftcheck: no unbounded access, no unmirrored
 # store, -Werror clean, and the replay, play's orbit and the overrun effects OK.

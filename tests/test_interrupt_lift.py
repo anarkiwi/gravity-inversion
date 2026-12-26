@@ -5,6 +5,7 @@ import json
 import os
 import pathlib
 import subprocess
+import sys
 
 import pytest
 from cloudchaymber.isa import OPCODES
@@ -148,4 +149,27 @@ def test_soundmonitor(tmp_path):
             [str(path), str(tmp_path), "--header", "sound.h", "--verify-interrupts"]
         )
         == 0
+    )
+
+
+def test_a_lift_and_its_replay_start_from_one_cache(tmp_path):
+    """The machine a replay boots takes its power-on RAM from where the recorder's did."""
+    tune = tmp_path / "t.sid"
+    tune.write_bytes(_tune())
+    code = """
+import pathlib, sys
+import interrupt_lift, transliterate
+from jennings_handler import interrupt
+from pysidtracker.testing import default_cache
+lift = default_cache()
+from recovery import irqrun
+seen = []
+interrupt.verify_translation = lambda *_: seen.append(default_cache()) or 0
+irqrun.run("a.so", sys.argv[1], {1: 1})
+assert seen == [lift] and lift.is_absolute(), (lift, seen)
+"""
+    env = {k: v for k, v in os.environ.items() if k != "PYSID_TUNECACHE"}
+    env["PYTHONPATH"] = os.pathsep.join(sys.path)
+    subprocess.run(
+        [sys.executable, "-c", code, tune], cwd=tmp_path, env=env, check=True
     )

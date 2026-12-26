@@ -488,7 +488,10 @@ def run_tune(psid, frames, song=None, *, lifted=None):
 
     song = sidtrace.default_song(psid) if song is None else song
     with tempfile.TemporaryDirectory() as tmp:
-        c, h, info = lifted or transliterate.transliterate(psid, "gen.h")
+        if not lifted:
+            c, _, info = transliterate.transliterate(psid, "gen.h", song=song)
+            lifted = c, info["headers"][song], info
+        c, h, info = lifted
         c_path = pathlib.Path(tmp) / "gen.c"
         c_path.write_text(c, encoding="utf-8")
         c_path.with_suffix(".h").write_text(h, encoding="utf-8")

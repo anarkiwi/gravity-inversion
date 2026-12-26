@@ -1,13 +1,13 @@
 {
  "pins": {
-  "deity-informant": "0.92.1",
-  "jennings-handler": "0.36.0",
-  "vagrant-moses": "0.53.0",
+  "deity-informant": "0.96.2",
+  "jennings-handler": "0.49.0",
+  "vagrant-moses": "0.65.0",
   "levytayshun": "0.3.2",
-  "jennings": "0.51.2",
-  "cloudchaymber": "0.16.2",
-  "awhbitahl": "0.12.1",
-  "pysidtracker": "0.78.0"
+  "jennings": "0.58.0",
+  "cloudchaymber": "0.21.0",
+  "awhbitahl": "0.17.0",
+  "pysidtracker": "0.80.0"
  },
  "causes": {
   "automatas": {
@@ -22,6 +22,7 @@
    "replayed-init": "init runs on the host once per song and is not translated: the prologue cgen_init replays the I/O writes its run leaves (CGEN_IO), its RAM effect being the song's header"
   },
   "emomyst": {
+   "address-dispatch": "Song tables read at a constant base plus an index ($124D, $17C8, $19AB, $1A00): the object holding the bytes the runs read starts at another address than the base the instruction names, as W_336 at $244E in C6 at $2448, so the subscript keeps the base less the object's address.",
    "code-as-data": "span C0 $1000-$24A1 holds the whole image: init's relocator reads and patches the operands its relocation table lists by subscripts of C0 with their 16-bit addresses, and init's voice pointers and its helper's patched operand are bounds-checked reads of C0, while play's song and pattern pointer reads, checked against the loaded object (B0, B0c1), meet it where that object's runs lie in the code, so init's and play's code ($1000-$1B54, one site per set of accesses reaching it) is held; the effect offset table at $1A03 inside the code is read at $1A00 by a byte index, whose interval reaches the code after it; init's relocation loop, cut into its own piece with an int counter (wayward-eagle's counted loop), reads the relocation table R62 by subscripts whose type-bounded intervals meet the code too",
    "deopt": "trap unrun: copies and branch sides no song ran (code the runs never executed), kept as deopts; $1947, $19BE and $1A00 (trap ind): the effect dispatch through $18B9 keeps the targets its runs took, so an effect byte within the index's bound whose target no song ran traps",
    "duplicate-code": "Instructions held by more than one C function (code init's lift and play's lift both print, or a procedure's fall-through held per procedure) and instructions the structuring prints in more than one place in one function (a shared tail or tail call printed in place per edge into it).",
@@ -51,11 +52,9 @@
    "deopt": "trap unrun: a branch side the runs never took, kept as a deopt"
   },
   "ghouls": {
-   "code-as-data": "span C1 $2980-$A013 holds init's code ($2980-$29E6, $6110-$6122, $6153-$622D, $7316-$733E) and play's ($6234-$6CB6 runs): init's copy loop stores through its 16-bit copy pointers into C1, its song setup reads the song list and records through C1's bounds-checked reader and subscripts C1 by the 16-bit addresses it loads, and the song pointers' CGEN_IX subscripts of C1 by the 16-bit pointer at $6234 reach it; the per-voice cells init clears that are not promoted are held as regions inside it",
    "deopt": "$6368, $6555 and $6744 (trap ind): each voice's command dispatch reads its target from the command tables at $6C37/$6C4C/$6C61; a computed jump keeps the targets its runs took, so a command byte within the index's bound whose target no song ran traps",
    "invalid-input-guard": "$6368 a song command byte outside $80-$94 indexing the command table past its extent (the next object); $6AC3 and $6ACA the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it",
-   "replayed-init": "init runs on the host once per song and is not translated: the prologue cgen_init replays the I/O writes its run leaves (CGEN_IO), its RAM effect being the song's header",
-   "unwritten-held": "span C3 $6CB7-$9E06 reaches past the loaded image ($2980-$733E) to the hull of play's song pointer reads at $6234 (B0c0, B0c2-B0c5), whose pointer bytes bound them only by type; no init run or store writes $86E9-$914E of it"
+   "replayed-init": "init runs on the host once per song and is not translated: the prologue cgen_init replays the I/O writes its run leaves (CGEN_IO), its RAM effect being the song's header"
   },
   "incoherent": {
    "duplicate-code": "Instructions held by more than one C function (code init's lift and play's lift both print, or a procedure's fall-through held per procedure) and instructions the structuring prints in more than one place in one function (a shared tail or tail call printed in place per edge into it).",
@@ -269,12 +268,28 @@
      "table-read table21 $0D44, $0D4B, $0D4E-$0D52, $0D54, $0D56, $0D58-$0D64 (22 B)"
     ],
     [
+     "$08C7",
+     "table-read array26 $0CA9-$0CAE, $0CB0-$0CB5 (12 B)"
+    ],
+    [
      "$08CC",
      "table-write array26 $0CA9-$0CAE, $0CB0-$0CB5 (12 B)"
     ],
     [
+     "$08CF",
+     "table-read array25 $0CAA-$0CAF, $0CB1-$0CB6 (12 B)"
+    ],
+    [
+     "$08DE",
+     "table-read array26 $0CA9-$0CAE, $0CB0-$0CB5 (12 B)"
+    ],
+    [
      "$08E3",
      "table-write array26 $0CA9-$0CAE, $0CB0-$0CB5 (12 B)"
+    ],
+    [
+     "$08E6",
+     "table-read array25 $0CAA-$0CAF, $0CB1-$0CB6 (12 B)"
     ],
     [
      "$08EE",
@@ -613,6 +628,18 @@
      "table-read table26 $1139-$113A, $113D-$113E, $1140-$1141, $1144-$1145, $1147-$114D, $114F-$1150, $1152-$1154, $1156, $1159-$115A, $115C-$1160, $1165-$1168, $116A-$116C, $116E-$1170, $1172-$1174, $1176-$1178, $117A-$117B (46 B)"
     ],
     [
+     "$0B52",
+     "table-read array29 $0CAB-$0CB0, $0CB2-$0CB7 (12 B)"
+    ],
+    [
+     "$0B55",
+     "table-write array29 $0CAB-$0CB0, $0CB2-$0CB7 (12 B)"
+    ],
+    [
+     "$0B5A",
+     "table-read array28 $0CAC-$0CB1, $0CB3-$0CB8 (12 B)"
+    ],
+    [
      "$0B5D",
      "table-read array12 $0C82-$0C87, $0C89-$0C8E (12 B)"
     ],
@@ -746,7 +773,7 @@
    "hull-gap": [
     [
      "$13F4",
-     "table-read table5 $1555, $1557-$155B, $155D-$1563, $1565-$1583, $1585-$158D, $158F-$1591, $1593, $1595-$1599, $159B-$15A7, $15A9, $15AB-$15AF, $15B1-$15BB (92 B)"
+     "table-read table6 $1555, $1557-$155B, $155D-$1563, $1565-$1583, $1585-$158D, $158F-$1591, $1593, $1595-$1599, $159B-$15A7, $15A9, $15AB-$15AF, $15B1-$15BB (92 B)"
     ],
     [
      "$13FD",
@@ -754,11 +781,11 @@
     ],
     [
      "$1406",
-     "table-read table5 $1555-$155B, $155D-$1563, $1565-$1567, $1569-$1571, $1573, $1575-$1583, $1585, $1587-$1593, $1595, $1597-$159B, $159D-$15A1, $15A3, $15A5-$15AB, $15AD-$15B3, $15B5-$15BB, $15BD-$15C3, $15C5-$15C7, $15C9-$15CD, $15CF-$15D1 (107 B)"
+     "table-read table6 $1555-$155B, $155D-$1563, $1565-$1567, $1569-$1571, $1573, $1575-$1583, $1585, $1587-$1593, $1595, $1597-$159B, $159D-$15A1, $15A3, $15A5-$15AB, $15AD-$15B3, $15B5-$15BB, $15BD-$15C3, $15C5-$15C7, $15C9-$15CD, $15CF-$15D1 (107 B)"
     ],
     [
      "$1410",
-     "table-read table6 $15F1-$15F7, $15F9-$15FF, $1601-$1603, $1605-$160D, $160F, $1611-$161F, $1621, $1623-$162F, $1631, $1633-$1637, $1639-$163D, $163F, $1641-$1647, $1649-$164F, $1651-$1657, $1659-$165F, $1661-$1663, $1665-$1669, $166B-$166D (107 B)"
+     "table-read table5 $15F1-$15F7, $15F9-$15FF, $1601-$1603, $1605-$160D, $160F, $1611-$161F, $1621, $1623-$162F, $1631, $1633-$1637, $1639-$163D, $163F, $1641-$1647, $1649-$164F, $1651-$1657, $1659-$165F, $1661-$1663, $1665-$1669, $166B-$166D (107 B)"
     ],
     [
      "$1420",
@@ -799,18 +826,6 @@
    ]
   },
   "ghouls": {
-   "code-as-data": [
-    [
-     "$7316",
-     "C2 $7316-$733E (41 B): O0_0@$6234, O0_10@$6234, O0_11@$6234, O0_12@$6234, O0_13@$6234, O0_14@$6234, O0_15@$6234, O0_16@$6234, O0_17@$6234, O0_18@$6234, O0_19@$6234, O0_1@$6234, O0_20@$6234, O0_21@$6234, O0_22@$6234, O0_23@$6234, O0_24@$6234, O0_25@$6234, O0_26@$6234, O0_27@$6234, O0_28@$6234, O0_29@$6234, O0_2@$6234, O0_30@$6234, O0_31@$6234, O0_32@$6234, O0_33@$6234, O0_34@$6234, O0_35@$6234, O0_3@$6234, O0_4@$6234, O0_5@$6234, O0_6@$6234, O0_7@$6234, O0_8@$6234, O0_9@$6234"
-    ]
-   ],
-   "unwritten-held": [
-    [
-     "$86E9",
-     "C2 $86E9-$914E (2662 B): O0_0@$6234, O0_10@$6234, O0_11@$6234, O0_12@$6234, O0_13@$6234, O0_14@$6234, O0_15@$6234, O0_16@$6234, O0_17@$6234, O0_18@$6234, O0_19@$6234, O0_1@$6234, O0_20@$6234, O0_21@$6234, O0_22@$6234, O0_23@$6234, O0_24@$6234, O0_25@$6234, O0_26@$6234, O0_27@$6234, O0_28@$6234, O0_29@$6234, O0_2@$6234, O0_30@$6234, O0_31@$6234, O0_32@$6234, O0_33@$6234, O0_34@$6234, O0_35@$6234, O0_3@$6234, O0_4@$6234, O0_5@$6234, O0_6@$6234, O0_7@$6234, O0_8@$6234, O0_9@$6234"
-    ]
-   ],
    "replayed-init": [
     [
      "$6110",
@@ -820,7 +835,7 @@
    "deopt": [
     [
      "$6C8C",
-     "trap(18) unrun"
+     "trap(2) unrun"
     ]
    ]
   },
@@ -828,7 +843,7 @@
    "code-as-data": [
     [
      "$1939",
-     "C2 $1939-$1953 (27 B): O0_0@$124D, O0_10@$124D, O0_11@$124D, O0_12@$124D, O0_13@$124D, O0_14@$124D, O0_15@$124D, O0_16@$124D, O0_17@$124D, O0_18@$124D, O0_19@$124D, O0_1@$124D, O0_20@$124D, O0_21@$124D, O0_22@$124D, O0_23@$124D, O0_24@$124D, O0_25@$124D, O0_26@$124D, O0_27@$124D, O0_28@$124D, O0_29@$124D, O0_2@$124D, O0_30@$124D, O0_31@$124D, O0_32@$124D, O0_33@$124D, O0_34@$124D, O0_35@$124D, O0_36@$124D, O0_38@$124D, O0_39@$124D, O0_3@$124D, O0_40@$124D, O0_41@$124D, O0_42@$124D, O0_43@$19D3, O0_44@$19DB, O0_45@$1AC1, O0_4@$124D, O0_5@$124D, O0_6@$124D, O0_7@$124D, O0_8@$124D, O0_9@$124D, table8@$1802"
+     "C2 $1939-$1953 (27 B): table0@$124D, table0@$1802, table0@$258C, table1@$124D, table2@$1802, table3@$124D, table4@$124D, table5@$124D, table6@$1802"
     ]
    ],
    "hull-gap": [
@@ -841,16 +856,8 @@
      "table-read table1 $186A-$186F, $1871-$1876 (12 B)"
     ],
     [
-     "$14C9",
-     "table-read table2 $108E-$1093, $1095-$109A (12 B)"
-    ],
-    [
-     "$14D1",
-     "table-read table2 $108F-$1094, $1096-$109B (12 B)"
-    ],
-    [
      "$14E6",
-     "table-read table4 $1841-$1845, $1847-$1849, $184B-$184D (11 B)"
+     "table-read table2 $1841-$1845, $1847-$1849, $184B-$184D (11 B)"
     ],
     [
      "$14ED",
@@ -858,23 +865,23 @@
     ],
     [
      "$14F8",
-     "table-read table4 $1842-$1843 (2 B)"
+     "table-read table2 $1842-$1843 (2 B)"
     ],
     [
      "$14FF",
-     "table-read table5 $185A-$1863, $1865-$1867 (13 B)"
+     "table-read table4 $185A-$1863, $1865-$1867 (13 B)"
     ],
     [
      "$150D",
-     "table-read table4 $1841-$1843, $1846, $1848-$1849 (6 B)"
+     "table-read table2 $1841-$1843, $1846, $1848-$1849 (6 B)"
     ],
     [
      "$1514",
-     "table-read table5 $185A-$1863, $1865-$1866 (12 B)"
+     "table-read table4 $185A-$1863, $1865-$1866 (12 B)"
     ],
     [
      "$154A",
-     "table-read table6 $18E8-$18FD, $1902-$1903, $1905, $1908, $190A, $190E-$190F, $1911, $1913 (31 B)"
+     "table-read table5 $18E8-$18FD, $1902-$1903, $1905, $1908, $190A, $190E-$190F, $1911, $1913 (31 B)"
     ],
     [
      "$1553",
@@ -882,7 +889,7 @@
     ],
     [
      "$156A",
-     "table-read table6 $18E8-$18FD, $1902-$1903, $1905, $1908, $190A, $190E-$190F, $1911, $1913 (31 B)"
+     "table-read table5 $18E8-$18FD, $1902-$1903, $1905, $1908, $190A, $190E-$190F, $1911, $1913 (31 B)"
     ],
     [
      "$1570",
@@ -898,11 +905,11 @@
     ],
     [
      "$175A",
-     "table-read R19 $2426-$2428, $242A-$242D, $242F-$2432 (11 B)"
+     "table-read R4 $2426-$2428, $242A-$242D, $242F-$2432 (11 B)"
     ],
     [
      "$176A",
-     "table-read table6 $18D7-$18D8, $18DA-$18DD, $18DF, $18F2-$18F7, $18FA-$1901, $1903, $190E, $1911, $1927, $192A-$192E, $1931-$1945 (51 B)"
+     "table-read table5 $18D7-$18D8, $18DA-$18DD, $18DF, $18F2-$18F7, $18FA-$1901, $1903, $190E, $1911, $1927, $192A-$192E, $1931-$1945 (51 B)"
     ],
     [
      "$1770",
@@ -919,50 +926,148 @@
      "24 I/O writes"
     ]
    ],
-   "deopt": [
+   "address-dispatch": [
     [
-     "$19EB",
-     "trap(46) unrun"
+     "$124D",
+     "subscript by address C6[(uint16_t)(W_336 + v54 - C6_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address C6[(uint16_t)(W_379 + v58 - C6_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address C6[(uint16_t)(W_409 + v17 - C6_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address C6[(uint16_t)(W_49D + v28 - C6_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address C6[(uint16_t)(W_524 + v60 - C6_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address C6[(uint16_t)(W_739 + sid_v_state4_f04[index_v1] - C6_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address C6[(uint16_t)(W_751 + sid_v_state4_f04[index_v1] - C6_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address R4[(uint16_t)(W_253 + (uint8_t)(v2 + 1) - R4_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address R4[(uint16_t)(W_72F + sid_v_state4_f05[index_v1] - R4_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address R4[(uint16_t)(W_758 + v112 - R4_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address R6[(uint16_t)(W_33F + v54 - R6_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address R6[(uint16_t)(W_382 + v58 - R6_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address R6[(uint16_t)(W_412 + v17 - R6_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address R6[(uint16_t)(W_52D + v60 - R6_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address R7[(uint16_t)(W_276 + v8 - R7_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address R7[(uint16_t)(W_27F + v8 - R7_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address R7[(uint16_t)(W_394 + v46 - R7_ORG)]"
+    ],
+    [
+     "$124D",
+     "subscript by address R7[(uint16_t)(W_39D + v46 - R7_ORG)]"
+    ],
+    [
+     "$17C8",
+     "subscript by address C5[(uint16_t)(W_7CC + v2 - C5_ORG)]"
+    ],
+    [
+     "$17C8",
+     "subscript by address C5[(uint16_t)(W_7D0 + v2 - C5_ORG)]"
+    ],
+    [
+     "$17C8",
+     "subscript by address C5[(uint16_t)(W_7D4 + v2 - C5_ORG)]"
+    ],
+    [
+     "$19AB",
+     "subscript by address C6[(uint16_t)(W_A44 + v4 - C6_ORG)]"
+    ],
+    [
+     "$19AB",
+     "subscript by address C6[(uint16_t)(W_B20 + v4 - C6_ORG)]"
     ],
     [
      "$1A00",
-     "trap(47) ind"
+     "subscript by address C6[(uint16_t)(W_A44 + v3 - C6_ORG)]"
+    ]
+   ],
+   "deopt": [
+    [
+     "$19EB",
+     "trap(9) unrun"
+    ],
+    [
+     "$1A00",
+     "trap(10) ind"
     ],
     [
      "$1ACC",
-     "trap(38) path"
+     "trap(3) path"
     ],
     [
      "$1AD5",
-     "trap(39) path"
+     "trap(4) path"
     ],
     [
      "$1AE0",
-     "trap(40) path"
+     "trap(5) path"
     ],
     [
      "$1AF8",
-     "trap(36) unrun"
+     "trap(1) unrun"
     ],
     [
      "$1B06",
-     "trap(41) unrun"
+     "trap(6) unrun"
     ],
     [
      "$1B15",
-     "trap(37) unrun"
+     "trap(2) unrun"
     ],
     [
      "$1B2D",
-     "trap(49) unrun"
+     "trap(11) unrun"
     ],
     [
      "$1B31",
-     "trap(42) unrun"
+     "trap(7) unrun"
     ],
     [
      "$1B40",
-     "trap(43) path"
+     "trap(8) path"
     ]
    ],
    "duplicate-code": [
@@ -1151,7 +1256,7 @@
    "invalid-input-guard": [
     [
      "$6368",
-     "trap(2) index"
+     "trap(1) index"
     ]
    ]
   },
@@ -1159,7 +1264,7 @@
    "invalid-input-guard": [
     [
      "$1947",
-     "trap(33) index"
+     "trap(0) index"
     ]
    ]
   },

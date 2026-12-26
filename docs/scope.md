@@ -31,7 +31,7 @@ the variant's own file. Tools that certify distinct images (`tools/ledger.py`,
 
 | Tool | Shows |
 |---|---|
-| `tools/transliterate.py` | `scope ...` in its summary line; `info["scope"]` |
+| `tools/transliterate.py` | `scope ...` in its summary line, one a [player](players.md); `info["scope"]` |
 | `tools/stages.py` | a `scope ...` line; `scope` in `stamp.json` and `facts.json`, and each certificate record's `form`, `kind`, `calls` and `scope` |
 | `tools/why.py` | a `scope ...` line after `origin`; `scope` in `--json` |
 | `tools/stagediff.py` | `scope A -> B` where the two snapshots' scopes differ |
@@ -60,12 +60,17 @@ dependencies with the awhbitahl checkout `AWHBITAHL` built and installed over th
 
 ## Interrupt-driven SIDs
 
+A tune is interrupt-driven where the PSID driver does not call a play of it again and again
+(`sidtrace.played`): its header has no play address, the start song's init takes the driver's
+interrupt over, or its play never returns.
+
 Where jennings-handler's `player.find` gives every song a player at one entry
 (`tools/interrupt_play.py`), the lift is that player's, as a declared play routine's: from the
 RAM of its first call, over the documented length in calls at the player's own period, or over
 `--calls` calls of it. The player has to make the machine's SID writes in every call of the
-scope, and `tools/sidtrace.py` judges the build by those writes. Any other tune takes the
-interrupt route below, as does one whose player the certifier refuses for loading a device, or
+scope, and `tools/sidtrace.py` judges the build by those writes. Songs are taken one at a time,
+the start song first, each compared over its whole scope before the next is run, so the first
+one refused ends the search. Any other tune takes the interrupt route below, as does one whose player the certifier refuses for loading a device, or
 whose lift has an unbounded access or an overrun rule that changes its writes. The lift of a player found this
 way holds the branches its songs run over the scope, with no synthetic facts for the others.
 

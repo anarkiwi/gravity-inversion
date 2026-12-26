@@ -2,16 +2,14 @@
 
 import hashlib
 import json
-import os
 from pathlib import Path
 import subprocess
 
 from jennings_handler import interrupt, sid_image
 
+import runscope  # pylint: disable=unused-import
 from recovery.c64run import failure
-from recovery.objects import C64, object_bytes
-
-TUNECACHE = C64.parent / "fixtures" / "tunecache"
+from recovery.objects import object_bytes
 
 
 def build(source, directory):
@@ -31,7 +29,6 @@ def build(source, directory):
 
 def run(library, sid, cycles):
     """SID writes each song's translation makes in step with the original CPU."""
-    os.environ.setdefault("PYSID_TUNECACHE", str(TUNECACHE))
     image = sid_image(Path(sid).read_bytes())
     try:
         writes = [

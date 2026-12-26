@@ -690,10 +690,11 @@ class Census:  # pylint: disable=too-many-instance-attributes
         )
 
     def _procedures(self):
-        """The original's procedure entries: init, play and every target of a JSR of the
-        lift's instructions, its operand in the loaded image or as init leaves it, or each
-        target `info["jumps"]` gives a JSR whose operand the program writes."""
-        out = {self.init, self.play}
+        """The original's procedure entries: init, play, the stub that enters play as the
+        driver does (`info["entry"]`) and every target of a JSR of the lift's instructions,
+        its operand in the loaded image or as init leaves it, or each target `info["jumps"]`
+        gives a JSR whose operand the program writes."""
+        out = {self.init, self.play, self.info.get("entry", self.play)}
         jumps = {int(k): v for k, v in self.info["jumps"].items()}
         for mem in (self.image, self.post_init):
             for s in self.info["starts"]:

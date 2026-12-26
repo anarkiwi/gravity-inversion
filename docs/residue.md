@@ -68,7 +68,7 @@ program's meaning: the accesses through it count where they are printed as resid
 | `constant-voice`: unstructured control | an `io_write` at a constant SID address belonging to a proven voice family at that PC | instruction PC | register |
 | `extra-decisions`: lift complexity | decision points that are no original branch: an atom of a condition naming an opcode cell that is no flag; and per function, the atoms beyond its original branches | the cell; function entry | the cell; `n decision points, m original branches` |
 | `duplicate-code`: duplicate emission | each printed copy of an original instruction past its first (`info["emission"]["copies"]`: a tail the structuring prints in place, a callee inlined at several sites, an instruction several lift nodes hold); separate instructions of the original are no copies | the instruction | `copy i of n` |
-| `duplicate-check`: redundant check | each check past one per pointer definition whose region the lift leaves unproven, and each trap path past one per check (`cost.redundant` over `info["emission"]["checks"]`) | the check's instruction | the check's kind and the definitions it checks |
+| `duplicate-check`: redundant check | each trap path past one per check (`cost.sites` over `info["emission"]`) | the check's instruction | the trap and which path |
 | `invalid-input-guard`: guard on invalid input (informational) | a trap every guard of which traps input the original's meaning does not define, or that only the entry guard implies (below) | the trap's pc (for a check hoisted to a pointer's definition, the store completing the pointer, `Program.slack`) | `trap(k)` and its kind |
 
 The hull census uses single-PC `table-read` and `table-write` constructs
@@ -94,7 +94,8 @@ y)`), where an object offset (`R0[0x22 + v5]`) is none. A dispatcher call whose 
 an address operand cell (`rdC2(V1_f3D[v1] << 8 | V1_f3C[v1], y)`) translates that cell's
 instruction and is counted there, at its pc and per copy.
 
-A function is a **procedure** of the original when its entry is init, play or the target of a
+A function is a **procedure** of the original when its entry is init, play, the stub that enters
+play as the PSID driver does (`info["entry"]`) or the target of a
 `JSR` of the lift's instructions (its operand in the loaded image or as init leaves it, or each
 target `info["jumps"]` gives for a `JSR` whose operand the program writes), or when it is an
 instance function (`index`: the copies of an unrolled body, [constructs.md](constructs.md)'s

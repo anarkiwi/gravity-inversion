@@ -283,6 +283,21 @@ def test_replay(tmp_path):
     assert outcome(text) == "writes differ"
 
 
+@pytest.mark.parametrize("keys", [int, str], ids=["made", "loaded"])
+def test_replay_names_the_trap(keys):
+    """A trap has its guard's kind and its instruction's address, a runtime helper's its kind,
+    whether the lift was just made or its info read back."""
+    info = {
+        "trap_info": {
+            keys(3): {"kind": "path", "pc": 0x10A0, "guards": [{"at": 0x10A9}]}
+        },
+        "runtime_traps": {keys(0xFFFF): "unheld"},
+    }
+    assert hvsc_replay.trapped(info, 3) == {"outcome": "trap path", "at": "$10a9"}
+    assert hvsc_replay.trapped(info, 0xFFFF) == {"outcome": "trap unheld"}
+    assert hvsc_replay.trapped(info, 4) == {"outcome": "trap unknown"}
+
+
 def test_replay_interrupt(tmp_path, monkeypatch):
     """An interrupt lift runs every song for the cycles recorded."""
     (tmp_path / "info.json").write_text(

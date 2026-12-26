@@ -15,7 +15,6 @@ from jennings.memory import ObservableMemory
 from jennings_handler import player, sid_image
 from pypsid import parse_sid_header
 from pysidtracker.emu import SidWriteLog
-from pysidtracker.songlength import calls_per_second
 from vagrant_moses import memmap as mm
 
 import runscope
@@ -33,16 +32,34 @@ def found(psid, song, calls=player.CALLS):
     return player.find(sid_image(psid), song + 1, calls)
 
 
-def players(psid):
-    """``{song: its player}`` of `psid`, the start song first; empty unless every song has one
-    at the same entry."""
+def players(psid, asked=None):
+    """``({song: its player}, scope held)`` of `psid`, the start song first, under `asked` (a
+    :class:`runscope.Asked`, None the documented lengths, held in calls at each player's own
+    period). Each song's player is compared with the machine over its calls before the next
+    song's is looked for; :class:`~awhbitahl.runfacts.Unproven` at the first song with none,
+    with another entry than the start song's or whose player is not the machine's."""
     head = parse_sid_header(psid)
-    out = {}
-    for song in sorted(range(head.songs), key=lambda k: k != head.start_song - 1):
-        out[song] = found(psid, song)
-        if not out[song] or len({p.entry for p in out.values()}) > 1:
-            return {}
-    return out
+    songs = sorted(range(head.songs), key=lambda k: k != head.start_song - 1)
+    asked = asked or runscope.Asked()
+    if asked.calls is None and asked.mode is None:
+        asked = replace(asked, mode=runscope.LENGTH)
+    held = runscope.held(asked, [(psid, song) for song in songs], runscope.seconds)
+    clock = mm.video(head.is_ntsc).clock_hz
+    got, each = {}, []
+    for k, song in enumerate(songs):
+        p = got[song] = found(psid, song)
+        if not p:
+            raise Unproven(f"song {song}: {p.kind}")
+        if p.entry != got[songs[0]].entry:
+            raise Unproven(f"song {song}: another entry")
+        if held.calls is None:
+            continue
+        calls = held.calls[k]
+        if held.mode == runscope.LENGTH:
+            calls = math.ceil(calls * clock / p.period)
+        check(psid, song, calls)
+        each.append(calls)
+    return got, held.over(each)
 
 
 def held_sid(got):
@@ -58,31 +75,14 @@ def states(got):
     ]
 
 
-def scope(psid, got, asked):
-    """The :class:`runscope.Held` of `asked` for the players `got`: a documented length, the
-    default, in calls at each song's own period."""
-    asked = asked or runscope.Asked()
-    if asked.calls is None and asked.mode is None:
-        asked = replace(asked, mode=runscope.LENGTH)
-    held = runscope.held(asked, [(psid, song) for song in got])
-    if held.mode != runscope.LENGTH:
-        return held
-    clock = mm.video(parse_sid_header(psid).is_ntsc).clock_hz
-    return held.over(
-        math.ceil(calls / calls_per_second(psid, song + 1) * clock / p.period)
-        for calls, (song, p) in zip(held.calls, got.items())
-    )
-
-
-def check(psid, got, held):
-    """Raise :class:`~awhbitahl.runfacts.Unproven` where a player of `got` is not the machine's
-    over the calls `held` gives its song."""
-    for song, calls in zip(got, held.calls or ()):
-        last = found(psid, song, calls)
-        if not last:
-            raise Unproven(f"song {song}: {last.kind} within {calls} calls")
-        if last.calls < calls:
-            raise Unproven(f"song {song}: {last.calls} of {calls} calls come")
+def check(psid, song, calls):
+    """Raise :class:`~awhbitahl.runfacts.Unproven` where the player of `song` is not the
+    machine's over `calls` calls."""
+    last = found(psid, song, calls)
+    if not last:
+        raise Unproven(f"song {song}: {last.kind} within {calls} calls")
+    if last.calls < calls:
+        raise Unproven(f"song {song}: {last.calls} of {calls} calls come")
 
 
 def program(facts, starts):
