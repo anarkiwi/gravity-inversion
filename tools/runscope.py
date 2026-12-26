@@ -11,6 +11,7 @@ import dataclasses
 import functools
 import hashlib
 import math
+import os
 import pathlib
 import sys
 
@@ -23,6 +24,9 @@ MODES = (LENGTH, FOREVER)
 DEFAULT = FOREVER
 #: The HVSC root read where none is given: the fixtures `make fixture` fetches.
 FIXTURES = pathlib.Path(__file__).resolve().parent.parent / "fixtures"
+#: The one cache the machines of a lift and of its replay start from (pysidtracker's): the
+#: booted KERNAL's RAM, which an RSID's init may read, is in it.
+os.environ.setdefault("PYSID_TUNECACHE", str(FIXTURES / "tunecache"))
 #: The documented lengths' file under an HVSC root.
 LISTED = pathlib.PurePath("DOCUMENTS", "Songlengths.md5")
 
