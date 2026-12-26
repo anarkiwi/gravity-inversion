@@ -5,6 +5,7 @@ and the per-family runs."""
 import json
 import pathlib
 
+import llvmlite.binding as llvm
 import networkx as nx
 import pytest
 
@@ -387,3 +388,24 @@ def test_recursive_control(tmp_path):
     flow, _ = flowgraph.analyze(tunetest.write_c(tmp_path, HEAD + code))
     assert flow.control_summary("recurse", {}) is None
     assert any("recurse" in deps for deps in flow.control.values())
+
+
+def test_control_operands():
+    """A branch leads to its taken block first, a switch to its default; constants are
+    signed at their own width."""
+    module = llvm.parse_assembly("""define void @f(i1 %c, i8 %x) {
+a:
+  br i1 %c, label %b, label %d
+b:
+  %s = sext i8 %x to i32
+  %n = add i32 %s, -2
+  switch i8 %x, label %d [i8 1, label %b]
+d:
+  ret void
+}""")
+    (function,) = module.functions
+    ends, succ, _ = irflow.control_graph(function)
+    assert succ == {"a": ["b", "d"], "b": ["d", "b"], "d": []}
+    add = list(list(function.blocks)[1].instructions)[1]
+    # pylint: disable-next=protected-access
+    assert irflow._constant({}, list(add.operands)[1]) == -2 and len(ends) == 3
