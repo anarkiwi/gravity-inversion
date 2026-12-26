@@ -200,8 +200,9 @@ def test_play_that_needs_no_entry_state_is_lifted_as_it_is(play, init):
 
 
 def test_the_entry_stub_leaves_plays_bytes_alone():
-    """The stub follows the image, past any byte play takes, wherever the tune is loaded; play
-    that takes its bytes only once it is entered through it is refused."""
+    """The stub follows the image, past any byte play takes or an index takes its accesses to,
+    wherever the tune is loaded; play that takes its bytes only once it is entered through it
+    is refused."""
 
     def entry(play):
         data, states, _, scope, facts = _entered(play)
@@ -212,8 +213,13 @@ def test_the_entry_stub_leaves_plays_bytes_alone():
     end = 0x1000 + 6 + 9
     assert entry(play(0xAD, 0, 0)) == end
     assert entry(play(0xAD, end + 2 & 255, end >> 8)) == end + 3
+    base = end - 0x18
+    assert entry(play(0xBD, base & 255, base >> 8)) == base + 0x100
+    # cpx #$19: bne past the load: stx $d400: rts, X another only as the driver enters it
+    late = "e019d003ad{:02x}{:02x}8e00d460".format
+    end = 0x1000 + 6 + 11
     with pytest.raises(runfacts.Unproven, match="bytes of its entry"):
-        entry(play(0xBD, end - 0x18 & 255, end - 0x18 >> 8))
+        entry(late(end + 2 & 255, end >> 8))
 
 
 def test_detail():

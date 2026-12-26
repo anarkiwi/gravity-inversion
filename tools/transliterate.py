@@ -189,8 +189,9 @@ def entry_reads(facts, states, play):
 def entry_room(states, psid, facts, size):
     """The address of `size` bytes for play's entry stub: the first after the loaded image, else
     the last before it, in RAM no bank setting hides, that are not loaded, that init left as it
-    found them in `states` and that the runs of `facts` take none of. By the image's place, so a
-    tune at another address is lifted to the same code."""
+    found them in `states`, that the runs of `facts` take none of and that no index takes one of
+    their accesses to: a store that may reach the stub leaves its code unknown to the proofs. By
+    the image's place, so a tune at another address is lifted to the same code."""
     load, _, _, image = psid_parts(psid)
     end, boot = load + len(image), np.frombuffer(bytes(boot_ram(psid)), np.uint8)
     used = np.zeros(0x10000, bool)
@@ -205,6 +206,8 @@ def entry_room(states, psid, facts, size):
         used |= np.frombuffer(s.memory, np.uint8) != boot
     for at in facts.accesses.values():
         used[list(at)] = True
+    bases = {b for got in (facts.bases or {}).values() for b, _ in got}
+    used[np.add.outer(sorted(bases), np.arange(0x100)).astype(int) & 0xFFFF] = True
     free = np.flatnonzero(~sliding_window_view(used, size).any(axis=1))
     if not free.size:
         raise runfacts.Unproven("no memory is free for play's entry")
@@ -606,7 +609,7 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
     ):
         print("interrupt player refused: its overrun rule changes it", file=sys.stderr)
         return None
-    info["scope"] = one.held.json()
+    info["scope"], info["entry"] = one.held.json(), play
     status = ENTRIES[1] in info.get("status", ())
     if status:
         play_header(info, psid, variants)
