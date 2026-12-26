@@ -3,13 +3,13 @@ exact steps keep a player's SID writes; the data accounting matches the jennings
 """
 
 import json
-import re
 
 import pytest
 from jennings.acme import assemble
 
 import ablate
 import cflow
+import csyntax
 import fuzzplayer
 from costs import refs
 from jennings_handler.playcoverage import coverage, listing
@@ -361,7 +361,7 @@ def test_alike_branches(tiny):
 
 def test_absent(tiny):
     """Without the runtime's rd() the runtime rewrites have nothing to do."""
-    unit = tiny.unit(re.sub(r"\brd\(", "rx(", SOURCE))
+    unit = tiny.unit(csyntax.rename(SOURCE, {"rd": "rx"}))
     assert not ablate.direct_reads(unit, tiny) and not ablate.zero_page_reads(
         unit, tiny
     )

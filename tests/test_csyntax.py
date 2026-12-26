@@ -41,6 +41,8 @@ def test_lifted_names():
     assert not any(csyntax.numbered(n, "v") for n in ("v", "v1_2", "rv1", "12"))
     assert csyntax.addressed("V0_f13", "V") and csyntax.addressed("S_1F", "S")
     assert not any(csyntax.addressed(n, "S") for n in ("S_", "S", "S_xy", "T_1"))
+    assert all(map(csyntax.address_table, ("table_1f0c", "table_1f0c_2000")))
+    assert not any(map(csyntax.address_table, ("table_1F0C", "table_1f", "table0")))
 
 
 def test_state_arrays(tmp_path):
@@ -86,3 +88,38 @@ def test_literals():
     assert csyntax.numbers("{{1, 0x02}, {K, 3}}") == [1, 2, 3]
     assert csyntax.expression("a + 1").type == "binary_expression"
     assert csyntax.expression("uint8_t B0[B0_LEN]; int x") is None
+
+
+def test_lists():
+    """Lists of integers, braced or not, are read whole or not at all."""
+    assert csyntax.literals("{0x01, 2}, {3, 0x04}") == [1, 2, 3, 4]
+    assert csyntax.literals("") == [] and csyntax.literals("1, K0") is None
+    values = csyntax.integers("#define A 0x10\n#define B (A + 1)\n#define C 3\n")
+    assert values == {"A": 16, "C": 3}
+
+
+def test_variables():
+    """Bytes defined at file scope by extent, not static, foreign, local or typed ones."""
+    code = "uint8_t S_1 = 2, S_2;\nuint8_t V0_f1[3] = {0}, V0_f2[N];\n"
+    code += "static uint8_t s[2];\nextern uint8_t e[2];\nuint16_t w;\n"
+    code += "void f(void) { uint8_t v1[4]; }\nuint8_t *p = 0;\n"
+    want = {"S_1": None, "S_2": None, "V0_f1": 3, "V0_f2": None}
+    assert csyntax.variables(code) == want
+
+
+def test_undefined():
+    """Only the wanted arrays lose their data; their names and uses stay."""
+    code = "static const uint8_t t1[] = {1, 2};\nstatic const uint8_t t2[] = {3};\n"
+    want = code.replace("{1, 2}", "{}")
+    assert csyntax.undefined(code, "t1".__eq__) == want
+
+
+def test_declarations():
+    """Members of structures, included files and line starts, each in order."""
+    code = '#include <a.h>\n#include "b.h"\n#include "a.h"\n'
+    code += "struct V0 { uint8_t f13; uint8_t f00; };\nstruct V0 V0[3];\n"
+    assert csyntax.includes(code) == ["b.h", "a.h"]
+    assert csyntax.structs(code) == {"V0": ["f13", "f00"]}
+    assert csyntax.sized(code) == {"V0": ("struct V0", "3")}
+    starts = csyntax.line_starts(code)
+    assert [code[i : i + 3] for i in starts] == ["#in"] * 3 + ["str"] * 2 + [""]

@@ -4,7 +4,6 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
-import re
 
 from awhbitahl import runfacts
 
@@ -20,12 +19,12 @@ import transliterate
 
 def _report(families, effects, steps, text):
     """Keep state, restart, step and source references separate from per-song run data."""
-    extents = dict(re.findall(r"^uint8_t (\w+)\[(\d+)\]", text, re.M))
+    extents = csyntax.variables(text)
     for machine in families.values():
         machine["instances"] = {
-            c: int(extents[c.split("+")[0]])
+            c: extents[c.split("+")[0]]
             for c in machine["cells"]
-            if c.split("+")[0] in extents
+            if extents.get(c.split("+")[0])
         }
     commands = {}
     for name, step in sorted(steps.items()):

@@ -1,8 +1,7 @@
 """Synthetic switch dispatch and persistent selector tests."""
 
-import re
-
 import pytest
+import csyntax
 from expanded_c import assert_expansion
 from recovery.modes import rewrite
 
@@ -36,7 +35,7 @@ def test_frequency_mode(tmp_path, host):
     code = HANDLER + WRITES + DISPATCH
     result, header, stats = rewrite(code, HEADER)
     assert result != code
-    names = set(re.findall(r"\w+", result)) - set(re.findall(r"\w+", code))
+    names = csyntax.names(result) - csyntax.names(code)
     assert any("frequency" in name.lower() for name in names)
     assert_expansion(tmp_path, (code, HEADER), (result, header, stats), host)
 
@@ -137,23 +136,12 @@ def test_timer_gate():
         "case 1: case 2: handler(i);break;",
         "case 1: handler(i); case 2: break;",
         "case 1: noop();break;",
+        "case 1: handler(i); if(i){break;} case 2:break;",
     ],
 )
 def test_unclear_case(bad):
     """Skip mixed handlers, fallthrough and unknown effects."""
     code = HANDLER + WRITES + DISPATCH.replace("case 1: handler(i); break;", bad)
-    assert rewrite(code, HEADER)[:2] == (code, HEADER)
-
-
-def test_conditional_break():
-    """A break inside a predicate does not exclude case fallthrough."""
-    code = (
-        HANDLER
-        + WRITES
-        + DISPATCH.replace(
-            "handler(i); break;", "handler(i); if(i){break;} case 2:break;"
-        )
-    )
     assert rewrite(code, HEADER)[:2] == (code, HEADER)
 
 

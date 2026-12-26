@@ -3,7 +3,6 @@
 import bisect
 from collections import defaultdict
 import os
-import re
 
 import cflow
 import costs
@@ -83,7 +82,7 @@ def _statements(unit, fn, locations, outlined):
 def _schedule(unit, changes, users):
     """Control and local statements left in the scheduler, annotated by dataflow."""
     outlined = {b for b, _, _ in changes}
-    lines = [0] + [m.end() for m in re.finditer("\n", unit.text)]
+    lines = csyntax.line_starts(unit.text)
     locations = defaultdict(list)
     for (fn, line, col), names in users.items():
         if line and col:
@@ -189,7 +188,7 @@ def _guards(unit, node):
 
 
 def _commands(unit, effects):
-    lines = [0] + [m.end() for m in re.finditer("\n", unit.text)]
+    lines = csyntax.line_starts(unit.text)
     commands = defaultdict(list)
     for key, es in effects.items():
         fn, line, col = key

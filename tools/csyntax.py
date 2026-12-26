@@ -1,6 +1,7 @@
 """What generated C says, read from its syntax tree and the lift's ``info``."""
 
 from functools import lru_cache
+from itertools import accumulate
 import json
 import string
 from typing import NamedTuple
@@ -21,6 +22,13 @@ SIZED = Query(
     "(array_declarator declarator: (identifier) @name size: (_) @size) @array"
     " (preproc_arg) @body",
 )
+ARRAYS = Query(
+    C,
+    "(init_declarator declarator: (array_declarator declarator: (identifier) @name)"
+    " value: (initializer_list) @body)",
+)
+INCLUDES = Query(C, "(preproc_include path: (string_literal) @path)")
+STRUCTS = Query(C, "(struct_specifier name: (_) @name body: (_) @body)")
 HEX = frozenset(string.hexdigits)
 
 
@@ -117,6 +125,19 @@ def defines(*codes):
     }
 
 
+def integers(*codes):
+    """The value of each macro defined as an integer literal."""
+    values = {name: integer(body) for name, body in defines(*codes).items()}
+    return {name: value for name, value in values.items() if value is not None}
+
+
+def literals(body):
+    """The values of a list of integer literals, braced or not, None of other text."""
+    items = body.translate(str.maketrans("{},", "   ")).split()
+    values = list(map(integer, items))
+    return None if None in values else values
+
+
 def integer(token):
     """The value of an unsuffixed C integer literal, None of any other text."""
     if token[:1] in string.digits and token.isalnum():
@@ -165,6 +186,63 @@ def sized(code):
     return found
 
 
+@lru_cache(maxsize=64)
+def variables(code):
+    """``{name: extent, None of a scalar}`` of the bytes C text defines at file scope, not
+    those of a storage class."""
+    found = {}
+    for node in PARSER.parse(_data(code)).root_node.named_children:
+        if node.type != "declaration" or text(node.children[0]) != "uint8_t":
+            continue
+        for place in node.children_by_field_name("declarator"):
+            if place.type == "init_declarator":
+                place = field(place, "declarator")
+            if place.type == "array_declarator":
+                size = integer(text(field(place, "size")))
+                found[text(field(place, "declarator"))] = size
+            elif place.type == "identifier":
+                found[text(place)] = None
+    return found
+
+
+def undefined(code, wanted):
+    """C text with the data of the constant arrays whose names are ``wanted`` elided."""
+    data, out, last = _data(code), [], 0
+    for _, node in QueryCursor(ARRAYS).matches(PARSER.parse(data).root_node):
+        body = node["body"][0]
+        if wanted(text(node["name"][0])):
+            out += data[last : body.start_byte], b"{}"
+            last = body.end_byte
+    return (b"".join(out) + data[last:]).decode()
+
+
+@lru_cache(maxsize=64)
+def structs(code):
+    """``{name: [member]}`` of the structures C text defines, their members in order."""
+    found = {}
+    for _, node in QueryCursor(STRUCTS).matches(PARSER.parse(_data(code)).root_node):
+        members = node["body"][0].named_children
+        found[text(node["name"][0])] = [
+            text(name)
+            for member in members
+            for name in member.children_by_field_name("declarator")
+        ]
+    return found
+
+
+def includes(code):
+    """The paths of the files C text includes in quotes, in order."""
+    found = QueryCursor(INCLUDES).captures(PARSER.parse(_data(code)).root_node)
+    paths = sorted(found.get("path", ()), key=lambda node: node.start_byte)
+    return [text(node).strip('"') for node in paths]
+
+
+def line_starts(code):
+    """The offset each line of a text starts at."""
+    lengths = (len(line) + 1 for line in code.split("\n"))
+    return list(accumulate(lengths, initial=0))[:-1]
+
+
 def blocks(header):
     """The byte arrays a generated header declares at their own ``<name>_LEN``."""
     return {
@@ -185,6 +263,17 @@ def addressed(name, *stems):
     stem, _, digits = name.partition("_")
     return (
         stem.rstrip(string.digits) in stems and bool(digits) and HEX.issuperset(digits)
+    )
+
+
+def address_table(name):
+    """Whether ``name`` is a constant table by the address of its first byte, and another
+    where the lifter splits it (``table_1f0c``, ``table_1f0c_2000``)."""
+    kind, *places = name.split("_")
+    return (
+        kind == "table"
+        and len(places) in (1, 2)
+        and all(len(p) == 4 and HEX.issuperset(p) and p == p.lower() for p in places)
     )
 
 

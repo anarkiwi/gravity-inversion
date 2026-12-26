@@ -6,7 +6,15 @@ import json
 import subprocess
 import sys
 from tqdm import tqdm
-from csyntax import addressed, defines, integer, names as mentioned, numbered, tokens
+from csyntax import (
+    addressed,
+    defines,
+    integer,
+    names as mentioned,
+    numbered,
+    tokens,
+    variables,
+)
 from recovery.layout_types import integers, pointer
 from recovery.spelling import lane_array
 from recovery.traversal import field, parse, text, walk, line
@@ -28,25 +36,10 @@ def mentions(source, name):
     return sum(token.name == name for token in tokens(source))
 
 
-def variables(root):
-    """``{name: extent, None of a scalar}`` of the bytes C defines with a value."""
-    found = {}
-    for node in root.named_children:
-        if node.type != "declaration" or text(node.children[0]) != "uint8_t":
-            continue
-        for decl in node.children_by_field_name("declarator"):
-            place = field(decl, "declarator")
-            if decl.type == "init_declarator" and place.type == "array_declarator":
-                extent = integer(text(field(place, "size")))
-                found[text(field(place, "declarator"))] = extent
-            elif decl.type == "init_declarator":
-                found[text(place)] = None
-    return found
-
-
-def cells(root):
+def cells(source):
     """The scalar state bytes the lifter names by address: ``S_12``."""
-    return [k for k, n in variables(root).items() if n is None and addressed(k, "S")]
+    extents = variables(source)
+    return [k for k, n in extents.items() if n is None and addressed(k, "S")]
 
 
 def views(header):

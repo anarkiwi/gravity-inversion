@@ -257,16 +257,16 @@ class Flow:  # pylint: disable=too-many-instance-attributes
     argument, each return and each branch condition derives from, as loads, arguments and
     returns; ``control`` the branches each store and ``io_write`` runs under."""
 
-    def __init__(self, mod, helpers):
+    def __init__(self, mod):
         printed = str(mod)
-        self.helpers, self.loc = helpers, locations(printed)
+        self.loc = locations(printed)
         self.bases, self.named = bases(printed), irmodule.types(printed)
         self.reads, self.stores, self.args, self.rets, self.cfg = {}, [], {}, {}, {}
         self.where, self.calls, self.conds, self.exits = {}, [], {}, {}
         self.gates, self.shape, self.actuals, self.arity = {}, {}, {}, {}
         self.argcells = self._argcells(mod)
         for fn in mod.functions:
-            if not fn.is_declaration and not helpers.fullmatch(fn.name):
+            if not fn.is_declaration and not irmodule.helper(fn.name):
                 self._function(fn)
         self._choices()
         self.control = self._control()
@@ -306,7 +306,7 @@ class Flow:  # pylint: disable=too-many-instance-attributes
         scopes = [
             (fn.name, *_scope(fn))
             for fn in mod.functions
-            if not fn.is_declaration and not self.helpers.fullmatch(fn.name)
+            if not fn.is_declaration and not irmodule.helper(fn.name)
         ]
         self.argcells, got = {}, None
         for _ in range(len(scopes) + 1):
@@ -639,11 +639,7 @@ class Flow:  # pylint: disable=too-many-instance-attributes
 
     def _helper(self, ins):
         ops = list(ins.operands)
-        return (
-            ins.opcode == "call"
-            and ops
-            and bool(self.helpers.fullmatch(ops[-1].name or ""))
-        )
+        return ins.opcode == "call" and ops and irmodule.helper(ops[-1].name or "")
 
     def loads(self, deps, stop=frozenset()):
         """The loads and the ``stop`` arguments ``deps`` derive from, through arguments
@@ -837,7 +833,7 @@ def classify(text, play="cgen_play"):
     """``{(function, line, column): "event" | "lookup" | "machine"}`` of the reads in IR
     ``text`` by what their addresses derive from: positions ``play`` advances, machine
     positions, or the values read at them (docs/eventlog.md, *Kinds*)."""
-    flow = Flow(sroa(text), re.compile(irmodule.HELPERS))
+    flow = Flow(sroa(text))
     memo = {}
     stores = [(key, flow.loads(deps)) for key, deps in flow.stores]
     positions = {

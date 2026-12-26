@@ -21,6 +21,7 @@ from elftools.elf.elffile import ELFFile
 from pysidtracker.emu import observe_data_access, run_to_rts
 from tqdm import tqdm
 
+import csyntax
 from cflow import (
     Flow,
     RET,
@@ -599,7 +600,7 @@ def accounting(psid, frames, song, elf, regs):
     bitmaps = {s.name: s["st_size"] for s in symbols(elf) if s.name.endswith("_DATA")}
     out = []
     for r, (org, n) in sorted(regs.items(), key=lambda x: x[1]):
-        if re.fullmatch(r"C\d+", r):
+        if csyntax.numbered(r, "C"):
             c, d = code[org : org + n], data[org : org + n]
             out.append(
                 {

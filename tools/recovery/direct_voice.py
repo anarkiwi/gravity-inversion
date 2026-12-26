@@ -1,8 +1,8 @@
 """Recover voice arguments from common lane subscripts in generated helpers."""
 
 from collections import defaultdict
-from csyntax import names
-from recovery.share_records import mentions, splice, variables
+from csyntax import names, variables
+from recovery.share_records import mentions, splice
 from recovery.spelling import lane_array
 from recovery.traversal import field, parse, text, walk
 from recovery.voice_layout import lane_number
@@ -87,7 +87,7 @@ def transform(data):
         return data, {}
     source = data.decode()
     root, funcs = parse(data)
-    arrays = {k: n for k, n in variables(root).items() if n and lane_array(k)}
+    arrays = {k: n for k, n in variables(data).items() if n and lane_array(k)}
     if len(arrays) < 2:
         return data, {}
     calls = defaultdict(list)

@@ -16,7 +16,6 @@ import hashlib
 import json
 import os
 import pathlib
-import re
 import subprocess
 import sys
 from dataclasses import dataclass, replace
@@ -38,6 +37,7 @@ from levytayshun.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP
 from levytayshun.devices import MODEL
 from vagrant_moses.memmap import VOLATILE
 
+import csyntax
 import interrupt_lift
 import interrupt_play
 import runscope
@@ -697,25 +697,17 @@ def trap_source(out_dir):
     return path
 
 
-#: A ``static const`` table deity-informant names by the address of its first byte, and its data.
-TABLE = re.compile(r"\btable_[0-9a-f]{4}(?:_[0-9a-f]{4})?\b(\[\] = \{[^}]*\})?")
-
-
 def code(c):
     """The code of generated C `c` (a text, or units by name): its constant tables renamed in
     order of first use and their data elided, what a lift of the same program from data at
     other addresses keeps (the tables' names carry their addresses, their data the data's
     pointers)."""
     text = "".join(c[k] for k in sorted(c)) if isinstance(c, dict) else c
-    names = {}
-
-    def sub(m):
-        name = m[0][: len(m[0]) - len(m[1] or "")]
-        return names.setdefault(name, f"table{len(names)}") + (
-            "[] = {}" if m[1] else ""
-        )
-
-    return TABLE.sub(sub, text)
+    text = csyntax.undefined(text, csyntax.address_table)
+    order = dict.fromkeys(
+        filter(csyntax.address_table, (t.name for t in csyntax.tokens(text)))
+    )
+    return csyntax.rename(text, {name: f"table{i}" for i, name in enumerate(order)})
 
 
 def compiler_inputs(psid, header, song, variants):

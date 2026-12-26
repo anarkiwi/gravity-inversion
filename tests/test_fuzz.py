@@ -7,15 +7,16 @@ routine, need no more than three functions, and no gotos or flags (every body is
 
 import os
 import pathlib
-import re
 import subprocess
 
 import pytest
 from jennings.acme import assemble
 
+import csyntax
 import fuzzplayer
 import sidtrace
 from _lifts import FUZZ
+from recovery.traversal import arguments, walk
 from transliterate import code, trap_source, transliterate
 
 DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
@@ -55,7 +56,12 @@ def test_exact(player, tmp_path):
 def test_voice_routine(player):
     """Voice 2 and 3 registers are written through the voice index, never as constants."""
     _, _, unit = player
-    found = {int(a, 16) for a in re.findall(r"io_write\(0x([0-9A-F]{4})\b", unit.text)}
+    root = csyntax.PARSER.parse(unit.text.encode()).root_node
+    found = {
+        csyntax.integer(csyntax.text(arguments(node)[0]))
+        for node in walk(root)
+        if csyntax.text(csyntax.field(node, "function")) == "io_write"
+    }
     assert not found & set(VOICE_REGS)
 
 

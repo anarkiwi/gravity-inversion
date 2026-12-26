@@ -326,7 +326,7 @@ def test_pointer_table(tmp_path):
         (3, 0x3002, 3),
     ]
     text = irmodule.lower(path, [tmp_path, eventlog.DRIVER], ["CGEN_HOST"], passes=True)
-    flow = irflow.Flow(irflow.sroa(text), re.compile(irmodule.HELPERS))
+    flow = irflow.Flow(irflow.sroa(text))
     assert {r[2] for r in flow.reads.values() if r[0] == "out"} == {("region_3000", 0)}
     assert irflow.merge_cells({("a", 1), ("a", 2)}) == (
         "a",

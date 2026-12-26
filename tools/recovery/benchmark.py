@@ -17,6 +17,7 @@ import traceback
 from tqdm import tqdm
 from wayward_eagle.census import COGNITIVE, census
 
+import csyntax
 from recovery import c64run, irqrun
 from recovery.indirect import functions
 from recovery.objects import C64, object_bytes
@@ -37,6 +38,7 @@ HARNESS = (
     TOOLS / "c64run.py",
     TOOLS / "irqrun.py",
     TOOLS / "objects.py",
+    TOOLS.parent / "csyntax.py",
     TOOLS.parent / "sidtrace.py",
     C64 / "driver.c",
     C64 / "driver.h",
@@ -73,7 +75,7 @@ def pattern(name):
 def kinds(source, header, names):
     """Count the declarations behind each identifier by kind."""
     funcs = {fn.name: fn for fn in functions(source)}
-    macros = set(re.findall(r"^[ \t]*#[ \t]*define[ \t]+(\w+)", header + source, re.M))
+    macros = csyntax.macros(header, source).keys()
     found = {name: Counter() for name in names}
     for fn in funcs.values():
         labels = {text(field(n, "label")) for n in fn.nodes["labeled_statement"]}

@@ -3,10 +3,10 @@
 from collections import defaultdict
 from dataclasses import dataclass
 import subprocess
-from csyntax import integer, names as mentioned
+from csyntax import integer, names as mentioned, variables
 from recovery.index_flow import halves, operator, strip
 from recovery.layout_types import binding
-from recovery.share_records import cells, mentions, splice, variables, views
+from recovery.share_records import cells, mentions, splice, views
 from recovery.spelling import lane_array
 from recovery.traversal import Function, field, parse, text, ungroup, walk
 
@@ -108,7 +108,7 @@ def discover(data, header):
     root, funcs = parse(data)
     source = data.decode()
     symbols = views(header)
-    for name in cells(root):
+    for name in cells(source):
         symbols["&" + name] = "uint8_t *"
     calls = defaultdict(list)
     for node in walk(root):
@@ -289,7 +289,7 @@ def transform(data, header):
     ):
         return data, {}
     source = data.decode()
-    pointers = position(handlers, variables(parse(data)[0]), lanes)
+    pointers = position(handlers, variables(source), lanes)
     start = handlers[0].fn.body.parent.start_byte
     edits = [(start, start, layout(handlers, lanes, pointers))]
     report = {}

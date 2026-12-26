@@ -219,9 +219,9 @@ def transform(data, header):
     if not data.isascii():
         return data, {}
     source = data.decode()
-    root, functions = parse(data)
+    _, functions = parse(data)
     types = views(header)
-    types.update(dict.fromkeys(cells(root), "state"))
+    types.update(dict.fromkeys(cells(source), "state"))
     edits = []
     report = {}
     taken = set()

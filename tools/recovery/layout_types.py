@@ -2,7 +2,15 @@
 
 from typing import NamedTuple
 
-from csyntax import PARSER, defines as defined, expression, field, integer, text
+from csyntax import (
+    PARSER,
+    defines as defined,
+    expression,
+    field,
+    integer,
+    integers,
+    text,
+)
 from recovery.traversal import ungroup, walk
 
 INTEGERS = {f"{sign}int{bits}_t" for sign in ("", "u") for bits in (8, 16, 32, 64)}
@@ -210,12 +218,6 @@ def signed_read(node):
     return parent.type == "cast_expression" and text(field(parent, "type")).startswith(
         "int"
     )
-
-
-def integers(*codes):
-    """The value of each macro defined as an integer literal."""
-    values = {name: integer(body) for name, body in defined(*codes).items()}
-    return {name: value for name, value in values.items() if value is not None}
 
 
 def infer(source: str, header: str) -> dict:

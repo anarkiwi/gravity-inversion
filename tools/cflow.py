@@ -4,12 +4,12 @@ call graph, and a must-equal value flow over functions (tools/ablate.py rewrites
 
 import itertools
 import operator
-import re
 from collections import defaultdict
 
 from cloudchaymber.flow import Interval
 from vagrant_moses import memmap
 
+import csyntax
 from costs import callee, walk
 
 IO = range(memmap.IO_BASE, memmap.IO_LAST + 1)
@@ -193,18 +193,13 @@ def parse_header(text):
     record array's list (``{f0, f1}, {f0, f1}``) is its records' bytes in order. An _INIT
     define of statements (``CGEN_IO_INIT``, init's I/O replay) is no list and is skipped.
     """
-    text = text.replace("\\\n", " ")
-    defs = {
-        k: int(v, 0)
-        for k, v in re.findall(r"^#define (\w+) +(0x[0-9A-Fa-f]+|\d+)\s*$", text, re.M)
+    lists = {
+        k.removesuffix("_INIT"): csyntax.literals(v)
+        for k, v in csyntax.defines(text).items()
+        if k.endswith("_INIT")
     }
-    inits = {
-        k: bytes(int(x, 0) for x in re.split(r"[,{}]", v) if x.strip())
-        for k, v in re.findall(
-            r"^#define (\w+)_INIT +([ \t{},0-9A-Fa-fxX]*)$", text, re.M
-        )
-    }
-    return defs, inits
+    inits = {k: bytes(v) for k, v in lists.items() if v is not None}
+    return csyntax.integers(text), inits
 
 
 def regions(defs):
@@ -881,16 +876,15 @@ def arm_calls(n, callees):
     return any(calls(a, callees) for a in n["inner"][1:])
 
 
-def guard(parent, node, pattern):
-    """The integer group of the first call matching `pattern` in the condition of an `if`
+def guard(parent, node, stem):
+    """The number of the first call of a function `<stem><number>` in the condition of an `if`
     enclosing a node (an object check guarding the read), or None."""
     while (up := parent.get(node["id"])) is not None:
         if up.get("kind") == "IfStmt" and up["inner"][0] is not node:
             for n, _ in walk(up["inner"][0]):
-                if n.get("kind") == "CallExpr" and (
-                    m := pattern.match(callee(n) or "")
-                ):
-                    return int(m[1])
+                name = callee(n) or ""
+                if n.get("kind") == "CallExpr" and csyntax.numbered(name, stem):
+                    return int(name.removeprefix(stem))
         node = up
     return None
 
@@ -909,8 +903,11 @@ def objects(header, defs):
     """{j: [(lo, hi)]} of the objects a `cgen_out<j>` check admits: `CGEN_OBJ<j>_LO` and
     `_LIM` lists (or `_ORG` and `_LIM` values), each run from `lo` to `lo + lim`."""
     out = {}
+    names = {k.removesuffix("_LIM") for k in csyntax.defines(header)}
     for j in sorted(
-        {int(m) for m in re.findall(r"^#define CGEN_OBJ(\d+)_LIM", header, re.M)}
+        int(name.removeprefix("CGEN_OBJ"))
+        for name in names
+        if csyntax.numbered(name, "CGEN_OBJ")
     ):
         los = [int(x, 0) for x in header_list(header, f"CGEN_OBJ{j}_LO")] or [
             defs[f"CGEN_OBJ{j}_ORG"]
@@ -922,5 +919,5 @@ def objects(header, defs):
 
 def header_list(header, name):
     """Names of a comma-separated header #define."""
-    m = re.search(rf"^#define {name} +(.*)$", header.replace("\\\n", " "), re.M)
-    return [x.strip() for x in m[1].split(",")] if m else []
+    body = csyntax.defines(header).get(name)
+    return [x.strip() for x in body.split(",")] if body else []
