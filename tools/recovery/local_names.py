@@ -1,10 +1,10 @@
 """Name unnamed locals and parameters from what defines them and what they feed."""
 
 from collections import defaultdict
-import re
 
 from wayward_eagle import legible
 
+from csyntax import macros, names as mentioned
 from recovery.arithmetic_roles import constant
 from recovery.global_roles import Flow, hardware
 from recovery.index_flow import operator
@@ -12,9 +12,9 @@ from recovery.indirect import translation_unit
 from recovery.layout_rewrite import format_changes, unique
 from recovery.record_fields import unwrap
 from recovery.share_records import splice
+from recovery.spelling import unnumbered
 from recovery.traversal import arguments, field, line, text, walk
 
-MACRO = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\(", re.M)
 COMPARE = {
     "<": "below",
     ">": "above",
@@ -37,7 +37,6 @@ JOIN = {
 WRAPPERS = ("parenthesized_expression", "cast_expression")
 PORTS = ("io_write", "io_read")
 CONFLICT = ("conflict",)
-SCOPED = re.compile(r"_\d+$")
 DEPTH = 2
 TESTS = (
     "return_statement",
@@ -187,7 +186,11 @@ class Values:
 
     def __init__(self, source, header):
         self.root, self.funcs = translation_unit(source)
-        self.macros = set(MACRO.findall(header + "\n" + source))
+        self.macros = {
+            name
+            for name, macro in macros(header, source).items()
+            if macro.params is not None
+        }
         self.symbols = Flow(source, header).symbols
         self.roles = defaultdict(dict)
 
@@ -203,7 +206,7 @@ class Values:
         """Name a read of storage or of a named value: (name, whole read)."""
         if node.type == "identifier" and self.number(node) is None:
             name, local = self.spelled(fn, text(node)), text(node) in fn.bindings
-            name = SCOPED.sub("", name) if local else name
+            name = unnumbered(name) if local else name
             return (name, not local) if named(name) else None
         if node.type == "subscript_expression":
             table = unwrap(field(node, "argument"))
@@ -267,12 +270,12 @@ class Values:
             names = [self.operand(fn, n) for n in (low, field(high, "left"))]
             if not all(names):
                 continue
-            parts = [
-                re.sub(rf"(?:^|_){tag}(?=_|$)", "", name, count=1).strip("_")
-                for name, tag in zip(names, ("lo", "hi"))
-            ]
+            parts = [name.split("_") for name in names]
+            for part, tag in zip(parts, ("lo", "hi")):
+                if tag in part:
+                    part.remove(tag)
             if parts[0] == parts[1] and parts[0]:
-                return parts[0] + "_word"
+                return "_".join(parts[0]) + "_word"
         return None
 
     def carry(self, fn, node):
@@ -690,7 +693,7 @@ def scopes(fn, taken):
 def split(source, header):
     """Rename block-scoped redeclarations apart: ``{function: {spelling: name}}``."""
     funcs = translation_unit(source)[1]
-    taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
+    taken = mentioned(source, header)
     origins, edits = defaultdict(dict), []
     for fn in funcs.values():
         for node, spelling, name in scopes(fn, taken):
@@ -709,13 +712,12 @@ def rewrite(source, header):
     source, origins = split(source, header)
     names = Names(source, header)
     roles = names.solve()
-    words = re.compile(r"\b\w+\b")
     bodies = [(fn.body.start_byte, fn.body.end_byte) for fn in names.funcs.values()]
     outside = splice(source, [(start, end, "") for start, end in bodies])
-    taken = set(words.findall(outside + "\n" + header))
+    taken = mentioned(outside, header)
     edits, mapping = [], {}
     for fn in names.funcs.values():
-        occupied = taken | set(words.findall(text(fn.body)))
+        occupied = taken | mentioned(text(fn.body))
         origin = origins[fn.name]
         spelled = {}
         for var, role in roles[fn.name].items():

@@ -1,26 +1,44 @@
 """Read bytes addressed through a pointer as members of a typed record."""
 
-import re
 from collections import defaultdict
 
+from csyntax import Macro, blocks, expression, macros, names as mentioned, redefine
 from recovery.index_flow import operator
-from recovery.indirect import record, translation_unit
+from recovery.indirect import record, relative, translation_unit
 from recovery.layout_rewrite import format_changes, unique
 from recovery.share_records import splice
-from recovery.traversal import arguments, field, text
+from recovery.traversal import arguments, field, text, ungroup
 from recovery.typed_views import Storage, number, operands
 
-ACCESSOR = re.compile(
-    r"^#define (\w+)\(addr, off\) (?:CGEN_IX\((\w+), \(addr\) - \2_ORG, \(off\)\)"
-    r"|(\w+)\[\(uint16_t\)\(\(addr\) \+ \(off\) - \3_ORG\)\])$",
-    re.M,
-)
-READER = re.compile(
-    r"^#define (\w+)\(addr\) (\w+)\[\(uint16_t\)\(\(addr\) - \2_ORG\)\]$", re.M
-)
-CELL = re.compile(
-    r"^#define (\w+)\(block, addr\) block\[\(addr\) - block##_ORG\]$", re.M
-)
+#: The macro reading any block's cell, which pastes the block's name.
+CELL = Macro(("block", "addr"), "block[(addr) - block##_ORG]")
+
+
+def addressing(header, count):
+    """The macros of so many parameters that select a byte by the address they are given,
+    each with the array holding it."""
+    for name, macro in macros(header).items():
+        if len(macro.params or ()) == count and (array := selected(macro)):
+            yield name, array
+
+
+def selected(macro):
+    """The array an accessor or reader macro selects by the address it is given."""
+    node = expression(macro.body)
+    if not node:
+        return None
+    given = [f"({name})" for name in macro.params]
+    if node.type == "call_expression":
+        array, *spec = record(node) or (None,)
+        return array if list(map(text, spec)) == given else None
+    index = field(node, "index")
+    if not index or index.type != "cast_expression":
+        return None
+    array = text(field(node, "argument"))
+    address = relative(ungroup(field(index, "value")), array)
+    if text(field(index, "type")) != "uint16_t" or text(address) != " + ".join(given):
+        return None
+    return array
 
 
 def terms(node, sign=1, top=True):
@@ -67,12 +85,11 @@ class Records:
 
     def __init__(self, source, header, earlier=None):
         root, self.funcs = translation_unit(source)
-        blocks = set(re.findall(r"\buint8_t\s+(\w+)\[\1_LEN\]", header))
-        self.storage = Storage(header, blocks, root)
-        self.accessors = {m[1]: m[2] or m[3] for m in ACCESSOR.finditer(header)}
-        self.cells = set(CELL.findall(header))
-        self.pointers = set(re.findall(r"^#define (\w+)\(\) ", header, re.M))
-        self.taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
+        self.storage = Storage(header, blocks(header), root)
+        self.accessors = dict(addressing(header, 2))
+        self.cells = {k for k, macro in macros(header).items() if macro == CELL}
+        self.pointers = {k for k, macro in macros(header).items() if macro.params == ()}
+        self.taken = mentioned(source, header)
         self.found = earlier.found if earlier else Found()
         for names in (self.indexed, self.names, *self.fields.values()):
             self.taken.update(names.values())
@@ -143,7 +160,7 @@ class Records:
 
     def macros(self, header):
         """Yield each accessor macro with a body reading a member of its record."""
-        for name, array in READER.findall(header):
+        for name, array in addressing(header, 1):
             if self.storage.resolve(array):
                 member = self.fields[array].setdefault(
                     0, unique(name.removeprefix("read_"), self.taken)
@@ -200,7 +217,7 @@ def rewrite(source, header):
     if "\nCGEN_STORAGE\n" not in source:
         return source, header, {"sites": {}}
     original, records = source, Records(source, header)
-    macros = dict(records.macros(header))
+    bodies = dict(records.macros(header))
     while True:
         edits = list(records.edits())
         if not edits:
@@ -209,17 +226,10 @@ def rewrite(source, header):
         records = Records(source, header, records)
     if not records.names:
         return source, header, {"sites": {}}
-    header = re.sub(
-        r"^#define (\w+)\([^)\n]*\) [^\n]*$",
-        lambda found: (
-            f"#define {found[1]}{macros[found[1]]}" if found[1] in macros else found[0]
-        ),
-        header,
-        flags=re.M,
-    )
+    header = redefine(header, bodies)
     source = format_changes(source, original).replace(
         "\nCGEN_STORAGE\n",
         "\nCGEN_STORAGE\n" + "\n".join(records.definitions()) + "\n",
         1,
     )
-    return source, header, {"sites": dict(records.sites), "macros": sorted(macros)}
+    return source, header, {"sites": dict(records.sites), "macros": sorted(bodies)}

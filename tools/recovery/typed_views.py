@@ -1,12 +1,12 @@
 """Recover fixed and indexed byte views of shared generated storage."""
 
-import re
 from collections import Counter, defaultdict
+from csyntax import blocks as declared_blocks, defines, integer, names as mentioned
 from recovery.index_flow import operator
-from recovery.layout_types import DEFINE, NUMBER, pointer, binding, declare
+from recovery.layout_types import pointer, binding, declare
 from recovery.layout_rewrite import unique, format_changes
 from recovery.share_records import splice
-from recovery.traversal import parse, field, text
+from recovery.traversal import parse, field, text, walk
 from recovery.valuesets import ValueSets
 
 POINTERS = {
@@ -19,16 +19,15 @@ POINTERS = {
 
 def number(value, constants):
     """Resolve integer literals and simple macro aliases."""
-    if re.fullmatch(NUMBER, value) and not re.match(r"0[0-9]", value):
-        return int(value, 0)
-    return constants.get(value)
+    literal = integer(value)
+    return constants.get(value) if literal is None else literal
 
 
 class Storage:
     """Map byte views to offsets in their original backing array."""
 
     def __init__(self, header, blocks, root=None):
-        self.defs = dict(DEFINE.findall(header))
+        self.defs = defines(header)
         declared = dict(declare(root, {})) if root else {}
         bytes_of = {
             kind: {
@@ -46,9 +45,8 @@ class Storage:
                 self.values[name] = val
         self.blocks = {
             b: self.values[b + "_LEN"]
-            for b in blocks
+            for b in declared_blocks(header).intersection(blocks)
             if b + "_LEN" in self.values
-            and re.search(r"\buint8_t\s+" + b + r"\[" + b + r"_LEN\]", header)
         }
 
     def contains(self, block, pos):
@@ -68,11 +66,11 @@ class Storage:
                 name = value
                 continue
             spec = pointer(value)
-            if not spec or spec[3]:
+            if not spec or spec.cast:
                 break
             name, delta, label, _ = spec
             if delta is not None:
-                offset += int(delta, 0)
+                offset += delta
             elif label + "_ORG" in self.values and name + "_ORG" in self.values:
                 offset += self.values[label + "_ORG"] - self.values[name + "_ORG"]
             else:
@@ -249,7 +247,7 @@ def rewrite(source, header, blocks, mode="both", proven=True):
 def declarations(sites, source, header):
     """Give aliases of one physical element the same C identifier."""
     indexed = {key for _, key, x, _ in sites if x}
-    taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
+    taken = mentioned(source, header)
     names = {}
     defs = []
     for key in sorted({site[1] for site in sites}):
@@ -281,7 +279,7 @@ class Accessors:
     """Retain original index conversions and addressing for sensitive codegen."""
 
     def __init__(self, source, header, reserved, storage):
-        self.taken = set(re.findall(r"\b\w+\b", source + "\n" + header)).union(reserved)
+        self.taken = mentioned(source, header) | set(reserved)
         self.storage = storage
         self.names = {}
         self.defs = []
@@ -305,9 +303,9 @@ class Accessors:
         if index:
             if text(field(node, "index")) == index:
                 return None
-            expr = re.sub(
-                r"(?<!\w)" + re.escape(index) + r"(?!\w)", "(idx)", expr, count=1
-            )
+            place = next(n for n in walk(node) if " ".join(text(n).split()) == index)
+            edit = place.start_byte, place.end_byte, "(idx)"
+            expr = " ".join(splice(text(node), [edit], node.start_byte).split())
         if (key, stride) not in self.names:
             self.declare(key, stride, expr)
         return self.names[key, stride] + (f"({index})" if index else "")

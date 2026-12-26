@@ -55,3 +55,34 @@ def test_state_arrays(tmp_path):
     assert not csyntax.state_array("array12", arrays)
     info.write_text("{}", encoding="utf8")
     assert csyntax.lifted_arrays(lift) is None
+
+
+def test_macros():
+    """Parameters, bodies on one line and the last definition; `defines` keeps the plain."""
+    found = csyntax.macros(CODE, "#define pos0 8\n")
+    assert found["pos0"] == csyntax.Macro(None, "8")
+    assert found["cell_at"] == (("block", "addr"), "block[(addr) - block##_ORG]")
+    assert found["CGEN_STORAGE"].body.split() == ["uint8_t", "B0[B0_LEN];"] + [
+        "uint8_t",
+        "R1[2];",
+    ]
+    assert csyntax.defines(CODE).keys() == {"pos0", "CGEN_STORAGE"}
+    assert csyntax.blocks(CODE) == {"B0"}
+    assert csyntax.sized(CODE)["R1"] == ("uint8_t", "2")
+
+
+def test_redefine():
+    """Only the named macros change, continued bodies whole."""
+    result = csyntax.redefine(CODE, {"CGEN_STORAGE": " 1", "cell_at": "(a) a"})
+    assert "#define CGEN_STORAGE 1\nstruct V0" in result
+    assert "#define cell_at(a) a\n" in result
+    assert csyntax.redefine(CODE, {}) == CODE
+
+
+def test_literals():
+    """Integers as C spells them; a macro body that is no expression has no tree."""
+    assert [csyntax.integer(s) for s in ("0x1F", "12", "0")] == [31, 12, 0]
+    assert not any(map(csyntax.integer, ("x1", "", "1 + 2", "1_0", "12u", "012")))
+    assert csyntax.numbers("{{1, 0x02}, {K, 3}}") == [1, 2, 3]
+    assert csyntax.expression("a + 1").type == "binary_expression"
+    assert csyntax.expression("uint8_t B0[B0_LEN]; int x") is None

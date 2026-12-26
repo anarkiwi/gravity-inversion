@@ -1,6 +1,6 @@
 """Outline recovered stream consumers, returning the position at writeback."""
 
-import re
+from csyntax import rename
 from recovery.traversal import field, line, parse, text, walk
 
 UNSAFE = {
@@ -12,11 +12,6 @@ UNSAFE = {
     "preproc_ifdef",
     "static_assert_declaration",
 }
-
-
-def replace_names(source, names):
-    """Substitute whole identifiers in generated code."""
-    return re.sub(r"\b[a-zA-Z_]\w*\b", lambda m: names.get(m[0], m[0]), source)
 
 
 def region(fn, row):
@@ -168,7 +163,7 @@ def outline(source, fn, row):
                 (
                     definition.start_byte,
                     definition.end_byte,
-                    replace_names(text(definition), names),
+                    rename(text(definition), names),
                 )
             ]
     result = callsite(fn, block, cell, rhs, f"{name}({', '.join(args)})")
@@ -179,7 +174,7 @@ def outline(source, fn, row):
     body = source[start : block[-1].start_byte] + f"return {text(rhs)};"
     helper = (
         "__attribute__((always_inline)) static inline "
-        f"{kind} {name}({params}) {{\n  {replace_names(body,names)}\n}}\n"
+        f"{kind} {name}({params}) {{\n  {rename(body,names)}\n}}\n"
     )
     return [
         (fn.body.parent.start_byte, fn.body.parent.start_byte, helper),
@@ -230,4 +225,4 @@ def transform(data, report):
             and text(functions[old].body.parent).startswith("static ")
         ):
             names[old] = new
-    return replace_names(source, names).encode()
+    return rename(source, names).encode()

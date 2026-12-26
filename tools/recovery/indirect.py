@@ -1,10 +1,11 @@
 """Recover byte-pair cursors, origin-relative lvalues and record fields."""
 
 from collections import Counter
-import re
+from csyntax import addressed, names, numbered, rename
 from recovery.index_flow import halves, operator, strip
 from recovery.layout_rewrite import unique, extend_header, format_changes
 from recovery.share_records import splice
+from recovery.spelling import unnumbered
 from recovery.traversal import arguments, field, parse, text
 from recovery.typed_views import Storage, affine
 
@@ -35,13 +36,13 @@ def relative(node, block):
 def fixed(node, values):
     """Identify a single byte cell with a constant displacement."""
     name = text(node)
-    match = re.fullmatch(r"state_([a-z]\d+)_([a-f0-9]+)", name)
-    if match and name in values.defs:
-        return match[1], int(match[2], 16)
+    if name.startswith("state_") and name in values.defs:
+        block, _, place = name.removeprefix("state_").partition("_")
+        return block, int(place, 16)
     if node.type != "subscript_expression":
         return None
     block = text(field(node, "argument"))
-    if not re.fullmatch("[RCB][0-9]+", block):
+    if not numbered(block, "R", "C", "B"):
         return None
     expr = field(node, "index")
     if expr.type == "cast_expression" and text(field(expr, "type")) == "uint16_t":
@@ -61,8 +62,8 @@ def cursor(node, values):
     if not low or high != (low[0], low[1] + 1):
         return None
     body = " ".join(text(node).split())
-    body = re.sub(r"\bK_[0-9A-F]+\b", lambda m: values.defs.get(m[0], m[0]), body)
-    return f"cursor_{low[0]}_{low[1]:02x}", body
+    known = {k: v for k, v in values.defs.items() if addressed(k, "K")}
+    return f"cursor_{low[0]}_{low[1]:02x}", rename(body, known)
 
 
 def record(node):
@@ -96,6 +97,17 @@ def lookup(node):
     return None
 
 
+def cursor_call(node):
+    """Whether an address is the call of a cursor accessor."""
+    while node.type == "parenthesized_expression":
+        node = node.named_children[0]
+    return (
+        node.type == "call_expression"
+        and text(field(node, "function")).startswith("cursor_")
+        and not arguments(node)
+    )
+
+
 def candidates(fn):
     """Locate address operands without confusing data arithmetic with pointers."""
     for kind, match in (("call_expression", record), ("subscript_expression", lookup)):
@@ -109,7 +121,7 @@ class Recovery:
     """Intern helpers by expression and avoid capturing generated symbols."""
 
     def __init__(self, source, header):
-        self.taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
+        self.taken = names(source, header)
         self.values = Storage(header + "\n" + source, set())
         self.defs = {}
         self.stats = Counter()
@@ -144,13 +156,13 @@ class Recovery:
         """Track addresses only for unambiguous unsigned local bindings."""
         for node, block, address, index in candidates(fn):
             base = text(address)
-            if not index and not re.fullmatch(
-                r"v\d+|(?:cell|record)_addr(?:_\d+)?", base
+            if not index and not (
+                numbered(base, "v") or unnumbered(base) in ("cell_addr", "record_addr")
             ):
                 continue
             decl = fn.bindings.get(base, [])
             local = len(decl) == 1 and text(field(decl[0], "type")) == "uint16_t"
-            if not local and not re.fullmatch(r"\(*cursor_\w+\(\)\)*", base):
+            if not local and not cursor_call(address):
                 continue
             yield node, block, base, text(index)
 
@@ -181,7 +193,7 @@ class Recovery:
             mapping = {}
             taken = self.taken.copy()
             for node, _, base, _ in self.sites(fn):
-                if re.fullmatch(r"v\d+", base) and base not in mapping:
+                if numbered(base, "v") and base not in mapping:
                     stem = (
                         "record_addr" if node.type == "call_expression" else "cell_addr"
                     )

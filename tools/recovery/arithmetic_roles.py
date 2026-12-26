@@ -1,35 +1,34 @@
 """Recover byte recurrence roles without treating arithmetic as a copy."""
 
-import re
 from collections import defaultdict
 from bisect import bisect_left
 from recovery.global_roles import Flow, base, emit, hardware, propagate
 from recovery.index_flow import operator
-from recovery.record_fields import copies, unwrap
+from recovery.record_fields import FILTER, VOICE, copies, unwrap
+from recovery.spelling import member, recovered
 from recovery.state_fields import source, adjustments
 from recovery.traversal import field, line, text, walk
 from recovery.typed_views import number
 
-DOMAIN = re.compile(
-    r"(?:stored_|voice_|saved_)?(frequency_(?:lo|hi)|pulse_width_(?:lo|hi|bits)"
-    r"|cutoff_(?:lo|hi)|mode_volume|control|resonance_routing)(?:_bits)?(?:_\d+)?"
-)
-INDEX = re.compile(r"rows\d+_freq_(?:index|lo|hi)")
+DOMAINS = {*VOICE[:5], "pulse_width_bits", *FILTER}
+#: The members of a pitch table's layout.
+PITCH = {
+    "freq_index": "frequency_index",
+    "freq_lo": "frequency_lo",
+    "freq_hi": "frequency_hi",
+}
+
+
+def pitch(name):
+    """What the member of a pitch table a name spells holds, None of other names."""
+    layout, kind, count = member(name) or ("stream", "", "")
+    return None if count or layout.startswith("stream") else PITCH.get(kind)
 
 
 def domain(node):
     """Recognize a recovered register or a pitch-table subscript."""
     name = base(node)
-    match = DOMAIN.fullmatch(name)
-    if match:
-        return match[1]
-    if INDEX.fullmatch(name):
-        return (
-            "frequency_index"
-            if name.endswith("_index")
-            else "frequency_" + name.rsplit("_", 1)[1]
-        )
-    return None
+    return recovered(name, DOMAINS) or pitch(name)
 
 
 def binary(node, defs):
@@ -134,7 +133,9 @@ def masked_field(expr, defs, symbols):
     if (
         start < 0
         or start + width > 8
-        or not re.fullmatch(r"(?:rows|stream)\d+_(?:value|field|col)\d+", field_name)
+        or not (column := member(field_name))
+        or column[1] not in ("value", "field", "col")
+        or not column[2]
     ):
         return None
     suffix = f"bit{start}" if width == 1 else f"bits{start}_to_{start+width-1}"
@@ -180,7 +181,11 @@ def choose(roles):
         for r in roles
     ):
         return next(iter(domains)) + "_delta"
-    normalized = {re.sub(r"(^|_)(increment|decrement)$", r"\1step", r) for r in roles}
+    normalized = set()
+    for role in roles:
+        *stem, last = role.split("_")
+        way = last in ("increment", "decrement")
+        normalized.add("_".join([*stem, "step"]) if way else role)
     return next(iter(normalized)) if len(normalized) == 1 else None
 
 
@@ -235,12 +240,8 @@ class Arithmetic:
         known_a, known_b = domain(a) == role, domain(b) == role
         if not (known_a or known_b):
             known_a, known_b = (
-                bool(
-                    re.fullmatch(
-                        r"(?:rows|stream)\d+_(?:field|col|value|freq_(?:lo|hi))\d*",
-                        base(n),
-                    )
-                )
+                (member(base(n)) or ("", ""))[1]
+                in ("field", "col", "value", "freq_lo", "freq_hi")
                 for n in (a, b)
             )
         if known_a == known_b:
@@ -291,7 +292,7 @@ class Arithmetic:
             if domain(field(decl, "declarator")) == "frequency_index":
                 self.offset(fn, field(decl, "value"), "frequency_index", defs)
         for node in fn.nodes["subscript_expression"]:
-            if INDEX.fullmatch(base(node)):
+            if pitch(base(node)):
                 self.offset(fn, field(node, "index"), "frequency_index", defs)
         for value, role in hardware(fn, self.flow.symbols, self.flow.lanes):
             self.offset(fn, value, role, defs)

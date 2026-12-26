@@ -3,9 +3,11 @@
 from hashlib import sha256
 import json
 from pathlib import Path
-import re
 
 from tqdm import tqdm
+
+from csyntax import PARSER, addressed, blocks, defines, numbered
+from recovery.layout_types import declare, integers, pointer
 
 ROOT = Path("out")
 STUDY = ROOT / "layout-study"
@@ -14,32 +16,23 @@ SNAPSHOT = ROOT / "families"
 
 def declarations(source, header, annotations):
     """Collect known declarations for labelled symbols only."""
-    sizes = {
-        k: int(v, 0)
-        for k, v in re.findall(r"^#define (\w+) (0x[\dA-F]+|\d+)$", header, re.M)
-    }
-    arrays = dict(re.findall(r"^uint8_t (\w+)\[(\d+)\]", source, re.M))
-    mutable = set(arrays)
-    arrays.update(
-        (k, len(values.split(",")))
-        for k, values in re.findall(
-            r"^static const uint8_t (\w+)\[\] = \{([^{}]+)\};", source, re.M
-        )
-    )
-    scalars = set(re.findall(r"^(?:static )?uint8_t (\w+)(?: =|;)", source, re.M))
-    writable = set(re.findall(r"^#define (\w+) \(\(uint8_t \*\)", header, re.M))
-    writable.update(re.findall(r"^\s*uint8_t (\w+)\[\w+_LEN\]", header, re.M))
+    sizes = integers(header)
+    root = PARSER.parse(source.replace("CGEN_STORAGE", "").encode()).root_node
+    known = {k: v for k, v in declare(root, sizes) if v["type"] == "uint8_t"}
+    writable = {k for k, v in known.items() if v["writable"]} | blocks(header)
+    views = {k: pointer(body) for k, body in defines(header).items()}
+    writable.update(k for k, v in views.items() if v and v.cast and not v.cast.const)
     result = {}
     for key in annotations["names"]:
         base = annotations.get("aliases", {}).get(key, key)
-        count = sizes.get(base + "_LEN", arrays.get(key, 1 if key in scalars else None))
+        count = sizes.get(base + "_LEN", known.get(key, {}).get("count"))
         if count is None:
             continue
         result[key] = {
             "type": "uint8_t",
             "count": int(count),
             "origin": sizes.get(base + "_ORG"),
-            "writable": key in writable or key in scalars or key in mutable,
+            "writable": key in writable,
         }
     return result
 
@@ -66,7 +59,7 @@ def freeze_case(row, review, folder):
             raise ValueError(group)
     raw = [(folder / file).read_bytes() for file in ("lift.c", "lift.h")]
     types = declarations(*(s.decode("ascii") for s in raw), {**review, "names": names})
-    tables = [n for n in names if re.fullmatch(r"table\d+|O\d+_\d+|K\d+", n)]
+    tables = [n for n in names if numbered(n, "table", "K") or addressed(n, "O")]
     if (
         not (set(tables) | set(cursors) | set(fields) - set(review["constants"]))
         <= types.keys()

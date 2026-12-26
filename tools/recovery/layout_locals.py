@@ -1,7 +1,7 @@
 """Give generated C temporaries names supported by inferred storage roles."""
 
 from collections import Counter, defaultdict
-import re
+from csyntax import numbered
 from recovery.index_flow import strip, storage
 from recovery.traversal import field, text
 
@@ -34,10 +34,11 @@ def _loaded(origins, names):
         return None
     if name.endswith("_pos"):
         return "next_" + name if changes == {"step"} else name[:-4] + "_offset"
-    if changes != {""}:
-        return None
-    match = re.fullmatch(r"(\w+)_(?:field|col)(\d+)", name)
-    return match[1] + "_value" + match[2] if match else name + "_value"
+    layout, _, last = name.rpartition("_")
+    number = last.removeprefix("field").removeprefix("col")
+    column = layout and number.isdecimal() and number != last
+    value = f"{layout}_value{number}" if column else name + "_value"
+    return value if changes == {""} else None
 
 
 def _roles(flow, fn, names):
@@ -74,7 +75,7 @@ def local_names(flow, names):
         roles = _roles(flow, fn, names)
         proposed = {}
         for key, bindings in fn.bindings.items():
-            if len(bindings) != 1 or not re.fullmatch(r"(?:index_)?v\d+", key):
+            if len(bindings) != 1 or not numbered(key.removeprefix("index_"), "v"):
                 continue
             label = _loaded(_origins(flow, fn, key), names) or roles.get(key)
             if label and label not in reserved and label not in fn.ids:

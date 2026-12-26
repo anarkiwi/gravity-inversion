@@ -1,16 +1,18 @@
 """Recover voice arguments from common lane subscripts in generated helpers."""
 
 from collections import defaultdict
-import re
+from csyntax import names
+from recovery.share_records import mentions, splice, variables
+from recovery.spelling import lane_array
 from recovery.traversal import field, parse, text, walk
-from recovery.share_records import splice
+from recovery.voice_layout import lane_number
 
 
 def direct(fn, calls, source):
     """Require complete direct call sites, without a separate prototype."""
     return (
         text(fn.body.parent).startswith("static ")
-        and len(re.findall(r"\b" + fn.name + r"\b", source)) == len(calls) + 1
+        and mentions(source, fn.name) == len(calls) + 1
         and all(
             len(field(c, "arguments").named_children) == len(fn.params) for c in calls
         )
@@ -28,7 +30,7 @@ def candidate(fn, calls, arrays):
         ):
             continue
         args = [field(c, "arguments").named_children[index] for c in calls]
-        if not all(re.fullmatch(r"0|[1-9][0-9]*", text(a)) for a in args):
+        if not all(lane_number(text(a)) for a in args):
             continue
         lanes = {int(text(a)) for a in args}
         if len(lanes) < 2 or lanes != set(range(len(lanes))):
@@ -81,16 +83,13 @@ def declaration(fields, count):
 
 def transform(data):
     """Generate one view only when all candidate helpers agree on the domain."""
-    if not data.isascii() or re.search(rb"\b(voice_refs|voice)\b", data):
+    if not data.isascii() or names(data) & {"voice_refs", "voice"}:
         return data, {}
     source = data.decode()
-    arrays = {
-        k: int(n)
-        for k, n in re.findall(r"^uint8_t (V\d+_f[0-9A-F]+)\[(\d+)\] = ", source, re.M)
-    }
+    root, funcs = parse(data)
+    arrays = {k: n for k, n in variables(root).items() if n and lane_array(k)}
     if len(arrays) < 2:
         return data, {}
-    root, funcs = parse(data)
     calls = defaultdict(list)
     for n in walk(root):
         if n.type == "call_expression":

@@ -1,10 +1,9 @@
 """Expose SID address literals and register-specific masks in reading copies."""
 
-import re
+from csyntax import defines as defined, integer, names as mentioned
 from recovery.index_flow import operator
 from recovery.indirect import functions
 from recovery.layout_rewrite import extend_header, format_changes, unique
-from recovery.layout_types import DEFINE
 from recovery.record_fields import VOICE, sid, unwrap
 from recovery.share_records import splice
 from recovery.traversal import arguments, field, line, text
@@ -18,19 +17,13 @@ MASKS = {
 }
 
 
-def _literal(token):
-    if re.fullmatch(r"0[xX][\da-fA-F]+|[1-9]\d*|0", token):
-        return int(token, 0)
-    return None
-
-
 def _symbols(call, defines):
     addr, value = arguments(call)
     addr = unwrap(addr)
     indexed = addr.type == "binary_expression" and operator(addr) == "+"
     base = unwrap(field(addr, "left")) if indexed else addr
     token = text(base)
-    address = _literal(defines.get(token, token))
+    address = integer(defines.get(token, token))
     if address is None or not (dest := sid(base, defines)):
         return
     role = dest[0]
@@ -41,15 +34,15 @@ def _symbols(call, defines):
     if indexed or value.type != "binary_expression":
         return
     mask = unwrap(field(value, "right"))
-    name = MASKS.get((role, operator(value), _literal(text(mask))))
+    name = MASKS.get((role, operator(value), integer(text(mask))))
     if name:
         yield mask, name
 
 
 def rewrite(source, header):
     """Preserve the exact token and leave computed address offsets untouched."""
-    taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
-    defines = dict(DEFINE.findall(header + "\n" + source))
+    taken = mentioned(source, header)
+    defines = defined(header, source)
     names, sites, edits = {}, {}, []
     for fn in functions(source):
         if "io_write" in fn.bindings:

@@ -1,26 +1,27 @@
 """Name generated static helpers by direct SID writes and state stores."""
 
-import re
-
 from wayward_eagle.legible import opaque
 
+from csyntax import defines, names as mentioned, numbered
 from recovery.cellflow import Unit, group
-from recovery.global_roles import LANE, base, hardware
+from recovery.global_roles import base, hardware, voice_registers
 from recovery.index_flow import operator
 from recovery.indirect import translation_unit
 from recovery.layout_rewrite import extend_header, format_changes, unique
-from recovery.layout_types import DEFINE
 from recovery.record_fields import FILTER, VOICE, unwrap
 from recovery.share_records import splice
+from recovery.spelling import position, recovered
 from recovery.state_fields import cell, word
 from recovery.traversal import field, line, text
 
-HELPER = re.compile(r"(?:f\d+|cgen_play_(?:update|write_\w+))(?:_\w+)?")
-STATE = re.compile(
-    r"(?:(?:voice|stored|saved)_)?("
-    + "|".join((*VOICE, *FILTER))
-    + r"|countdown|(?:rows|stream)\d+_pos(?:_\d+)?)(?:_bits)?(?:_\d+)?"
-)
+STATES = {*VOICE, *FILTER, "countdown"}
+
+
+def generated(name):
+    """Whether the lifter named a helper by its number or its place in play."""
+    return numbered(name.partition("_")[0], "f") or (name + "_").startswith(
+        ("cgen_play_update_", "cgen_play_write_")
+    )
 
 
 def _update(store, role):
@@ -68,9 +69,10 @@ def _action(fn, symbols, lanes):
     stores = {}
     for node in fn.nodes["assignment_expression"]:
         name = base(field(node, "left"))
-        match = STATE.fullmatch(name)
-        if name not in fn.bindings and match:
-            stores[node] = match[1]
+        if name not in fn.bindings and (
+            found := recovered(name, STATES) or position(name)
+        ):
+            stores[node] = found
     role = group(set(stores.values()))
     if not role:
         return None
@@ -104,13 +106,13 @@ def _sites(root, funcs):
 def rewrite(source, header):
     """Keep original function symbols through private header aliases."""
     root, funcs = translation_unit(source)
-    taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
-    symbols = dict(DEFINE.findall(header + "\n" + source))
-    lanes = {name: VOICE[int(v, 0) - 0xD400] for name, v in LANE.findall(source)}
+    taken = mentioned(source, header)
+    symbols = defines(header, source)
+    lanes = voice_registers(source)
     names, evidence = {}, {}
     unit = Unit(source, header)
     for name, fn in funcs.items():
-        if not HELPER.fullmatch(name) or name in symbols:
+        if not generated(name) or name in symbols:
             continue
         if not any(text(n) == "static" for n in fn.body.parent.named_children):
             continue

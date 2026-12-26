@@ -3,15 +3,18 @@
 from collections import defaultdict
 from dataclasses import dataclass, field as member
 from functools import cached_property
-import re
+import string
 from typing import NamedTuple
 
 from wayward_eagle.legible import opaque
 
+from csyntax import blocks, defines, integer, macros, numbered, numbers
+from recovery.global_roles import voice_registers
 from recovery.index_flow import operator
 from recovery.indirect import translation_unit
-from recovery.layout_types import DEFINE, pointer
+from recovery.layout_types import pointer
 from recovery.record_fields import FILTER, VOICE, copies, sid, unwrap
+from recovery.spelling import unnumbered, unprefixed
 from recovery.traversal import arguments, field, line, text, walk
 from recovery.typed_views import Storage
 
@@ -26,12 +29,7 @@ GUARDS = {
     "conditional_expression": ("consequence", "alternative"),
 }
 GROUPING = ("parenthesized_expression", "cast_expression")
-LANE = re.compile(r"^#define (SID_V_\w+)\(k\)\s+\((0xD40[0-6]) \+ 7 \* \(k\)\)", re.M)
-ACCESSOR = re.compile(r"^#[ \t]*define[ \t]+(\w+)\(", re.M)
-INIT = re.compile(r"^#define (\w+)_INIT[ \t]*((?:\\\n|[^\n])*)", re.M)
-INTEGER = r"0[xX][\da-fA-F]+|\d+"
-PREFIX = re.compile(r"^(?:stored|saved|voice|new|read|load)_")
-GENERIC = re.compile(r"(?:array|table)\d+")
+PREFIXES = ("stored_", "saved_", "voice_", "new_", "read_", "load_")
 VERBS = {"accumulate": "modulate", "load": "load", "set": "reset"}
 ZERO = ("k", 0, None)
 
@@ -62,20 +60,33 @@ def group(roles):
     return None
 
 
+def array_of(name):
+    """The array of a cell spelled as an element, or the cell itself."""
+    array, _, index = name.removesuffix("]").partition("[")
+    return array if index.replace("_", "a").isalnum() else name
+
+
+def without(name, *kinds):
+    """A name without a last word of one of the kinds, its number aside."""
+    rest, _, last = name.rpartition("_")
+    return rest if rest and last.rstrip(string.digits) in kinds else name
+
+
 def named(name):
     """Reduce a cell's spelling to the identifier naming its role."""
-    return PREFIX.sub("", re.sub(r"\[\w+\]$", "", name))
+    return unprefixed(array_of(name), PREFIXES)
 
 
 def stem(name):
     """Reduce a recovered name to the structure it describes."""
-    return re.sub(r"(?<!_to)_\d+$", "", named(name))
+    name = named(name)
+    return name if unnumbered(name).endswith("_to") else unnumbered(name)
 
 
 def legible(name):
     """Whether an identifier already carries a recovered role."""
-    name = re.sub(r"\[\w+\]$", "", name)
-    return not opaque([name]) and not GENERIC.fullmatch(name)
+    name = array_of(name)
+    return not opaque([name]) and not numbered(name, "array", "table")
 
 
 def addends(value, sign=1):
@@ -117,9 +128,9 @@ def action(changes):
     stepped = {k for k, found in moved.items() if any(c[0] == "step" for c in found)}
     chosen = stepped or {k for k, found in moved.items() if found} or set(changes)
     names = {stem(key) for key in chosen}
-    for part in (r"_(?:lo|hi)$", r"_(?:col|field)\d+$"):
+    for kinds in (("lo", "hi"), ("col", "field")):
         if len(names) > 1:
-            names = {re.sub(part, "", name) for name in names}
+            names = {without(name, *kinds) for name in names}
     if len(names) != 1 or not legible(name := names.pop()):
         return None
     verbs = {
@@ -166,19 +177,18 @@ class Layout:
     """Constants, tables and accessors declared by a generated header pair."""
 
     def __init__(self, root, source, header):
-        both = header + "\n" + source
-        blocks = set(re.findall(r"\buint8_t\s+(\w+)\[\1_LEN\]", header))
-        self.symbols = dict(DEFINE.findall(both))
-        self.values = dict(Storage(both, ()).values)
+        self.symbols = defines(header, source)
+        self.values = dict(Storage(header + "\n" + source, ()).values)
         self.inits = {
-            name: [int(v, 0) for v in re.findall(INTEGER, body)]
-            for name, body in INIT.findall(header)
-            if name in blocks
+            name: numbers(self.symbols.get(name + "_INIT", ""))
+            for name in blocks(header)
         }
-        self.lanes = {
-            name: VOICE[int(value, 0) - 0xD400] for name, value in LANE.findall(source)
+        self.lanes = voice_registers(source)
+        self.accessors = {
+            name
+            for name, macro in macros(header, source).items()
+            if macro.params is not None
         }
-        self.accessors = set(ACCESSOR.findall(both))
         self.accessors.update(
             name for name, value in self.symbols.items() if value in self.accessors
         )
@@ -189,7 +199,7 @@ class Layout:
 
     def _declare(self, node, part):
         value = field(part, "value")
-        if part.type == "enumerator" and re.fullmatch(INTEGER, text(value)):
+        if part.type == "enumerator" and integer(text(value)) is not None:
             self.values[text(field(part, "name"))] = int(text(value), 0)
             self.enumerators.add(text(field(part, "name")))
         elif part.type == "init_declarator" and "const" in text(node):
@@ -220,11 +230,19 @@ class Layout:
             spec = pointer(value)
             if value.isidentifier():
                 name = value
-            elif spec and spec[1] is not None:
-                name, offset = spec[0], offset + int(spec[1], 0)
-            elif spec and {spec[2] + "_ORG", spec[0] + "_ORG"} <= self.values.keys():
-                offset += self.values[spec[2] + "_ORG"] - self.values[spec[0] + "_ORG"]
-                name = spec[0]
+            elif spec and spec.offset is not None:
+                name, offset = spec.base, offset + spec.offset
+            elif (
+                spec
+                and {
+                    spec.label + "_ORG",
+                    spec.base + "_ORG",
+                }
+                <= self.values.keys()
+            ):
+                offset += self.values[spec.label + "_ORG"]
+                offset -= self.values[spec.base + "_ORG"]
+                name = spec.base
         return None
 
 
@@ -367,7 +385,7 @@ class Unit:
         if not place or size is None:
             return None
         for key in self.facts.stores:
-            base = re.sub(r"\[\w+\]$", "", key)
+            base = array_of(key)
             other = layout.place(base)
             if other is None and base in layout.accessors:
                 return None

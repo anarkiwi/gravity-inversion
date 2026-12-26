@@ -1,18 +1,32 @@
 """Infer musical units for paired SID words and their arithmetic operands."""
 
 from collections import defaultdict
-import re
 
-from csyntax import numbered, state_array
+from csyntax import names as mentioned, numbered, state_array
 from recovery.index_flow import operator
 from recovery.indirect import functions
 from recovery.layout_rewrite import extend_header, format_changes, unique
 from recovery.record_fields import copies, unwrap
 from recovery.share_records import splice
+from recovery.spelling import WORDS, member
 from recovery.state_fields import cell, word
 from recovery.traversal import field, line, text
 
-PAIR = re.compile(r"(?:(?:voice|saved|stored)_(frequency|pulse_width)|rows\d+_freq)_lo")
+#: The low byte of a voice's word or its copy, by the word's name.
+PAIRS = {f"{p}_{word}_lo": word for p in ("voice", "saved", "stored") for word in WORDS}
+#: The low byte of what a voice's word is moved by.
+STEPS = {
+    f"{prefix}_{word}_{step}_lo": word
+    for prefix in ("saved", "stored")
+    for word in WORDS
+    for step in ("increment", "decrement", "offset")
+}
+
+
+def low_byte(name):
+    """Whether a name spells the low byte of a voice's or a pitch table's word."""
+    layout, *kind = member(name) or ("",)
+    return name in PAIRS or (layout.startswith("rows") and kind == ["freq_lo", ""])
 
 
 def _bindings(fn):
@@ -80,9 +94,7 @@ def _adjustment(fn, expr, lane):
     if text(lo) != text(hi) and all(fn.unique_byte(text(n)) for n in (lo, hi)):
         return expr, lo, hi
     if all(
-        cell(n)[1] == lane
-        and cell(n)[0].isidentifier()
-        and not PAIR.fullmatch(cell(n)[0])
+        cell(n)[1] == lane and cell(n)[0].isidentifier() and not low_byte(cell(n)[0])
         for n in (lo, hi)
     ) and cell(lo) != cell(hi):
         return expr, lo, hi
@@ -132,13 +144,12 @@ def _split(fn, bindings, defs, roles):
             continue
         for first, second in pairs:
             base, lane = cell(unwrap(defs[first]))
-            match = PAIR.fullmatch(base)
             if (
-                match
+                low_byte(base)
                 and _stable(fn, lane)
                 and cell(unwrap(defs[second])) == (base[:-2] + "hi", lane)
             ):
-                stem = match[1] or "frequency"
+                stem = PAIRS.get(base, "frequency")
                 result = "difference" if bit == "borrow" else "sum"
                 roles[flag].add(stem + "_" + bit)
                 roles[low].add(f"{stem}_{result}_lo")
@@ -160,8 +171,7 @@ def _writebacks(fn, bindings, defs, roles):
         ):
             continue
         low, lane = cell(field(store, "left"))
-        match = PAIR.fullmatch(low)
-        if not match or not match[1] or not _stable(fn, lane):
+        if low not in PAIRS or not _stable(fn, lane):
             continue
         expr = unwrap(field(init, "value"))
         wide = text(field(init.parent, "type")) == "uint16_t"
@@ -173,10 +183,10 @@ def _writebacks(fn, bindings, defs, roles):
                     if wide
                     else cell(operand) == (low, lane)
                 ):
-                    roles[name].add(match[1] + ("_word" if wide else "_lo"))
+                    roles[name].add(PAIRS[low] + ("_word" if wide else "_lo"))
                     other = unwrap(field(expr, "right" if side == "left" else "left"))
                     if wide and (parts := _adjustment(fn, other, lane)):
-                        deltas[name] = match[1], parts
+                        deltas[name] = PAIRS[low], parts
             expr = unwrap(field(expr, "left"))
     return deltas
 
@@ -193,25 +203,19 @@ def _infer(fn, bindings, arrays):
             low, high, lane = pair
             if not _stable(fn, lane):
                 continue
-            match = PAIR.fullmatch(low)
-            if match and high == low[:-2] + "hi":
-                stem = match[1] or "frequency"
+            if low_byte(low) and high == low[:-2] + "hi":
+                stem = PAIRS.get(low, "frequency")
                 values[name] = stem, lane
                 roles[name].add(stem + "_word")
-                if not match[1] and lane in bindings:
+                if low not in PAIRS and lane in bindings:
                     roles[lane].add("frequency_index")
             elif low != high and all(
                 state_array(s, arrays) or numbered(s, "R", "C", "B")
                 for s in (low, high)
             ):
                 operands[name] = lane, None
-            elif high == low[:-2] + "hi" and (
-                step := re.fullmatch(
-                    r"(?:saved|stored)_(frequency|pulse_width)_(?:increment|decrement|offset)_lo",
-                    low,
-                )
-            ):
-                operands[name] = lane, step[1]
+            elif high == low[:-2] + "hi" and low in STEPS:
+                operands[name] = lane, STEPS[low]
             continue
         for value, delta in _sum(expr):
             if value in values and delta in operands:
@@ -255,7 +259,7 @@ def _typed(value, role, aliases, taken):
 
 def rewrite(source, header, arrays=None):
     """Render scoped names and exact-width type aliases in the reading pair."""
-    taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
+    taken = mentioned(source, header)
     edits, aliases, evidence, names = [], {}, {}, {}
     macros = {}
     for fn in functions(source):
@@ -273,7 +277,7 @@ def rewrite(source, header, arrays=None):
             edits.append(_typed(bindings[name], role, aliases, taken))
             if name in deltas:
                 edits.extend(_delta_edits(deltas[name], macros, taken))
-            if re.fullmatch(r"[cv]\d+", name):
+            if numbered(name, "c", "v"):
                 local = names.setdefault(fn.name, {})
                 local[name] = unique(role, occupied)
                 edits.extend(

@@ -3,10 +3,10 @@
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
-import re
 import sys
 import subprocess
 from tqdm import tqdm
+from csyntax import addressed, names as mentioned, numbered, rename
 from recovery.derive_layout import summarize
 from recovery.layout_types import infer
 from recovery.layout_locals import local_names
@@ -34,11 +34,14 @@ def effects(flow):
             args = arguments(call)
             if len(args) != 2 or text(field(call, "function")) != "io_write":
                 continue
-            register = re.match(r"SID_(?:V_)?(\w+)", text(args[0]))
-            if register:
+            address = args[0]
+            while address.type != "identifier" and address.child_count:
+                address = address.children[0]
+            register = text(address).removeprefix("SID_").removeprefix("V_")
+            if register and text(address).startswith("SID_"):
                 for src in flow.resolve(fn, args[1]):
                     if not src.change:
-                        sinks[src.cell].add(register[1].lower())
+                        sinks[src.cell].add(register.lower())
     return {k: next(iter(v)) for k, v in sinks.items() if len(v) == 1}
 
 
@@ -66,7 +69,7 @@ def columns(layout, flow, taken):
                 names[b] = unique(pair + "_hi", taken)
         counts = Counter()
         for key in fields:
-            if key in names or not re.fullmatch(r"table\d+|O\d+_\d+|K\d+", key):
+            if key in names or not (numbered(key, "table", "K") or addressed(key, "O")):
                 continue
             role = "field" if tables[key]["kind"] == "indirect" else "col"
             counts[role] += 1
@@ -103,23 +106,13 @@ def positions(layout, names, stems, taken):
             )
 
 
-def rename(code, names):
-    """Rewrite complete identifiers outside strings, characters and comments."""
-    return re.sub(
-        r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b[A-Za-z_]\w*\b""",
-        lambda m: names.get(m[0], m[0]),
-        code,
-        flags=re.S,
-    )
-
-
 def scoped(source, flow, locals_by_fn):
     """Apply only complete function-local substitutions, including declarations."""
     edits = []
     for key, mapping in locals_by_fn.items():
         node = flow.funcs[key].body.parent
         body = text(node)
-        existing = set(re.findall(r"\b\w+\b", body))
+        existing = mentioned(body)
         if set(mapping.values()) & existing or len(set(mapping.values())) != len(
             mapping
         ):
@@ -227,7 +220,7 @@ def rewrite(source, header):
     """Retain all existing storage and external names at preprocessing time."""
     flow = Flow(source, infer(source, header), header)
     layout = summarize(flow.collect())
-    taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
+    taken = mentioned(source, header)
     names, stems = columns(layout, flow, taken)
     positions(layout, names, stems, taken)
     local = local_names(flow, names)
@@ -243,7 +236,7 @@ def rewrite(source, header):
             if key + suffix in taken and key + suffix in result:
                 names[key + suffix] = unique(names[key] + suffix, taken)
     result = rename(result, names)
-    tokens = set(re.findall(r"\b\w+\b", result))
+    tokens = mentioned(result)
     used = {k: v for k, v in names.items() if v in tokens}
     if result != source and (used or defs):
         header = extend_header(header, used, defs)

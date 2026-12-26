@@ -2,11 +2,11 @@
 
 from collections import defaultdict
 from functools import cache
-import re
 
 from pycparser import c_parser
 from wayward_eagle.c import ints
 
+from csyntax import names as mentioned, rename
 from recovery.traversal import arguments, field, terminal, text, walk
 
 BYTE = ints.FIXED["uint8_t"]
@@ -14,7 +14,6 @@ EVERY = frozenset(range(256))
 HEAD = "".join(f"typedef int {name};\n" for name in ints.FIXED)
 EXITS = ("return_statement", "break_statement", "continue_statement", "goto_statement")
 ARMS = (("consequence", True), ("alternative", False))
-WORD = re.compile(r"\b[A-Za-z_]\w*\b")
 
 
 @cache
@@ -132,16 +131,9 @@ class ValueSets:
 
     def _spell(self, node):
         """An expression with its constants as literals, and its other names."""
-        names = set()
-
-        def replace(match):
-            if match[0] in self.constants:
-                return self.constants[match[0]]
-            names.add(match[0])
-            return match[0]
-
-        code = WORD.sub(replace, " ".join(text(node).split()))
-        return code, names - set(ints.FIXED)
+        code = " ".join(text(node).split())
+        names = mentioned(code) - self.constants.keys() - set(ints.FIXED)
+        return rename(code, self.constants), names
 
     def _defined(self, fn, name):
         if name in fn.params:

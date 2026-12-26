@@ -1,7 +1,7 @@
 """Connect byte definitions to their reachable reads in generated C."""
 
 from collections import defaultdict
-import re
+from csyntax import numbered
 from recovery.arithmetic_roles import Arithmetic
 from recovery.global_roles import Flow, emit
 from recovery.index_flow import operator
@@ -180,7 +180,7 @@ class BranchFlow(Flow):
                         self.versions.setdefault(use, (fn.name, var, use.start_byte)),
                     )
 
-        if re.fullmatch(r"v\d+", var) and stores.keys() <= live:
+        if numbered(var, "v") and stores.keys() <= live:
             self.record_sites(fn, var, stores, cfg)
 
     def record_sites(self, fn, var, stores, cfg):

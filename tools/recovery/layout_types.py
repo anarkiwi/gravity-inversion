@@ -1,14 +1,28 @@
 """Infer storage types, extents and view provenance from generated C."""
 
-import re
+from typing import NamedTuple
 
-from recovery.traversal import PARSER, field, text, walk
+from csyntax import PARSER, defines as defined, expression, field, integer, text
+from recovery.traversal import ungroup, walk
 
-NUMBER = r"(?:0[xX][0-9a-fA-F]+|[0-9]+)"
-DEFINE = re.compile(r"^#[ \t]*define[ \t]+(\w+)[ \t]+([^\n]+)", re.M)
-CAST = re.compile(r"\(\((const )?(u?int\d+_t)\s*\*\)\s*(.+)\)")
-VIEW = re.compile(rf"\((\w+)\s*\+\s*(?:({NUMBER})|\((\w+)_ORG\s*-\s*(\w+)_ORG\))\)")
-ADDRESS = re.compile(rf"case\s+({NUMBER})\s*:\s*return\s+&(\w+)\s*;")
+INTEGERS = {f"{sign}int{bits}_t" for sign in ("", "u") for bits in (8, 16, 32, 64)}
+
+
+class Cast(NamedTuple):
+    """The conversion a view makes: the element type and the place converted."""
+
+    const: bool
+    type: str
+    place: str
+
+
+class View(NamedTuple):
+    """A place in an array: a constant offset, or the origin of another array in it."""
+
+    base: str
+    offset: int | None
+    label: str | None
+    cast: Cast | None
 
 
 def storage(kind, ctype, count, writable, origin=None):
@@ -28,7 +42,7 @@ def declare(root, scalars):
         if node.type != "declaration":
             continue
         ctype = text(field(node, "type"))
-        if not re.fullmatch(r"u?int\d+_t", ctype):
+        if ctype not in INTEGERS:
             continue
         writable = not any(
             text(n) == "const"
@@ -47,9 +61,9 @@ def declare(root, scalars):
             ):
                 name = text(field(target, "declarator"))
                 size = text(field(target, "size"))
-                count = (
-                    int(size, 0) if re.fullmatch(NUMBER, size) else scalars.get(size)
-                )
+                count = integer(size)
+                if count is None:
+                    count = scalars.get(size)
                 init = field(decl, "value")
                 if not size and init and init.type == "initializer_list":
                     items = init.named_children
@@ -64,11 +78,38 @@ def declare(root, scalars):
 
 def pointer(value):
     """Decompose an optional view cast and a constant or relative byte offset."""
-    cast = CAST.fullmatch(value)
-    match = VIEW.fullmatch(cast[3] if cast else value)
-    if match and (not match[4] or match[4] == match[1]):
-        return match[1], match[2], match[3], cast
+    node, cast = expression(value), None
+    if not node or node.type != "parenthesized_expression":
+        return None
+    if (inner := ungroup(node)).type == "cast_expression":
+        node = field(inner, "value")
+        cast = _cast(field(inner, "type"), text(node))
+        if not cast or node.type != "parenthesized_expression":
+            return None
+    base, plus, place = _operands(ungroup(node))
+    if text(plus) != "+" or base.type != "identifier":
+        return None
+    offset, (label, minus, origin) = integer(text(place)), _operands(ungroup(place))
+    if offset is not None:
+        return View(text(base), offset, None, cast)
+    if text(minus) == "-" and text(origin) == text(base) + "_ORG":
+        if text(label).endswith("_ORG"):
+            return View(text(base), None, text(label).removesuffix("_ORG"), cast)
     return None
+
+
+def _operands(node):
+    """The left side, operator and right side of a binary expression, else no operator."""
+    return tuple(field(node, name) for name in ("left", "operator", "right"))
+
+
+def _cast(node, place):
+    """The conversion to a pointer to integers a type descriptor makes."""
+    kind = text(field(node, "type"))
+    if kind not in INTEGERS or field(node, "declarator") is None:
+        return None
+    const = any(n.type == "type_qualifier" for n in node.named_children)
+    return Cast(const, kind, place)
 
 
 def views(defines, scalars, items):
@@ -88,14 +129,14 @@ def views(defines, scalars, items):
         parent = bind(base)
         if not parent and not cast:
             return None
-        ctype = cast[2] if cast else parent["type"]
-        writable = not cast[1] if cast else parent["writable"]
+        ctype = cast.type if cast else parent["type"]
+        writable = not cast.const if cast else parent["writable"]
         meta = label or name
         origin = scalars.get(meta + "_ORG")
         info = storage("view", ctype, scalars.get(meta + "_LEN"), writable, origin)
         info["base"] = base
         if offset is not None:
-            info["offset"] = int(offset, 0)
+            info["offset"] = offset
         elif origin is not None and base + "_ORG" in scalars:
             info["offset"] = origin - scalars[base + "_ORG"]
         items[name] = info
@@ -107,13 +148,19 @@ def views(defines, scalars, items):
 
 def promoted(node, items, base):
     """Link promoted scalar lvalues to the generated address-dispatch switch."""
-    if re.fullmatch(
-        r"\(\(uint16_t\)\(\w+\s*-\s*CODE_ORG\)\)",
-        text(field(node, "condition")),
-    ):
-        for offset, name in ADDRESS.findall(text(field(node, "body"))):
-            if name in items:
-                items[name]["origin"] = (base + int(offset, 0)) & 65535
+    place = ungroup(field(node, "condition"))
+    if place.type != "cast_expression" or text(field(place, "type")) != "uint16_t":
+        return
+    _, minus, origin = _operands(ungroup(field(place, "value")))
+    if text(minus) != "-" or text(origin) != "CODE_ORG":
+        return
+    for case in field(node, "body").named_children:
+        offset, last = integer(text(field(case, "value"))), case.named_children[-1:]
+        if offset is None or not last or last[0].type != "return_statement":
+            continue
+        name = text(last[0].named_children[-1]).removeprefix("&")
+        if name in items:
+            items[name]["origin"] = (base + offset) & 65535
 
 
 def binding(node):
@@ -165,6 +212,12 @@ def signed_read(node):
     )
 
 
+def integers(*codes):
+    """The value of each macro defined as an integer literal."""
+    values = {name: integer(body) for name, body in defined(*codes).items()}
+    return {name: value for name, value in values.items() if value is not None}
+
+
 def infer(source: str, header: str) -> dict:
     """Return explicit storage and used header aliases.
 
@@ -172,9 +225,9 @@ def infer(source: str, header: str) -> dict:
     the unsigned storage width required by their value. No absolute address
     is inferred from an offset into a potentially packed backing block.
     """
-    defines = {k: v.strip() for k, v in DEFINE.findall(header.replace("\\\n", ""))}
-    scalars = {k: int(v, 0) for k, v in defines.items() if re.fullmatch(NUMBER, v)}
-    root = PARSER.parse(re.sub(r"\bCGEN_STORAGE\b", "", source).encode()).root_node
+    defines = defined(header)
+    scalars = integers(header)
+    root = PARSER.parse(source.replace("CGEN_STORAGE", "").encode()).root_node
     storage_root = PARSER.parse(defines.get("CGEN_STORAGE", "").encode()).root_node
     items = dict(declare(storage_root, scalars))
     items.update(declare(root, scalars))

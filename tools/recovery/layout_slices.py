@@ -1,8 +1,8 @@
 """Recover named views of affine lane accesses in unsplit memory blocks."""
 
-import re
 from collections import defaultdict
-from recovery.layout_types import DEFINE, NUMBER, storage
+from csyntax import integer
+from recovery.layout_types import integers, storage
 from recovery.traversal import field, text
 
 
@@ -14,14 +14,20 @@ def address(node, types, values):
     index = field(node, "index")
     while index.type in ("cast_expression", "parenthesized_expression"):
         index = index.named_children[-1]
-    match = re.fullmatch(r"(\w+)\s*\+\s*\w+(?:\s*-\s*(\w+))?", text(index))
-    if not match or match[2] and match[2] != name + "_ORG":
+    absolute = text(field(index, "operator")) == "-"
+    if absolute:
+        if text(field(index, "right")) != name + "_ORG":
+            return None
+        index = field(index, "left")
+    first = text(field(index, "left"))
+    if text(field(index, "operator")) != "+" or field(index, "right").child_count:
         return None
-    value = int(match[1], 0) if re.fullmatch(NUMBER, match[1]) else values.get(match[1])
+    value = integer(first)
+    value = values.get(first) if value is None else value
     if value is None:
         return None
     start = types[name]["origin"]
-    base = value if match[2] else value + start
+    base = value if absolute else value + start
     if base < start or types[name]["count"] and base >= start + types[name]["count"]:
         return None
     return base
@@ -29,9 +35,7 @@ def address(node, types, values):
 
 def slices(funcs, types, header):
     """Map a read through an overlapping view to the corresponding written slice."""
-    values = {
-        k: int(v, 0) for k, v in DEFINE.findall(header) if re.fullmatch(NUMBER, v)
-    }
+    values = integers(header)
     locations = defaultdict(list)
     stores = defaultdict(set)
     for fn in funcs.values():
