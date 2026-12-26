@@ -23,13 +23,15 @@ from tempfile import TemporaryDirectory
 
 from awhbitahl import provenance, runfacts, synth
 from awhbitahl.entry import entered, stub
-from cloudchaymber import isa
+from cloudchaymber import isa, masks
 from cloudchaymber.flow.semantics import REGISTERS, role
 from darc_cyty import cells
 from deity_informant import cgen
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 import reading
+from jennings.devices.mpu6502 import MPU
+from jennings.memory import NativeMemory
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
 from pysidtracker.poweron import psid_play_bank
 from pypsid import parse_sid_header
@@ -40,6 +42,7 @@ from vagrant_moses.memmap import VOLATILE
 import interrupt_lift
 import interrupt_play
 import runscope
+from answers import io_mapped
 from sidtrace import (
     MAX_CYCLES,
     boot_ram,
@@ -77,14 +80,15 @@ def c64_init(
     it (`init_entry`'s; 0 without one) on sidtrace's C64 (its `sid_model`
     SID answers hardware probes), ``mem`` left as init leaves it; (volatile writes, addresses
     stored), from the core's access log, which with its instruction starts `trace` (a list)
-    gets as ``(pcs, access keys)``; only volatile and stack page writes reach Python.
+    gets as ``(pcs, access keys)``; only volatile and stack page writes reach Python, a write
+    while the port maps RAM at a volatile address none.
     Unproven where an init that is to return (`returns`) does not."""
     io, stored = [], set()
 
     def on_write(addr, value):
         if STACK.start <= addr < STACK.stop:
             stored.add(addr)
-        else:
+        elif io_mapped(mpu.memory[0], mpu.memory[1]):
             io.append((addr, value))
 
     mpu, _ = wire_mpu(mem, sid_model=sid_model)
@@ -125,11 +129,33 @@ def song_states(psid, songs=None, trace=None):
     return [by[song] for song in songs]
 
 
+def device_spans(states, play, scope):
+    """:data:`VOLATILE` less the addresses that the calls of `play` from `states` over `scope`
+    reach only while the 6510 port maps RAM there: that RAM is memory as any other."""
+    images, held = distinct(states, scope)
+    reached = np.zeros((2, 0x10000), bool)
+    spans = [a for lo, hi in VOLATILE for a in range(lo, hi)]
+    for image, calls in zip(images, held.calls or ()):
+        mpu = MPU(memory=NativeMemory(image))
+
+        def reach(addr, _value=None, mem=mpu.memory):
+            reached[int(io_mapped(mem[0], mem[1])), addr] = True
+
+        mpu.memory.subscribe_to_read(spans, reach)
+        mpu.memory.subscribe_to_write(spans, reach)
+        for _ in range(calls or 0):
+            mpu.run_to_rts(play, 0, MAX_CYCLES)
+    ram = reached[0] & ~reached[1]
+    return tuple((lo, lo + n) for lo, n in masks.runs(masks.mask(VOLATILE) & ~ram))
+
+
 def play_facts(states, play, scope):
     """The certified run facts (:func:`awhbitahl.runfacts.certify`) of `play` called from
-    each of `states` over `scope` (a :class:`runscope.Held`: `play_scope`);
-    :class:`awhbitahl.runfacts.Unproven` where they are refused."""
-    return runscope.certify([s.memory for s in states], play, VOLATILE, scope)
+    each of `states` over `scope` (a :class:`runscope.Held`: `play_scope`), its devices at
+    their `device_spans`; :class:`awhbitahl.runfacts.Unproven` where they are refused.
+    """
+    volatile = device_spans(states, play, scope)
+    return runscope.certify([s.memory for s in states], play, volatile, scope)
 
 
 def entry_reads(facts, states, play):
@@ -258,12 +284,20 @@ def rom_view(states, play, scope, facts):
 def called(psid, scope):
     """``(players, start states, scope held, certified facts)`` of the players a tune without
     a play address runs from its interrupts (:func:`interrupt_play.players`), each None where
-    a song has none or they are refused."""
+    a song has none or they are refused, as one that loads a device is: what it answers is by
+    the time, which only the timed translation keeps."""
     try:
         got, held = interrupt_play.players(psid, scope)
         states = interrupt_play.states(got)
         entry = got[states[0].label].entry
-        return got, states, held, play_facts(states, entry, held)
+        facts = play_facts(states, entry, held)
+        timed = masks.mask(device_spans(states, entry, held))
+        for (pc, store), at in facts.accesses.items():
+            if not store and timed[list(at)].any():
+                raise runfacts.Unproven(
+                    f"it loads a device at ${pc:04X}, timed as it is"
+                )
+        return got, states, held, facts
     except runfacts.Unproven as error:
         print(f"interrupt player refused: {error}", file=sys.stderr)
     return None, None, None, None
@@ -306,7 +340,9 @@ def distinct(states, scope):
     return images, scope.over(most[m] for m in images)
 
 
-def play_synthetic(states, play, facts, keep=None, synthetic=True):
+def play_synthetic(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    states, play, facts, keep=None, synthetic=True, volatile=VOLATILE
+):
     """The synthetic facts (:func:`awhbitahl.synth.synth`) of `play`'s frontier over the song
     set `states` with their certified `facts`, as a function of the song set's table layout
     (a :class:`darc_cyty.extents.Layout`, or None): its objects, dispatch tables and tables
@@ -318,7 +354,7 @@ def play_synthetic(states, play, facts, keep=None, synthetic=True):
         bounds = {} if layout is None else cells.synth_bounds(layout)
         got = None
         if synthetic:
-            got = synth.synth(states, play, VOLATILE, facts, quiet=True, **bounds)
+            got = synth.synth(states, play, volatile, facts, quiet=True, **bounds)
         if keep is not None:
             keep.update(layout=layout, bounds=bounds, synth=got)
         return got
@@ -404,15 +440,20 @@ def transliterate(  # pylint: disable=too-many-arguments,too-many-locals
         facts = play_facts(states, play, held)
         play, states, facts = driven(states, psid, variants, held, facts)
         states, facts = rom_view(states, play, held, facts)
+    volatile = device_spans(states, play, held)
     if keep is None:
-        paths = play_synthetic(states, play, facts) if synthetic else None
+        paths = (
+            play_synthetic(states, play, facts, volatile=volatile)
+            if synthetic
+            else None
+        )
     else:
         keep.update(states=states, facts=facts, scope=held)
-        paths = play_synthetic(states, play, facts, keep, synthetic)
+        paths = play_synthetic(states, play, facts, keep, synthetic, volatile)
     c, h, info = cgen.translate(
         ram,
         [(play, ENTRIES[1])],
-        VOLATILE,
+        volatile,
         SENSITIVE,
         loaded=loaded,
         header=header,

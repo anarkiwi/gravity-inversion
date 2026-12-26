@@ -34,6 +34,7 @@ from tqdm import tqdm
 from vagrant_moses import memmap as mm
 
 import interrupt_play
+from answers import Answers
 
 __all__ = [
     "MODEL_FLAGS",
@@ -305,12 +306,23 @@ def reference(data, frames, sites=(), **kw):
     return trace_psid(data, frames, remap=overrun_remap(sites), **kw)
 
 
-def compare(psid, prg, frames, song, sites=()):
+def compare(
+    psid, prg, frames, song, sites=(), seed=0
+):  # pylint: disable=too-many-arguments,too-many-positional-arguments
     """(frames, writes, first mismatch or None) of one subtune, the C build on the PSID's
-    SID model; the reference under the overrun rule of `sites` (:func:`reference`).
+    SID model; the reference under the overrun rule of `sites` (:func:`reference`). Both read
+    the devices' same answers (:class:`answers.Answers` of `seed`), but for a tune played from
+    its interrupts, whose reference is the machine itself.
     """
-    ref = reference(psid, frames, sites, song=song)
-    got = trace_prg(prg, frames, song, sid_model=header_model(psid))
+    model = header_model(psid)
+    if not played(bytes(psid)):
+        ref = reference(psid, frames, sites, song=song)
+        got = trace_prg(prg, frames, song, sid_model=model)
+    else:
+        one, two = Answers(seed), Answers(seed)
+        reference(psid, frames, sites, song=song, observe=one)
+        trace_prg(prg, frames, song, sid_model=model, observe=two)
+        ref, got = one.writes(frames + 1), two.writes(frames + 1)
     return frames, sum(map(len, ref)), first_divergence(ref, got)
 
 

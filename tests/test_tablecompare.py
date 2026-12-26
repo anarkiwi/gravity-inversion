@@ -59,9 +59,7 @@ def _translate_spy(monkeypatch):
     monkeypatch.setattr(
         transliterate, "play_facts", lambda states, play, scope: "facts"
     )
-    monkeypatch.setattr(
-        transliterate, "play_synthetic", lambda states, play, facts: "synthetic"
-    )
+    monkeypatch.setattr(transliterate, "play_synthetic", lambda *_, **__: "synthetic")
     monkeypatch.setattr(
         transliterate,
         "driven",
