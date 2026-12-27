@@ -99,7 +99,7 @@ def orbit(state, play, limit):
 
 def _keys(keys, access):
     """Readable `keys`: ``[pc, "load"|"store", addr]`` or ``[pc, next]``."""
-    keys = np.asarray(sorted(keys), np.int64)[:SHOWN]
+    keys = np.sort(np.fromiter(keys, np.int64, len(keys)))[:SHOWN]
     if access:
         kinds = np.where(keys >> 16 & 1, "store", "load")
         return [[int(k >> 17), str(s), int(k & 0xFFFF)] for k, s in zip(keys, kinds)]
