@@ -48,7 +48,7 @@ discovery: psid
 	python3 tools/discovery.py out/readability/*.c --json out/discovery.json
 
 readability: discovery
-	virtuous-cycles -m readability -m bytewise check $(if $(AGAINST),--against $(AGAINST))
+	virtuous-cycles -m readability -m bytewise -m wordmath check $(if $(AGAINST),--against $(AGAINST))
 
 gate:
 	sh tools/gate.sh $(AGAINST)

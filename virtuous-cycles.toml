@@ -35,6 +35,14 @@ combine = {opacity = {opaque-name = 1, raw-memory = 2}, size = {statements = 1}}
 "*:opacity" = 0.05
 
 [[metric]]
+name = "wordmath"
+adapter = "command"
+budget = "budgets/wordmath.json"
+accepted = "budgets/wordmath.accepted.json"
+[metric.options]
+run = "python3 tools/wordmath.py"
+
+[[metric]]
 name = "prg"
 adapter = "command"
 budget = "budgets/prg.json"

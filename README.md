@@ -88,6 +88,7 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/flowgraph.py`, `tools/flowsegment.py`, `tools/condition.py` | value-flow graph of generated C (`tools/irflow.py`), its state machines, and per player family the lift and trace check ([docs/flowgraph.md](docs/flowgraph.md)) |
 | `tools/residue.py` | residue census: each site where generated C keeps the 6502's machine model, against `tests/residue_manifest.json` ([docs/residue.md](docs/residue.md)) |
 | `tools/readability.py` | the generated C whose readability defects (wayward-eagle's census) `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md)) |
+| `tools/wordmath.py` | 16-bit arithmetic the generated C still does in bytes, the `wordmath` metric `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md#word-arithmetic)) |
 | `tools/prgsize.py` | each generated tune's PRG bytes, the `prg` metric `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md#prg-bytes)) |
 | `tools/codemetrics.py` | each generated tune's code information (LZMA bytes, alone and over a hand rewrite's), redundancy and lift bytes per executed instruction, the `codemetrics` metric `virtuous-cycles.toml` ratchets, and their spread over compilers ([docs/codemetrics.md](docs/codemetrics.md)) |
 | `tools/costs.py` | constructs in generated C that cost code size ([docs/costs.md](docs/costs.md)) |

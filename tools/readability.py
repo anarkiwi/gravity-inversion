@@ -21,6 +21,8 @@ from residue import FUZZ, TUNES, target
 from transliterate import transliterate
 
 OUT = ROOT / "out" / "readability"
+#: The metrics counted over the generated C.
+METRICS = [x for m in ("readability", "bytewise", "wordmath") for x in ("-m", m)]
 
 
 def lift(name, out=OUT, *, annotate=True):
@@ -64,7 +66,7 @@ def report_rows(text, names):
 def report(names):
     """Print targets ``names``' readability values against their budgets; whether all hold."""
     got = subprocess.run(
-        ["virtuous-cycles", "-q", "-m", "readability", "-m", "bytewise", "report"],
+        ["virtuous-cycles", "-q", *METRICS, "report"],
         capture_output=True,
         text=True,
         check=False,

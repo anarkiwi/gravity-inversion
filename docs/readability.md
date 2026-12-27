@@ -8,7 +8,7 @@ to `budgets/readability.json`, which may only tighten. Each translation is read 
 (`transliterate(psid, header)`, its single-text form): how it is split into translation units
 changes no count.
 
-    make readability          # generate, then virtuous-cycles check of both views below
+    make readability          # generate, then virtuous-cycles check of both views and word arithmetic below
     make readability AGAINST=origin/main   # also fail if a budget loosened
     virtuous-cycles tighten   # after an improvement; commit budgets/*.json
 
@@ -64,6 +64,22 @@ for every lift and for hand-written C:
 
 `tools/fcomplex.py`, `tools/liftcheck.py`, `tools/attribute.py` and `tools/stagediff.py` count
 the typed view. Tools that look for patterns in the source read the bytes.
+
+## Word arithmetic
+
+The census counts statements, locals and nesting, so a word put together from bytes inside an
+expression costs it nothing. The `wordmath` metric (`tools/wordmath.py`, through the `command`
+adapter) counts what 16-bit arithmetic the C still does in bytes, from its syntax tree, and holds
+it to `budgets/wordmath.json`:
+
+| key | a site is |
+| --- | --- |
+| `<name>:carry` | a truth value added or subtracted: a comparison, or a local that only ever holds one |
+| `<name>:join` | two bytes made a word, one shifted left by 8 |
+| `<name>:split` | a word's high byte, shifted right by 8 |
+
+A shift by another count is not a byte's, and a carry tested by an `if` is not counted. An
+[accessor](#accessors) reads or writes a word as one, so it is no site; its body is the header's.
 
 ## PRG bytes
 
