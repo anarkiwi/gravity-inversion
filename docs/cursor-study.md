@@ -40,7 +40,7 @@ rewrite generated C or establish runtime equivalence.
 
 Generated reading copies use [the full recovery pipeline](readability.md#cursor-and-layout-recovery).
 The indexed witness report above covers the first inventory. The full pass also
-tracks split words, local iterators, saved positions and transfers through
+tracks local iterators, saved positions and transfers through
 helpers. See [cursor examples](cursor-misses.md) for the boundaries of the
 initial detector.
 

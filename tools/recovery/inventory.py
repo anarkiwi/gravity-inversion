@@ -6,7 +6,7 @@ from collections import defaultdict
 
 from wayward_eagle.cursors import CursorIndex, source_text
 
-from recovery import localcursors, wordcursors
+from recovery import localcursors
 from recovery.cross import call_effects
 from recovery.cursorflow import forwarded, snapshots
 from recovery.machines import analyze
@@ -39,23 +39,13 @@ def _indexed(helpers, report):
 
 
 def inventory(unit, entry="play"):
-    """List update sites, preferring a word witness over its low-byte projection."""
+    """List update sites by line and cell."""
     helpers = {f.decl.name: CursorIndex(unit.flow(f)) for f in unit.functions}
     effects = call_effects(helpers)
     report = analyze(unit, entry=entry, helpers=helpers, effects=effects)
-    words = [
-        dict(row, kind="word")
-        for row in wordcursors.detect(unit, report=report, helpers=helpers)
+    rows = [
+        *localcursors.detect(unit, helpers=helpers),
+        *forwarded(helpers, effects),
+        *_indexed(helpers, report),
     ]
-    projected = {(r["function"], r["line"], r["cell"]) for r in words}
-    rows = (
-        words
-        + list(localcursors.detect(unit, helpers=helpers))
-        + list(forwarded(helpers, effects))
-    )
-    rows.extend(
-        r
-        for r in _indexed(helpers, report)
-        if (r["function"], r["line"], r["cell"]) not in projected
-    )
     return sorted(rows, key=lambda row: (row["line"], row["cell"]))
