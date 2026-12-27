@@ -341,6 +341,9 @@ tune. `--seconds` holds the lift's scope, and so the replay, to that much play o
   not count.
 - Tunes one stack alone timed out are lifted again one at a time with `--rerun` seconds, as
   is a tune of `--also` (a path taken beside the sample) wherever it timed out.
+- A stack lifts only the tunes it lacks a row of. With `--stack A=` alone the release's rows are
+  made ahead, without a report; each candidate then run beside it in the same `--out` costs its
+  own lifts.
 - Rows are committed per tune to `results.sqlite` under the digest of every package and tool a
   stack imports: rerunning goes on, and a changed stack starts afresh. No lift cache is read.
   `--keep` leaves a stack's C and headers under `lifts/`.
