@@ -33,11 +33,13 @@ import reading
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
 from pysidtracker.poweron import psid_play_bank
 from pypsid import parse_sid_header
+from jennings_handler.psid import LEAST_CALLS
 from levytayshun.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP
 from levytayshun.devices import MODEL
 from vagrant_moses.memmap import VOLATILE
 
 import csyntax
+import entryproof
 import interrupt_lift
 import interrupt_play
 import mos
@@ -263,15 +265,14 @@ def driven(states, psid, variants, scope, facts):
     read -= {"A", "SP"}
     if not read:
         return play, states, facts
-    entries = []
-    for s, n in zip(states, scope.calls or [None] * len(states)):
-        raw, song = _source(psid, variants, s.label)
-        entries.append(play_entry(raw, song, *([] if n is None else [n])))
+    sources = [_source(psid, variants, s.label) for s in states]
+    entries = [play_entry(*source) for source in sources]
     given = set()
     for regs, _ in entries:
         given |= {r for r, v in zip("XY", regs[1:]) if v}
         given |= {r for r, bit in FLAGS.items() if regs[3] >> bit & 1}
     if not read & (written | given):
+        entered_alike(sources, states, scope, facts)
         return play, states, facts
     codes = [
         bytes([0xA9, bank, 0x85, PORT] if PORT in read & written else [])
@@ -288,7 +289,22 @@ def driven(states, psid, variants, scope, facts):
         q not in own and not a.isdisjoint(own) for (q, _), a in facts.accesses.items()
     ):
         raise runfacts.Unproven("play uses the bytes of its entry")
+    entered_alike(sources, states, scope, facts, own)
     return at, states, facts
+
+
+def entered_alike(sources, states, scope, facts, own=()):
+    """Hold every call of `scope` to the registers its song's first are entered with
+    (`play_entry`), by the `facts` of the calls entered with them (:mod:`entryproof`; `own` the
+    entry stub's bytes) or, where those do not show it, by playing them all: a ValueError where
+    they vary. `sources`: the ``(PSID, song)`` of each of `states`."""
+    if scope.calls is None:
+        return
+    room = entryproof.depth(facts, states, own)
+    for (raw, song), n in zip(sources, scope.calls):
+        if n is not None and n > LEAST_CALLS:
+            if not entryproof.alike(raw, song, facts, room):
+                play_entry(raw, song, n)
 
 
 def rom_view(states, play, scope, facts):

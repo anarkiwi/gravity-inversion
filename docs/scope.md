@@ -97,6 +97,17 @@ instruction that may reach such RAM at an address no fact bounds. A player that 
 is refused before that, as its stores there are no SID writes of the machine, and takes the
 interrupt route.
 
+## Entry registers
+
+The PSID driver enters play with the registers and flags its interrupt found in its idle loop,
+which it restores after every call. `sidtrace.play_entry` plays a song's first calls on the
+machine and refuses registers that vary. For the rest of the scope `tools/entryproof.py` shows
+from the certified facts that no call may change them: none reads or moves the stack pointer,
+lets an interrupt in, pulls past its return address, takes the stack page by address, or stores
+to the driver, its vectors, or what times its interrupts, and init leaves no NMI enabled. Then
+each call is followed by one entered alike. Where the facts do not show it, every call of the
+scope is played on the machine.
+
 ## Interrupt-driven SIDs
 
 A tune is interrupt-driven where the PSID driver does not call a play of it again and again
