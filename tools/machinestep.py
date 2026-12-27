@@ -102,17 +102,35 @@ def _schedule(unit, changes, users):
             }
 
 
+def _update(n):
+    """Whether ``n`` steps a place, its value the stepped one."""
+    prefix = n.get("opcode") in ("++", "--") and not n.get("isPostfix")
+    return prefix or n.get("kind") == "CompoundAssignOperator"
+
+
+def _within(unit, n, nodes):
+    """Whether an ancestor of ``n`` is one of ``nodes`` (ids)."""
+    while (n := unit.parent.get(n["id"])) and "id" in n:
+        if n["id"] in nodes:
+            return True
+    return False
+
+
 def _effects(unit, fn):
-    """Updates whose value is discarded by the control skeleton."""
+    """Updates whose value the control skeleton discards, and the steps it reads."""
+    found = set()
     for n, parent in costs.walk(unit.body(fn)):
-        if not (_statement(n, parent) or _discarded(unit, n)):
-            continue
-        if n.get("kind") == "CallExpr" and costs.callee(n) == "io_write":
-            yield n
-        elif (
-            n.get("opcode") in cflow.ASSIGNS
-            or n.get("kind") == "CompoundAssignOperator"
-        ):
+        if _statement(n, parent) or _discarded(unit, n):
+            effect = (
+                n.get("kind") == "CallExpr"
+                and costs.callee(n) == "io_write"
+                or n.get("opcode") in cflow.ASSIGNS
+                or n.get("kind") == "CompoundAssignOperator"
+            )
+        else:
+            effect = _update(n) and not _within(unit, n, found)
+        if effect:
+            found.add(n["id"])
             yield n
 
 
@@ -267,14 +285,18 @@ class Step:
             or "unsigned char unused;"
         )
         self.args.append(f"  struct {{ {decl} }} t{i};")
-        self.cases.append(f"  case {i}: {{ {body}; return; }}")
+        self.cases.append(
+            f"  case {i}: return {body};"
+            if _update(node)
+            else f"  case {i}: {{ {body}; return 0; }}"
+        )
         return f"{self.name}({i}, (union {self.name}_args){{.t{i}={{{args}}}}})"
 
     def render(self):
         """Declarations before the scheduler, body after its helper definitions."""
         name = self.name
         union = f"union {name}_args"
-        prototype = f"static inline void {name}(unsigned site, {union} in)"
+        prototype = f"static inline unsigned char {name}(unsigned site, {union} in)"
         before = [union + " {", *self.args, "};", prototype + ";"]
         fields = []
         init = []
@@ -297,6 +319,7 @@ class Step:
                 "  switch(site) {",
                 *self.cases,
                 "  }",
+                "  return 0;",
                 "}",
             ]
         )

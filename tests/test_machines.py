@@ -91,6 +91,25 @@ def test_outline(tmp_path):
         machines.extract(result, out)
 
 
+def test_a_step_the_scheduler_reads(tmp_path):
+    """A counter stepped in the condition that tests it, and a sum a local keeps, are steps that
+    give their value; an update inside another effect stays a part of it."""
+    code = PLAYER.replace(
+        "uint8_t idx=k;", "uint8_t idx=k, sum = acc[k] += 3;"
+    ).replace("(tick = tick + 1, tick & 1)", "--held[k] == 0")
+    code = code.replace("scratch;", "scratch, held[3] = {1, 2, 3}, acc[3];").replace(
+        "V0_f00[k] ^ delta", "V0_f00[k] ^ delta ^ sum ^ ++tick"
+    )
+    source = tunetest.write_c(tmp_path, code)
+    source.with_suffix(".h").write_text("#define DATA 1,2,3,4\n", encoding="ascii")
+    out = tmp_path / "steps"
+    machines.extract(source, out)
+    result = (out / "machines.c").read_text(encoding="ascii")
+    assert _trace(out / "machines.c") == _trace(source)
+    assert "return --(*" in result and "] += 3;" in result
+    assert "if (step_" in result and "sum = step_" in result
+
+
 @pytest.mark.parametrize("volatile", [False, True])
 def test_psid(tmp_path, volatile):
     """A synthetic tracker or a player reading the border with dead flags."""

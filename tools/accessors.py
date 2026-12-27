@@ -19,6 +19,7 @@ TYPED = {
     "(*word_of(&w##_lo[i], w##_hi - w##_lo) = (x))",
     lookaside.NEXT: "#define word_at(a, i) (*word_of(&(a)[i], 1))",
     lookaside.DATA: "#define data_at(o, a) (o[(a) - o##_ORG])",
+    lookaside.ROW: "#define row_at(o, a) ((const struct o##_row *)&o[(a) - o##_ORG])",
 }
 DECLARED = """#include <stddef.h>
 uint16_t *word_of(const uint8_t *low, ptrdiff_t high) __attribute__((const));
