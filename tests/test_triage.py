@@ -20,8 +20,7 @@ import why
 SKIP, VFLAG, SMC = "fuzz-skip-0", "fuzz-vflag-0", "fuzz-smc-1"
 #: The skipped block of `SKIP`: its branch, its first instruction and its store.
 BRANCH, BLOCK, STORE = 0x104F, 0x1051, 0x1057
-#: A field `SKIP`'s song stores and its skipped block stores too, which no output depends on,
-#: and a table of constants.
+#: A field `SKIP`'s song stores and its skipped block stores too, and a table of constants.
 FIELD, TABLE = 0x3040, 0x3000
 #: A variable and a constant the lift of `SKIP` keeps.
 VARIABLE, CONSTANT = 0x3060, 0x3020
@@ -191,14 +190,14 @@ def test_a_variable_is_named_by_its_construct(snaps):
 
 
 def test_a_field_is_traced_to_its_stores(snaps, capsys, monkeypatch):
-    """darc-cyty's class, each access and the song as the origin of a field the C drops, on a
-    stack without awhbitahl's fact sources."""
+    """The rule that keeps it, darc-cyty's class, each access and the song as the origin of a
+    field, on a stack without awhbitahl's fact sources."""
     real = stages.has
     monkeypatch.setattr(
         stages, "has", lambda m, n=None: None if n == "Sources" else real(m, n)
     )
     rec = answer(snaps, SKIP, hex(FIELD))
-    assert rec["origin"] == "song" and not links(rec, "construct")
+    assert rec["origin"] == "song" and links(rec, "construct")[0]["rule"] == "held"
     assert links(rec, "memory")[0]["class"] == "field"
     by = {(f["element"]["pc"], f["element"]["store"]): f for f in links(rec, "fact")}
     assert by[(STORE, True)]["origin"] == "synthetic" and by[(STORE, True)]["joined"]
@@ -233,7 +232,7 @@ def test_code_only_a_synthetic_run_executes_ends_in_a_synthetic_origin(snaps):
     """With synth the block is synthetic; without, the same pc is a deopt no run takes."""
     rec = answer(snaps, SKIP, f"pc:{BLOCK}")
     assert rec["origin"] == "synthetic"
-    assert [f["kind"] for f in links(rec, "fact")] == ["executed"]
+    assert [f["kind"] for f in links(rec, "fact")] == ["access", "executed"]
     rec = answer(snaps, "plain", f"pc:{BLOCK}")
     assert rec["origin"] == "none" and links(rec, "side") == []
     assert links(rec, "construct")[0]["edge"] == [BRANCH, BLOCK]

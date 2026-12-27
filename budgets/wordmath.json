@@ -2,14 +2,14 @@
  "direction": "lower",
  "budgets": {
   "automatas:carry": 10,
-  "automatas:join": 28,
-  "automatas:split": 8,
+  "automatas:join": 6,
+  "automatas:split": 4,
   "commando:carry": 0,
-  "commando:join": 10,
+  "commando:join": 6,
   "commando:split": 7,
-  "emomyst:carry": 9,
-  "emomyst:join": 16,
-  "emomyst:split": 14,
+  "emomyst:carry": 11,
+  "emomyst:join": 10,
+  "emomyst:split": 11,
   "fuzz-brk-0:carry": 0,
   "fuzz-brk-0:join": 0,
   "fuzz-brk-0:split": 0,
@@ -146,10 +146,10 @@
   "fuzz-vflag-2:join": 0,
   "fuzz-vflag-2:split": 0,
   "ghouls:carry": 0,
-  "ghouls:join": 5,
-  "ghouls:split": 8,
+  "ghouls:join": 1,
+  "ghouls:split": 6,
   "incoherent:carry": 2,
-  "incoherent:join": 14,
-  "incoherent:split": 7
+  "incoherent:join": 5,
+  "incoherent:split": 4
  }
 }

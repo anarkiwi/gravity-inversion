@@ -1,1 +1,42 @@
-{}
+{
+ "automatas:lift": {
+  "from": 0.3858,
+  "to": 0.4513,
+  "reason": "deity-informant 0.97.0: more values kept in locals"
+ },
+ "automatas:lift:frame": {
+  "from": 0.1479,
+  "to": 0.2135,
+  "reason": "deity-informant 0.97.0: more values kept in locals"
+ },
+ "commando:redundancy": {
+  "from": 0.1288,
+  "to": 0.1384,
+  "reason": "deity-informant 0.97.0: LLVM passes replace the lifter's own rewrites; the curated tunes' code is smaller in total"
+ },
+ "emomyst:lift:unmarked": {
+  "from": 0.1875,
+  "to": 0.2005,
+  "reason": "deity-informant 0.97.0: LLVM passes replace the lifter's own rewrites; the curated tunes' code is smaller in total"
+ },
+ "incoherent:lift": {
+  "from": 0.3005,
+  "to": 0.3756,
+  "reason": "deity-informant 0.97.0: more values kept in locals"
+ },
+ "incoherent:lift:copy": {
+  "from": 0.0,
+  "to": 0.0399,
+  "reason": "deity-informant 0.97.0: LLVM passes replace the lifter's own rewrites; the curated tunes' code is smaller in total"
+ },
+ "incoherent:lift:frame": {
+  "from": 0.1948,
+  "to": 0.23,
+  "reason": "deity-informant 0.97.0: more values kept in locals"
+ },
+ "incoherent:redundancy": {
+  "from": 0.0921,
+  "to": 0.131,
+  "reason": "deity-informant 0.97.0: LLVM passes replace the lifter's own rewrites; the curated tunes' code is smaller in total"
+ }
+}
