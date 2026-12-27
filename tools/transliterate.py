@@ -21,7 +21,7 @@ import sys
 from dataclasses import dataclass, replace
 from tempfile import TemporaryDirectory
 
-from awhbitahl import observe, provenance, runfacts, synth
+from awhbitahl import banked, observe, provenance, runfacts, synth
 from awhbitahl.entry import entered, stub
 from cloudchaymber import isa, masks
 from cloudchaymber.flow.semantics import REGISTERS, role
@@ -316,6 +316,24 @@ def rom_view(states, play, scope, facts):
     return states, facts
 
 
+def device_loads(facts):
+    """The PCs whose loads in certified ``facts`` reach a device: a mapped one's where the port
+    maps it, a flat one's at any of its addresses."""
+    if facts.banks is None:
+        timed = masks.mask(VOLATILE)
+        return {
+            pc
+            for (pc, store), at in facts.accesses.items()
+            if not store and timed[list(at)].any()
+        }
+    io = C64.machine(VOLATILE).io
+    return {
+        pc
+        for (pc, store, bank), at in facts.bank_accesses.items()
+        if not store and any(banked.window(io, bank, a) for a in at)
+    }
+
+
 def called(psid, scope):
     """``(players, start states, scope held, certified facts)`` of the players a tune without
     a play address runs from its interrupts (:func:`interrupt_play.players`), each None where
@@ -326,12 +344,10 @@ def called(psid, scope):
         states = interrupt_play.states(got)
         entry = got[states[0].label].entry
         facts = play_facts(states, entry, held)
-        timed = masks.mask(VOLATILE)
-        for (pc, store), at in facts.accesses.items():
-            if facts.banks is None and not store and timed[list(at)].any():
-                raise runfacts.Unproven(
-                    f"it loads a device at ${pc:04X}, timed as it is"
-                )
+        if timed := device_loads(facts):
+            raise runfacts.Unproven(
+                f"it loads a device at ${min(timed):04X}, timed as it is"
+            )
         return got, states, held, facts
     except runfacts.Unproven as error:
         print(f"interrupt player refused: {error}", file=sys.stderr)

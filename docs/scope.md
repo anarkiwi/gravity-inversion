@@ -79,7 +79,7 @@ the driver's.
    tests `$01`.
 
 An instruction only synthetic paths reach, whose port nothing proves, traps where it uses a
-device's address. `Unproven` still refuses a mapped play that loads a device, and a scope of
+device's address. `Unproven` still refuses, over every call, a mapped play that loads a device, and a scope of
 every call whose banked orbit does not repeat; `deity_informant.underlay.Unmapped` names an
 instruction that may reach such RAM at an address no fact bounds. A player that interrupts call
 is refused before that, as its stores there are no SID writes of the machine, and takes the

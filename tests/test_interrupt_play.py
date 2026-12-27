@@ -129,11 +129,14 @@ def test_no_song_is_looked_for_past_a_refused_one(monkeypatch, stop, why, asked)
     [
         tune(play="60"),
         tune(play="ad0011 49c0 8d0011 8d00d4 ad0ddc 60", handler="208010 4c81ea"),
+        tune(
+            play="a934 8501 ad00d4 a237 8601 ad0ddc 8d00d4 60", handler="208010 4c81ea"
+        ),
     ],
-    ids=["none", "reads a device"],
+    ids=["none", "reads a device", "reads a device and the RAM below another"],
 )
 def test_other_tunes_keep_the_interrupt_route(raw):
-    """A silent tune has no player, and the certifier refuses one that loads a device."""
+    """A silent tune has no player, and one that loads a device is refused."""
     _, _, info = transliterate.transliterate(raw, "t.h", scope=runscope.Asked(calls=3))
     assert "cycles" in info
 
