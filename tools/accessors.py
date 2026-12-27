@@ -92,11 +92,9 @@ def bytewise(c, info):
     return reader.Lift(c, info).bytewise if info and "words" in info else c
 
 
-def places(c, info):
-    """``{(line, column, name) in bytewise(c, info): (line, column) in c}`` of each name ``c``
-    spells there but fields, the array of an accessor or a row at that accessor."""
-    if not info or "words" not in info:
-        return {}
+def _tagged(c, info):
+    """:func:`bytewise` of ``c`` with ``__<n>`` after each name it takes from ``c``, and the
+    ``(line, column)`` in ``c`` of each ``n``."""
     tagged, last, words, rows, origin = [], 0, {}, {}, []
     starts, accessor = csyntax.line_starts(c), None
     for start, name in csyntax.tokens(c):
@@ -106,18 +104,25 @@ def places(c, info):
         if c[last:start].rstrip().endswith("->"):
             continue
         tag = f"__{len(origin)}"
-        line = bisect_right(starts, start if accessor is None else accessor)
-        origin.append(
-            (line, (start if accessor is None else accessor) - starts[line - 1] + 1)
-        )
-        words[name + tag] = [half + tag for half in info["words"].get(name, ())]
+        at = start if accessor is None else accessor
+        line = bisect_right(starts, at)
+        origin.append((line, at - starts[line - 1] + 1))
+        if halves := info["words"].get(name):
+            words[name + tag] = [half + tag for half in halves]
         if row := info.get("rows", {}).get(name):
             rows[name + tag] = row | {"array": row["array"] + tag}
         tagged += c[last : start + len(name)], tag
         last, accessor = start + len(name), None
-    words = {name: halves for name, halves in words.items() if halves}
-    names = {"words": words, "rows": rows}
-    text = bytewise("".join((*tagged, c[last:])), info | names)
+    text = "".join((*tagged, c[last:]))
+    return bytewise(text, info | {"words": words, "rows": rows}), origin
+
+
+def places(c, info):
+    """``{(line, column, name) in bytewise(c, info): (line, column) in c}`` of each name ``c``
+    spells there but fields, the array of an accessor or a row at that accessor."""
+    if not info or "words" not in info:
+        return {}
+    text, origin = _tagged(c, info)
     starts, out, before = csyntax.line_starts(text), {}, (0, 0)
     for start, name in csyntax.tokens(text):
         plain, _, rest = name.partition("__")

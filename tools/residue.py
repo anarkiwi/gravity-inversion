@@ -324,6 +324,14 @@ class Census:  # pylint: disable=too-many-instance-attributes
             out[name] = m
         return out
 
+    def _rows(self):
+        """{row accessor: (address of its first row, bytes from there to the top of memory)}."""
+        out = {}
+        for name, row in self.info.get("rows", {}).items():
+            org = self.unit.regs[row["array"]][0] + row["offset"]
+            out[name] = org, 0x10000 - org
+        return out
+
     @functools.cached_property
     def post_init(self):
         """Memory after init of the first song on sidtrace's PSID machine."""
@@ -371,12 +379,8 @@ class Census:  # pylint: disable=too-many-instance-attributes
                         for lo, hi in rs
                     )
                     out.append(Site(kind, rs[0][0], f"{name} {spans} ({n} B): {who}"))
-        rows = {}
-        for name, row in self.info.get("rows", {}).items():
-            org = self.unit.regs[row["array"]][0] + row["offset"]
-            rows[name] = org, 0x10000 - org
-        regs = self.unit.regs | rows
-        return out + emission.hull_gaps(self.constructs, regs, masks, Site)
+        regions = self.unit.regs | self._rows()
+        return out + emission.hull_gaps(self.constructs, regions, masks, Site)
 
     def replayed_init(self):
         """Init's effect replayed from tables instead of translated."""
