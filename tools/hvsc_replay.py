@@ -71,7 +71,9 @@ def compared(source, psid, song, calls, info):
                 row |= trapped(info, int(stop[3]))
             return row
     if bad:
-        return {"outcome": "writes differ", "call": bad[0], "writes": writes}
+        call, index, want, got = bad
+        first = {"call": call, "index": index, "want": want, "got": got}
+        return {"outcome": "writes differ", **first, "writes": writes}
     if info["overruns"]:
         bad = first_divergence(
             sidtrace.reference(psid, calls, song=song),

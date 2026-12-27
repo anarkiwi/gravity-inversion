@@ -106,6 +106,7 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/hvsc_batch.py` | [Checkpoint large player-balanced samples and aggregate triage by cause](docs/corpus.md#large-discovery-runs) |
 | `tools/interrupt_play.py` | [The player a tune without a play address runs from its interrupts](docs/scope.md#interrupt-driven-sids) |
 | `tools/hvsc_replay.py` | [Replay the lifts of a batch against their SIDs](docs/corpus.md#large-discovery-runs) |
+| `tools/hvsc_pair.py`, `tools/hvsc_pairstage.py` | [Lift and replay one HVSC sample with two lifter stacks and list every tune that got worse](docs/corpus.md#two-stacks-over-one-sample) |
 | `tools/lifttriage.py`, `tools/wordreads.py`, `tools/sidwidth.py`, `tools/pitchtables.py` | [Trace word reads and SID register computations to their layout and type evidence](docs/triage-tools.md#typed-word-triage) |
 | `tools/transliterate.py` | PSID → translation units (or one `.c`) + `.h` with levytayshun's `cgen` (needs `mlir-opt` 22, `clang-format`) |
 | `tools/wpcorpus.py`, `tools/wpsong.py`, `tools/smclabel.py`, `tools/calldiff.py` | HVSC corpus run, one song in-process, the rows of self-modifying code labels, and the first differing call of a song ([docs/corpus.md](docs/corpus.md)) |

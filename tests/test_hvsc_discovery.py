@@ -197,7 +197,7 @@ def test_measure_scope_and_errors(tmp_path):
     assert not result["interrupt"] and result["sites"] > 0
     sid.write_bytes(b"changed")
     error = hvsc_batch.measure(tmp_path, tmp_path / "changed", row, scope)
-    assert error["stage"] == "hvsc_discovery.py.lift"
+    assert error["stage"] == "hvsc_discovery.py.write"
     assert error["error"] == "ValueError"
 
 

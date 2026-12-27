@@ -78,10 +78,10 @@ def sample(files, seed, fold=0, folds=1):
     return rounds(buckets, rng)
 
 
-def lift(root, dest, row, scope, metadata=None, *, snapshot=None):
-    """Write the start song's translation with construct evidence, checking its content
-    identity, and each other player's into its `transliterate.player_dir` of `dest`;
-    `metadata` gets the first's info, its scope the songs' of every player."""
+def write(root, dest, row, scope, *, snapshot=None):
+    """Write the start song's translation, checking its content identity, and each other
+    player's into its `transliterate.player_dir` of `dest`; the first's info, its scope the
+    songs' of every player (none of a `snapshot`)."""
     data = (root / row["path"]).read_bytes()
     if hashlib.sha256(data).hexdigest() != dest.name:
         raise ValueError("SID changed since catalog")
@@ -90,15 +90,13 @@ def lift(root, dest, row, scope, metadata=None, *, snapshot=None):
         stages.snapshot(
             data, dest, scope=scope, tables=transliterate.tables_arg(snapshot)
         )
-        return list(discovery.scan(dest / stages.C))
+        return {}
     keep = {}
     made = transliterate.lifts(
         data, stages.HEADER, info_path=dest / stages.INFO, scope=scope, keep=keep
     )
     c, h, info = next(made)
     memorysites.save(dest / stages.C, keep.get("layout"))
-    if metadata is not None:
-        metadata.update(info)
     if "facts" in keep:
         summary = stages.portable_facts(
             keep["facts"], keep.get("synth"), keep["scope"], keep.get("bounds", {})
@@ -112,6 +110,14 @@ def lift(root, dest, row, scope, metadata=None, *, snapshot=None):
         (out / stages.HEADER).write_text(h, encoding="utf-8")
         if info["scope"]["calls"]:
             info["scope"]["calls"] += other["scope"]["calls"]
+    return info
+
+
+def lift(root, dest, row, scope, metadata=None, *, snapshot=None):
+    """:func:`write` the lift and scan it for construct evidence; `metadata` gets its info."""
+    info = write(root, dest, row, scope, snapshot=snapshot)
+    if metadata is not None:
+        metadata.update(info)
     return list(discovery.scan(dest / stages.C))
 
 
