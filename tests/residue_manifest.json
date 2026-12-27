@@ -1,12 +1,12 @@
 {
  "pins": {
-  "deity-informant": "0.96.2",
+  "deity-informant": "0.97.0",
   "jennings-handler": "0.49.0",
   "vagrant-moses": "0.65.0",
   "levytayshun": "0.3.2",
   "jennings": "0.58.0",
   "cloudchaymber": "0.21.0",
-  "awhbitahl": "0.17.0",
+  "awhbitahl": "0.18.0",
   "pysidtracker": "0.80.0"
  },
  "causes": {
@@ -53,6 +53,7 @@
   },
   "ghouls": {
    "deopt": "$6368, $6555 and $6744 (trap ind): each voice's command dispatch reads its target from the command tables at $6C37/$6C4C/$6C61; a computed jump keeps the targets its runs took, so a command byte within the index's bound whose target no song ran traps",
+   "extra-decisions": "the filter sweep's loop is entered at two places, picked by the branch at $6801; LLVM gives it one head, and the branch is a flag the loop tests on each pass",
    "invalid-input-guard": "$6368 a song command byte outside $80-$94 indexing the command table past its extent (the next object); $6AC3 and $6ACA the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it",
    "replayed-init": "init runs on the host once per song and is not translated: the prologue cgen_init replays the I/O writes its run leaves (CGEN_IO), its RAM effect being the song's header"
   },
@@ -79,11 +80,11 @@
     ],
     [
      "$111E",
-     "table-read array11 $1AF0-$1AF6, $1AF8-$1AFE, $1B00-$1B06, $1B08-$1B0E, $1B10-$1B16, $1B18-$1B1E, $1B20-$1B26, $1B28-$1B4E (88 B)"
+     "table-read array6_lo $1AF0-$1AF6, $1AF8-$1AFE, $1B00-$1B06, $1B08-$1B0E, $1B10-$1B16, $1B18-$1B1E, $1B20-$1B26, $1B28-$1B4E (88 B)"
     ],
     [
      "$1124",
-     "table-read array12 $1AF1-$1AF7, $1AF9-$1AFF, $1B01-$1B07, $1B09-$1B0F, $1B11-$1B17, $1B19-$1B1F, $1B21-$1B27, $1B29-$1B4F (88 B)"
+     "table-read array6_hi $1AF1-$1AF7, $1AF9-$1AFF, $1B01-$1B07, $1B09-$1B0F, $1B11-$1B17, $1B19-$1B1F, $1B21-$1B27, $1B29-$1B4F (88 B)"
     ],
     [
      "$112A",
@@ -122,44 +123,36 @@
      "table-read table3 $140E, $1410, $1412, $1414, $1416, $1418, $141A, $141C, $141E, $1420, $1422, $1424, $1426, $1428, $142A, $142C, $142E, $1430, $1432, $1434, $1436, $1438, $143A, $143C-$1440, $1442-$1448, $144A, $144C-$144E, $1450-$1458, $145A-$145C, $145E-$146E (68 B)"
     ],
     [
-     "$11C2",
-     "table-read table3 $140D, $140F, $1411, $1413, $1415, $1417, $1419, $141B, $141D, $141F, $1421, $1423, $1425, $1427, $1429, $142B, $142D, $142F, $1431, $1433, $1435, $1437, $1439, $143B-$143F, $1441-$1447, $1449, $144B-$144D, $144F-$1457, $1459-$145B, $145D-$146D (68 B)"
-    ],
-    [
-     "$11C8",
-     "table-read table3 $140E, $1410, $1412, $1414, $1416, $1418, $141A, $141C, $141E, $1420, $1422, $1424, $1426, $1428, $142A, $142C, $142E, $1430, $1432, $1434, $1436, $1438, $143A, $143C-$1440, $1442-$1448, $144A, $144C-$144E, $1450-$1458, $145A-$145C, $145E-$146E (68 B)"
-    ],
-    [
      "$120C",
-     "table-read array11 $1B00-$1B16 (23 B)"
+     "table-read array6_lo $1B00-$1B16 (23 B)"
     ],
     [
      "$1212",
-     "table-write array11 $1B00-$1B16 (23 B)"
+     "table-write array6_lo $1B00-$1B16 (23 B)"
     ],
     [
      "$1241",
-     "table-read array11 $1AF0-$1B1E (47 B)"
+     "table-read array6_lo $1AF0-$1B1E (47 B)"
     ],
     [
      "$1245",
-     "table-read array12 $1AF1-$1B1F (47 B)"
+     "table-read array6_hi $1AF1-$1B1F (47 B)"
     ],
     [
      "$1258",
-     "table-read array11 $1AF0-$1B1E (47 B)"
+     "table-read array6_lo $1AF0-$1B1E (47 B)"
     ],
     [
      "$125F",
-     "table-read array12 $1AF1-$1B1F (47 B)"
+     "table-read array6_hi $1AF1-$1B1F (47 B)"
     ],
     [
      "$1275",
-     "table-write array12 $1AF1-$1B1F (47 B)"
+     "table-write array6_hi $1AF1-$1B1F (47 B)"
     ],
     [
      "$127C",
-     "table-write array11 $1AF0-$1B1E (47 B)"
+     "table-write array6_lo $1AF0-$1B1E (47 B)"
     ],
     [
      "$134C",
@@ -181,327 +174,283 @@
    "hull-gap": [
     [
      "$0809",
-     "table-read table13 $0F6C, $0F79 (2 B)"
+     "table-read insvibparam_less1 $0F6C, $0F79 (2 B)"
     ],
     [
      "$0812",
-     "table-write array24 $0CAD-$0CB2 (6 B)"
+     "table-write chnvibtime $0CAD-$0CB2 (6 B)"
     ],
     [
      "$0816",
-     "table-write array19 $0C7D-$0C82, $0C84-$0C89 (12 B)"
+     "table-write chnparam $0C7D-$0C82, $0C84-$0C89 (12 B)"
     ],
     [
      "$0819",
-     "table-read array20 $0C6C-$0C71, $0C73-$0C78 (12 B)"
+     "table-read chnnewfx $0C6C-$0C71, $0C73-$0C78 (12 B)"
     ],
     [
      "$081C",
-     "table-write array17 $0C7C-$0C81, $0C83-$0C88 (12 B)"
+     "table-write chnfx $0C7C-$0C81, $0C83-$0C88 (12 B)"
     ],
     [
      "$0820",
-     "table-write array15 $0CBB-$0CC0, $0CC2-$0CC7 (12 B)"
+     "table-write chnad $0CBB-$0CC0, $0CC2-$0CC7 (12 B)"
     ],
     [
      "$0824",
-     "table-write array14 $0CBC-$0CC1, $0CC3-$0CC8 (12 B)"
+     "table-write chnsr $0CBC-$0CC1, $0CC3-$0CC8 (12 B)"
     ],
     [
      "$0828",
-     "table-write array9 $0C80-$0C85, $0C87-$0C8C (12 B)"
+     "table-write chnwave $0C80-$0C85, $0C87-$0C8C (12 B)"
     ],
     [
      "$082C",
-     "table-write array13 $0C7F-$0C84 (6 B)"
+     "table-write chnwaveptr $0C7F-$0C84 (6 B)"
     ],
     [
      "$0831",
-     "table-write array22 $0CA8-$0CAD (6 B)"
+     "table-write chnwavetime $0CA8-$0CAD (6 B)"
     ],
     [
      "$0835",
-     "table-write array11 $0C81-$0C86, $0C88-$0C8D (12 B)"
+     "table-write chnpulseptr $0C81-$0C86, $0C88-$0C8D (12 B)"
     ],
     [
      "$083A",
-     "table-write array12 $0C82-$0C87, $0C89-$0C8E (12 B)"
+     "table-write chnpulsetime $0C82-$0C87, $0C89-$0C8E (12 B)"
     ],
     [
      "$086A",
-     "table-write array21 $0C93-$0C98, $0C9A-$0C9F (12 B)"
+     "table-write chntempo $0C93-$0C98, $0C9A-$0C9F (12 B)"
     ],
     [
      "$0876",
-     "table-read array18 $0CAE-$0CB3 (6 B)"
-    ],
-    [
-     "$087B",
-     "table-read table19 $12CB-$12CD, $12CF-$12D5, $12D9-$12E0 (18 B)"
+     "table-read chnvibdelay $0CAE-$0CB3 (6 B)"
     ],
     [
      "$0889",
-     "table-read array24 $0CAD-$0CB2 (6 B)"
+     "table-read chnvibtime $0CAD-$0CB2 (6 B)"
     ],
     [
      "$0899",
-     "table-write array24 $0CAD-$0CB2 (6 B)"
+     "table-write chnvibtime $0CAD-$0CB2 (6 B)"
     ],
     [
      "$08AC",
-     "table-read array16 $0C95-$0C9A, $0C9C-$0CA1 (12 B)"
-    ],
-    [
-     "$08AF",
-     "table-read array26 $0CA9-$0CAE, $0CB0-$0CB5 (12 B)"
-    ],
-    [
-     "$08B2",
-     "table-read table22 $0CE4, $0CEB, $0CEE-$0CF2, $0CF4, $0CF6, $0CF8-$0D04 (22 B)"
-    ],
-    [
-     "$08B6",
-     "table-read array25 $0CAA-$0CAF, $0CB1-$0CB6 (12 B)"
-    ],
-    [
-     "$08B9",
-     "table-read table21 $0D44, $0D4B, $0D4E-$0D52, $0D54, $0D56, $0D58-$0D64 (22 B)"
-    ],
-    [
-     "$08C7",
-     "table-read array26 $0CA9-$0CAE, $0CB0-$0CB5 (12 B)"
-    ],
-    [
-     "$08CC",
-     "table-write array26 $0CA9-$0CAE, $0CB0-$0CB5 (12 B)"
-    ],
-    [
-     "$08CF",
-     "table-read array25 $0CAA-$0CAF, $0CB1-$0CB6 (12 B)"
-    ],
-    [
-     "$08DE",
-     "table-read array26 $0CA9-$0CAE, $0CB0-$0CB5 (12 B)"
-    ],
-    [
-     "$08E3",
-     "table-write array26 $0CA9-$0CAE, $0CB0-$0CB5 (12 B)"
-    ],
-    [
-     "$08E6",
-     "table-read array25 $0CAA-$0CAF, $0CB1-$0CB6 (12 B)"
+     "table-read chnnote $0C95-$0C9A, $0C9C-$0CA1 (12 B)"
     ],
     [
      "$08EE",
-     "table-read array16 $0C95-$0C9A, $0C9C-$0CA1 (12 B)"
+     "table-read chnnote $0C95-$0C9A, $0C9C-$0CA1 (12 B)"
     ],
     [
      "$0924",
-     "table-write array21 $0C93-$0C98, $0C9A-$0C9F (12 B)"
+     "table-write chntempo $0C93-$0C98, $0C9A-$0C9F (12 B)"
     ],
     [
      "$0929",
-     "table-write array1 $0C94-$0C99, $0C9B-$0CA0 (12 B)"
+     "table-write chncounter $0C94-$0C99, $0C9B-$0CA0 (12 B)"
     ],
     [
      "$092C",
-     "table-write array5 $0C96-$0C9B, $0C9D-$0CA2 (12 B)"
+     "table-write chninstr $0C96-$0C9B, $0C9D-$0CA2 (12 B)"
     ],
     [
      "$093A",
-     "table-read table0 $1181, $1184-$1185, $1187, $118A, $118C, $118E, $1192-$1193, $1196, $11AD, $11B2, $11B4, $11B6, $11B8, $11BB, $11BD, $11BF, $11C1-$11C2, $11C5, $11C7, $11CA, $11CC, $11CE, $11D0, $11D2, $11D4, $11D6, $11D8, $11DA-$11DB, $11DD, $11E1, $11E3, $11E6, $11E8, $11EA, $11EE-$11EF, $11F1, $11F5, $11F7, $11F9, $11FB, $11FE, $1200-$1201, $1203, $1205, $1208, $120B, $120D, $120F, $1214, $1216, $1218, $121B, $121D, $121F, $1221 (61 B)"
+     "table-read filttimetbl_less1 $1181, $1184-$1185, $1187, $118A, $118C, $118E, $1192-$1193, $1196, $11AD, $11B2, $11B4, $11B6, $11B8, $11BB, $11BD, $11BF, $11C1-$11C2, $11C5, $11C7, $11CA, $11CC, $11CE, $11D0, $11D2, $11D4, $11D6, $11D8, $11DA-$11DB, $11DD, $11E1, $11E3, $11E6, $11E8, $11EA, $11EE-$11EF, $11F1, $11F5, $11F7, $11F9, $11FB, $11FE, $1200-$1201, $1203, $1205, $1208, $120B, $120D, $120F, $1214, $1216, $1218, $121B, $121D, $121F, $1221 (61 B)"
     ],
     [
      "$0945",
-     "table-read table1 $1226-$1227, $1229-$122A, $122C-$122F, $1231, $1233-$1235, $1237-$1238, $123A-$123C, $123E-$125B, $125D-$1260, $1262-$1264, $1266-$1268, $126A, $126C-$126F, $1271, $1273-$1275, $1277, $1279, $127B-$127D, $127F-$1280, $1282-$1286, $1288-$128B, $128D, $128F-$1291, $1293-$1294, $1296-$129E, $12A0-$12A3, $12A5-$12A6, $12A8-$12B2, $12B4-$12B9, $12BB, $12BD-$12C0, $12C2 (126 B)"
+     "table-read filtspdtbl_less1 $1226-$1227, $1229-$122A, $122C-$122F, $1231, $1233-$1235, $1237-$1238, $123A-$123C, $123E-$125B, $125D-$1260, $1262-$1264, $1266-$1268, $126A, $126C-$126F, $1271, $1273-$1275, $1277, $1279, $127B-$127D, $127F-$1280, $1282-$1286, $1288-$128B, $128D, $128F-$1291, $1293-$1294, $1296-$129E, $12A0-$12A3, $12A5-$12A6, $12A8-$12B2, $12B4-$12B9, $12BB, $12BD-$12C0, $12C2 (126 B)"
     ],
     [
      "$094B",
-     "table-read table0 $1182-$1183, $1185-$1186, $1188-$118B, $118D, $118F-$1191, $1193-$1194, $1196-$1198, $119A-$11B7, $11B9-$11BC, $11BE-$11C0, $11C2-$11C4, $11C6, $11C8-$11CB, $11CD, $11CF-$11D1, $11D3, $11D5, $11D7-$11D9, $11DB-$11DC, $11DE-$11E2, $11E4-$11E7, $11E9, $11EB-$11ED, $11EF-$11F0, $11F2-$11FA, $11FC-$11FF, $1201-$1202, $1204-$120E, $1210-$1215, $1217, $1219-$121C, $121E (126 B)"
+     "table-read filttimetbl_less1 $1182-$1183, $1185-$1186, $1188-$118B, $118D, $118F-$1191, $1193-$1194, $1196-$1198, $119A-$11B7, $11B9-$11BC, $11BE-$11C0, $11C2-$11C4, $11C6, $11C8-$11CB, $11CD, $11CF-$11D1, $11D3, $11D5, $11D7-$11D9, $11DB-$11DC, $11DE-$11E2, $11E4-$11E7, $11E9, $11EB-$11ED, $11EF-$11F0, $11F2-$11FA, $11FC-$11FF, $1201-$1202, $1204-$120E, $1210-$1215, $1217, $1219-$121C, $121E (126 B)"
     ],
     [
      "$0951",
-     "table-read table1 $1228, $122A-$122B, $122D-$1230, $1232, $1235-$1236, $1238-$1239, $123B, $123D, $123F-$1252, $1254, $1256-$125C, $1260-$1261, $1264-$1265, $1267, $1269-$126B, $126F-$1270, $1272, $1275-$1276, $1278, $127A, $127D-$127E, $1280-$1281, $1285-$1287, $128B-$128C, $128E, $1291-$1292, $1294-$1295, $129A-$129F, $12A3-$12A4, $12A6-$12A7, $12AA-$12B3, $12B9-$12BA, $12BC, $12BF-$12C1, $12C3 (98 B)"
+     "table-read filtspdtbl_less1 $1228, $122A-$122B, $122D-$1230, $1232, $1235-$1236, $1238-$1239, $123B, $123D, $123F-$1252, $1254, $1256-$125C, $1260-$1261, $1264-$1265, $1267, $1269-$126B, $126F-$1270, $1272, $1275-$1276, $1278, $127A, $127D-$127E, $1280-$1281, $1285-$1287, $128B-$128C, $128E, $1291-$1292, $1294-$1295, $129A-$129F, $12A3-$12A4, $12A6-$12A7, $12AA-$12B3, $12B9-$12BA, $12BC, $12BF-$12C1, $12C3 (98 B)"
     ],
     [
      "$095D",
-     "table-read table1 $122F-$1234, $1236-$123E, $1252-$1253, $1255, $1257, $1259, $125B-$1284, $1286-$1290, $1292-$129A, $129C, $129E-$12AA, $12AD, $12B0, $12B2-$12BE, $12C0-$12C6 (118 B)"
+     "table-read filtspdtbl_less1 $122F-$1234, $1236-$123E, $1252-$1253, $1255, $1257, $1259, $125B-$1284, $1286-$1290, $1292-$129A, $129C, $129E-$12AA, $12AD, $12B0, $12B2-$12BE, $12C0-$12C6 (118 B)"
     ],
     [
      "$096C",
-     "table-read table0 $1184, $1186-$1187, $118B-$118C, $118E, $1192, $1194-$1195, $1197, $1199, $11AE, $11B3, $11B5, $11B7-$11B8, $11BC-$11BD, $11C0-$11C1, $11C3, $11C5-$11C7, $11CB-$11CC, $11CE, $11D1-$11D2, $11D4, $11D6, $11D9-$11DA, $11DC-$11DD, $11E2-$11E3, $11E7-$11E8, $11EA, $11EE, $11F0-$11F1, $11F6, $11F8, $11FA-$11FB, $11FF-$1200, $1202-$1203, $1206, $1209, $120C, $120E-$120F, $1215-$1216, $1218, $121C-$121D, $121F, $1222 (63 B)"
+     "table-read filttimetbl_less1 $1184, $1186-$1187, $118B-$118C, $118E, $1192, $1194-$1195, $1197, $1199, $11AE, $11B3, $11B5, $11B7-$11B8, $11BC-$11BD, $11C0-$11C1, $11C3, $11C5-$11C7, $11CB-$11CC, $11CE, $11D1-$11D2, $11D4, $11D6, $11D9-$11DA, $11DC-$11DD, $11E2-$11E3, $11E7-$11E8, $11EA, $11EE, $11F0-$11F1, $11F6, $11F8, $11FA-$11FB, $11FF-$1200, $1202-$1203, $1206, $1209, $120C, $120E-$120F, $1215-$1216, $1218, $121C-$121D, $121F, $1222 (63 B)"
     ],
     [
      "$0975",
-     "table-read table1 $122B-$122E, $1230-$1237, $1239-$123A, $123C-$1251, $1253-$1256, $1258, $125A, $125C-$125F, $1261-$1263, $1265-$1266, $1268-$1269, $126B-$126E, $1270-$1274, $1276-$127C, $127E-$127F, $1281-$1285, $1287-$128A, $128C-$1293, $1295-$1299, $129B, $129D, $129F-$12A2, $12A4-$12A5, $12A7-$12A9, $12AB-$12AC, $12AE-$12AF, $12B1, $12B3-$12B8, $12BA-$12BF, $12C1-$12C5, $12C7-$12C8 (128 B)"
+     "table-read filtspdtbl_less1 $122B-$122E, $1230-$1237, $1239-$123A, $123C-$1251, $1253-$1256, $1258, $125A, $125C-$125F, $1261-$1263, $1265-$1266, $1268-$1269, $126B-$126E, $1270-$1274, $1276-$127C, $127E-$127F, $1281-$1285, $1287-$128A, $128C-$1293, $1295-$1299, $129B, $129D, $129F-$12A2, $12A4-$12A5, $12A7-$12A9, $12AB-$12AC, $12AE-$12AF, $12B1, $12B3-$12B8, $12BA-$12BF, $12C1-$12C5, $12C7-$12C8 (128 B)"
     ],
     [
      "$0996",
-     "table-read array1 $0C94-$0C99, $0C9B-$0CA0 (12 B)"
+     "table-read chncounter $0C94-$0C99, $0C9B-$0CA0 (12 B)"
     ],
     [
      "$099D",
-     "table-read array21 $0C93-$0C98, $0C9A-$0C9F (12 B)"
+     "table-read chntempo $0C93-$0C98, $0C9A-$0C9F (12 B)"
     ],
     [
      "$09A7",
-     "table-write array21 $0C93-$0C98, $0C9A-$0C9F (12 B)"
+     "table-write chntempo $0C93-$0C98, $0C9A-$0C9F (12 B)"
     ],
     [
      "$09AF",
-     "table-write array1 $0C94-$0C99, $0C9B-$0CA0 (12 B)"
+     "table-write chncounter $0C94-$0C99, $0C9B-$0CA0 (12 B)"
     ],
     [
      "$09C1",
-     "table-read array4 $0C6A-$0C6F, $0C71-$0C76 (12 B)"
+     "table-read chnpattptr $0C6A-$0C6F, $0C71-$0C76 (12 B)"
     ],
     [
      "$09C6",
-     "table-read table2 $0C91-$0C96, $0C98-$0C9D (12 B)"
+     "table-read chnsongnum $0C91-$0C96, $0C98-$0C9D (12 B)"
     ],
     [
      "$09D3",
-     "table-read array0 $0C67-$0C6C, $0C6E-$0C73 (12 B)"
+     "table-read chnsongptr $0C67-$0C6C, $0C6E-$0C73 (12 B)"
     ],
     [
      "$09E8",
-     "table-write array2 $0C68-$0C6D, $0C6F-$0C74 (12 B)"
+     "table-write chntrans $0C68-$0C6D, $0C6F-$0C74 (12 B)"
     ],
     [
      "$09EE",
-     "table-write array3 $0C92-$0C97, $0C99-$0C9E (12 B)"
+     "table-write chnpattnum $0C92-$0C97, $0C99-$0C9E (12 B)"
     ],
     [
      "$09F3",
-     "table-write array0 $0C67-$0C6C, $0C6E-$0C73 (12 B)"
+     "table-write chnsongptr $0C67-$0C6C, $0C6E-$0C73 (12 B)"
     ],
     [
      "$09F6",
-     "table-read array5 $0C96-$0C9B, $0C9D-$0CA2 (12 B)"
+     "table-read chninstr $0C96-$0C9B, $0C9D-$0CA2 (12 B)"
     ],
     [
      "$09FC",
-     "table-write array6 $0CC0-$0CC5, $0CC7-$0CCC (12 B)"
+     "table-write chngatetimer $0CC0-$0CC5, $0CC7-$0CCC (12 B)"
     ],
     [
      "$09FF",
-     "table-read array7 $0C7E-$0C83, $0C85-$0C8A (12 B)"
+     "table-read chnnewnote $0C7E-$0C83, $0C85-$0C8A (12 B)"
     ],
     [
      "$0A07",
-     "table-write array16 $0C95-$0C9A, $0C9C-$0CA1 (12 B)"
+     "table-write chnnote $0C95-$0C9A, $0C9C-$0CA1 (12 B)"
     ],
     [
      "$0A0C",
-     "table-write array17 $0C7C-$0C81, $0C83-$0C88 (12 B)"
+     "table-write chnfx $0C7C-$0C81, $0C83-$0C88 (12 B)"
     ],
     [
      "$0A0F",
-     "table-write array7 $0C7E-$0C83, $0C85-$0C8A (12 B)"
+     "table-write chnnewnote $0C7E-$0C83, $0C85-$0C8A (12 B)"
     ],
     [
      "$0A15",
-     "table-write array18 $0CA7-$0CAC, $0CAE-$0CB3 (12 B)"
+     "table-write chnvibdelay $0CA7-$0CAC, $0CAE-$0CB3 (12 B)"
     ],
     [
      "$0A1B",
-     "table-write array19 $0C7D-$0C82, $0C84-$0C89 (12 B)"
+     "table-write chnparam $0C7D-$0C82, $0C84-$0C89 (12 B)"
     ],
     [
      "$0A1E",
-     "table-read array20 $0C6C-$0C71, $0C73-$0C78 (12 B)"
+     "table-read chnnewfx $0C6C-$0C71, $0C73-$0C78 (12 B)"
     ],
     [
      "$0A25",
-     "table-read table6 $0FF2 (1 B)"
+     "table-read insfirstwave_less1 $0FF2 (1 B)"
     ],
     [
      "$0A2E",
-     "table-write array9 $0C80-$0C85, $0C87-$0C8C (12 B)"
+     "table-write chnwave $0C80-$0C85, $0C87-$0C8C (12 B)"
     ],
     [
      "$0A33",
-     "table-write array10 $0C97-$0C9C, $0C9E-$0CA3 (12 B)"
+     "table-write chngate $0C97-$0C9C, $0C9E-$0CA3 (12 B)"
     ],
     [
      "$0A36",
-     "table-read table7 $0F1B (1 B)"
+     "table-read inspulseptr_less1 $0F1B (1 B)"
     ],
     [
      "$0A3B",
-     "table-write array11 $0C81-$0C86, $0C88-$0C8D (12 B)"
+     "table-write chnpulseptr $0C81-$0C86, $0C88-$0C8D (12 B)"
     ],
     [
      "$0A40",
-     "table-write array12 $0C82-$0C87, $0C89-$0C8E (12 B)"
+     "table-write chnpulsetime $0C82-$0C87, $0C89-$0C8E (12 B)"
     ],
     [
      "$0A43",
-     "table-read table8 $0F46 (1 B)"
+     "table-read insfiltptr_less1 $0F46 (1 B)"
     ],
     [
      "$0A50",
-     "table-read table9 $0EF0 (1 B)"
+     "table-read inswaveptr_less1 $0EF0 (1 B)"
     ],
     [
      "$0A53",
-     "table-write array13 $0C7F-$0C84, $0C86-$0C8B (12 B)"
+     "table-write chnwaveptr $0C7F-$0C84, $0C86-$0C8B (12 B)"
     ],
     [
      "$0A56",
-     "table-read table10 $0EC5 (1 B)"
+     "table-read inssr_less1 $0EC5 (1 B)"
     ],
     [
      "$0A59",
-     "table-write array14 $0CBC-$0CC1, $0CC3-$0CC8 (12 B)"
+     "table-write chnsr $0CBC-$0CC1, $0CC3-$0CC8 (12 B)"
     ],
     [
      "$0A5C",
-     "table-read table11 $0E9A (1 B)"
+     "table-read insad_less1 $0E9A (1 B)"
     ],
     [
      "$0A5F",
-     "table-write array15 $0CBB-$0CC0, $0CC2-$0CC7 (12 B)"
+     "table-write chnad $0CBB-$0CC0, $0CC2-$0CC7 (12 B)"
     ],
     [
      "$0A62",
-     "table-read array8 $0C6D-$0C72, $0C74-$0C79 (12 B)"
+     "table-read chnnewparam $0C6D-$0C72, $0C74-$0C79 (12 B)"
     ],
     [
      "$0A6E",
-     "table-read array8 $0C6D-$0C72, $0C74-$0C79 (12 B)"
+     "table-read chnnewparam $0C6D-$0C72, $0C74-$0C79 (12 B)"
     ],
     [
      "$0A74",
-     "table-read array13 $0C7F-$0C84, $0C86-$0C8B (12 B)"
+     "table-read chnwaveptr $0C7F-$0C84, $0C86-$0C8B (12 B)"
     ],
     [
      "$0A79",
-     "table-read table15 $100D, $1015, $101B, $1020, $1023, $1027, $102A, $102C, $102F, $1031, $1039, $103F, $1044, $1049, $104D, $1050, $1053, $1059, $105D, $1060, $1066, $106F, $1073, $1077 (24 B)"
+     "table-read wavetbl_less1 $100D, $1015, $101B, $1020, $1023, $1027, $102A, $102C, $102F, $1031, $1039, $103F, $1044, $1049, $104D, $1050, $1053, $1059, $105D, $1060, $1066, $106F, $1073, $1077 (24 B)"
     ],
     [
      "$0A80",
-     "table-read array22 $0CA8-$0CAD, $0CAF-$0CB4 (12 B)"
+     "table-read chnwavetime $0CA8-$0CAD, $0CAF-$0CB4 (12 B)"
     ],
     [
      "$0A90",
-     "table-write array9 $0C80-$0C85, $0C87-$0C8C (12 B)"
+     "table-write chnwave $0C80-$0C85, $0C87-$0C8C (12 B)"
     ],
     [
      "$0A93",
-     "table-read table15 $100E, $1016, $101C, $1021, $1024, $1028, $102B, $102D, $1030, $1032, $103A, $1040, $1045, $104A, $104E, $1051, $1054, $105A, $105E, $1061, $1067, $1070, $1074, $1078 (24 B)"
+     "table-read wavetbl_less1 $100E, $1016, $101C, $1021, $1024, $1028, $102B, $102D, $1030, $1032, $103A, $1040, $1045, $104A, $104E, $1051, $1054, $105A, $105E, $1061, $1067, $1070, $1074, $1078 (24 B)"
     ],
     [
      "$0A9C",
-     "table-read table16 $107C-$1082, $1084-$1088, $108A-$108D, $108F-$1090, $1092-$1094, $1096-$1097, $1099, $109B-$109C, $109E, $10A0-$10A6, $10A8-$10AC, $10AE-$10B1, $10B3-$10B6, $10B8-$10BA, $10BC-$10BD, $10BF-$10C0, $10C2-$10C6, $10C8-$10CA, $10CC-$10CD, $10CF-$10D3, $10D5-$10DC, $10DE-$10E0, $10E2-$10E4, $10E6 (84 B)"
+     "table-read notetbl_less1 $107C-$1082, $1084-$1088, $108A-$108D, $108F-$1090, $1092-$1094, $1096-$1097, $1099, $109B-$109C, $109E, $10A0-$10A6, $10A8-$10AC, $10AE-$10B1, $10B3-$10B6, $10B8-$10BA, $10BC-$10BD, $10BF-$10C0, $10C2-$10C6, $10C8-$10CA, $10CC-$10CD, $10CF-$10D3, $10D5-$10DC, $10DE-$10E0, $10E2-$10E4, $10E6 (84 B)"
     ],
     [
      "$0A9F",
-     "table-write array13 $0C7F-$0C84, $0C86-$0C8B (12 B)"
+     "table-write chnwaveptr $0C7F-$0C84, $0C86-$0C8B (12 B)"
     ],
     [
      "$0AA4",
-     "table-write array22 $0CA8-$0CAD, $0CAF-$0CB4 (12 B)"
+     "table-write chnwavetime $0CA8-$0CAD, $0CAF-$0CB4 (12 B)"
     ],
     [
      "$0AA7",
@@ -513,239 +462,203 @@
     ],
     [
      "$0AB3",
-     "table-read array1 $0C94-$0C99, $0C9B-$0CA0 (12 B)"
+     "table-read chncounter $0C94-$0C99, $0C9B-$0CA0 (12 B)"
     ],
     [
      "$0AB8",
-     "table-read array17 $0C7C-$0C81, $0C83-$0C88 (12 B)"
+     "table-read chnfx $0C7C-$0C81, $0C83-$0C88 (12 B)"
     ],
     [
      "$0AC4",
-     "table-read array19 $0C7D-$0C82, $0C84-$0C89 (12 B)"
+     "table-read chnparam $0C7D-$0C82, $0C84-$0C89 (12 B)"
     ],
     [
      "$0AC7",
-     "table-read table19 $12DA-$12DE (5 B)"
+     "table-read speedlefttbl $12DA-$12DE (5 B)"
     ],
     [
      "$0ACE",
-     "table-read table20 $12E5-$12E6, $12E8, $12EF-$12F6 (11 B)"
+     "table-read speedrighttbl $12E5-$12E6, $12E8, $12EF-$12F6 (11 B)"
     ],
     [
      "$0AD6",
-     "table-read table20 $12E7, $12E9-$12EE, $12F2-$12F8 (14 B)"
+     "table-read speedrighttbl $12E7, $12E9-$12EE, $12F2-$12F8 (14 B)"
     ],
     [
      "$0ADF",
-     "table-read array23 $0CC1-$0CC6, $0CC8-$0CCD (12 B)"
-    ],
-    [
-     "$0AE2",
-     "table-read table22 $0CE0, $0CE2, $0CE4, $0CE7, $0CE9, $0CEC, $0CEE, $0CF0-$0CF1, $0CF3, $0CF5, $0CF7, $0CFC, $0CFF, $0D01, $0D03, $0D08-$0D09, $0D0B, $0D0F-$0D12 (23 B)"
-    ],
-    [
-     "$0AE6",
-     "table-read table22 $0CDF, $0CE1, $0CE3, $0CE6, $0CE8, $0CEB, $0CED, $0CEF-$0CF0, $0CF2, $0CF4, $0CF6, $0CFB, $0CFE, $0D00, $0D02, $0D07-$0D08, $0D0A, $0D0E-$0D11 (23 B)"
-    ],
-    [
-     "$0AEB",
-     "table-read table21 $0D40, $0D42, $0D44, $0D47, $0D49, $0D4C, $0D4E, $0D50-$0D51, $0D53, $0D55, $0D57, $0D5C, $0D5F, $0D61, $0D63, $0D68-$0D69, $0D6B, $0D6F-$0D72 (23 B)"
-    ],
-    [
-     "$0AEE",
-     "table-read table21 $0D3F, $0D41, $0D43, $0D46, $0D48, $0D4B, $0D4D, $0D4F-$0D50, $0D52, $0D54, $0D56, $0D5B, $0D5E, $0D60, $0D62, $0D67-$0D68, $0D6A, $0D6E-$0D71 (23 B)"
+     "table-read chnlastnote $0CC1-$0CC6, $0CC8-$0CCD (12 B)"
     ],
     [
      "$0B04",
-     "table-read array16 $0C95-$0C9A, $0C9C-$0CA1 (12 B)"
+     "table-read chnnote $0C95-$0C9A, $0C9C-$0CA1 (12 B)"
     ],
     [
      "$0B09",
-     "table-write array23 $0CC1-$0CC6, $0CC8-$0CCD (12 B)"
+     "table-write chnlastnote $0CC1-$0CC6, $0CC8-$0CCD (12 B)"
     ],
     [
      "$0B0F",
-     "table-write array24 $0CA6-$0CAB, $0CAD-$0CB2 (12 B)"
+     "table-write chnvibtime $0CA6-$0CAB, $0CAD-$0CB2 (12 B)"
     ],
     [
      "$0B12",
-     "table-read table22 $0CD9-$0CDA, $0CDC, $0CF2, $0CF4, $0D11, $0D13, $0D16, $0D18, $0D1C-$0D20, $0D22-$0D2A (23 B)"
+     "table-read freqtbl_lo $0CD9-$0CDA, $0CDC, $0CF2, $0CF4, $0D11, $0D13, $0D16, $0D18, $0D1C-$0D20, $0D22-$0D2A (23 B)"
     ],
     [
      "$0B15",
-     "table-write array26 $0CA9-$0CAE, $0CB0-$0CB5 (12 B)"
+     "table-write chnfreq_lo $0CA9-$0CAE, $0CB0-$0CB5 (12 B)"
     ],
     [
      "$0B18",
-     "table-read table21 $0D39-$0D3A, $0D3C, $0D52, $0D54, $0D71, $0D73, $0D76, $0D78, $0D7C-$0D80, $0D82-$0D8A (23 B)"
+     "table-read freqtbl_hi $0D39-$0D3A, $0D3C, $0D52, $0D54, $0D71, $0D73, $0D76, $0D78, $0D7C-$0D80, $0D82-$0D8A (23 B)"
     ],
     [
      "$0B1B",
-     "table-write array25 $0CAA-$0CAF, $0CB1-$0CB6 (12 B)"
+     "table-write chnfreq_hi $0CAA-$0CAF, $0CB1-$0CB6 (12 B)"
     ],
     [
      "$0B1E",
-     "table-read array1 $0C94-$0C99, $0C9B-$0CA0 (12 B)"
+     "table-read chncounter $0C94-$0C99, $0C9B-$0CA0 (12 B)"
     ],
     [
      "$0B21",
-     "table-read array6 $0CC0-$0CC5, $0CC7-$0CCC (12 B)"
+     "table-read chngatetimer $0CC0-$0CC5, $0CC7-$0CCC (12 B)"
     ],
     [
      "$0B26",
-     "table-read array11 $0C81-$0C86, $0C88-$0C8D (12 B)"
+     "table-read chnpulseptr $0C81-$0C86, $0C88-$0C8D (12 B)"
     ],
     [
      "$0B2B",
-     "table-read array4 $0C6A-$0C6F, $0C71-$0C76 (12 B)"
+     "table-read chnpattptr $0C6A-$0C6F, $0C71-$0C76 (12 B)"
     ],
     [
      "$0B30",
-     "table-read array12 $0C82-$0C87, $0C89-$0C8E (12 B)"
+     "table-read chnpulsetime $0C82-$0C87, $0C89-$0C8E (12 B)"
     ],
     [
      "$0B35",
-     "table-read table25 $10E9, $10ED, $10F1, $10F4, $10F8, $10FB, $10FD, $10FF, $1103, $1106-$1107, $110D, $1110-$1111, $1113, $1119, $111B, $111E-$111F, $1122-$1123, $1126-$1127, $112A-$112B, $112E-$112F (27 B)"
-    ],
-    [
-     "$0B3A",
-     "table-write array28 $0CAC-$0CB1, $0CB3-$0CB8 (12 B)"
+     "table-read pulsetimetbl_less1 $10E9, $10ED, $10F1, $10F4, $10F8, $10FB, $10FD, $10FF, $1103, $1106-$1107, $110D, $1110-$1111, $1113, $1119, $111B, $111E-$111F, $1122-$1123, $1126-$1127, $112A-$112B, $112E-$112F (27 B)"
     ],
     [
      "$0B3D",
-     "table-read table26 $1135, $1137-$1139, $113B-$113D, $113F-$1140, $1142-$1144, $1146-$1147, $1149, $114B, $114E-$114F, $1151-$1153, $1155, $1157-$1159, $115B-$115D, $115F, $1161-$1165, $1167, $1169-$116B, $116D-$116F, $1171-$1173, $1175-$1177 (47 B)"
-    ],
-    [
-     "$0B40",
-     "table-write array29 $0CAB-$0CB0, $0CB2-$0CB7 (12 B)"
+     "table-read pulsespdtbl_less1 $1135, $1137-$1139, $113B-$113D, $113F-$1140, $1142-$1144, $1146-$1147, $1149, $114B, $114E-$114F, $1151-$1153, $1155, $1157-$1159, $115B-$115D, $115F, $1161-$1165, $1167, $1169-$116B, $116D-$116F, $1171-$1173, $1175-$1177 (47 B)"
     ],
     [
      "$0B46",
-     "table-write array12 $0C82-$0C87, $0C89-$0C8E (12 B)"
+     "table-write chnpulsetime $0C82-$0C87, $0C89-$0C8E (12 B)"
     ],
     [
      "$0B49",
-     "table-read table26 $1139-$113A, $113D-$113E, $1140-$1141, $1144-$1145, $1147-$114D, $114F-$1150, $1152-$1154, $1156, $1159-$115A, $115C-$1160, $1165-$1168, $116A-$116C, $116E-$1170, $1172-$1174, $1176-$1178, $117A-$117B (46 B)"
-    ],
-    [
-     "$0B52",
-     "table-read array29 $0CAB-$0CB0, $0CB2-$0CB7 (12 B)"
-    ],
-    [
-     "$0B55",
-     "table-write array29 $0CAB-$0CB0, $0CB2-$0CB7 (12 B)"
-    ],
-    [
-     "$0B5A",
-     "table-read array28 $0CAC-$0CB1, $0CB3-$0CB8 (12 B)"
+     "table-read pulsespdtbl_less1 $1139-$113A, $113D-$113E, $1140-$1141, $1144-$1145, $1147-$114D, $114F-$1150, $1152-$1154, $1156, $1159-$115A, $115C-$1160, $1165-$1168, $116A-$116C, $116E-$1170, $1172-$1174, $1176-$1178, $117A-$117B (46 B)"
     ],
     [
      "$0B5D",
-     "table-read array12 $0C82-$0C87, $0C89-$0C8E (12 B)"
+     "table-read chnpulsetime $0C82-$0C87, $0C89-$0C8E (12 B)"
     ],
     [
      "$0B62",
-     "table-read table27 $10EA, $10EE, $10F2, $10F5, $10F9, $10FC, $10FE, $1100, $1103-$1104, $1106-$1108, $110E, $1110-$1112, $1114, $111A, $111C, $111E-$1120, $1122-$1124, $1126-$1128, $112A-$112C, $112E-$1130 (35 B)"
+     "table-read pulsetimetbl $10EA, $10EE, $10F2, $10F5, $10F9, $10FC, $10FE, $1100, $1103-$1104, $1106-$1108, $110E, $1110-$1112, $1114, $111A, $111C, $111E-$1120, $1122-$1124, $1126-$1128, $112A-$112C, $112E-$1130 (35 B)"
     ],
     [
      "$0B6B",
-     "table-read table26 $1136-$1138, $113A-$113C, $113E-$113F, $1141-$1143, $1145-$1146, $1148, $114A, $114C-$1158, $115A-$115E, $1160-$1164, $1166, $1168-$117E (62 B)"
+     "table-read pulsespdtbl_less1 $1136-$1138, $113A-$113C, $113E-$113F, $1141-$1143, $1145-$1146, $1148, $114A, $114C-$1158, $115A-$115E, $1160-$1164, $1166, $1168-$117E (62 B)"
     ],
     [
      "$0B6E",
-     "table-write array11 $0C81-$0C86, $0C88-$0C8D (12 B)"
+     "table-write chnpulseptr $0C81-$0C86, $0C88-$0C8D (12 B)"
     ],
     [
      "$0B74",
-     "table-read array3 $0C92-$0C97, $0C99-$0C9E (12 B)"
+     "table-read chnpattnum $0C92-$0C97, $0C99-$0C9E (12 B)"
     ],
     [
      "$0B81",
-     "table-read array4 $0C6A-$0C6F, $0C71-$0C76 (12 B)"
+     "table-read chnpattptr $0C6A-$0C6F, $0C71-$0C76 (12 B)"
     ],
     [
      "$0B92",
-     "table-read array27 $0C6B-$0C70, $0C72-$0C77 (12 B)"
+     "table-read chnpackedrest $0C6B-$0C70, $0C72-$0C77 (12 B)"
     ],
     [
      "$0B9B",
-     "table-write array27 $0C6B-$0C70, $0C72-$0C77 (12 B)"
+     "table-write chnpackedrest $0C6B-$0C70, $0C72-$0C77 (12 B)"
     ],
     [
      "$0BA2",
-     "table-write array5 $0C96-$0C9B, $0C9D-$0CA2 (12 B)"
+     "table-write chninstr $0C96-$0C9B, $0C9D-$0CA2 (12 B)"
     ],
     [
      "$0BB0",
-     "table-write array20 $0C6C-$0C71, $0C73-$0C78 (12 B)"
+     "table-write chnnewfx $0C6C-$0C71, $0C73-$0C78 (12 B)"
     ],
     [
      "$0BB8",
-     "table-write array8 $0C6D-$0C72, $0C74-$0C79 (12 B)"
+     "table-write chnnewparam $0C6D-$0C72, $0C74-$0C79 (12 B)"
     ],
     [
      "$0BCA",
-     "table-read array2 $0C68-$0C6D, $0C6F-$0C74 (12 B)"
+     "table-read chntrans $0C68-$0C6D, $0C6F-$0C74 (12 B)"
     ],
     [
      "$0BCD",
-     "table-write array7 $0C7E-$0C83, $0C85-$0C8A (12 B)"
+     "table-write chnnewnote $0C7E-$0C83, $0C85-$0C8A (12 B)"
     ],
     [
      "$0BD0",
-     "table-read array20 $0C6C-$0C71, $0C73-$0C78 (12 B)"
+     "table-read chnnewfx $0C6C-$0C71, $0C73-$0C78 (12 B)"
     ],
     [
      "$0BD7",
-     "table-read array5 $0C96-$0C9B, $0C9D-$0CA2 (12 B)"
+     "table-read chninstr $0C96-$0C9B, $0C9D-$0CA2 (12 B)"
     ],
     [
      "$0BE0",
-     "table-write array14 $0CBC-$0CC1, $0CC3-$0CC8 (12 B)"
+     "table-write chnsr $0CBC-$0CC1, $0CC3-$0CC8 (12 B)"
     ],
     [
      "$0BE5",
-     "table-write array15 $0CBB-$0CC0, $0CC2-$0CC7 (12 B)"
+     "table-write chnad $0CBB-$0CC0, $0CC2-$0CC7 (12 B)"
     ],
     [
      "$0BEA",
-     "table-write array10 $0C97-$0C9C, $0C9E-$0CA3 (12 B)"
+     "table-write chngate $0C97-$0C9C, $0C9E-$0CA3 (12 B)"
     ],
     [
      "$0BF3",
-     "table-write array4 $0C6A-$0C6F, $0C71-$0C76 (12 B)"
+     "table-write chnpattptr $0C6A-$0C6F, $0C71-$0C76 (12 B)"
     ],
     [
      "$0BF6",
-     "table-read array15 $0CBB-$0CC0, $0CC2-$0CC7 (12 B)"
+     "table-read chnad $0CBB-$0CC0, $0CC2-$0CC7 (12 B)"
     ],
     [
      "$0BFC",
-     "table-read array14 $0CBC-$0CC1, $0CC3-$0CC8 (12 B)"
+     "table-read chnsr $0CBC-$0CC1, $0CC3-$0CC8 (12 B)"
     ],
     [
      "$0C02",
-     "table-read array29 $0CAB-$0CB0, $0CB2-$0CB7 (12 B)"
+     "table-read chnpulse_lo $0CAB-$0CB0, $0CB2-$0CB7 (12 B)"
     ],
     [
      "$0C08",
-     "table-read array28 $0CAC-$0CB1, $0CB3-$0CB8 (12 B)"
+     "table-read chnpulse_hi $0CAC-$0CB1, $0CB3-$0CB8 (12 B)"
     ],
     [
      "$0C0E",
-     "table-read array26 $0CA9-$0CAE, $0CB0-$0CB5 (12 B)"
+     "table-read chnfreq_lo $0CA9-$0CAE, $0CB0-$0CB5 (12 B)"
     ],
     [
      "$0C14",
-     "table-read array25 $0CAA-$0CAF, $0CB1-$0CB6 (12 B)"
+     "table-read chnfreq_hi $0CAA-$0CAF, $0CB1-$0CB6 (12 B)"
     ],
     [
      "$0C1A",
-     "table-read array9 $0C80-$0C85, $0C87-$0C8C (12 B)"
+     "table-read chnwave $0C80-$0C85, $0C87-$0C8C (12 B)"
     ],
     [
      "$0C1D",
-     "table-read array10 $0C97-$0C9C, $0C9E-$0CA3 (12 B)"
+     "table-read chngate $0C97-$0C9C, $0C9E-$0CA3 (12 B)"
     ],
     [
      "$0C28",
@@ -763,53 +676,25 @@
    "code-as-data": [
     [
      "$1022",
-     "C0 $1022-$1049, $1053-$107A (80 B): table13@$12BE"
+     "C0 $1022-$1049, $1053-$107A (80 B): vbit@$12BE"
     ],
     [
      "$168C",
-     "C1 $168C-$16BC (49 B): table4@$12BE, table5@$12BE, table6@$12BE"
+     "C1 $168C-$16BC (49 B): pitch_hi@$12BE, rate_hi@$12BE, rate_lo@$12BE"
     ]
    ],
    "hull-gap": [
-    [
-     "$13F4",
-     "table-read table6 $1555, $1557-$155B, $155D-$1563, $1565-$1583, $1585-$158D, $158F-$1591, $1593, $1595-$1599, $159B-$15A7, $15A9, $15AB-$15AF, $15B1-$15BB (92 B)"
-    ],
     [
      "$13FD",
      "table-read table7 $15F1, $15F3-$15F7, $15F9-$15FF, $1601-$161F, $1621-$1629, $162B-$162D, $162F, $1631-$1635, $1637-$1643, $1645, $1647-$164B, $164D-$1657 (92 B)"
     ],
     [
-     "$1406",
-     "table-read table6 $1555-$155B, $155D-$1563, $1565-$1567, $1569-$1571, $1573, $1575-$1583, $1585, $1587-$1593, $1595, $1597-$159B, $159D-$15A1, $15A3, $15A5-$15AB, $15AD-$15B3, $15B5-$15BB, $15BD-$15C3, $15C5-$15C7, $15C9-$15CD, $15CF-$15D1 (107 B)"
-    ],
-    [
-     "$1410",
-     "table-read table5 $15F1-$15F7, $15F9-$15FF, $1601-$1603, $1605-$160D, $160F, $1611-$161F, $1621, $1623-$162F, $1631, $1633-$1637, $1639-$163D, $163F, $1641-$1647, $1649-$164F, $1651-$1657, $1659-$165F, $1661-$1663, $1665-$1669, $166B-$166D (107 B)"
-    ],
-    [
-     "$1420",
-     "table-read table3 $157A-$1583, $1585-$158B, $158D-$158F, $1591-$1598, $159A-$159B, $159D-$159F, $15A1, $15A3-$15A4, $15A6-$15A9, $15AB-$15AF, $15B2, $15B5-$15B7, $15BA-$15BB, $15BE, $15C2-$15C3, $15C5, $15CF, $15D1, $15D3, $15D9, $15DB, $15DD, $15E9, $15EB-$15EF, $15F1-$15FA, $15FD-$1600, $1602-$1605, $1607-$160B, $160D-$161F (109 B)"
-    ],
-    [
-     "$1426",
-     "table-read table4 $1616-$161F, $1621-$1627, $1629-$162B, $162D-$1634, $1636-$1637, $1639-$163B, $163D, $163F-$1640, $1642-$1645, $1647-$164B, $164E, $1651-$1653, $1656-$1657, $165A, $165E-$165F, $1661, $166B, $166D, $166F, $1675, $1677, $1679, $1685, $1687-$168B, $168D-$1696, $1699-$169C, $169E-$16A1, $16A3-$16A7, $16A9-$16BB (109 B)"
-    ],
-    [
-     "$1435",
-     "table-read table3 $157A-$1583, $1585-$1588, $158A, $158D, $158F, $1592-$1595, $159A-$159B, $159F, $15B7, $15BE, $15DD, $15EB-$15EE, $15F0 (32 B)"
-    ],
-    [
-     "$143F",
-     "table-read table4 $1616-$161F, $1621-$1624, $1626, $1629, $162B, $162E-$1631, $1636-$1637, $163B, $1653, $165A, $1679, $1687-$168A, $168C (32 B)"
-    ],
-    [
      "$1713",
-     "table-read table13 $1022-$1051, $1053-$1082 (96 B)"
+     "table-read vbit $1022-$1051, $1053-$1082 (96 B)"
     ],
     [
      "$1720",
-     "table-read table13 $1021-$1050, $1052-$1081 (96 B)"
+     "table-read vbit $1021-$1050, $1052-$1081 (96 B)"
     ]
    ],
    "replayed-init": [
@@ -837,87 +722,81 @@
      "$6C8C",
      "trap(2) unrun"
     ]
+   ],
+   "extra-decisions": [
+    [
+     "$6234",
+     "7 decision points, 6 original branches"
+    ]
    ]
   },
   "emomyst": {
    "code-as-data": [
     [
      "$1939",
-     "C2 $1939-$1953 (27 B): table0@$124D, table0@$1802, table0@$258C, table1@$124D, table2@$1802, table3@$124D, table4@$124D, table5@$124D, table6@$1802"
+     "C2 $1939-$1953 (27 B): C2@$124D, adsr_exptb@$124D, adsr_offs@$1802, exptabh_at8@$1802, exptabh_less1@$124D, exptabh_less1@$1802, exptabh_less1@$258C, freqtb_at23_hi@$124D, freqtb_hi@$124D, freqtb_lo@$124D"
     ]
    ],
    "hull-gap": [
     [
      "$121B",
-     "table-read table0 $1866, $1868-$186B, $1874, $1879, $187E, $1880-$1890, $1892, $1894 (27 B)"
+     "table-read exptabh_less1 $1866, $1868-$186B, $1874, $1879, $187E, $1880-$1890, $1892, $1894 (27 B)"
     ],
     [
      "$1476",
-     "table-read table1 $186A-$186F, $1871-$1876 (12 B)"
+     "table-read freqtb_hi $186A-$186F, $1871-$1876 (12 B)"
     ],
     [
      "$14E6",
-     "table-read table2 $1841-$1845, $1847-$1849, $184B-$184D (11 B)"
+     "table-read adsr_offs $1841-$1845, $1847-$1849, $184B-$184D (11 B)"
     ],
     [
      "$14ED",
-     "table-read table3 $188A-$188B, $188D-$1893 (9 B)"
+     "table-read freqtb_at23_hi $188A-$188B, $188D-$1893 (9 B)"
     ],
     [
      "$14F8",
-     "table-read table2 $1842-$1843 (2 B)"
+     "table-read adsr_offs $1842-$1843 (2 B)"
     ],
     [
      "$14FF",
-     "table-read table4 $185A-$1863, $1865-$1867 (13 B)"
+     "table-read adsr_exptb $185A-$1863, $1865-$1867 (13 B)"
     ],
     [
      "$150D",
-     "table-read table2 $1841-$1843, $1846, $1848-$1849 (6 B)"
+     "table-read adsr_offs $1841-$1843, $1846, $1848-$1849 (6 B)"
     ],
     [
      "$1514",
-     "table-read table4 $185A-$1863, $1865-$1866 (12 B)"
+     "table-read C2 $185A-$1863, $1865-$1866 (12 B)"
     ],
     [
      "$154A",
-     "table-read table5 $18E8-$18FD, $1902-$1903, $1905, $1908, $190A, $190E-$190F, $1911, $1913 (31 B)"
+     "table-read freqtb_lo $18E8-$18FD, $1902-$1903, $1905, $1908, $190A, $190E-$190F, $1911, $1913 (31 B)"
     ],
     [
      "$1553",
-     "table-read table1 $1880-$1895, $189A-$189B, $189D, $18A0, $18A2, $18A6-$18A7, $18A9, $18AB (31 B)"
-    ],
-    [
-     "$156A",
-     "table-read table5 $18E8-$18FD, $1902-$1903, $1905, $1908, $190A, $190E-$190F, $1911, $1913 (31 B)"
-    ],
-    [
-     "$1570",
-     "table-read table1 $1880-$1895, $189A-$189B, $189D, $18A0, $18A2, $18A6-$18A7, $18A9, $18AB (31 B)"
+     "table-read freqtb_hi $1880-$1895, $189A-$189B, $189D, $18A0, $18A2, $18A6-$18A7, $18A9, $18AB (31 B)"
     ],
     [
      "$16C4",
-     "table-read table0 $1887-$188B, $1890-$1891, $1893, $1896, $1898, $189C-$189D, $189F, $18A1, $18A4 (15 B)"
+     "table-read exptabh_less1 $1887-$188B, $1890-$1891, $1893, $1896, $1898, $189C-$189D, $189F, $18A1, $18A4 (15 B)"
     ],
     [
      "$16C7",
-     "table-read table0 $1886-$188A, $188F-$1890, $1892, $1895, $1897, $189B-$189C, $189E, $18A0, $18A3 (15 B)"
-    ],
-    [
-     "$175A",
-     "table-read R4 $2426-$2428, $242A-$242D, $242F-$2432 (11 B)"
+     "table-read exptabh_less1 $1886-$188A, $188F-$1890, $1892, $1895, $1897, $189B-$189C, $189E, $18A0, $18A3 (15 B)"
     ],
     [
      "$176A",
-     "table-read table5 $18D7-$18D8, $18DA-$18DD, $18DF, $18F2-$18F7, $18FA-$1901, $1903, $190E, $1911, $1927, $192A-$192E, $1931-$1945 (51 B)"
+     "table-read freqtb_lo $18D7-$18D8, $18DA-$18DD, $18DF, $18F2-$18F7, $18FA-$1901, $1903, $190E, $1911, $1927, $192A-$192E, $1931-$1945 (51 B)"
     ],
     [
      "$1770",
-     "table-read table1 $186F-$1870, $1872-$1875, $1877, $188A-$188F, $1892-$1899, $189B, $18A6, $18A9, $18BF, $18C2-$18C6, $18C9-$18DD (51 B)"
+     "table-read freqtb_hi $186F-$1870, $1872-$1875, $1877, $188A-$188F, $1892-$1899, $189B, $18A6, $18A9, $18BF, $18C2-$18C6, $18C9-$18DD (51 B)"
     ],
     [
      "$1817",
-     "table-read table0 $1873-$1879, $1881-$1882, $1886-$1887, $188B-$188E, $1890-$1891, $1893-$1897, $1899, $189D-$18A7, $18AA, $18AD, $18BA, $18BD-$18BF (40 B)"
+     "table-read exptabh_less1 $1873-$1879, $1881-$1882, $1886-$1887, $188B-$188E, $1890-$1891, $1893-$1897, $1899, $189D-$18A7, $18AA, $18AD, $18BA, $18BD-$18BF (40 B)"
     ]
    ],
    "replayed-init": [
@@ -929,99 +808,99 @@
    "address-dispatch": [
     [
      "$124D",
-     "subscript by address C6[(uint16_t)(W_336 + v54 - C6_ORG)]"
+     "subscript by address C6[(uint16_t)((W_336 + v53) - C6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address C6[(uint16_t)(W_379 + v58 - C6_ORG)]"
+     "subscript by address C6[(uint16_t)((W_379 + v56) - C6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address C6[(uint16_t)(W_409 + v17 - C6_ORG)]"
+     "subscript by address C6[(uint16_t)((W_409 + v18) - C6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address C6[(uint16_t)(W_49D + v28 - C6_ORG)]"
+     "subscript by address C6[(uint16_t)((W_49D + v26) - C6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address C6[(uint16_t)(W_524 + v60 - C6_ORG)]"
+     "subscript by address C6[(uint16_t)((W_524 + v58) - C6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address C6[(uint16_t)(W_739 + sid_v_state4_f04[index_v1] - C6_ORG)]"
+     "subscript by address C6[(uint16_t)((W_739 + curchord[v2]) - C6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address C6[(uint16_t)(W_751 + sid_v_state4_f04[index_v1] - C6_ORG)]"
+     "subscript by address C6[(uint16_t)((W_751 + curchord[v2]) - C6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R4[(uint16_t)(W_253 + (uint8_t)(v2 + 1) - R4_ORG)]"
+     "subscript by address R4[(uint16_t)((W_253 + (uint8_t)(v3 + 1)) - R4_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R4[(uint16_t)(W_72F + sid_v_state4_f05[index_v1] - R4_ORG)]"
+     "subscript by address R4[(uint16_t)((W_72F + chordpos[v2]) - R4_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R4[(uint16_t)(W_758 + v112 - R4_ORG)]"
+     "subscript by address R4[(uint16_t)((W_758 + v108) - R4_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R6[(uint16_t)(W_33F + v54 - R6_ORG)]"
+     "subscript by address R6[(uint16_t)((W_33F + v53) - R6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R6[(uint16_t)(W_382 + v58 - R6_ORG)]"
+     "subscript by address R6[(uint16_t)((W_382 + v56) - R6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R6[(uint16_t)(W_412 + v17 - R6_ORG)]"
+     "subscript by address R6[(uint16_t)((W_412 + v18) - R6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R6[(uint16_t)(W_52D + v60 - R6_ORG)]"
+     "subscript by address R6[(uint16_t)((W_52D + v58) - R6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R7[(uint16_t)(W_276 + v8 - R7_ORG)]"
+     "subscript by address R7[(uint16_t)((W_276 + v9) - R7_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R7[(uint16_t)(W_27F + v8 - R7_ORG)]"
+     "subscript by address R7[(uint16_t)((W_27F + v9) - R7_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R7[(uint16_t)(W_394 + v46 - R7_ORG)]"
+     "subscript by address R7[(uint16_t)((W_394 + v44) - R7_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R7[(uint16_t)(W_39D + v46 - R7_ORG)]"
+     "subscript by address R7[(uint16_t)((W_39D + v44) - R7_ORG)]"
     ],
     [
      "$17C8",
-     "subscript by address C5[(uint16_t)(W_7CC + v2 - C5_ORG)]"
+     "subscript by address C5[(uint16_t)((W_7CC + v2) - C5_ORG)]"
     ],
     [
      "$17C8",
-     "subscript by address C5[(uint16_t)(W_7D0 + v2 - C5_ORG)]"
+     "subscript by address C5[(uint16_t)((W_7D0 + v2) - C5_ORG)]"
     ],
     [
      "$17C8",
-     "subscript by address C5[(uint16_t)(W_7D4 + v2 - C5_ORG)]"
+     "subscript by address C5[(uint16_t)((W_7D4 + v2) - C5_ORG)]"
     ],
     [
      "$19AB",
-     "subscript by address C6[(uint16_t)(W_A44 + v4 - C6_ORG)]"
+     "subscript by address C6[(uint16_t)((W_A44 + v4) - C6_ORG)]"
     ],
     [
      "$19AB",
-     "subscript by address C6[(uint16_t)(W_B20 + v4 - C6_ORG)]"
+     "subscript by address C6[(uint16_t)((W_B20 + v4) - C6_ORG)]"
     ],
     [
      "$1A00",
-     "subscript by address C6[(uint16_t)(W_A44 + v3 - C6_ORG)]"
+     "subscript by address C6[(uint16_t)((W_A44 + v3) - C6_ORG)]"
     ]
    ],
    "deopt": [
@@ -1175,27 +1054,27 @@
    "hull-gap": [
     [
      "$1062",
-     "table-read array0 $3041-$3046, $3048-$304D (12 B)"
+     "table-read acc0 $3041-$3046, $3048-$304D (12 B)"
     ],
     [
      "$106F",
-     "table-write array0 $3041-$3046, $3048-$304D (12 B)"
+     "table-write acc0 $3041-$3046, $3048-$304D (12 B)"
     ],
     [
      "$1072",
-     "table-read array0 $3041-$3046, $3048-$304D (12 B)"
+     "table-read acc0 $3041-$3046, $3048-$304D (12 B)"
     ],
     [
      "$107F",
-     "table-write array0 $3041-$3046, $3048-$304D (12 B)"
+     "table-write acc0 $3041-$3046, $3048-$304D (12 B)"
     ],
     [
      "$10A1",
-     "table-read array0 $3041-$3046, $3048-$304D (12 B)"
+     "table-read acc0 $3041-$3046, $3048-$304D (12 B)"
     ],
     [
      "$10A7",
-     "table-write array0 $3041-$3046, $3048-$304D (12 B)"
+     "table-write acc0 $3041-$3046, $3048-$304D (12 B)"
     ]
    ]
   },
@@ -1219,11 +1098,11 @@
    "hull-gap": [
     [
      "$108F",
-     "table-read array0 $3041-$3046, $3048-$304D (12 B)"
+     "table-read counter0 $3041-$3046, $3048-$304D (12 B)"
     ],
     [
      "$10A2",
-     "table-write array0 $3041-$3046, $3048-$304D (12 B)"
+     "table-write counter0 $3041-$3046, $3048-$304D (12 B)"
     ]
    ]
   },

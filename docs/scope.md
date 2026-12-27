@@ -58,6 +58,33 @@ dependencies with the awhbitahl checkout `AWHBITAHL` built and installed over th
 (`docker/stack.Dockerfile`). `IMAGE=TAG tools/awstack.sh - CMD...` runs `CMD` in it
 ([reduce.md](reduce.md#questions)).
 
+## RAM below the devices
+
+A play that stores to `$01` can use the RAM at `$D000-$DFFF`, a shadow of the SID's registers
+say, and the devices there too. deity-informant tells the two apart at each instruction by the
+port (`deity_informant.underlay`, its docs/underlay.md); this repo gives it what is the C64's:
+which values of the 6510 port map I/O in (`transliterate.C64`) and the port at play's start,
+the driver's.
+
+1. `transliterate.play_facts` asks awhbitahl's banked orbit whether the calls of the scope use
+   such RAM, each entered with the driver's port. With every call in scope it runs only where it
+   is needed: the certified facts, followed along their transfers, do not show the devices
+   mapped in at each use of their addresses, or they are refused and a first look at the calls
+   finds such RAM.
+2. Where they do, the facts are certified, and the synthetic ones found, for memory mapped by the
+   port, and a play that stores to `$01` is entered through a stub that sets it
+   (`transliterate.driven`). Any other play has the facts of flat memory.
+3. `transliterate.under` passes the port to the lift. The C keeps the RAM at its own address, as
+   any other, beside the device's `io_write`; an instruction that runs with I/O both in and out
+   tests `$01`.
+
+An instruction only synthetic paths reach, whose port nothing proves, traps where it uses a
+device's address. `Unproven` still refuses, over every call, a mapped play that loads a device, and a scope of
+every call whose banked orbit does not repeat; `deity_informant.underlay.Unmapped` names an
+instruction that may reach such RAM at an address no fact bounds. A player that interrupts call
+is refused before that, as its stores there are no SID writes of the machine, and takes the
+interrupt route.
+
 ## Interrupt-driven SIDs
 
 A tune is interrupt-driven where the PSID driver does not call a play of it again and again

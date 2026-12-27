@@ -56,9 +56,8 @@ def _translate_spy(monkeypatch):
         return {"t_play.c": ""}, "", {}
 
     monkeypatch.setattr(transliterate, "song_states", lambda psid: [])
-    monkeypatch.setattr(
-        transliterate, "play_facts", lambda states, play, scope: "facts"
-    )
+    monkeypatch.setattr(transliterate, "play_facts", lambda *_: "facts")
+    monkeypatch.setattr(transliterate, "under", lambda *_: None)
     monkeypatch.setattr(transliterate, "play_synthetic", lambda *_, **__: "synthetic")
     monkeypatch.setattr(
         transliterate,

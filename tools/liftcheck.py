@@ -23,6 +23,7 @@ from awhbitahl.facts import MAX_CYCLES
 from cloudchaymber import isa, masks
 from tqdm import tqdm
 
+import accessors
 import fcomplex
 import sidtrace
 import transliterate
@@ -73,9 +74,10 @@ def census(paths, includes):
     and statements of one of their functions."""
     args = ["wayward-eagle", "census", "--json"]
     args += [x for d in includes for x in ("-I", str(d))]
-    r = subprocess.run(
-        [*args, *map(str, paths)], capture_output=True, text=True, check=True
-    )
+    with accessors.counted(paths) as copies:
+        r = subprocess.run(
+            [*args, *map(str, copies)], capture_output=True, text=True, check=True
+        )
     out = {}
     for v in json.loads(r.stdout).values():
         for k, n in v["counts"].items():
@@ -296,7 +298,7 @@ def lift(psid, out, tables=None):
     c, h, info = transliterate.transliterate(
         psid, header, compact=True, split=True, tables=tables
     )
-    paths = transliterate.write(out, c, h, header)
+    paths = transliterate.write(out, c, h, header, info=info)
     (out / "units").write_text("".join(f"{p}\n" for p in paths), "utf-8")
     (out / "overruns.json").write_text(json.dumps(info["overruns"]), "utf-8")
     (out / "song_data.json").write_text(json.dumps(info.get("song_data")), "utf-8")

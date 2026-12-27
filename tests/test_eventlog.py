@@ -282,8 +282,8 @@ def test_promoted_cells(tmp_path):
 POINTERS = """#include <stdint.h>
 #include "pointers.h"
 void io_write(uint16_t a, uint8_t v);
-static const uint8_t region_3000[] = {1, 2, 3, 4, 5, 6};
-static const uint8_t *const ptrs_3010[] = {&region_3000[1], &region_3000[3]};
+static const uint8_t R0[] = {1, 2, 3, 4, 5, 6};
+static const uint8_t *const ptrs_3010[] = {&R0[1], &R0[3]};
 uint8_t S_0 = 0;
 static __attribute__((noinline)) void out(const uint8_t *p, uint8_t y) {
   io_write(0xD400, p[y]);
@@ -303,14 +303,13 @@ def test_pointer_table(tmp_path):
     into, its cell that region's."""
     path = tmp_path / "pointers.c"
     path.write_text(POINTERS, encoding="ascii")
-    path.with_suffix(".h").write_text("#define POINTERS 1\n", encoding="ascii")
+    path.with_suffix(".h").write_text("#define R0_ORG 0x3000\n", encoding="ascii")
     song = np.zeros(0x10000, bool)
     song[0x3000:0x3014] = True
-    arrays = {"region_3000": list(range(0x3000, 0x3006))}
     tables = {
         "ptrs_3010": [([0x3010, 0x3011], [1, 3]), ([0x3012, 0x3013], [0x30, 0x30])]
     }
-    rec = eventlog.Player(path, tmp_path, song, (), None, arrays, tables).run(0, 3)
+    rec = eventlog.Player(path, tmp_path, song, (), None, tables).run(0, 3)
     got = [
         (r["frame"], r["addr"], r["value"]) for r in rec if r["kind"] == eventlog.READ
     ]
@@ -326,8 +325,8 @@ def test_pointer_table(tmp_path):
         (3, 0x3002, 3),
     ]
     text = irmodule.lower(path, [tmp_path, eventlog.DRIVER], ["CGEN_HOST"], passes=True)
-    flow = irflow.Flow(irflow.sroa(text), re.compile(irmodule.HELPERS))
-    assert {r[2] for r in flow.reads.values() if r[0] == "out"} == {("region_3000", 0)}
+    flow = irflow.Flow(irflow.sroa(text))
+    assert {r[2] for r in flow.reads.values() if r[0] == "out"} == {("R0", 0)}
     assert irflow.merge_cells({("a", 1), ("a", 2)}) == (
         "a",
         0,

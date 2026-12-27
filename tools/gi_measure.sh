@@ -35,6 +35,6 @@ docker run --rm --init -u "$(id -u):$(id -g)" -e HOME=/tmp -e OMP_NUM_THREADS=2 
     echo "$t $psid $end"
   done | xargs -P 5 -L 1 sh -c "PYTHONPATH=tools\${PYTHONPATH:+:\$PYTHONPATH} python3 tools/liftcheck.py \$1 \"$OUT/lift/\$0\" \$2 \$3 \$4 \$5 --json \"$OUT/\$0.liftcheck.json\" > \"$OUT/\$0.liftcheck.log\" 2>&1 && echo \$0: liftcheck OK || echo \$0: liftcheck FAILED"
   make readability AGAINST=$AGAINST > "$OUT/readability.log" 2>&1 && echo readability OK || echo readability FAILED
-  mkdir -p "$OUT/readability" && cp out/readability/*.[ch] "$OUT/readability/"
+  mkdir -p "$OUT/readability" && cp out/readability/typed/*.[ch] "$OUT/readability/"
   make prg AGAINST=$AGAINST > "$OUT/prg.log" 2>&1 && echo prg OK || echo prg FAILED
   ' sh "$@" | tee "$OUT/status.txt"

@@ -4,11 +4,11 @@ import argparse
 from collections import defaultdict
 import json
 from pathlib import Path
-import re
 
 from tqdm import tqdm
 from wayward_eagle.census import Unit
 
+import csyntax
 from recovery.cells import machines
 from recovery.objects import C64
 from recovery.stateflow import recover
@@ -63,7 +63,7 @@ def _clusters(groups, roles):
         group = peers[0]
         lanes = sorted({p["lane"] for p in peers if p["lane"] is not None})
         title = group["cell"]
-        if role := roles.get(re.sub(r"\[.*", "", title), {}).get("role"):
+        if role := roles.get(title.partition("[")[0], {}).get("role"):
             title += f" [{role}]"
         if lanes:
             label = "lane" if len(lanes) == 1 else "lanes"
@@ -104,7 +104,7 @@ def main(argv=None):
         code = args.source.read_text(encoding="utf8")
         headers = [
             (args.source.parent / name).read_text(encoding="utf8")
-            for name in re.findall(r'^#include "([^"]+)"', code, re.M)
+            for name in csyntax.includes(code)
             if (args.source.parent / name).exists()
         ]
         report["machines"] = machines(code, "\n".join(headers), args.entry)

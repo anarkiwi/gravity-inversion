@@ -123,6 +123,13 @@ emomyst's ADSR_EXPTB is one table with EXPTABH, FREQTBH and the slope bytes up t
 (player.asm: ADSR_EXPTB "must be right before EXPTABH", and its index adds up to 24), with
 views EXPTABH and FREQTBH.
 
+Lifts take their names from the same readers: `tools/playerlayout.py` finds the tracker of a
+tune by pysidtracker's format registry (defMON, GoatTracker 1 and 2, SID-Wizard), and
+`tools/transliterate.py` gives deity-informant its tables and variables as `layout` (its
+docs/cgen.md, *Layout names*). Names change no code. `info["layout"]` says what each table named and
+why the others name nothing. A part of a player the reader does not find has no names, and a tune
+of another player keeps the lifter's.
+
 `python tools/tabletruth.py score TUNE...` prints deity-informant's verdicts against the truth:
 each table play indexes (the table holding a site's lowest access) is `exact` when one object
 spans it, else `missing`, `split`, `merged`, `early`, `late`, `short` or `long`; and the

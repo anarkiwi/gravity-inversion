@@ -10,7 +10,6 @@ import bisect
 import functools
 import json
 import pathlib
-import re
 import subprocess
 import sys
 import tempfile
@@ -25,7 +24,7 @@ import irmodule
 
 DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
 SID = range(0xD400, 0xD420)
-RESIDUAL = re.compile(r"(?:oob_|cgen_)?rd|wr|codechk|trap|oob_wr")
+RESIDUAL = {"rd", "oob_rd", "cgen_rd", "wr", "oob_wr", "codechk", "trap"}
 STYLE = {
     "song": ("box", "lightyellow"),
     "cell": ("ellipse", None),
@@ -92,7 +91,7 @@ def analyze(c_paths, header=None):
 
 def lowered(text, header):
     """Analyze pre-SROA IR, with symbol origins from the source header."""
-    flow = irflow.Flow(irflow.sroa(text), re.compile(irmodule.HELPERS))
+    flow = irflow.Flow(irflow.sroa(text))
     origins = eventlog.origins(header)
     for block, runs in eventlog.block_views(header).items():
         if block in origins:
@@ -169,7 +168,7 @@ def project(
             link(deps[1], reg, "value")
             link(deps[0], reg, "address")
             gate(("io", j), reg)
-        elif RESIDUAL.fullmatch(callee or ""):
+        elif callee in RESIDUAL:
             residual[callee] += 1
     for (src, dst, kind), w in edges.items():
         g.add_edge(src, dst, kind=kind, weight=w)

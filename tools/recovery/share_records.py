@@ -3,25 +3,54 @@
 from collections import defaultdict
 from pathlib import Path
 import json
-import re
 import subprocess
 import sys
 from tqdm import tqdm
+from csyntax import (
+    addressed,
+    defines,
+    integer,
+    names as mentioned,
+    numbered,
+    tokens,
+    variables,
+)
+from recovery.layout_types import integers, pointer
+from recovery.spelling import lane_array
 from recovery.traversal import field, parse, text, walk, line
+
+
+def byte_view(view):
+    """Whether a macro's place is a constant offset in a data block, read as bytes."""
+    return bool(
+        view
+        and view.cast
+        and view.cast.type == "uint8_t"
+        and view.offset is not None
+        and numbered(view.base, "B")
+    )
+
+
+def mentions(source, name):
+    """How often C text names an identifier."""
+    return sum(token.name == name for token in tokens(source))
+
+
+def cells(source):
+    """The scalar state bytes the lifter names by address: ``S_12``."""
+    extents = variables(source)
+    return [k for k, n in extents.items() if n is None and addressed(k, "S")]
 
 
 def views(header):
     """Only constant byte views and small int origins are safe call arguments."""
     result = {}
-    for key, qual in re.findall(
-        r"^#define (\w+) \(\((const )?uint8_t \*\)\(B\d+ \+ \d+\)\)$", header, re.M
-    ):
-        result[key] = qual + "uint8_t *"
-    for key, value in re.findall(
-        r"^#define (\w+)_ORG (0x[0-9A-Fa-f]+|[0-9]+)$", header, re.M
-    ):
-        if key in result and int(value, 0) <= 32767:
-            result[key + "_ORG"] = "int"
+    values = integers(header)
+    for key, body in defines(header).items():
+        if byte_view(view := pointer(body)):
+            result[key] = "const " * view.cast.const + "uint8_t *"
+            if values.get(key + "_ORG", 32768) <= 32767:
+                result[key + "_ORG"] = "int"
     return result
 
 
@@ -36,7 +65,7 @@ def role(node, types):
             and node.parent.type == "subscript_expression"
         ):
             return "payload" if types[token].startswith("const") else "destination"
-    if node.type == "number_literal" and re.fullmatch(r"0x[\da-fA-F]+|\d+", token):
+    if node.type == "number_literal" and integer(token) is not None:
         parent = node.parent
         if parent.type == "argument_list":
             callee = text(field(parent.parent, "function"))
@@ -44,8 +73,8 @@ def role(node, types):
                 return "fault"
             if callee.startswith("SID_V_"):
                 return "lane"
-        if parent.type == "subscript_expression" and re.fullmatch(
-            r"V\d+_f[\dA-F]+", text(field(parent, "argument"))
+        if parent.type == "subscript_expression" and lane_array(
+            text(field(parent, "argument"))
         ):
             return "lane"
     return None
@@ -75,12 +104,17 @@ def pattern(fn, types):
 
 def eligible(fn):
     """Exclude functions with private storage or context-sensitive macros."""
-    if not re.fullmatch(
-        r"static void \w+\(uint8_t \w+, uint16_t \w+\) ",
-        text(fn.body.parent).split("{", 1)[0],
+    head = f"static void {fn.name}(uint8_t {{}}, uint16_t {{}}) "
+    if len(fn.params) != 2 or text(fn.body.parent).split("{", 1)[0] != head.format(
+        *fn.params
     ):
         return False
-    if re.search(r"\b(static|extern|__func__|__LINE__|__COUNTER__)\b|#", text(fn.body)):
+    if any(
+        n.type.startswith("preproc")
+        or n.type == "storage_class_specifier"
+        or text(n) in ("__func__", "__LINE__", "__COUNTER__")
+        for n in walk(fn.body)
+    ):
         return False
     return any(
         text(field(n, "condition")) == "(" + fn.params[0] + ")"
@@ -120,11 +154,15 @@ def fault_name(node, fallback):
             if value:
                 return "fault_" + value.lower().removeprefix("0x")
         if node.type == "if_statement":
-            test = re.fullmatch(
-                r"\(\w+ == (0x[\da-fA-F]+)\)", text(field(node, "condition"))
-            )
-            if test:
-                return "fault_" + test[1].lower().removeprefix("0x")
+            test = field(node, "condition").named_children[0]
+            left, right = (field(test, side) for side in ("left", "right"))
+            if (
+                text(field(test, "operator")) == "=="
+                and not left.child_count
+                and integer(text(right)) is not None
+                and text(right).startswith("0x")
+            ):
+                return "fault_" + text(right).lower().removeprefix("0x")
         node = node.parent
     return fallback
 
@@ -206,10 +244,8 @@ def merge(root, group, name):
     """Replace direct calls, preserving every operand and lane-specific fault code."""
     params = list(columns(group))
     source = text(root)
-    if len({p[1] for p in params}) != len(params) or any(
-        re.search(r"\b" + key + r"\b", source)
-        for key in [name, "opcode", "base", *(x[1] for x in params)]
-    ):
+    new = {name, "opcode", "base", *(x[1] for x in params)}
+    if len({p[1] for p in params}) != len(params) or new & mentioned(source):
         return []
     refs = references(root, {f.name for f, _, _ in group})
     if not refs:
@@ -218,7 +254,7 @@ def merge(root, group, name):
     anchor = group[0][0].body.parent
     for fn, slots, _ in group:
         nodes = refs[fn.name]
-        if len(re.findall(r"\b" + fn.name + r"\b", source)) != len(nodes) + 1:
+        if mentions(source, fn.name) != len(nodes) + 1:
             return []
         body = fn.body.parent
         new = definition(group, params, name) if body == anchor else ""
@@ -261,7 +297,9 @@ def handler_name(fn):
     tags = [
         text(field(n, "value")) for n in fn.nodes["case_statement"] if field(n, "value")
     ]
-    prefixes = {x[2].lower() for x in tags if re.fullmatch("0x[0-9A-Fa-f]{2}", x)}
+    prefixes = {
+        x[2].lower() for x in tags if len(x) == 4 and x.startswith("0x") and integer(x)
+    }
     if len(prefixes) == 1:
         return "decode_" + prefixes.pop() + "_commands"
     return "decode_tags_" + "_".join(x.lower().removeprefix("0x") for x in tags)

@@ -1,13 +1,12 @@
 """Residue tied to cgen emission and individual instruction sites."""
 
-import re
-
 import numpy as np
 from cloudchaymber.masks import runs
 from deity_informant.cgen import cost
 from jennings_handler import voices
 
 import cflow
+import csyntax
 import costs
 
 #: The residue kind of each of deity-informant's cost site kinds.
@@ -71,7 +70,7 @@ def constant_voices(lift, records, functions, site):
     """C constant stores from a proven SID voice family at the attributed PC."""
     if not lift.voice_stores:
         return []
-    starts = [0, *(m.end() for m in re.finditer("\n", lift.unit.text))]
+    starts = csyntax.line_starts(lift.unit.text)
     writers = {
         starts[r["lines"][0] - 1] + r["column"] - 1: r["pcs"][0]
         for r in records

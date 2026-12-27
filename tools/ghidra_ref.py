@@ -20,6 +20,7 @@ from packaging.requirements import Requirement
 from tqdm import tqdm
 from wayward_eagle.census import COGNITIVE, census
 
+import accessors
 import ghidra_types
 from constructs import ROOT
 from readability import lift
@@ -376,13 +377,12 @@ def compare_target(name, ours, out=OUT):
     js = json.loads((out / f"{name}.json").read_text(encoding="utf-8"))
     dirs = {k: pathlib.Path(v.format(target=name)) for k, v in ours.items()}
     dirs = dirs or {OURS: ours_c(name, out / OURS)}
-    reps = {
-        k: (
-            census(d / f"{name}.c", (d, C64)),
-            json.loads((d / f"{name}.provenance.json").read_text(encoding="utf-8")),
-        )
-        for k, d in dirs.items()
-    }
+    reps = {}
+    for k, d in dirs.items():
+        with accessors.counted([d / f"{name}.c"]) as (path,):
+            rep = census(path, (d, C64))
+        text = (d / f"{name}.provenance.json").read_text(encoding="utf-8")
+        reps[k] = rep, json.loads(text)
     return compare(js, census(out / f"{name}.c", (out,)), reps)
 
 

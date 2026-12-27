@@ -1,12 +1,12 @@
 """Infer per-read field roles from immutable copies and hardware consumers."""
 
-import re
 from collections import defaultdict
+from csyntax import defines, integer, names as mentioned, numbered
 from recovery.index_flow import operator, halves
 from recovery.indirect import functions
 from recovery.layout_rewrite import extend_header, format_changes, unique
-from recovery.layout_types import DEFINE, NUMBER
 from recovery.share_records import splice
+from recovery.spelling import record_reader, stream_position
 from recovery.traversal import arguments, field, line, text
 
 VOICE = (
@@ -37,10 +37,10 @@ def sid(addr, symbols):
         index = text(field(addr, "right"))
         addr = field(addr, "left")
     token = text(addr)
-    value = symbols.get(token, token)
-    if not re.fullmatch(NUMBER, value):
+    value = integer(symbols.get(token, token))
+    if value is None:
         return None
-    offset = int(value, 0) - 0xD400
+    offset = value - 0xD400
     if 0 <= offset < 21 and (not index or offset < 7):
         return VOICE[offset % 7], index
     if not index and 21 <= offset <= 24:
@@ -80,7 +80,7 @@ def sinks(fn, symbols):
             yield field(assignment, "right"), target[0]
         if left.type == "subscript_expression":
             name = text(field(left, "argument"))
-            if re.fullmatch(r"stream\d*_pos", name):
+            if stream_position(name):
                 yield field(assignment, "right"), name.replace("_pos", "_position")
     for add in fn.nodes["binary_expression"]:
         if operator(add) != "+":
@@ -128,11 +128,11 @@ def trace(node, bindings, seen=(), bits=False):
     elif node.type == "binary_expression" and operator(node) in ("&", "|"):
         for side in ("left", "right"):
             yield from trace(field(node, side), bindings, seen, True)
-    elif node.type == "call_expression" and re.fullmatch(
-        r"c\d+_record", text(field(node, "function"))
+    elif node.type == "call_expression" and record_reader(
+        text(field(node, "function"))
     ):
         args = arguments(node)
-        if len(args) == 2 and re.fullmatch(NUMBER, text(args[1])):
+        if len(args) == 2 and integer(text(args[1])) is not None:
             yield node, seen, bits
 
 
@@ -154,8 +154,8 @@ def infer(fn, symbols):
 
 def rewrite(source, header):
     """Keep reader expansion and variable references intact across scopes."""
-    symbols = dict(DEFINE.findall(header + "\n" + source))
-    taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
+    symbols = defines(header, source)
+    taken = mentioned(source, header)
     helpers = {}
     edits = []
     local = {}
@@ -176,7 +176,7 @@ def rewrite(source, header):
             )
             for _, _, names, _ in uses:
                 for name in reversed(names):
-                    if name not in mapping and re.fullmatch(r"v\d+", name):
+                    if name not in mapping and numbered(name, "v"):
                         mapping[name] = unique(role, occupied)
         if mapping:
             local[fn.name] = mapping

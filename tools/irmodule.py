@@ -13,6 +13,8 @@ import tempfile
 
 import llvmlite.binding as llvm
 
+import csyntax
+
 SIZE = {"i1": 1, "i8": 1, "i16": 2, "i32": 4, "i64": 8, "ptr": 8}
 NAMED = re.compile(r"^(%[\w.]+) = type (.*)$", re.M)
 LOAD = re.compile(r"\s*(%[\w.]+) = load i8, ptr (.+?), align \d+")
@@ -24,9 +26,6 @@ GEP = re.compile(
     r"\s*(%[\w.]+) = (alloca|getelementptr (?:inbounds |nuw |nusw )*[^,]+, ptr (.*))"
 )
 LOCAL = "local"
-#: The generated C's read helpers: ``rdCj`` (a span's bounds-checked reader), ``rd``,
-#: ``cgen_rd`` and ``oob_rd``.
-HELPERS = r"(?:oob_|cgen_)?rd(?:C\d+)?"
 DBG = re.compile(r"!dbg !(\d+)")
 LOC = re.compile(r"!(\d+) = !DILocation\(line: (\d+), column: (\d+)")
 HOOKS = """declare void @cgen_ld(i32, ptr, i8)
@@ -35,6 +34,19 @@ declare void @cgen_region(ptr, i32, i32)
 @cgen_site = internal global i32 0
 @cgen_copy = external global i8
 """
+
+
+def helper(name):
+    """Whether a function is one of the generated C's read helpers: ``rdCj`` (a span's
+    bounds-checked reader), ``rd``, ``cgen_rd`` and ``oob_rd``."""
+    name = name.removeprefix("oob_").removeprefix("cgen_")
+    return name == "rd" or csyntax.numbered(name, "rdC")
+
+
+def read_helpers(text):
+    """The read helpers a module's text defines."""
+    functions = llvm.parse_assembly(text).functions
+    return {f.name for f in functions if not f.is_declaration and helper(f.name)}
 
 
 def types(text):

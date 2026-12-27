@@ -72,8 +72,10 @@ def _constant(defs, op):
     """The constant sum of an index operand's terms under ``defs``, 0 where none."""
     ins = defs.get(str(op).strip())
     if ins is None:
-        m = re.fullmatch(r"i\d+ (-?\d+)", str(op).strip())
-        return int(m.group(1)) if m else 0
+        if op.value_kind != llvm.ValueKind.constant_int:
+            return 0
+        half = 1 << op.type.type_width - 1
+        return (op.get_constant_value() + half) % (2 * half) - half
     if ins.opcode in ("add", "zext", "sext", "trunc"):
         return sum(_constant(defs, o) for o in ins.operands)
     return 0
@@ -206,10 +208,17 @@ def _decisions(fn, entry, gates, effects):
 NEVER = ("never",)
 
 
+def successors(end):
+    """The names of the blocks a terminator leads to, a branch's taken one first."""
+    block = llvm.ValueKind.basic_block
+    found = [o.name for o in end.operands if o.value_kind == block]
+    return found[::-1] if end.opcode == "br" else found
+
+
 def control_graph(fn, *, exits=("ret",)):
     """Terminators, successors and control dependence of an LLVM function."""
     ends = {b.name: list(b.instructions)[-1] for b in fn.blocks}
-    succ = {b: re.findall(r"label %([\w.]+)", str(t)) for b, t in ends.items()}
+    succ = {b: successors(t) for b, t in ends.items()}
     gates = Gates(
         {b: ((), s) for b, s in succ.items()},
         [b for b, t in ends.items() if t.opcode in exits],
@@ -257,16 +266,16 @@ class Flow:  # pylint: disable=too-many-instance-attributes
     argument, each return and each branch condition derives from, as loads, arguments and
     returns; ``control`` the branches each store and ``io_write`` runs under."""
 
-    def __init__(self, mod, helpers):
+    def __init__(self, mod):
         printed = str(mod)
-        self.helpers, self.loc = helpers, locations(printed)
+        self.loc = locations(printed)
         self.bases, self.named = bases(printed), irmodule.types(printed)
         self.reads, self.stores, self.args, self.rets, self.cfg = {}, [], {}, {}, {}
         self.where, self.calls, self.conds, self.exits = {}, [], {}, {}
         self.gates, self.shape, self.actuals, self.arity = {}, {}, {}, {}
         self.argcells = self._argcells(mod)
         for fn in mod.functions:
-            if not fn.is_declaration and not helpers.fullmatch(fn.name):
+            if not fn.is_declaration and not irmodule.helper(fn.name):
                 self._function(fn)
         self._choices()
         self.control = self._control()
@@ -306,7 +315,7 @@ class Flow:  # pylint: disable=too-many-instance-attributes
         scopes = [
             (fn.name, *_scope(fn))
             for fn in mod.functions
-            if not fn.is_declaration and not self.helpers.fullmatch(fn.name)
+            if not fn.is_declaration and not irmodule.helper(fn.name)
         ]
         self.argcells, got = {}, None
         for _ in range(len(scopes) + 1):
@@ -346,7 +355,8 @@ class Flow:  # pylint: disable=too-many-instance-attributes
             """The branch blocks deciding which incoming value phi ``s`` takes (gated SSA):
             those an incoming edge is control dependent on and its block is not
             (:func:`deciders`)."""
-            incoming = re.findall(r"\[ ([^,\]]+), %([\w.]+) \]", s)
+            values = [str(o).strip() for o in defs[s].operands]
+            incoming = list(zip(values, (b.name for b in defs[s].incoming_blocks)))
             join = home[s]
             cands = set().union(
                 *(gates.under(p) | ({p} & branches) for _, p in incoming)
@@ -450,7 +460,7 @@ class Flow:  # pylint: disable=too-many-instance-attributes
                     self.conds[fn.name, b.name] = node(ops[0]) | gate(ops[0])
             blocks[b.name] = (
                 acc,
-                re.findall(r"label %([\w.]+)", str(list(b.instructions)[-1])),
+                succ[b.name],
             )
         self.cfg[fn.name] = (next(iter(fn.blocks)).name, blocks)
         self.shape[fn.name] = (succ, gates, lambda a: node(cond(a)) | gate(cond(a)))
@@ -639,11 +649,7 @@ class Flow:  # pylint: disable=too-many-instance-attributes
 
     def _helper(self, ins):
         ops = list(ins.operands)
-        return (
-            ins.opcode == "call"
-            and ops
-            and bool(self.helpers.fullmatch(ops[-1].name or ""))
-        )
+        return ins.opcode == "call" and ops and irmodule.helper(ops[-1].name or "")
 
     def loads(self, deps, stop=frozenset()):
         """The loads and the ``stop`` arguments ``deps`` derive from, through arguments
@@ -837,7 +843,7 @@ def classify(text, play="cgen_play"):
     """``{(function, line, column): "event" | "lookup" | "machine"}`` of the reads in IR
     ``text`` by what their addresses derive from: positions ``play`` advances, machine
     positions, or the values read at them (docs/eventlog.md, *Kinds*)."""
-    flow = Flow(sroa(text), re.compile(irmodule.HELPERS))
+    flow = Flow(sroa(text))
     memo = {}
     stores = [(key, flow.loads(deps)) for key, deps in flow.stores]
     positions = {

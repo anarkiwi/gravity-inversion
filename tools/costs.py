@@ -8,18 +8,20 @@ import argparse
 import json
 import os
 import pathlib
-import re
 import subprocess
 from collections import Counter
+
+import csyntax
 
 RUNTIME = frozenset(
     "io_read io_write trap oob_rd oob_wr rd cgen_rd wr codechk tune_init tune_play".split()
 )
 #: cgen's bounds-checked readers of one held span (`rdC0`, ...), runtime like `rd`.
-CHECKED = re.compile(r"rdC\d+$")
+CHECKED = "rdC"
 READS = frozenset(("rd", "io_read"))
 KINDS = ("K1", "K2", "K3", "K4", "K5", "K6")
-REGION = re.compile(r"(?:[RC]\d+|CODE)$")
+#: The stems of numbered regions and held spans.
+REGIONS = ("R", "C")
 CONDITIONAL = frozenset(
     (
         "IfStmt",
@@ -83,7 +85,7 @@ def functions(tree):
         if d.get("kind") == "FunctionDecl"
         and "inner" in d
         and d["name"] not in RUNTIME
-        and not CHECKED.match(d["name"])
+        and not csyntax.numbered(d["name"], CHECKED)
         and any(c.get("kind") == "CompoundStmt" for c in d["inner"])
     ]
 
@@ -193,7 +195,9 @@ def sites(tree):
                     ),
                     "",
                 )
-                if REGION.match(base) and refs(n["inner"][1]) & wide:
+                if (base == "CODE" or csyntax.numbered(base, *REGIONS)) and refs(
+                    n["inner"][1]
+                ) & wide:
                     yield name, "K5", n
 
 

@@ -1,10 +1,9 @@
 """Checks the tunes' tests share: generated header values, traps of the hand C, its data
 footprint and the generated C of patched songs."""
 
-import re
-
 import pytest
 
+import csyntax
 import footprint
 import sidtrace
 import transliterate
@@ -25,12 +24,12 @@ def variant_params(module, variants, builders):
 
 def define(header, name):
     """The value of macro `name` in generated header text."""
-    return re.search(rf"#define {name} (.*)", header)[1]
+    return csyntax.defines(header)[name]
 
 
 def array(header, name):
     """The bytes of initializer-list macro `name` in generated header text."""
-    return bytes(int(b, 16) for b in define(header, name).split(","))
+    return bytes(csyntax.literals(define(header, name)))
 
 
 def assert_traps(code, prg, *args, **kwargs):

@@ -11,12 +11,15 @@ from tqdm import tqdm
 from wayward_eagle.attribution import charges, graph
 from wayward_eagle.census import Unit
 
+import accessors
+
 C64 = Path(__file__).resolve().parents[1] / "c64"
 
 
 def parse(path):
-    """Use the lift headers and the project's C64 support headers."""
-    return Unit(path, args=[f"-I{path.parent}", f"-I{C64}"])
+    """Use the lift headers and the project's C64 support headers, as the census counts them."""
+    with accessors.counted([path]) as (copy,):
+        return Unit(copy, args=[f"-I{path.parent}", f"-I{C64}"])
 
 
 def measure(job):

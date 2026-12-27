@@ -1,17 +1,18 @@
 """Tests for tools/liftcheck.py on the sample PSID's lift."""
 
 import json
-import re
 import shutil
 
 import numpy as np
 import pytest
 from cloudchaymber.isa import OPCODES
 
+import csyntax
 import liftcheck
 import sidtrace
 import survey
 import transliterate
+from recovery.traversal import walk
 
 FRAMES = 120
 PROBE = """
@@ -46,7 +47,10 @@ def test_lift_measures(lifted):
     play = liftcheck.play_units(liftcheck.units(d))
     assert play and all(p.name.endswith(liftcheck.PLAY) for p in play)
     text = "".join(p.read_text("utf-8") for p in play)
-    assert got["goto"] == len(re.findall(r"\bgoto\s+\w+\s*;", text))
+    tree = csyntax.PARSER.parse(text.encode())
+    assert got["goto"] == sum(
+        node.type == "goto_statement" for node in walk(tree.root_node)
+    )
     assert got["cognitive"] > 0
 
 

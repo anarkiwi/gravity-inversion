@@ -2,11 +2,11 @@
 
 from collections import defaultdict
 from dataclasses import dataclass, field as factory
-import re
 import subprocess
 from tree_sitter import Node
+from csyntax import integer, names
 from recovery.traversal import Function, field, line, parse, text
-from recovery.share_records import role, splice, views
+from recovery.share_records import cells, role, splice, views
 
 EXITS = {
     "goto_statement",
@@ -95,7 +95,7 @@ class Arm:
 def prefixes(fn, case, types, trie):
     """Yield complete statement boundaries with no outgoing local values."""
     tag = text(field(case, "value"))
-    if not re.fullmatch(r"0x[0-9a-fA-F]+|[0-9]+", tag) or len(case.named_children) != 2:
+    if integer(tag) is None or len(case.named_children) != 2:
         return
     block = case.named_children[-1]
     if block.type != "compound_statement":
@@ -206,10 +206,7 @@ def candidates(source, functions, types):
         ):
             continue
         helper, calls, params = render(source, group, name)
-        if any(
-            re.search(r"\b" + key + r"\b", source[calls[0][0] : calls[0][1]])
-            for _, key in params.values()
-        ):
+        if names(source[calls[0][0] : calls[0][1]]) & {k for _, k in params.values()}:
             continue
         gain = sum(source[l:r].count("\n") for l, r, _ in calls) - helper.count("\n")
         gain -= sum(c.count("\n") for _, _, c in calls)
@@ -224,9 +221,7 @@ def transform(data, header):
     source = data.decode()
     _, functions = parse(data)
     types = views(header)
-    types.update(
-        dict.fromkeys(re.findall(r"^uint8_t (S_[A-F0-9]+) = ", source, re.M), "state")
-    )
+    types.update(dict.fromkeys(cells(source), "state"))
     edits = []
     report = {}
     taken = set()

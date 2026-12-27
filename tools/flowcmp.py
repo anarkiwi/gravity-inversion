@@ -56,9 +56,9 @@ def form(psid, mode, d):
     ``d``."""
     on, split = FORMS[mode]
     with rewrites(on):
-        c, h, _ = transliterate.transliterate(psid, "gen.h", split=split)
+        c, h, info = transliterate.transliterate(psid, "gen.h", split=split)
     d.mkdir(parents=True, exist_ok=True)
-    units = transliterate.write(d, c, h, "gen.h")
+    units = transliterate.write(d, c, h, "gen.h", info=info)
     g, _, q = flowsegment.graphs(units, d / "gen.h")
     (d / "graph.dot").write_text(flowgraph.dot(g), encoding="utf-8")
     (d / "machines.dot").write_text(flowgraph.dot(q), encoding="utf-8")

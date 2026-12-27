@@ -1,6 +1,7 @@
 """Tests for tools/answers.py and the RAM below the C64's devices (tools/transliterate.py)."""
 
 import pytest
+from deity_informant import underlay
 from pypsid import write_psid
 from vagrant_moses.memmap import VOLATILE
 
@@ -55,10 +56,11 @@ def test_ram_below_the_devices_is_memory():
     assert calls == [[(0, (first[0][1] + k) & 0xFF)] for k in range(1, CALLS)]
     states = transliterate.song_states(data)
     held = runscope.Held(runscope.CALLS, (CALLS,))
-    spans = transliterate.device_spans(states, PLAY, held)
-    assert spans == ((VOLATILE[0][0], 0xD508), (0xD509, VOLATILE[0][1]))
     facts = transliterate.play_facts(states, PLAY, held)
-    assert (0x1005, False) in facts.accesses and 0xD508 in facts.cells
+    at = {k[0]: v for k, v in facts.bank_accesses.items() if 0xD508 in v}
+    assert set(at) == {0x1005, 0x1008}
+    assert not underlay.uses_ram([facts], underlay.Port(frozenset(range(8))), VOLATILE)
+    assert underlay.uses_ram([facts], transliterate.C64, VOLATILE)
 
 
 def test_init_replays_device_writes_alone():
@@ -68,3 +70,18 @@ def test_init_replays_device_writes_alone():
     data = write_psid(load=0x1000, init=0x1000, play=0x100E, image=bytes(init))
     (state,) = transliterate.song_states(data)
     assert [x[:2] for x in state.io] == [(0xD418, 0x37)]
+
+
+def test_a_device_write_leaves_the_ram_below():
+    """RAM stored below the SID reads back after a write to the SID, in a replay and in the
+    state init leaves."""
+    # lda #$34: sta $01: lda #x: sta $d418: lda #$37: sta $01: lda #y: sta $d418
+    both = "a9348501a9{:02x}8d18d4a9378501a9{:02x}8d18d4"
+    init = bytes.fromhex(both.format(5, 6) + "60")
+    # lda #$34: sta $01: ldx $d418: lda #$37: sta $01: stx $d400: rts
+    play = bytes.fromhex("a9348501ae18d4a93785018e00d460")
+    code = init + bytes.fromhex(both.format(7, 8)) + play
+    data = write_psid(load=0x1000, init=0x1000, play=0x1000 + len(init), image=code)
+    (state,) = transliterate.song_states(data)
+    assert state.memory[0xD418] == 5 and [x[1] for x in state.io] == [6]
+    assert _heard(data)[1:] == [[(0x18, 8), (0, 7)]] * CALLS

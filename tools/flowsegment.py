@@ -9,17 +9,16 @@ import argparse
 import hashlib
 import json
 import pathlib
-import re
 import sys
 from collections import Counter
 
 import networkx as nx
 
+import csyntax
 import flowgraph
 
 VOICE = 7
 VOICES = 3
-REGISTER = re.compile(r"rv\d+\+0(?:@\S+)?")
 #: SID register groups by offset in a voice (``voice+k``) or address (``sid+XX``).
 GROUPS = {
     "voice+0": "freq",
@@ -91,9 +90,15 @@ def _add(h, u, v, kind, weight):
         h.add_edge(u, v, key=kind, kind=kind, weight=weight)
 
 
+def _register(cell):
+    """Whether a cell, ``global+offset`` and a web's ``@line``, is a register."""
+    name, _, place = cell.partition("+")
+    return csyntax.numbered(name, "rv") and place.partition("@")[0] == "0"
+
+
 def registers(g):
     """``g`` without the cells the lift passes registers between functions in."""
-    return contract(g, [n for n in g if REGISTER.fullmatch(n)])
+    return contract(g, list(filter(_register, g)))
 
 
 def flows(g):

@@ -1,7 +1,7 @@
 """Infer roles of persistent byte columns from later uses in generated C."""
 
-import re
 from collections import defaultdict, deque
+from csyntax import blocks, names as mentioned, numbered, state_array
 from recovery.indirect import functions
 from recovery.index_flow import halves, operator
 from recovery.layout_rewrite import unique, extend_header, format_changes
@@ -16,22 +16,22 @@ from recovery.record_fields import (
     sid,
 )
 from recovery.share_records import splice
+from recovery.spelling import record_reader
 from recovery.traversal import arguments, field, line, text
 from recovery.typed_views import Storage
 
 
-def columns(header):
+def columns(header, arrays=None):
     """Group byte views by physical base without merging overlapping spans."""
-    blocks = set(re.findall(r"uint8_t\s+(\w+)\[\1_LEN\]", header))
-    storage = Storage(header, blocks)
+    storage = Storage(header, blocks(header))
     for key, value in storage.defs.items():
         spec = pointer(value)
-        if spec and spec[3] and spec[3][2] == "uint8_t":
-            storage.defs[key] = spec[3][3]
+        if spec and spec.cast and spec.cast.type == "uint8_t":
+            storage.defs[key] = spec.cast.place
     return {
         key: base
         for key in storage.defs
-        if re.fullmatch(r"array\d+", key) and (base := storage.resolve(key))
+        if state_array(key, arrays) and (base := storage.resolve(key))
     }
 
 
@@ -122,18 +122,21 @@ def sid_views(fn, defs):
         if text(field(call, "function")) != "io_write" or len(arguments(call)) != 2:
             continue
         addr, value = arguments(call)
-        match = re.fullmatch(r"SID_V_(PW_LO|PW_HI|CTRL)\((\d+)\)(.*)", text(addr))
-        if not match or value.type != "binary_expression":
+        call_of = field(addr, "left") or addr
+        register = text(field(call_of, "function")).removeprefix("SID_V_")
+        if value.type != "binary_expression" or call_of.type != "call_expression":
+            continue
+        if arguments(call_of)[0].type != "number_literal":
             continue
         op = operator(value)
-        if match[1] == "CTRL" and op == "&":
+        if register == "CTRL" and op == "&":
             for side in ("left", "right"):
                 yield cell(source(field(value, side), defs))[0], "control_bits", call
-        elif (match[1], op) in (("PW_LO", "<<"), ("PW_HI", ">>")) and text(
+        elif (register, op) in (("PW_LO", "<<"), ("PW_HI", ">>")) and text(
             field(value, "right")
         ) == "4":
             name, index = cell(source(field(value, "left"), defs))
-            shifts[name, index, match[2], match[3]][op] = call
+            shifts[name, index, text(addr).partition("(")[2]][op] = call
     for (name, *_), parts in shifts.items():
         if len(parts) == 2:
             yield name, "pulse_width_bits", parts["<<"]
@@ -142,8 +145,8 @@ def sid_views(fn, defs):
 class Graph:
     """Collect consumer evidence and propagate it backwards over byte copies."""
 
-    def __init__(self, header, source_text=""):
-        self.keys = columns(header)
+    def __init__(self, header, source_text="", arrays=None):
+        self.keys = columns(header, arrays)
         self.roles = defaultdict(set)
         self.edges = defaultdict(set)
         self.records = defaultdict(list)
@@ -220,18 +223,18 @@ class Graph:
                 )
 
 
-def rewrite(source_text, header):
+def rewrite(source_text, header, arrays=None):
     """Use aliases so all external storage and index expressions stay unchanged."""
-    if not re.search(r"\bc\d+_record\(", source_text):
+    if not any(map(record_reader, mentioned(source_text))):
         return source_text, header, {"locals": {}, "sites": []}
-    graph = Graph(header, source_text)
+    graph = Graph(header, source_text, arrays)
     funcs = list(functions(source_text))
     for fn in funcs:
         for key in graph.keys.keys() & fn.bindings.keys():
             del graph.keys[key]
     for fn in funcs:
         graph.collect(fn)
-    taken = set(re.findall(r"\b\w+\b", source_text + "\n" + header))
+    taken = mentioned(source_text, header)
     helpers = {}
     edits = []
     aliases = {}
@@ -272,7 +275,7 @@ def rename_state(funcs, aliases, taken, edits, *, snapshot=False):
         mapping = {}
         for name, value in copies(fn).items():
             column, _ = cell(unwrap(value))
-            if column in aliases and re.fullmatch(r"v\d+", name):
+            if column in aliases and numbered(name, "v"):
                 role = aliases[column]
                 mapping[name] = unique(
                     role + "_value" if snapshot else role.removeprefix("saved_"),

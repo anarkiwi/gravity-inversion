@@ -1,20 +1,8 @@
 """Identify guarded cursor transfers in generated C and name their positions."""
 
 from collections import defaultdict
-from tree_sitter import Language, Parser
-import tree_sitter_c
 
-PARSER = Parser(Language(tree_sitter_c.language()))
-
-
-def field(node, name):
-    """Look up a C grammar field."""
-    return node.child_by_field_name(name)
-
-
-def text(node):
-    """Source spelling of an optional field."""
-    return node.text.decode() if node else ""
+from csyntax import PARSER, field, text
 
 
 def walk(node):

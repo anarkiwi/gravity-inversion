@@ -12,6 +12,7 @@ from collections import Counter, defaultdict
 
 from tqdm import tqdm
 
+import accessors
 from constructs import ROOT
 
 CHECK = "readability-function-cognitive-complexity"
@@ -89,8 +90,9 @@ def score(paths, includes=()):
     """
     paths = [paths] if isinstance(paths, (str, pathlib.PurePath)) else paths
     inc = {}
-    for path in map(pathlib.Path, paths):
-        inc.update(increments(path, [path.parent, ROOT / "c64", *includes]))
+    with accessors.counted(paths) as copies:
+        for path, copy in zip(map(pathlib.Path, paths), copies):
+            inc.update(increments(copy, [path.parent, ROOT / "c64", *includes]))
     fns = {f: summarize(v) for f, v in inc.items()}
     total = summarize([i for v in inc.values() for i in v])
     return {"total": {**total, "scored functions": len(fns)}, "functions": fns}

@@ -3,10 +3,10 @@
 """Render proven split-word advances, preserving conditional high-byte stores."""
 
 from collections import Counter, defaultdict
-import re
 
 from pycparser import c_ast as c
 
+from csyntax import names
 from wayward_eagle.c import query as q, text
 from wayward_eagle.cursors import _constant
 
@@ -22,6 +22,10 @@ cursor_advance(unsigned char *cursor_bytes, unsigned short cursor_stride) {
 """
 
 
+#: The names the helper uses.
+OWN = {"cursor_advance", "cursor_bytes", "cursor_stride", "cursor_next"}
+
+
 def _slot(front, node):
     if not (
         isinstance(node, c.ArrayRef)
@@ -30,11 +34,9 @@ def _slot(front, node):
         and front.sema[node].type.canon == "unsigned char"
     ):
         return None
-    size = re.fullmatch(
-        r"(?:unsigned char|\w+)\[(\d+)\]", front.sema[node.name].type.canon
-    )
+    size = front.sema[node.name].type.canon.partition("[")[2].removesuffix("]")
     index = _constant(node.subscript)
-    if size and index is not None and 0 <= index < int(size[1]):
+    if size.isdecimal() and index is not None and 0 <= index < int(size):
         return front.sema[node.name].ref, index
     return None
 
@@ -110,12 +112,10 @@ def _conditional(front, row, parts, slot):
         and isinstance(guard, c.If)
         and _slot(front, decl.init) == slot
         and _threshold(front, guard.cond, decl, None, 1)
-        and re.fullmatch(
-            rb"if\s*\(\s*",
-            front.text[
-                front.range(guard)[0].offset : front.range(guard.cond)[0].offset
-            ],
-        )
+        and front.text[
+            front.range(guard)[0].offset : front.range(guard.cond)[0].offset
+        ].split(None)
+        in ([b"if", b"("], [b"if("])
     ):
         start = front.range(guard)[0].offset
         indent = front.text[front.text.rfind(b"\n", 0, start) + 1 : start].decode()
@@ -152,7 +152,7 @@ def _span(front, start, end, replacement):
     begin = front.range(start)[0].offset
     last = front.range(end)[1]
     finish = last.offset + last.toklen
-    if not re.search(rb"[/,#\\]", front.text[begin:finish]):
+    if not set(b"/,#\\").intersection(front.text[begin:finish]):
         yield begin, finish, replacement.encode()
 
 
@@ -178,7 +178,7 @@ def edits(unit, rows):
     """Yield source byte edits for contiguous, unaliased cursor updates."""
     front = unit.c
     candidates = defaultdict(dict)
-    enabled = not re.search(rb"\bcursor_(advance|bytes|stride|next)\b", front.text)
+    enabled = not names(front.text) & OWN
     for row in rows:
         if row["kind"] != "word":
             continue

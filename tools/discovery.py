@@ -8,9 +8,11 @@ from math import fsum
 from bisect import bisect_right
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from tqdm import tqdm
 
+import accessors
 import cflow
 import costs
 import geometry
@@ -269,19 +271,31 @@ def _provenance(path):
     records = (
         json.loads(sidecar.read_text(encoding="utf-8")) if sidecar.exists() else prov
     )
-    loads = {}
+    reads = {}
     for record in records.get("constructs", ()):
         for line in record["lines"]:
             pcs[line].update(record.get("pcs", ()))
             if record.get("construct") == "table-read":
-                loads[line, record["column"], record["c"]] = record["pcs"]
-    return info, functions, pcs, loads
+                reads[line, record["column"], record["c"]] = record["pcs"]
+    return info, functions, pcs, reads
+
+
+def _loads(c, info, reads):
+    """``{(line, column, array) in bytes: (PCs, (line, column) in c)}`` of the table reads
+    ``reads`` places in ``c``."""
+    if not (moved := accessors.places(c, info)):
+        return {key: (pcs, key[:2]) for key, pcs in reads.items()}
+    return {
+        key: (reads[*at, key[2]], at)
+        for key, at in moved.items()
+        if (*at, key[2]) in reads
+    }
 
 
 def _read_evidence(row, loads, reader):
     if "columns" in row:
         row["load_pcs"] = [
-            loads.get(key, [])
+            loads.get(key, ([], None))[0]
             for key in zip(row["inputs"], row["columns"], row["arrays"])
         ]
         if reader and (ranges := list(lifttriage.spans(row))):
@@ -294,10 +308,14 @@ def scan(path):
     defs, initial = (
         cflow.parse_header(header.read_text()) if header.exists() else ({}, {})
     )
-    tree = costs.ast(path, [path.parent, ROOT / "c64"])
-    unit = cflow.Unit(path.read_text(), tree, cflow.regions(defs))
+    info, functions, pcs, reads = _provenance(path)
+    c = path.read_text(encoding="utf-8")
+    loads = _loads(c, info, reads)
+    with TemporaryDirectory() as tmp:
+        copy = accessors.copy_bytes(path, tmp, info)
+        tree = costs.ast(copy, [path.parent, ROOT / "c64"])
+    unit = cflow.Unit(accessors.bytewise(c, info), tree, cflow.regions(defs))
     values = definitions(unit)
-    info, functions, pcs, loads = _provenance(path)
     facts = path.parent / stages.FACTS
     reader = (
         lifttriage.range_reader(facts)

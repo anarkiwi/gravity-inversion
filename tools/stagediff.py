@@ -15,6 +15,7 @@ import sys
 from jennings_handler import triage
 from tqdm import tqdm
 
+import accessors
 import runscope
 import stages
 import why
@@ -121,7 +122,10 @@ def census(snap):
         raise Bad("wayward-eagle is not installed")
     c = snap.path / stages.C
     args = [exe, "census", "--json", "-I", str(snap.path), "-I", str(ROOT / "c64")]
-    got = subprocess.run([*args, str(c)], capture_output=True, text=True, check=False)
+    with accessors.counted([c]) as copies:
+        got = subprocess.run(
+            [*args, str(*copies)], capture_output=True, text=True, check=False
+        )
     if got.returncode:
         raise Bad(f"{c}: census failed: {got.stderr.strip().splitlines()[-1:]}")
     return next(iter(json.loads(got.stdout).values()))

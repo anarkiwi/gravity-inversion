@@ -1,12 +1,13 @@
 """Recognize countdown recurrences and compare-and-copy modulation endpoints."""
 
-import re
 from collections import defaultdict
+from csyntax import names as mentioned
 from recovery.indirect import functions
 from recovery.index_flow import operator
 from recovery.layout_rewrite import extend_header, format_changes, unique
 from recovery.record_fields import copies, reader_edits, trace, unwrap
 from recovery.share_records import splice
+from recovery.spelling import ADJUSTED, WORDS
 from recovery.state_fields import rename_state, cell, columns, source
 from recovery.traversal import field, line, text, walk
 
@@ -43,6 +44,14 @@ def tick(store, defs, fn):
     return name, row, old
 
 
+#: The limit a byte of a voice's word is compared with, by the byte's name.
+LIMITS = {
+    f"voice_{word}_{half}": f"{word}_limit_{half}"
+    for word in WORDS
+    for half in ("lo", "hi")
+}
+
+
 def expiry(store, old):
     """Find an old-value terminal test in the same straight-line block."""
     stmt = store.parent
@@ -62,7 +71,7 @@ def expiry(store, old):
                 if (
                     op == "<="
                     and right == "-1"
-                    and re.sub(r"\s", "", left) == f"(int8_t)({old}-1)"
+                    and "".join(left.split()) == f"(int8_t)({old}-1)"
                 ):
                     return node, "signed"
             if not text(condition).startswith("codechk(") or any(
@@ -95,12 +104,9 @@ def modulation(branch, row, defs):
     for store in assignments(branch):
         left = field(store, "left")
         name, index = cell(left)
-        match = re.fullmatch(
-            r"(?:voice|saved)_(frequency|pulse_width)_(?:lo|bits)", name
-        )
         expr = source(field(store, "right"), defs)
         if (
-            not match
+            name not in ADJUSTED
             or index != row
             or expr.type != "binary_expression"
             or operator(expr) not in ("+", "-")
@@ -110,7 +116,7 @@ def modulation(branch, row, defs):
             continue
         step, lane = cell(source(field(expr, "right"), defs))
         if step and lane == row:
-            yield match[1], step, store, operator(expr)
+            yield ADJUSTED[name], step, store, operator(expr)
 
 
 def reloads(guard, op, timer, row, defs):
@@ -170,14 +176,13 @@ def limits(fn, defs):
                 right = source(field(store, "right"), defs)
                 target, row = cell(left)
                 bound, index = cell(right)
-                match = re.fullmatch(r"voice_(frequency|pulse_width)_(lo|hi)", target)
                 if (
-                    match
+                    target in LIMITS
                     and bound
                     and index == row
                     and {text(left), text(right)} == pair
                 ):
-                    yield bound, match[1] + "_limit_" + match[2], store
+                    yield bound, LIMITS[target], store
 
 
 def events(fn, defs):
@@ -251,15 +256,15 @@ def fields(funcs, names):
             yield call, targets.pop()
 
 
-def rewrite(source_text, header):
+def rewrite(source_text, header, arrays=None):
     """Emit private aliases and keep the original lvalues and field offsets."""
     funcs = list(functions(source_text))
-    keys = columns(header)
+    keys = columns(header, arrays)
     for fn in funcs:
         for key in keys.keys() & fn.bindings.keys():
             del keys[key]
     names, evidence = roles(funcs, keys)
-    taken = set(re.findall(r"\b\w+\b", source_text + "\n" + header))
+    taken = mentioned(source_text, header)
     aliases = {key: unique(name, taken) for key, name in sorted(names.items())}
     edits = []
     helpers = {}

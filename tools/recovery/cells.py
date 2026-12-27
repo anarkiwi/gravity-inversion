@@ -2,10 +2,10 @@
 
 from collections import Counter, defaultdict
 from functools import cache
-import re
 
 from wayward_eagle.legible import opaque
 
+from csyntax import names as mentioned, numbered
 from recovery.cellflow import (
     COMPARE,
     Unit,
@@ -14,11 +14,13 @@ from recovery.cellflow import (
     legible,
     named,
     stem,
+    without,
 )
 from recovery.index_flow import operator
 from recovery.layout_rewrite import extend_header, format_changes, unique
 from recovery.record_fields import FILTER, VOICE, unwrap
 from recovery.share_records import splice
+from recovery.spelling import unnumbered
 from recovery.traversal import field, line, text, walk
 
 MOVING = ("countdown", "counter")
@@ -45,8 +47,18 @@ def _word(value):
             return None
     else:
         return None
-    name = re.sub(r"(?:_(?:lo|base|addr))+$", "", stem(name))
+    name = stem(name)
+    while (
+        short := name.removesuffix("_lo").removesuffix("_base").removesuffix("_addr")
+    ) != name:
+        name = short
     return name if legible(name) else None
+
+
+def column_layout(name):
+    """The layout of a recovered column, any other name itself."""
+    layout = without(unnumbered(name), "field", "col")
+    return name if layout == unnumbered(name) else layout
 
 
 class Roles:
@@ -122,8 +134,11 @@ class Roles:
             name = next(iter(names), "")
             if len(names) != 1 or suffix is None or not name.isidentifier():
                 return None
-            own = operand and re.fullmatch(operand[0] + r"_(?:base|addr)_(lo|hi)", name)
-            return suffix.replace("@", "redirect_" + own[1] if own else name)
+            half = name[-2:]
+            if operand and half in ("lo", "hi"):
+                own = {f"{operand[0]}_{word}_{half}" for word in ("base", "addr")}
+                name = "redirect_" + half if name in own else name
+            return suffix.replace("@", name)
 
         if kind == "constant" and by["address"]:
             yield _register(self.unit.layout.values[key]), False
@@ -152,7 +167,7 @@ class Roles:
         for half, suffix in (("low", "@_base_lo"), ("high", "@_base_hi")):
             if by["index"] and all(use.how == half for use in by["index"]):
                 names, pending = self._names(by["index"])
-                names = {re.sub(r"_(?:field|col)\d+(_\d+)?$", "", n) for n in names}
+                names = {column_layout(n) for n in names}
                 yield one(names, suffix), pending
         names, pending = self._names(by["pair"])
         names = {name[:-2] + "hi" for name in names if name.endswith("_lo")}
@@ -161,8 +176,15 @@ class Roles:
     def _flows(self, by, role, one):
         """Roles taken from the named cell a value is copied, added or compared to."""
         names, pending = self._names(by["store"], ("whole",))
-        names = {re.sub(r"_source(_\d+)?$", "", name) for name in names}
-        if any(re.search(r"count(?:down|er)", name) for name in names):
+        names = {
+            (
+                unnumbered(name).removesuffix("_source")
+                if unnumbered(name).endswith("_source")
+                else name
+            )
+            for name in names
+        }
+        if any("countdown" in name or "counter" in name for name in names):
             yield one(names, "@_source", "@_reload", "@_table"), pending
         else:
             yield one(names, "stored_@", "@_preset", "@_table"), pending
@@ -185,7 +207,7 @@ class Roles:
         cells = [u._replace(target=u.target[1]) for u in whole if u.target[0] == "c"]
         names, pending = self._names(cells)
         local = {u.target[1] for u in whole if u.target[0] == "l"}
-        names |= {re.sub(r"_value$", "", stem(name)) for name in local}
+        names |= {stem(name).removesuffix("_value") for name in local}
         if len(cells) == len(whole) or all(map(legible, local)):
             equal = whole and all(operator(u.node) in ("==", "!=") for u in whole)
             suffix = "@_match" if equal else "@_limit"
@@ -200,7 +222,7 @@ class Roles:
             terms = addends(self.unit.term(use.fn, field(use.node, "index")))
             beside |= {t[1] for _, t in terms if t[0] in ("c", "l", "?")}
         if sums and len(sums) == len(by["index"]) and all(map(legible, beside)):
-            names = {re.sub(r"_value$", "", stem(name)) for name in beside}
+            names = {stem(name).removesuffix("_value") for name in beside}
             yield one(names, None, "@_table_org"), False
 
     def _gate(self, key, tests, role, one):
@@ -323,7 +345,7 @@ def _carries(fn):
     """Name comparison results by the sign with which sums consume them."""
     names = {}
     for name, decls in fn.bindings.items():
-        if not opaque([name]) or re.fullmatch(r"v\d+", name) or len(decls) != 1:
+        if not opaque([name]) or numbered(name, "v") or len(decls) != 1:
             continue
         values = list(_definitions(fn, name))
         flags = [
@@ -345,7 +367,7 @@ def _edits(unit, aliases, local):
         span = fn.body.parent
         owner[span.start_byte, span.end_byte] = fn
     for node in walk(unit.root):
-        flat = re.sub(r"\s", "", text(node))
+        flat = "".join(text(node).split())
         if node.type == "subscript_expression" and flat in aliases:
             yield node.start_byte, node.end_byte, aliases[flat]
         elif node.type in ("identifier", "statement_identifier"):
@@ -410,7 +432,7 @@ def _states(roles, taken, found):
 def rewrite(source, header):
     """Alias each classified cell and report the found behind the names."""
     aliases, found = {}, {}
-    taken = set(re.findall(r"\b\w+\b", source + "\n" + header))
+    taken = mentioned(source, header)
     unit = Unit(source, header)
     local = {}
     for fn in unit.funcs.values():

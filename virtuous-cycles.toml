@@ -4,8 +4,8 @@ adapter = "wayward-census"
 budget = "budgets/readability.json"
 accepted = "budgets/readability.accepted.json"
 [metric.options]
-files = ["out/readability/*.c"]
-include = ["out/readability", "c64"]
+files = ["out/readability/typed/*.c"]
+include = ["out/readability/typed", "c64"]
 key = "{stem}:{class}"
 total = "{stem}:cognitive-complexity"
 reasons = ""
@@ -15,6 +15,32 @@ combine = {opacity = {opaque-name = 1, raw-memory = 2}, size = {statements = 1}}
 "*:size" = 0.05
 "*:locals" = 0.05
 "*:opacity" = 0.05
+
+[[metric]]
+name = "bytewise"
+adapter = "wayward-census"
+budget = "budgets/bytewise.json"
+accepted = "budgets/bytewise.accepted.json"
+[metric.options]
+files = ["out/readability/bytes/*.c"]
+include = ["out/readability/bytes", "c64"]
+key = "{stem}:{class}"
+total = "{stem}:cognitive-complexity"
+reasons = ""
+lines = ""
+combine = {opacity = {opaque-name = 1, raw-memory = 2}, size = {statements = 1}}
+[metric.tolerance]
+"*:size" = 0.05
+"*:locals" = 0.05
+"*:opacity" = 0.05
+
+[[metric]]
+name = "wordmath"
+adapter = "command"
+budget = "budgets/wordmath.json"
+accepted = "budgets/wordmath.accepted.json"
+[metric.options]
+run = "python3 tools/wordmath.py"
 
 [[metric]]
 name = "prg"

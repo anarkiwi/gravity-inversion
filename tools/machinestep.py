@@ -3,10 +3,10 @@
 import bisect
 from collections import defaultdict
 import os
-import re
 
 import cflow
 import costs
+import csyntax
 import flowgraph
 import machineflow
 import machineorder
@@ -82,7 +82,7 @@ def _statements(unit, fn, locations, outlined):
 def _schedule(unit, changes, users):
     """Control and local statements left in the scheduler, annotated by dataflow."""
     outlined = {b for b, _, _ in changes}
-    lines = [0] + [m.end() for m in re.finditer("\n", unit.text)]
+    lines = csyntax.line_starts(unit.text)
     locations = defaultdict(list)
     for (fn, line, col), names in users.items():
         if line and col:
@@ -116,7 +116,7 @@ def _effects(unit, fn):
             yield n
 
 
-def _variables(unit, node):
+def _variables(unit, node, arrays):
     """Free locals and references to globals, keeping the spelled names of array views."""
     captures = {}
     state = {}
@@ -135,7 +135,7 @@ def _variables(unit, node):
             locals_at[pos] = name
         else:
             token = unit.src(n)
-            if token == name or re.fullmatch(r"array\d+", token):
+            if token == name or csyntax.state_array(token, arrays):
                 state[unit.span(n)] = token
     return captures, state, locals_at
 
@@ -188,7 +188,7 @@ def _guards(unit, node):
 
 
 def _commands(unit, effects):
-    lines = [0] + [m.end() for m in re.finditer("\n", unit.text)]
+    lines = csyntax.line_starts(unit.text)
     commands = defaultdict(list)
     for key, es in effects.items():
         fn, line, col = key
@@ -231,8 +231,9 @@ def _commands(unit, effects):
 class Step:
     """A machine's aliased state and its transitions, with typed inputs from the scheduler."""
 
-    def __init__(self, owner):
+    def __init__(self, owner, arrays=None):
         self.name = "step_" + owner
+        self.arrays = arrays
         self.fields = {}
         self.args = []
         self.cases = []
@@ -240,7 +241,7 @@ class Step:
     def add(self, unit, node, statement):
         """The scheduler call in place of this transition."""
         i = len(self.cases)
-        params, refs, locals_at = _variables(unit, node)
+        params, refs, locals_at = _variables(unit, node, self.arrays)
         begin, _ = unit.span(node)
         edits = [
             (pos - begin, pos - begin + len(name), f"(*in.t{i}.{name})")
@@ -254,7 +255,7 @@ class Step:
                     end - begin,
                     (
                         f"({self.name}_state.{field})"
-                        if re.fullmatch(r"array\d+", token)
+                        if csyntax.state_array(token, self.arrays)
                         else f"(*{self.name}_state.{field})"
                     ),
                 )
@@ -278,7 +279,7 @@ class Step:
         fields = []
         init = []
         for token, field in self.fields.items():
-            index = "[0]" if re.fullmatch(r"array\d+", token) else ""
+            index = "[0]" if csyntax.state_array(token, self.arrays) else ""
             ptr = f"&{token}{index}"
             fields.append(f"  __typeof__({ptr}) {field};")
             init.append(ptr)
@@ -302,7 +303,7 @@ class Step:
         return before, after
 
 
-def outline(path, effects, users):
+def outline(path, effects, users, arrays=None):
     """Emit one switch per family and keep the control skeleton in the same call tree."""
     text = path.read_text(encoding="utf8")
     unit = cflow.Unit(
@@ -319,7 +320,7 @@ def outline(path, effects, users):
     transitions = []
     changes = []
     for owner, b, end, node, es in _commands(unit, effects):
-        step = steps.setdefault(owner, Step(owner))
+        step = steps.setdefault(owner, Step(owner, arrays))
         for e in es:
             e["site"] = len(step.cases)
         transitions.append((node, f"{owner}:{len(step.cases)}"))

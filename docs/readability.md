@@ -8,13 +8,14 @@ to `budgets/readability.json`, which may only tighten. Each translation is read 
 (`transliterate(psid, header)`, its single-text form): how it is split into translation units
 changes no count.
 
-    make readability          # generate, then virtuous-cycles check
+    make readability          # generate, then virtuous-cycles check of both views and word arithmetic below
     make readability AGAINST=origin/main   # also fail if a budget loosened
     virtuous-cycles tighten   # after an improvement; commit budgets/*.json
 
 `tools/readability.py [TARGET...]` writes the translation of each tune and fuzz player
 (`fuzz-<style>-<seed>`, the residue census' targets) to `out/readability/<name>.c` and
-`.h`; `virtuous-cycles.toml` runs the `wayward-census` adapter over them. Keys are
+`.h`, and two [views](#accessors) of it to `typed/` and `bytes/` there; `virtuous-cycles.toml`
+runs the `wayward-census` adapter over each view. Keys are
 `<name>:<class>`, every class of every file held (zero where it has no site), and
 `<name>:cognitive-complexity`, `<name>:locals`, `<name>:locals:<reason>` (definitions of
 local variables by why they exist: `single-use`, the removable temporaries, `multi-use`,
@@ -35,6 +36,51 @@ The magnitude keys `*:size`, `*:locals` and `*:opacity` have a tolerance of 0.05
 still lowers a budget to any strictly better value and never raises one. Every other key,
 counts of defect classes and `cognitive-complexity`, is exact.
 
+## Accessors
+
+The lifter's header defines a fixed vocabulary of accessors, listed in
+`deity_informant.cgen.lookaside.MACROS`: `word(w, i)` and `word_set(w, i, x)` read and write
+entry `i` of a word kept as arrays `<w>_lo` and `<w>_hi`, `word_at(a, i)` reads the word at
+elements `i` and `i + 1` of `a`, and `data_at(o, a)` is the byte of `o` at the program's address
+`a`. A reader learns them once. The census counts C after macro expansion, so it would charge
+each use the accessor's body again: `word_set` a loop, a local and four statements.
+
+`tools/accessors.py` gives two views of a lift, each held by its own metric:
+
+| metric | counts | a word written is |
+| --- | --- | --- |
+| `readability` | `out/readability/typed/`: each accessor one typed access of its operands | one statement |
+| `bytewise` | `out/readability/bytes/`: each accessor spelled out (`cgen.reader.Lift.bytewise`) | two statements |
+
+Neither stands for the other: a change that moves only `readability` is a change of accounting
+or of spelling, one that also moves `bytewise` is a change of the code. The rules are the same
+for every lift and for hand-written C:
+
+- An accessor is recognised by its definition, which has to be the lifter's own text. A macro
+  of another name or body, or one defined twice, is counted expanded.
+- Operands are counted in full: a condition, call or opaque name in one costs what it does
+  outside.
+- C without accessors is the same in both views, and no class is weighted or left out.
+
+`tools/fcomplex.py`, `tools/liftcheck.py`, `tools/attribute.py` and `tools/stagediff.py` count
+the typed view. Tools that look for patterns in the source read the bytes.
+
+## Word arithmetic
+
+The census counts statements, locals and nesting, so a word put together from bytes inside an
+expression costs it nothing. The `wordmath` metric (`tools/wordmath.py`, through the `command`
+adapter) counts what 16-bit arithmetic the C still does in bytes, from its syntax tree, and holds
+it to `budgets/wordmath.json`:
+
+| key | a site is |
+| --- | --- |
+| `<name>:carry` | a truth value added or subtracted: a comparison, or a local that only ever holds one |
+| `<name>:join` | two bytes made a word, one shifted left by 8 |
+| `<name>:split` | a word's high byte, shifted right by 8 |
+
+A shift by another count is not a byte's, and a carry tested by an `if` is not counted. An
+[accessor](#accessors) reads or writes a word as one, so it is no site; its body is the header's.
+
 ## PRG bytes
 
 The `prg` metric holds the bytes of each generated tune's `build/gen.prg` (tunes setting
@@ -54,7 +100,7 @@ compiler noise, are the `codemetrics` metric ([codemetrics.md](codemetrics.md)).
 CI runs `make readability AGAINST=origin/main` and `make codemetrics AGAINST=origin/main`
 (`virtuous-cycles check --against origin/main` of each metric): no value may exceed its
 budget beyond its tolerance, and no budget may loosen unless the loosening is accepted. An
-approved loosening is listed in `budgets/readability.accepted.json` (`{key: {"from", "to",
+approved loosening is listed in the metric's `budgets/<metric>.accepted.json` (`{key: {"from", "to",
 "reason"}}`, `from` and `to` exactly main's and the PR's budgets) in the PR that makes it. After
 merge the entry is stale against the new main and fails the check, so a follow-up PR empties the
 file to `{}`. Budget files merge by keeping the stricter value per key:

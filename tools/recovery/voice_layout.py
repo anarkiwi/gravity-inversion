@@ -2,10 +2,17 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
-import re
 import subprocess
-from recovery.traversal import Function, field, parse, text, walk
-from recovery.share_records import splice, views
+from csyntax import integer, names as mentioned, variables
+from recovery.index_flow import halves, operator, strip
+from recovery.layout_types import binding
+from recovery.share_records import cells, mentions, splice, views
+from recovery.spelling import lane_array
+from recovery.traversal import Function, field, parse, text, ungroup, walk
+
+KINDS = ("int", "uint16_t", "uint8_t", "uint8_t *", "const uint8_t *")
+#: The names of the views this pass declares.
+OWN = {"voice", "voices", "voice_view", "stream_view", "read_field"}
 
 
 @dataclass
@@ -27,23 +34,24 @@ class Handler:
 def constant(value, typ, symbols):
     """Require simple, side-effect free, static initializers."""
     if typ in ("int", "uint16_t", "uint8_t"):
-        return (
-            bool(re.fullmatch(r"0x[0-9a-fA-F]+|[0-9]+", value))
-            or symbols.get(value) == "int"
-        )
+        return integer(value) is not None or symbols.get(value) == "int"
     return symbols.get(value) == typ
+
+
+def lane_number(value):
+    """Whether an argument is a decimal literal."""
+    return value.isdecimal() and integer(value) is not None
 
 
 def arguments(fn, calls):
     """Read the lane column from direct calls."""
     params = {}
     for n in fn.nodes["parameter_declaration"]:
-        match = re.fullmatch(
-            r"(int|uint16_t|uint8_t|(?:const )?uint8_t \*) *(\w+)", text(n)
-        )
-        if not match or match[2] in params:
+        name = binding(n)
+        kind = text(n).removesuffix(name).rstrip()
+        if kind not in KINDS or name in params:
             return None
-        params[match[2]] = match[1]
+        params[name] = kind
     if params.get("lane") != "int":
         return None
     rows = defaultdict(list)
@@ -52,7 +60,7 @@ def arguments(fn, calls):
         if len(args) != len(params):
             return None
         row = dict(zip(params, args))
-        if not re.fullmatch(r"0|[1-9][0-9]*", row["lane"]):
+        if not lane_number(row["lane"]):
             return None
         rows[int(row["lane"])].append(row)
     if len(rows) < 2 or any(
@@ -68,7 +76,7 @@ def relation(fn, calls, source, symbols):
         ("__attribute__((always_inline)) static inline void", "static inline void")
     ):
         return None
-    if len(re.findall(r"\b" + fn.name + r"\b", source)) != len(calls) + 1:
+    if mentions(source, fn.name) != len(calls) + 1:
         return None
     inputs = arguments(fn, calls)
     if not inputs:
@@ -100,7 +108,7 @@ def discover(data, header):
     root, funcs = parse(data)
     source = data.decode()
     symbols = views(header)
-    for name in re.findall(r"^uint8_t (S_[A-F0-9]+) = ", source, re.M):
+    for name in cells(source):
         symbols["&" + name] = "uint8_t *"
     calls = defaultdict(list)
     for node in walk(root):
@@ -114,25 +122,24 @@ def discover(data, header):
     ]
 
 
-def position(handlers, source, lanes):
+def position(handlers, extents, lanes):
     """Recognize a split position assembled and advanced in the same handler."""
     for h in handlers:
         for expr in h.fn.nodes["binary_expression"]:
-            match = re.fullmatch(
-                r"(V\d+_f[\dA-F]+)\[lane\] \| \(\(uint16_t\)(V\d+_f[\dA-F]+)\[lane\] << 8\)",
-                text(expr),
-            )
-            if not match:
+            pair = operator(expr) == "|" and halves(expr)
+            if not pair:
                 continue
-            arrays = match.groups()
+            parts = list(map(strip, pair))
+            arrays = [text(field(n, "argument")) for n in parts]
+            if not all(map(lane_array, arrays)) or any(
+                text(field(n, "index")) != "lane" for n in parts
+            ):
+                continue
             if len(set(arrays)) != 2 or not all(
                 h.fn.writes[a + "[lane]"] for a in arrays
             ):
                 continue
-            sizes = [
-                re.search(r"^uint8_t " + a + r"\[(\d+)\]", source, re.M) for a in arrays
-            ]
-            if all(s and int(s[1]) > max(lanes) for s in sizes):
+            if all((extents.get(a) or 0) > max(lanes) for a in arrays):
                 return dict(zip(arrays, ("position_lo", "position_hi")))
     return {}
 
@@ -212,20 +219,28 @@ def member_names(h):
 
 def field_reads(h):
     """Reduce a cast-to-word subtraction modulo 65536 while retaining field guards."""
-    names = member_names(h)
+    members = member_names(h)
     if h.params.get("base") != "uint16_t":
         return
     for n in h.fn.nodes["subscript_expression"]:
         payload = text(field(n, "argument"))
-        if not names.get(payload, "").endswith(".bytes"):
+        if not members.get(payload, "").endswith(".bytes"):
             continue
         origin = "origin" + payload.removeprefix("payload")
-        match = re.fullmatch(
-            r"\(uint16_t\)\(([0-9]+|[A-Z0-9_]+_ORG) \+ base - " + origin + r"\)",
-            text(field(n, "index")),
-        )
-        if match:
-            yield n, f"read_field(&{names[payload][:-6]}, base + {match[1]})"
+        index = field(n, "index")
+        if index.type != "cast_expression" or text(field(index, "type")) != "uint16_t":
+            continue
+        place = ungroup(field(index, "value"))
+        address = field(place, "left")
+        if text(field(place, "right")) != origin or text(field(address, "right")) != (
+            "base"
+        ):
+            continue
+        offset = text(field(address, "left"))
+        if (operator(place), operator(address)) == ("-", "+") and (
+            offset.isdecimal() or offset.isupper() and offset.endswith("_ORG")
+        ):
+            yield n, f"read_field(&{members[payload][:-6]}, base + {offset})"
 
 
 def rewrite(h, pointers):
@@ -263,9 +278,7 @@ def rewrite(h, pointers):
 
 def transform(data, header):
     """Reject naming collisions and require a common zero-based lane domain."""
-    if not data.isascii() or re.search(
-        rb"\b(voice|voices|voice_view|stream_view|read_field)\b", data + header.encode()
-    ):
+    if not data.isascii() or OWN & mentioned(data, header):
         return data, {}
     handlers = discover(data, header)
     lanes = sorted({k for h in handlers for k in h.rows})
@@ -276,7 +289,7 @@ def transform(data, header):
     ):
         return data, {}
     source = data.decode()
-    pointers = position(handlers, source, lanes)
+    pointers = position(handlers, variables(source), lanes)
     start = handlers[0].fn.body.parent.start_byte
     edits = [(start, start, layout(handlers, lanes, pointers))]
     report = {}

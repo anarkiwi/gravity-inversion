@@ -13,7 +13,6 @@ import ctypes
 import json
 import os
 import pathlib
-import re
 import subprocess
 import sys
 import tempfile
@@ -24,9 +23,11 @@ from pysidtracker.emu import observe_data_access
 from tqdm import tqdm
 from vagrant_moses import memmap
 
+import csyntax
 import irflow
 import irmodule
 import sidtrace
+from recovery.layout_types import pointer
 
 HARNESS = pathlib.Path(__file__).with_suffix(".c")
 DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
@@ -44,16 +45,6 @@ COLS = (
 REC = [("frame", "i4")] + [(n, t) for n, _, t in COLS]
 #: A read: its call, original address and value.
 READS = np.dtype([("frame", "u4"), ("addr", "u2"), ("value", "u1")])
-ORG = re.compile(r"^#define (\w+)_ORG 0x([0-9A-F]+)$", re.M)
-LEN = re.compile(r"^#define (\w+)_LEN (\d+)$", re.M)
-KONST = re.compile(r"^#define (\w+)_K([0-9A-F]+) (0x[0-9A-F]+)$", re.M)
-#: A cgen .h array defined at a position of a data block (``#define X ((const uint8_t *)(B0 +
-#: 321))``), whose ``X_ORG`` is the address of its first byte.
-VIEW = re.compile(r"^#define (\w+) \(?(?:\([\w ]+\*\))?\((B\d+) \+ (\d+)\)\)?$", re.M)
-#: A packed data block's runs (``CGEN_B0_LO``: each run's address, ``CGEN_B0_POS``: its
-#: position in the block), a macro continued over lines.
-RUNS = re.compile(r"^#define CGEN_(B\d+)_(LO|POS)((?:[^\n]*\\\n)*[^\n]*)$", re.M)
-RECORD = re.compile(r"^struct (\w+) \{([^}]*)\};\s*(?:extern )?struct \1 (\w+)\[", re.M)
 
 
 def song_mask(psid, starts=()):
@@ -68,12 +59,29 @@ def song_mask(psid, starts=()):
     return mask & ~instruction_bytes(mem, at)
 
 
+def suffixed(h_text, suffix):
+    """``{name: value}`` of the integers a cgen .h defines as ``<name><suffix>``."""
+    values = csyntax.integers(h_text).items()
+    return {k.removesuffix(suffix): v for k, v in values if k.endswith(suffix)}
+
+
+def views(h_text):
+    """``{array: (block, position)}`` of the arrays of bytes a cgen .h defines at positions of
+    its data blocks (``#define X ((const uint8_t *)(B0 + 321))``)."""
+    places = {k: pointer(body) for k, body in csyntax.defines(h_text).items()}
+    return {
+        k: (view.base, view.offset)
+        for k, view in places.items()
+        if view and view.offset is not None and csyntax.numbered(view.base, "B")
+    }
+
+
 def origins(h_text):
     """``{array: origin}`` of the blocks, regions, held spans and code span a cgen .h defines."""
     return {
-        m[1]: int(m[2], 16)
-        for m in ORG.finditer(h_text)
-        if re.fullmatch(r"[BCR]\d+|CODE", m[1])
+        name: org
+        for name, org in suffixed(h_text, "_ORG").items()
+        if name == "CODE" or csyntax.numbered(name, "B", "C", "R")
     }
 
 
@@ -83,17 +91,17 @@ def block_views(h_text):
     ``cgen.packing``): it holds each array whole, so an array's position starts a run at its
     origin, as does each run the .h lists. An object of no bytes (``X_LEN 0``: one no run of
     the state reads) holds no position."""
-    org = {m[1]: int(m[2], 16) for m in ORG.finditer(h_text)}
-    empty = {m[1] for m in LEN.finditer(h_text) if m[2] == "0"}
+    org, length = suffixed(h_text, "_ORG"), suffixed(h_text, "_LEN")
     out = {}
-    for m in VIEW.finditer(h_text):
-        if m[1] in org and m[1] not in empty:
-            out.setdefault(m[2], {})[int(m[3])] = org[m[1]]
-    runs = {}
-    for m in RUNS.finditer(h_text):
-        runs.setdefault(m[1], {})[m[2]] = [int(x, 0) for x in re.findall(r"\w+", m[3])]
-    for b, r in runs.items():
-        out.setdefault(b, {}).update(zip(r["POS"], r["LO"]))
+    for name, (block, position) in views(h_text).items():
+        if name in org and length.get(name) != 0:
+            out.setdefault(block, {})[position] = org[name]
+    defined = csyntax.defines(h_text)
+    for name, body in defined.items():
+        block = name.removeprefix("CGEN_").removesuffix("_LO")
+        if name == f"CGEN_{block}_LO" and csyntax.numbered(block, "B"):
+            positions = csyntax.literals(defined[f"CGEN_{block}_POS"])
+            out.setdefault(block, {}).update(zip(positions, csyntax.literals(body)))
     return out
 
 
@@ -109,31 +117,30 @@ def records(text):
     """``{array: [field]}`` of the record arrays C ``text`` declares (``struct V0 { uint8_t f00;
     uint8_t f13; }`` then ``struct V0 V0[3]``), each field one byte in declaration order.
     """
-    return {m[3]: re.findall(r"uint8_t (\w+);", m[2]) for m in RECORD.finditer(text)}
+    fields = {f"struct {k}": members for k, members in csyntax.structs(text).items()}
+    arrays = csyntax.sized(text).items()
+    return {name: fields[kind] for name, (kind, _) in arrays if kind in fields}
 
 
 def cell_offset(ref, recs):
     """``(array, byte offset)`` of a promoted variable's C lvalue (``S_8``, ``X[2]``,
     ``V0[1].f13``) over the record arrays ``recs`` (:func:`records`)."""
-    m = re.fullmatch(r"(\w+)(?:\[(\d+)\])?(?:\.(\w+))?", ref)
-    k = int(m[2] or 0)
-    if m[3] is None:
-        return m[1], k
-    fields = recs[m[1]]
-    return m[1], k * len(fields) + fields.index(m[3])
+    element, _, member = ref.partition(".")
+    name, _, index = element.removesuffix("]").partition("[")
+    k = int(index or 0)
+    if not member:
+        return name, k
+    fields = recs[name]
+    return name, k * len(fields) + fields.index(member)
 
 
-def regions_of(
-    origins_, text, cells=None, arrays=None, tables=None
-):  # pylint: disable=too-many-arguments,too-many-positional-arguments
+def regions_of(origins_, text, cells=None, tables=None):
     """``{global: {byte offset: origin}}`` (:func:`irmodule.instrument`) of the arrays at
-    ``origins_``, the constant tables ``arrays`` maps element by element (``info["arrays"]``),
-    the parts of the tables of pointers ``tables`` (:func:`pointer_tables`) and the promoted
-    ``cells`` (C ``text`` declaring their records)."""
+    ``origins_``, the parts of the tables of pointers ``tables`` (:func:`pointer_tables`) and
+    the promoted ``cells`` (C ``text`` declaring their records)."""
     regions = {g: {0: org} for g, org in {**origins_, "cgen_k": 0}.items()}
     for g, runs in block_views(text).items():
         regions.setdefault(g, {}).update(runs)
-    regions.update((g, element_runs(a)) for g, a in (arrays or {}).items())
     regions.update(
         (irmodule.shadow(g, j), element_runs(a))
         for g, parts in (tables or {}).items()
@@ -162,17 +169,15 @@ def unfold(h_text):
     """The .h with each constant byte the .c reads by name (``X_K<offset>``, the byte at
     ``X_ORG`` + offset) read from ``cgen_k``, the bytes at their original addresses, so that
     each read is a load from memory."""
-    org = {m[1]: int(m[2], 16) for m in ORG.finditer(h_text)}
-    init = []
-
-    def load(m):
-        if m[1] not in org:
-            return m[0]
-        a = (org[m[1]] + int(m[2], 16)) & 0xFFFF
-        init.append(f"[0x{a:04X}] = {m[3]}")
-        return f"#define {m[1]}_K{m[2]} (cgen_k[0x{a:04X}])"
-
-    text = KONST.sub(load, h_text)
+    org = suffixed(h_text, "_ORG")
+    init, loads = [], {}
+    for name in csyntax.integers(h_text):
+        region, _, offset = name.rpartition("_K")
+        if region in org and offset and csyntax.HEX.issuperset(offset):
+            a = (org[region] + int(offset, 16)) & 0xFFFF
+            init.append(f"[0x{a:04X}] = {csyntax.defines(h_text)[name]}")
+            loads[name] = f" (cgen_k[0x{a:04X}])"
+    text = csyntax.redefine(h_text, loads)
     if not init:
         return text
     head, end, tail = text.rpartition("#endif")
@@ -197,7 +202,6 @@ def unfolded(c_path, out, *, view=None):
 class Player:  # pylint: disable=too-few-public-methods
     """The generated C built natively with its song data read sites instrumented; ``cells``
     maps its promoted variables (``S_8``, ``V0[1].f13``) to their original addresses,
-    ``arrays`` its constant tables to the address each element reads (``info["arrays"]``) and
     ``tables`` its tables of pointers to the bytes each element is (:func:`pointer_tables`).
     """
 
@@ -208,7 +212,6 @@ class Player:  # pylint: disable=too-few-public-methods
         song,
         copies=(),
         cells=None,
-        arrays=None,
         tables=None,
         *,
         outputs=None,
@@ -217,11 +220,11 @@ class Player:  # pylint: disable=too-few-public-methods
         c_path = pathlib.Path(c_path).resolve()
         out = pathlib.Path(out_dir).resolve()
         text, h_text, c_text = unfolded(c_path, out)
-        helpers = set(re.findall(rf"^define [^@]*@({irmodule.HELPERS})\(", text, re.M))
+        helpers = irmodule.read_helpers(text)
         self.origins = origins(h_text)
         text, self.sites = irmodule.instrument(
             text,
-            regions_of(self.origins, h_text + c_text, cells, arrays, tables),
+            regions_of(self.origins, h_text + c_text, cells, tables),
             irflow.classify(text),
             helpers,
             set(copies),
@@ -505,8 +508,7 @@ def run_tune(psid, frames, song=None, *, lifted=None):
             mask,
             copies,
             info["state"].get("vars"),
-            info.get("arrays"),
-            pointer_tables(info.get("ptr_tables"), psid),
+            tables=pointer_tables(info.get("ptr_tables"), psid),
         )
         rec = player.run(song, frames, io)
     log = Log(rec, player.sites, player.origins)

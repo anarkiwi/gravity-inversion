@@ -4,11 +4,12 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
-import re
 
 from awhbitahl import runfacts
 
+import accessors
 import condition
+import csyntax
 import machinecheck
 import machineflow
 import machinestep
@@ -19,12 +20,12 @@ import transliterate
 
 def _report(families, effects, steps, text):
     """Keep state, restart, step and source references separate from per-song run data."""
-    extents = dict(re.findall(r"^uint8_t (\w+)\[(\d+)\]", text, re.M))
+    extents = csyntax.variables(text)
     for machine in families.values():
         machine["instances"] = {
-            c: int(extents[c.split("+")[0]])
+            c: extents[c.split("+")[0]]
             for c in machine["cells"]
-            if c.split("+")[0] in extents
+            if extents.get(c.split("+")[0])
         }
     commands = {}
     for name, step in sorted(steps.items()):
@@ -45,8 +46,9 @@ def _report(families, effects, steps, text):
     return {"families": families, "steps": commands, "effects": dict(count)}
 
 
-def extract(source, out):
-    """Write the outlined C beside its header, with the full structural report."""
+def extract(source, out, arrays=None):
+    """Write the outlined C beside its header, with the full structural report; ``arrays`` the
+    names of its state arrays (:func:`accessors.state`)."""
     source = Path(source)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -54,7 +56,9 @@ def extract(source, out):
     if result.resolve() == source.resolve():
         raise ValueError("source and output must differ")
     families, effects, users, consumers = machineflow.analyze(source)
-    text, steps, schedule, order = machinestep.outline(source, effects, consumers)
+    text, steps, schedule, order = machinestep.outline(
+        source, effects, consumers, arrays
+    )
     header = source.with_suffix(".h")
     if header.resolve() != (out / header.name).resolve():
         (out / header.name).write_bytes(header.read_bytes())
@@ -111,8 +115,9 @@ def check(psid, out, frames):
     trace = out / "trace.json"
     trace.unlink(missing_ok=True)
     c, h, info = _lift(psid, frames)
-    (source,) = transliterate.write(out, c, h, "gen.h")
-    report, users = extract(source, out)
+    c = accessors.bytewise(c, info)
+    (source,) = transliterate.write(out, c, h, "gen.h", info=info)
+    report, users = extract(source, out, accessors.state(info))
     row = machinecheck.verify(out, psid, info, frames, report["steps"], users=users)
     row["certified"] = bool(info["certified"])
     row["objects"] = {name: a for a, name in machineflow.song_labels(h).items()}
@@ -142,7 +147,9 @@ def main(argv=None):
     if args.source.endswith(".c"):
         if args.frames is not None:
             parser.error("a frame check requires a PSID")
-        report, _ = extract(args.source, args.out)
+        info = accessors.beside(Path(args.source))
+        source = accessors.copy_bytes(args.source, args.out / "source", info)
+        report, _ = extract(source, args.out, accessors.state(info))
     else:
         path = (
             condition.tune_path(condition.FAMILIES[args.source])

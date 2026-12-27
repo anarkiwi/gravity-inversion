@@ -1,10 +1,12 @@
 """Recover streams, records, typed storage and byte roles in generated players."""
 
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from wayward_eagle.census import census
 
+import accessors
 from recovery import (
     arithmetic_roles,
     branch_roles,
@@ -33,6 +35,16 @@ TRIALS = (
     ("both", False),
     ("rows", False),
     *((mode, True) for mode in MODES[2:]),
+)
+#: The passes that ask which arrays are state (:func:`accessors.state`).
+STATE = (
+    state_fields,
+    timers,
+    modes,
+    global_roles,
+    arithmetic_roles,
+    branch_roles,
+    music,
 )
 PASSES = (
     indirect,
@@ -129,11 +141,11 @@ def settled(source, header):
     return source, header, stats
 
 
-def stages(name, verify, accept=None):
+def stages(name, verify, accept=None, arrays=None):
     """Every rewrite in order, each from a pair to a pair and its evidence."""
 
     def start(source, header):
-        return (*initial.rewrite(source, header, name), {})
+        return (*initial.rewrite(source, header, name, arrays=arrays), {})
 
     def select(source, header):
         source, selection = views(source, header, name, verify, accept)
@@ -143,15 +155,16 @@ def stages(name, verify, accept=None):
     yield "layout", layout_rewrite.rewrite
     yield "views", select
     for stage in PASSES:
-        yield stage.__name__.rsplit(".", 1)[-1], stage.rewrite
+        known = {"arrays": arrays} if stage in STATE else {}
+        yield stage.__name__.rsplit(".", 1)[-1], partial(stage.rewrite, **known)
     yield "record_views", lambda source, header: records(source, header, name)
     yield "cells_after_locals", settled
 
 
-def chain(source, header, name, verify, accept=None):
+def chain(source, header, name, verify, accept=None, *, arrays=None):
     """Apply the stages, keeping a stage only if its result is accepted."""
     stats = {"rejected": []}
-    for label, rewrite in stages(name, verify, accept):
+    for label, rewrite in stages(name, verify, accept, arrays):
         result, extended, evidence = rewrite(source, header)
         changed = (result, extended) != (source, header)
         if changed and accept and not accept(result, extended):
@@ -162,14 +175,23 @@ def chain(source, header, name, verify, accept=None):
     return source, header, stats
 
 
-def recover(path, *, verify_views=False, accept=None):
+def recover(path, *, verify_views=False, accept=None, info=None):
     """Return a self-contained reading pair and the evidence from each pass.
 
     With `accept`, a result it refuses is rebuilt stage by stage, each stage
-    kept only if the pair it produces is accepted."""
+    kept only if the pair it produces is accepted. `info` is the lift's, by
+    default the info.json beside it; its words are read as bytes."""
     filename = path.with_name(path.stem.removesuffix("_play") + ".h")
-    pair = path.read_text(encoding="utf8"), filename.read_text(encoding="utf8")
-    source, header, stats = chain(*pair, filename.name, verify_views and not accept)
+    if info is None:
+        info = accessors.beside(path)
+    arrays = accessors.state(info)
+    source = accessors.bytewise(path.read_text(encoding="utf8"), info)
+    pair = source, filename.read_text(encoding="utf8")
+    source, header, stats = chain(
+        *pair, filename.name, verify_views and not accept, arrays=arrays
+    )
     if accept and (source, header) != pair and not accept(source, header):
-        source, header, stats = chain(*pair, filename.name, verify_views, accept)
+        source, header, stats = chain(
+            *pair, filename.name, verify_views, accept, arrays=arrays
+        )
     return source, header, stats

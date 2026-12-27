@@ -1,5 +1,5 @@
 jennings==0.58.0
-awhbitahl==0.17.0
+awhbitahl==0.18.0
 cloudchaymber==0.21.0
 darc-cyty==0.12.0
 dejennings==0.13.1
@@ -10,7 +10,7 @@ pypsid==0.1.1
 pysidtracker[survey]==0.80.0
 pyfixturecache==0.1.0
 pygoattracker==0.15.0
-deity-informant==0.96.2
+deity-informant==0.97.0
 levytayshun==0.3.2
 vagrant-moses[cpu]==0.65.0
 tqdm==4.70.2

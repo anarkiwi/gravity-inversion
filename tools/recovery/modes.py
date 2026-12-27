@@ -1,13 +1,13 @@
 """Name persistent C dispatch values from the operations in selected handlers."""
 
-import re
 from collections import Counter, defaultdict
+from csyntax import defines, integer, names as mentioned
 from recovery.indirect import functions
 from recovery.index_flow import operator
 from recovery.layout_rewrite import extend_header, format_changes, unique
-from recovery.layout_types import DEFINE
 from recovery.record_fields import copies, outputs, reader_edits, unwrap, sid
 from recovery.share_records import splice
+from recovery.spelling import ADJUSTED, unnumbered
 from recovery.state_fields import rename_state, source, cell, columns
 from recovery.timers import fields
 from recovery.traversal import arguments, field, line, terminal, text, walk
@@ -15,10 +15,15 @@ from recovery.traversal import arguments, field, line, terminal, text, walk
 
 def literal(node):
     """Restrict tokens to plain byte constants."""
-    token = text(node)
-    if re.fullmatch(r"0[xX][\da-fA-F]+|0|[1-9]\d*", token) and int(token, 0) < 256:
-        return int(token, 0)
-    return None
+    value = integer(text(node))
+    return value if value is not None and value < 256 else None
+
+
+def sole(nodes):
+    """The text of the one statement of an arm, in braces or not."""
+    if len(nodes) == 1 and nodes[0].type == "compound_statement":
+        nodes = nodes[0].named_children
+    return text(nodes[0]) if len(nodes) == 1 else None
 
 
 def registers(funcs, symbols):
@@ -31,7 +36,7 @@ def registers(funcs, symbols):
             if expr.type == "binary_expression" and operator(expr) == "|":
                 parts = [field(expr, side) for side in ("left", "right")]
             for part in parts:
-                if re.fullmatch(r"state_\w+", text(part)):
+                if part.type == "identifier" and text(part).startswith("state_"):
                     roles[text(part)].add(role)
     return {
         name: next(iter(values)) for name, values in roles.items() if len(values) == 1
@@ -42,8 +47,7 @@ def effect(store, defs, register):
     """Identify an in-place addition or subtraction of a register value."""
     left = field(store, "left")
     name, _ = cell(left)
-    match = re.fullmatch(r"(?:voice|saved)_(frequency|pulse_width)_(?:lo|bits)", name)
-    domain = match[1] if match else register.get(text(left))
+    domain = ADJUSTED.get(name) or register.get(text(left))
     if not domain or operator(store) != "=":
         return None
     expr = source(field(store, "right"), defs)
@@ -79,7 +83,7 @@ def timer_action(case, defs):
             name, _ = cell(left)
             rhs = field(n, "right")
             if (
-                re.fullmatch(r"countdown(?:_\d+)?", name)
+                unnumbered(name) == "countdown"
                 and rhs.type == "binary_expression"
                 and operator(rhs) == "-"
                 and literal(field(rhs, "right")) == 1
@@ -135,7 +139,7 @@ def dispatch(node, defs, register, handlers):
             domain, role = ops.pop()
             domains.add(domain)
             cases[key] = role
-        elif re.fullmatch(r"\s*\{?\s*break;\s*\}?\s*", " ".join(map(text, body))):
+        elif sole(body) == "break;":
             cases[key] = "idle"
         else:
             cases[key] = None
@@ -235,17 +239,17 @@ def plans(funcs, keys, register):
             yield name, domain, values, tokens
 
 
-def rewrite(source_text, header):
+def rewrite(source_text, header, arrays=None):
     """Preserve branch expressions, ABI and literal types with private macros."""
     funcs = list(functions(source_text))
-    keys = columns(header)
+    keys = columns(header, arrays)
     counts = Counter(keys.values())
     keys = {name: key for name, key in keys.items() if counts[key] == 1}
     for fn in funcs:
         for name in keys.keys() & fn.bindings.keys():
             del keys[name]
-    register = registers(funcs, dict(DEFINE.findall(header + "\n" + source_text)))
-    taken = set(re.findall(r"\b\w+\b", source_text + "\n" + header))
+    register = registers(funcs, defines(header, source_text))
+    taken = mentioned(source_text, header)
     aliases, defs, edits, states = labels(funcs, keys, register, taken)
     local = rename_state(funcs, aliases, taken, edits, snapshot=True)
     helpers = {}
@@ -307,8 +311,8 @@ def flag_branches(guard, variable):
     if (op, literal(high)) not in (("<", 128), ("<=", 127)):
         return None
     arm = field(guard, "consequence")
-    if terminal(arm) != "return_statement" or not re.fullmatch(
-        r"\{?\s*return;\s*\}?", text(field(other, "consequence"))
+    if terminal(arm) != "return_statement" or sole([field(other, "consequence")]) != (
+        "return;"
     ):
         return None
     rest = [n for n in other.parent.named_children if n.start_byte >= other.end_byte]

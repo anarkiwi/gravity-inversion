@@ -16,23 +16,20 @@ import hashlib
 import json
 import os
 import pathlib
-import re
 import subprocess
 import sys
 from dataclasses import dataclass, replace
 from tempfile import TemporaryDirectory
 
-from awhbitahl import provenance, runfacts, synth
+from awhbitahl import banked, observe, provenance, runfacts, synth
 from awhbitahl.entry import entered, stub
 from cloudchaymber import isa, masks
 from cloudchaymber.flow.semantics import REGISTERS, role
 from darc_cyty import cells
-from deity_informant import cgen
+from deity_informant import cgen, underlay
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 import reading
-from jennings.devices.mpu6502 import MPU
-from jennings.memory import NativeMemory
 from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
 from pysidtracker.poweron import psid_play_bank
 from pypsid import parse_sid_header
@@ -40,8 +37,10 @@ from levytayshun.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP
 from levytayshun.devices import MODEL
 from vagrant_moses.memmap import VOLATILE
 
+import csyntax
 import interrupt_lift
 import interrupt_play
+import playerlayout
 import runscope
 from answers import io_mapped
 from sidtrace import (
@@ -63,6 +62,8 @@ STORE = np.uint64(1 << 16)
 ROMS = {range(0xA000, 0xC000): 3, range(0xE000, 0x10000): 2}
 #: The CPU port.
 PORT = 1
+#: What the 6510 port maps at the devices' addresses.
+C64 = underlay.Port(frozenset(v for v in range(8) if io_mapped(7, v)))
 #: Each flag's bit of the status byte, by the name :mod:`cloudchaymber.flow.semantics` gives it.
 FLAGS = {REGISTERS[i]: bit for i, bit in isa.STATUS_BITS}
 #: The stack page.
@@ -78,16 +79,18 @@ def c64_init(
     it (`init_entry`'s; 0 without one) on sidtrace's C64 (its `sid_model`
     SID answers hardware probes), ``mem`` left as init leaves it; (volatile writes, addresses
     stored), from the core's access log, which with its instruction starts `trace` (a list)
-    gets as ``(pcs, access keys)``; only volatile and stack page writes reach Python, a write
-    while the port maps RAM at a volatile address none.
+    gets as ``(pcs, access keys)``; only volatile and stack page writes reach Python. A volatile
+    address holds the RAM below the device, which a write to the device leaves as it is.
     Unproven where an init that is to return (`returns`) does not."""
-    io, stored = [], set()
+    io, stored, below = [], set(), bytearray(mem)
 
     def on_write(addr, value):
         if STACK.start <= addr < STACK.stop:
             stored.add(addr)
         elif io_mapped(mpu.memory[0], mpu.memory[1]):
             io.append((addr, value))
+        else:
+            below[addr] = value
 
     mpu, _ = wire_mpu(mem, sid_model=sid_model)
     if entry is not None:
@@ -99,6 +102,8 @@ def c64_init(
     if returns and mpu.sp < sp:
         raise runfacts.Unproven(f"init does not return within {limit} cycles")
     sync_ram(mpu)
+    for addr, _ in io:
+        mem[addr] = below[addr]
     log = np.asarray(log, np.uint64)
     if trace is not None:
         trace.append((np.asarray(ran.pc, np.int64), log.astype(np.int64)))
@@ -127,39 +132,59 @@ def song_states(psid, songs=None, trace=None):
     return [by[song] for song in songs]
 
 
-def device_spans(states, play, scope):
-    """:data:`VOLATILE` less the addresses that the calls of `play` from `states` over `scope`
-    reach only while the 6510 port maps RAM there: that RAM is memory as any other."""
+@functools.lru_cache(maxsize=16)
+def _runs(images, play, calls):
+    """:func:`deity_informant.underlay.runs` of `play` on the C64."""
+    return underlay.runs(images, play, C64, calls)
+
+
+def under(states, play, scope, facts):
+    """The :class:`deity_informant.underlay.Under` of `play` called from `states` over `scope`
+    with its certified `facts`: the port the driver sets and, where those do not follow it to
+    each use of a device's address, what the calls find it to be."""
     images, held = distinct(states, scope)
-    reached = np.zeros((2, 0x10000), bool)
-    spans = [a for lo, hi in VOLATILE for a in range(lo, hi)]
-    for image, calls in zip(images, held.calls or ()):
-        mpu = MPU(memory=NativeMemory(image))
+    got = underlay.Under(C64, {play: {C64.value(image) for image in images}})
+    if facts.banks is not None or (
+        held.calls is None and underlay.below(images, facts, got, VOLATILE) is None
+    ):
+        return got
+    return replace(got, runs=_runs(tuple(images), play, held.calls))
 
-        def reach(addr, _value=None, mem=mpu.memory):
-            reached[int(io_mapped(mem[0], mem[1])), addr] = True
 
-        mpu.memory.subscribe_to_read(spans, reach)
-        mpu.memory.subscribe_to_write(spans, reach)
-        for _ in range(calls or 0):
-            mpu.run_to_rts(play, 0, MAX_CYCLES)
-    ram = reached[0] & ~reached[1]
-    return tuple((lo, lo + n) for lo, n in masks.runs(masks.mask(VOLATILE) & ~ram))
+def _below(states, play, scope):
+    """Whether the calls of `play` from `states` over `scope` use RAM below a device."""
+    images, held = distinct(states, scope)
+    return underlay.uses_ram(_runs(tuple(images), play, held.calls), C64, VOLATILE)
 
 
 def play_facts(states, play, scope):
     """The certified run facts (:func:`awhbitahl.runfacts.certify`) of `play` called from
-    each of `states` over `scope` (a :class:`runscope.Held`: `play_scope`), its devices at
-    their `device_spans`; :class:`awhbitahl.runfacts.Unproven` where they are refused.
-    """
-    volatile = device_spans(states, play, scope)
-    return runscope.certify([s.memory for s in states], play, volatile, scope)
+    each of `states` over `scope` (a :class:`runscope.Held`: `play_scope`), of memory mapped by
+    the port where play uses the RAM below a device (docs/scope.md);
+    :class:`awhbitahl.runfacts.Unproven` where they are refused."""
+    images = [s.memory for s in states]
+    if scope.calls is None:
+        try:
+            facts = runscope.certify(images, play, VOLATILE, scope)
+            flat = not underlay.uses_ram(
+                under(states, play, scope, facts).runs, C64, VOLATILE
+            )
+        except runfacts.Unproven:
+            first = replace(scope, calls=(observe.FIRST,) * len(states))
+            if not _below(states, play, first):
+                raise
+            flat = False
+        if flat:
+            return facts
+    elif not _below(states, play, scope):
+        return runscope.certify(images, play, VOLATILE, scope)
+    return underlay.certify(images, play, VOLATILE, C64, scope.calls)
 
 
 def entry_reads(facts, states, play):
     """``(read, written)``: the registers, flags and :data:`PORT` that `play` called from
     `states` may read before it writes them, and those it writes, over the instructions and
-    transfers `facts` ran."""
+    transfers `facts` ran. Memory the port maps is read by it."""
     ops = {}
     for q in facts.executed:
         held = {s.memory[q] for s in states}.union(facts.fetches.get(q, ()))
@@ -181,19 +206,17 @@ def entry_reads(facts, states, play):
         any(PORT in at for (_, w), at in facts.accesses.items() if w is s)
         for s in (False, True)
     ]
-    read = live[play] | ({PORT} if port[0] and PORT not in facts.scratch else set())
+    by_port = facts.banks is not None or port[0] and PORT not in facts.scratch
+    read = live[play] | ({PORT} if by_port else set())
     written = frozenset().union(*(r.writes for rs in ops.values() for r in rs))
     return read, written | ({PORT} if port[1] else set())
 
 
-def entry_room(states, psid, facts, size):
-    """The address of `size` bytes for play's entry stub: the first after the loaded image, else
-    the last before it, in RAM no bank setting hides, that are not loaded, that init left as it
-    found them in `states`, that the runs of `facts` take none of and that no index takes one of
-    their accesses to: a store that may reach the stub leaves its code unknown to the proofs. By
-    the image's place, so a tune at another address is lifted to the same code."""
-    load, _, _, image = psid_parts(psid)
-    end, boot = load + len(image), np.frombuffer(bytes(boot_ram(psid)), np.uint8)
+def taken_memory(states, psid, accesses, bases, end):
+    """bool [65536]: what new code or data has to leave alone: the image loaded up to `end`,
+    memory a bank setting hides, what init changed in `states`, the addresses of `accesses`
+    (sets) and those an index takes `bases` to."""
+    load, boot = psid_parts(psid)[0], np.frombuffer(bytes(boot_ram(psid)), np.uint8)
     used = np.zeros(0x10000, bool)
     for lo, hi in (
         (0, STACK.stop),
@@ -204,10 +227,22 @@ def entry_room(states, psid, facts, size):
         used[lo:hi] = True
     for s in states:
         used |= np.frombuffer(s.memory, np.uint8) != boot
-    for at in facts.accesses.values():
+    for at in accesses:
         used[list(at)] = True
-    bases = {b for got in (facts.bases or {}).values() for b, _ in got}
     used[np.add.outer(sorted(bases), np.arange(0x100)).astype(int) & 0xFFFF] = True
+    return used
+
+
+def entry_room(states, psid, facts, size):
+    """The address of `size` bytes for play's entry stub: the first after the loaded image, else
+    the last before it, that `taken_memory` leaves by the runs of `facts`: a store that may reach
+    the stub leaves its code unknown to the proofs. By the image's place, so a tune at another
+    address is lifted to the same code."""
+    load, _, _, image = psid_parts(psid)
+    end = load + len(image)
+    pairs = facts.bases or facts.bank_bases or {}
+    bases = {b for got in pairs.values() for b, _ in got}
+    used = taken_memory(states, psid, facts.accesses.values(), bases, end)
     free = np.flatnonzero(~sliding_window_view(used, size).any(axis=1))
     if not free.size:
         raise runfacts.Unproven("no memory is free for play's entry")
@@ -282,6 +317,24 @@ def rom_view(states, play, scope, facts):
     return states, facts
 
 
+def device_loads(facts):
+    """The PCs whose loads in certified ``facts`` reach a device: a mapped one's where the port
+    maps it, a flat one's at any of its addresses."""
+    if facts.banks is None:
+        timed = masks.mask(VOLATILE)
+        return {
+            pc
+            for (pc, store), at in facts.accesses.items()
+            if not store and timed[list(at)].any()
+        }
+    io = C64.machine(VOLATILE).io
+    return {
+        pc
+        for (pc, store, bank), at in facts.bank_accesses.items()
+        if not store and any(banked.window(io, bank, a) for a in at)
+    }
+
+
 def called(psid, scope):
     """``(players, start states, scope held, certified facts)`` of the players a tune without
     a play address runs from its interrupts (:func:`interrupt_play.players`), each None where
@@ -292,12 +345,10 @@ def called(psid, scope):
         states = interrupt_play.states(got)
         entry = got[states[0].label].entry
         facts = play_facts(states, entry, held)
-        timed = masks.mask(device_spans(states, entry, held))
-        for (pc, store), at in facts.accesses.items():
-            if not store and timed[list(at)].any():
-                raise runfacts.Unproven(
-                    f"it loads a device at ${pc:04X}, timed as it is"
-                )
+        if timed := device_loads(facts):
+            raise runfacts.Unproven(
+                f"it loads a device at ${min(timed):04X}, timed as it is"
+            )
         return got, states, held, facts
     except runfacts.Unproven as error:
         print(f"interrupt player refused: {error}", file=sys.stderr)
@@ -342,7 +393,7 @@ def distinct(states, scope):
 
 
 def play_synthetic(  # pylint: disable=too-many-arguments,too-many-positional-arguments
-    states, play, facts, keep=None, synthetic=True, volatile=VOLATILE
+    states, play, facts, keep=None, synthetic=True
 ):
     """The synthetic facts (:func:`awhbitahl.synth.synth`) of `play`'s frontier over the song
     set `states` with their certified `facts`, as a function of the song set's table layout
@@ -350,12 +401,17 @@ def play_synthetic(  # pylint: disable=too-many-arguments,too-many-positional-ar
     bound the synthesized states (:func:`darc_cyty.cells.synth_bounds`). `keep` (a dict)
     gets the `layout`, the `bounds` and the result as `synth`: None where not `synthetic`.
     """
+    volatile, machine = VOLATILE, {}
+    if facts.banks is not None:
+        volatile, machine = (), {"machine": C64.machine(VOLATILE)}
 
     def run(layout):
         bounds = {} if layout is None else cells.synth_bounds(layout)
         got = None
         if synthetic:
-            got = synth.synth(states, play, volatile, facts, quiet=True, **bounds)
+            got = synth.synth(
+                states, play, volatile, facts, quiet=True, **machine, **bounds
+            )
         if keep is not None:
             keep.update(layout=layout, bounds=bounds, synth=got)
         return got
@@ -568,20 +624,15 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
         ram, loaded = boot_ram(psid), (psid_parts(psid)[0], one.end)
         play, states, facts = driven(states, psid, variants, one.held, facts)
         states, facts = rom_view(states, play, one.held, facts)
-    volatile = device_spans(states, play, one.held)
     if keep is None:
-        paths = (
-            play_synthetic(states, play, facts, volatile=volatile)
-            if synthetic
-            else None
-        )
+        paths = play_synthetic(states, play, facts) if synthetic else None
     else:
         keep.update(states=states, facts=facts, scope=one.held)
-        paths = play_synthetic(states, play, facts, keep, synthetic, volatile)
+        paths = play_synthetic(states, play, facts, keep, synthetic)
     c, h, info = cgen.translate(
         ram,
         [(play, ENTRIES[1])],
-        volatile,
+        VOLATILE,
         SENSITIVE,
         loaded=loaded,
         header=header,
@@ -593,6 +644,8 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
         compact=compact,
         proof=facts,
         synthetic=paths,
+        under=under(states, play, one.held, facts),
+        layout=playerlayout.layout(psid),
         **({} if tables is None else {"tables": tables}),
         **path,
     )
@@ -638,9 +691,11 @@ def host_unit(header, status=False):
     return f'#include "{header}"\n{protos}{HOST_REPLAYED}'
 
 
-def write(out_dir, c, h, header, *, annotate=True):
+def write(  # pylint: disable=too-many-arguments
+    out_dir, c, h, header, *, annotate=True, info=None
+):
     """The C paths of translation `c` (units `{file: text}`, or one text as <stem>.c) written
-    into out_dir with its `header` text `h`."""
+    into out_dir with its `header` text `h`; `info` the lift's."""
     out = pathlib.Path(out_dir)
     (out / header).write_text(h, encoding="utf-8")
     units = {f"{stem(header)}.c": c} if isinstance(c, str) else c
@@ -649,7 +704,7 @@ def write(out_dir, c, h, header, *, annotate=True):
     play = out / f"{stem(header)}_play.c"
     if annotate and play.name in units:
         state = out / f"{stem(header)}_state.c"
-        reading.emit(play, state if state.name in units else None)
+        reading.emit(play, state if state.name in units else None, info)
     return [out / name for name in units]
 
 
@@ -660,25 +715,17 @@ def trap_source(out_dir):
     return path
 
 
-#: A ``static const`` table deity-informant names by the address of its first byte, and its data.
-TABLE = re.compile(r"\btable_[0-9a-f]{4}(?:_[0-9a-f]{4})?\b(\[\] = \{[^}]*\})?")
-
-
 def code(c):
     """The code of generated C `c` (a text, or units by name): its constant tables renamed in
     order of first use and their data elided, what a lift of the same program from data at
     other addresses keeps (the tables' names carry their addresses, their data the data's
     pointers)."""
     text = "".join(c[k] for k in sorted(c)) if isinstance(c, dict) else c
-    names = {}
-
-    def sub(m):
-        name = m[0][: len(m[0]) - len(m[1] or "")]
-        return names.setdefault(name, f"table{len(names)}") + (
-            "[] = {}" if m[1] else ""
-        )
-
-    return TABLE.sub(sub, text)
+    text = csyntax.undefined(text, csyntax.address_table)
+    order = dict.fromkeys(
+        filter(csyntax.address_table, (t.name for t in csyntax.tokens(text)))
+    )
+    return csyntax.rename(text, {name: f"table{i}" for i, name in enumerate(order)})
 
 
 def compiler_inputs(psid, header, song, variants):
@@ -764,7 +811,14 @@ def song_builds(root, psid, made, header, *, annotate=True):
                 continue
             gen = song_build(root, psid, k) / "gen"
             gen.mkdir(parents=True, exist_ok=True)
-            paths = write(gen, c, info["headers"][k], header, annotate=annotate)
+            paths = write(
+                gen,
+                c,
+                info["headers"][k],
+                header,
+                annotate=annotate,
+                info=info,
+            )
             units = "".join(f"{p}\n" for p in paths)
             (gen / "units").write_text(units, encoding="utf-8")
             out.append(paths)
@@ -850,7 +904,14 @@ def main(argv=None):
         )
     )
     c, h, info = made[0]
-    paths = write(out, c, h, args.header, annotate=not args.no_reading)
+    paths = write(
+        out,
+        c,
+        h,
+        args.header,
+        annotate=not args.no_reading,
+        info=info,
+    )
     if "cycles" in info:
         (out / "interrupts.json").write_text(
             json.dumps({"cycles": info["cycles"], "scope": info["scope"]}),

@@ -1,6 +1,8 @@
 """Fold adjacent snapshots of proven byte-array views into postincrements."""
 
-import re
+from csyntax import defines
+from recovery.layout_types import pointer
+from recovery.share_records import byte_view
 from recovery.traversal import field, offset, text
 
 
@@ -24,12 +26,8 @@ def _fold(fn, decl, header):
     ):
         return None
     base = text(field(cell, "argument"))
-    view = (
-        rb"#define "
-        + re.escape(base.encode())
-        + rb" \(\(uint8_t \*\)\(B[0-9]+ \+ [0-9]+\)\)"
-    )
-    if not re.search(rb"^" + view + rb"$", header, re.MULTILINE):
+    view = pointer(defines(header).get(base, ""))
+    if not byte_view(view) or view.cast.const:
         return None
     expr = following.named_children[0]
     if (

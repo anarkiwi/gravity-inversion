@@ -12,7 +12,6 @@ import importlib.metadata
 import json
 import multiprocessing
 import pathlib
-import re
 import sys
 from collections import Counter
 from typing import NamedTuple
@@ -28,8 +27,10 @@ from pypsid import parse_sid_header
 from tqdm import tqdm
 from vagrant_moses import memmap
 
+import accessors
 import cflow
 import costs
+import csyntax
 import emission
 import fuzzplayer
 from constructs import JSR, OPCODE, ROOT, load, memory
@@ -76,9 +77,13 @@ BRANCHES = frozenset(op for op, (_, mode) in OPCODES.items() if mode == "rel")
 RTS = OPCODE["RTS", "impl"]
 ADDRESS_OPS = frozenset(("+", "-", "|", "&", ">>", "<<"))
 WRAPS = cflow.WRAPS
-LOCAL = re.compile(r"\bv\d+\b")
-BLOCK_READ = re.compile(r"B\d+c(\d+)$")
-OBJECT_CHECK = re.compile(r"cgen_out(\d+)$")
+OBJECT_CHECK = "cgen_out"
+
+
+def _unlocal(detail):
+    """A site's detail with the numbers of its locals `v<n>` dropped."""
+    local = {n: "v" for n in csyntax.names(detail) if csyntax.numbered(n, "v")}
+    return csyntax.rename(detail, local)
 
 
 class Site(NamedTuple):
@@ -136,6 +141,7 @@ def generate(psid, out):
     out.mkdir(parents=True, exist_ok=True)
     keep = {}
     c, h, info = transliterate(psid, "gen.h", keep=keep)
+    c = accessors.bytewise(c, info)
     (out / "gen.c").write_text(c, encoding="utf-8")
     (out / "gen.h").write_text(h, encoding="utf-8")
     defs, _ = cflow.parse_header(h)
@@ -267,15 +273,16 @@ class Census:  # pylint: disable=too-many-instance-attributes
     def _call(self, fn, node):
         name = costs.callee(node)
         args = node["inner"][1:]
-        if costs.CHECKED.match(name or "") and len(args) == 2:
+        if csyntax.numbered(name or "", costs.CHECKED) and len(args) == 2:
             p, y = cflow.interval(args[0]), cflow.interval(args[1])
             span = self.defs[f"{name[2:]}_ORG"], self.defs[f"{name[2:]}_LEN"]
             lo, hi = cflow.clip(p[0] + y[0], p[1] + y[1])
             lo, hi = max(lo, span[0]), min(hi, sum(span) - 1)
             return [Access(fn, name, lo, hi, False)] if lo <= hi else []
-        if (m := BLOCK_READ.match(name or "")) and len(args) == 3:
+        block, _, check = (name or "").partition("c")
+        if csyntax.numbered(block, "B") and check.isdecimal() and len(args) == 3:
             iv = np.add(cflow.interval(args[0]), cflow.interval(args[1]))
-            return self._object_runs(int(m[1]), fn, name, *cflow.clip(*iv))
+            return self._object_runs(int(check), fn, name, *cflow.clip(*iv))
         if name in DISPATCH - {"codechk"} and args:
             lo, hi = cflow.clip(*cflow.interval(args[0]))
             return [Access(fn, name, lo, hi, name in ("wr", "oob_wr"))]
@@ -456,12 +463,12 @@ class Census:  # pylint: disable=too-many-instance-attributes
         out = []
         for fn, sites in per_fn.items():
             copies = Counter(
-                LOCAL.sub("v", s.detail)
+                _unlocal(s.detail)
                 for g in inlined.get(fn, ())
                 for s in per_fn.get(g, ())
             )
             for s in sites:
-                key = LOCAL.sub("v", s.detail)
+                key = _unlocal(s.detail)
                 if copies[key]:
                     copies[key] -= 1
                 else:
@@ -482,7 +489,7 @@ class Census:  # pylint: disable=too-many-instance-attributes
                 kind = n.get("kind")
                 if kind == "CallExpr" and (
                     costs.callee(n) in DISPATCH
-                    or costs.CHECKED.match(costs.callee(n) or "")
+                    or csyntax.numbered(costs.callee(n) or "", costs.CHECKED)
                 ):
                     what = cflow.norm(self.unit.src(n))
                     names = (
