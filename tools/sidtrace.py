@@ -308,22 +308,24 @@ def reference(data, frames, sites=(), **kw):
 
 
 def compare(
-    psid, prg, frames, song, sites=(), seed=0
+    psid, prg, frames, song, sites=(), seed=0, dropped=()
 ):  # pylint: disable=too-many-arguments,too-many-positional-arguments
-    """(frames, writes, first mismatch or None) of one subtune, the C build on the PSID's
+    """(frames, accesses, first mismatch or None) of one subtune, the C build on the PSID's
     SID model; the reference under the overrun rule of `sites` (:func:`reference`). Both read
-    the devices' same answers (:class:`answers.Answers` of `seed`), but for a tune played from
-    its interrupts, whose reference is the machine itself.
+    the devices' same answers (:class:`answers.Answers` of `seed`), their reads of voice 3's
+    oscillator and envelope compared in order with their SID writes but for those the original's
+    instructions `dropped` make. A tune played from its interrupts has its writes compared
+    alone, its reference the machine itself.
     """
     model = header_model(psid)
     if not played(bytes(psid)):
         ref = reference(psid, frames, sites, song=song)
         got = trace_prg(prg, frames, song, sid_model=model)
     else:
-        one, two = Answers(seed), Answers(seed)
+        one, two = Answers(seed, dropped), Answers(seed)
         reference(psid, frames, sites, song=song, observe=one)
         trace_prg(prg, frames, song, sid_model=model, observe=two)
-        ref, got = one.writes(frames + 1), two.writes(frames + 1)
+        ref, got = one.accesses(frames + 1), two.accesses(frames + 1)
     return frames, sum(map(len, ref)), first_divergence(ref, got)
 
 
@@ -418,7 +420,7 @@ def main(argv=None):
                 f"song {song} MISMATCH frame {bad[0]} write {bad[1]}: ref {bad[2]} got {bad[3]}"
             )
         else:
-            print(f"song {song} OK: {frames} frames, {writes} SID writes identical")
+            print(f"song {song} OK: {frames} frames, {writes} SID accesses identical")
         if sites:
             failed += report_hidden(psid, frames, sites, song, song_data)
     return 1 if failed else 0

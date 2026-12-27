@@ -62,9 +62,9 @@ far past the table, a large detune whose carry is dropped, and an 8580 SID model
 
 `make` also builds `build/gen.prg` from the translation units `build/gen/automatas_*.c` and `.h`, generated from the PSID by
 `tools/transliterate.py`; `make check` compares it over the HVSC length (built with `FRAME_CIA`), and
-the tests through the arranger loop twice, on the patched songs and on both SID models. Init,
-with its SID model probe, is translated: the generated C reads `$d41b` and plays as the original
-does on the chip it runs on.
+the tests through the arranger loop twice, on the patched songs and on both SID models. Init's
+SID model probe is answered once, at lift time, on the chip the PSID's header names: the generated
+C reads no `$d41b` and plays as the original does on that chip.
 
 ## Residue
 

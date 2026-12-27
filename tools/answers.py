@@ -3,7 +3,9 @@
 A read of a device answers by the time it is made at, which a translation does not keep. For
 a comparison both sides read through :class:`Answers`: a byte the C64's device model
 (:data:`levytayshun.devices.MODEL`) lets the register hold after the writes made to it, drawn
-by the seed, the call, the register and the SID writes the call made before it.
+by the seed, the call, the register and the SID accesses the call made before it. The reads of
+:data:`ORDERED` are accesses too, compared in order with the writes: players alike up to a read
+of one get the same answer there.
 """
 
 import zlib
@@ -18,14 +20,21 @@ def io_mapped(ddr, port):
     return mm.banking((port | ~ddr) & (mm.LORAM | mm.HIRAM | mm.CHAREN))[-1]
 
 
+#: What marks a read among a call's accesses.
+READ = "read"
+#: The registers whose reads :meth:`Answers.accesses` gives: voice 3's oscillator and envelope.
+ORDERED = (0xD41B, 0xD41C)
+
+
 class Answers:
     """An ``observe`` hook of ``sidtrace``'s traces: every device read of a play call answers
-    by ``seed``, and :meth:`writes` gives the SID writes the bus sees, with the byte a
-    read-modify-write writes back before its result and without those the port gives to the
-    RAM below the SID, which a write to a device leaves as it is."""
+    by ``seed``, and :meth:`accesses` gives the reads of :data:`ORDERED` and the SID writes the
+    bus sees, with the byte a read-modify-write writes back before its result and without those
+    the port gives to the RAM below the SID, which a write to a device leaves as it is. The
+    reads the instructions ``dropped`` make are answered and not given."""
 
-    def __init__(self, seed=0):
-        self.seed = seed
+    def __init__(self, seed=0, dropped=()):
+        self.seed, self.dropped = seed, frozenset(dropped)
         #: The registers read, by canonical address.
         self.read = set()
         self._calls = {}
@@ -46,6 +55,8 @@ class Answers:
             at = self.seed, call, reg, len(self._calls.get(call, ()))
             value = may[zlib.crc32(repr(at).encode()) % len(may)]
             last[0] = mpu.pc, addr, value
+            if reg in ORDERED and mpu.pc not in self.dropped:
+                self._calls.setdefault(call, []).append((READ, reg, value))
             return value
 
         def write(addr, value):
@@ -63,6 +74,7 @@ class Answers:
         mem.subscribe_to_write(spans, write)
         mem.subscribe_to_read(spans, read)
 
-    def writes(self, calls):
-        """The ``(register, value)`` writes of each of the first ``calls`` calls."""
+    def accesses(self, calls):
+        """The accesses of each of the first ``calls`` calls, in order: ``(register, value)`` of
+        a write and ``(READ, address, value)`` of a read."""
         return [self._calls.get(k, []) for k in range(calls)]
