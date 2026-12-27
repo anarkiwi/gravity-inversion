@@ -148,6 +148,6 @@ jobs:
           cache-from: type=gha,scope=vtools
           cache-to: type=gha,scope=vtools,mode=max
       - name: Install
-        run: pip install -r requirements.txt pytest
+        run: pip install -r requirements.txt pytest pytest-xdist
       - name: Test
-        run: python -m pytest -q -p no:cacheprovider tests/test_vtools_docker.py
+        run: python -m pytest -q -n auto --dist=worksteal -p no:cacheprovider tests/test_vtools_docker.py
