@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 from tqdm import tqdm
+import accessors
 import csyntax
 from recovery.derive_layout import derive
 from recovery.initial import rewrite
@@ -66,7 +67,7 @@ def evaluate(cases=None, raw=RAW, study=STUDY):
         load(labels if labels.exists() else LABELS / "expected.json").items(),
         unit="layout",
     ):
-        arrays = csyntax.lifted_arrays(raw / case / "lift.c")
+        arrays = accessors.state(accessors.beside(raw / case / "lift.c"))
         src, hdr = (
             inputs(cases / case)
             if cases

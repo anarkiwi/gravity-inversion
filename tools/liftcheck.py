@@ -23,6 +23,7 @@ from awhbitahl.facts import MAX_CYCLES
 from cloudchaymber import isa, masks
 from tqdm import tqdm
 
+import accessors
 import fcomplex
 import sidtrace
 import transliterate
@@ -296,7 +297,7 @@ def lift(psid, out, tables=None):
     c, h, info = transliterate.transliterate(
         psid, header, compact=True, split=True, tables=tables
     )
-    paths = transliterate.write(out, c, h, header, arrays=info.get("arrays"))
+    paths = transliterate.write(out, c, h, header, info=info)
     (out / "units").write_text("".join(f"{p}\n" for p in paths), "utf-8")
     (out / "overruns.json").write_text(json.dumps(info["overruns"]), "utf-8")
     (out / "song_data.json").write_text(json.dumps(info.get("song_data")), "utf-8")

@@ -1,7 +1,5 @@
 """Names, macros and arrays read from generated C's syntax."""
 
-import json
-
 import csyntax
 
 CODE = """#include "lift.h"
@@ -45,18 +43,11 @@ def test_lifted_names():
     assert not any(map(csyntax.address_table, ("table_1F0C", "table_1f", "table0")))
 
 
-def test_state_arrays(tmp_path):
-    """The lift's own list decides, and only without one the numbered name."""
-    lift = tmp_path / "lift.c"
-    assert csyntax.lifted_arrays(lift) is None
+def test_state_array():
+    """The arrays given decide, and only without them the numbered name."""
     assert csyntax.state_array("array12") and not csyntax.state_array("pos0")
-    info = tmp_path / "info.json"
-    info.write_text(json.dumps({"arrays": {"pos0": 4096}}), encoding="utf8")
-    arrays = csyntax.lifted_arrays(lift)
-    assert csyntax.state_array("pos0", arrays)
-    assert not csyntax.state_array("array12", arrays)
-    info.write_text("{}", encoding="utf8")
-    assert csyntax.lifted_arrays(lift) is None
+    assert csyntax.state_array("pos0", {"pos0"})
+    assert not csyntax.state_array("array12", {"pos0"})
 
 
 def test_macros():

@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 from wayward_eagle.census import census
 
-from csyntax import lifted_arrays
+import accessors
 from recovery import (
     arithmetic_roles,
     branch_roles,
@@ -36,7 +36,7 @@ TRIALS = (
     ("rows", False),
     *((mode, True) for mode in MODES[2:]),
 )
-#: The passes that ask which arrays are state (``info["arrays"]``).
+#: The passes that ask which arrays are state (:func:`accessors.state`).
 STATE = (
     state_fields,
     timers,
@@ -175,16 +175,18 @@ def chain(source, header, name, verify, accept=None, *, arrays=None):
     return source, header, stats
 
 
-def recover(path, *, verify_views=False, accept=None, arrays=None):
+def recover(path, *, verify_views=False, accept=None, info=None):
     """Return a self-contained reading pair and the evidence from each pass.
 
     With `accept`, a result it refuses is rebuilt stage by stage, each stage
-    kept only if the pair it produces is accepted. `arrays` is the lift's
-    `info["arrays"]`, by default that of the info.json beside it."""
+    kept only if the pair it produces is accepted. `info` is the lift's, by
+    default the info.json beside it; its words are read as bytes."""
     filename = path.with_name(path.stem.removesuffix("_play") + ".h")
-    if arrays is None:
-        arrays = lifted_arrays(path)
-    pair = path.read_text(encoding="utf8"), filename.read_text(encoding="utf8")
+    if info is None:
+        info = accessors.beside(path)
+    arrays = accessors.state(info)
+    source = accessors.bytewise(path.read_text(encoding="utf8"), info)
+    pair = source, filename.read_text(encoding="utf8")
     source, header, stats = chain(
         *pair, filename.name, verify_views and not accept, arrays=arrays
     )

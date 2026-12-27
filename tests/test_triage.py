@@ -20,8 +20,11 @@ import why
 SKIP, VFLAG, SMC = "fuzz-skip-0", "fuzz-vflag-0", "fuzz-smc-1"
 #: The skipped block of `SKIP`: its branch, its first instruction and its store.
 BRANCH, BLOCK, STORE = 0x104F, 0x1051, 0x1057
-#: A field `SKIP`'s song stores and its skipped block stores too, and a table of constants.
+#: A field `SKIP`'s song stores and its skipped block stores too, which no output depends on,
+#: and a table of constants.
 FIELD, TABLE = 0x3040, 0x3000
+#: A variable and a constant the lift of `SKIP` keeps.
+VARIABLE, CONSTANT = 0x3060, 0x3020
 
 
 @pytest.fixture(scope="module", name="snaps")
@@ -144,7 +147,6 @@ def test_lift_and_synthetic_origins_survive_missing_pickles(snaps, tmp_path, kee
         (path / stages.FACTS_PKL).unlink()
     saved = stages.Snapshot(path)
     rec = why.Why(saved).answer(hex(FIELD))
-    assert links(rec, "construct")[0]["rule"] == "held"
     stores = {
         f["element"]["pc"]: f for f in links(rec, "fact") if f["element"].get("store")
     }
@@ -180,18 +182,23 @@ def test_queries_name_an_address_a_pc_a_line_copies_or_a_c_name():
         why.parse("fold:f1")
 
 
-def test_a_variable_is_traced_to_the_stores_that_make_it_one(
-    snaps, capsys, monkeypatch
-):
-    """The construct, darc-cyty's class, each access and the song as the origin, on a
+def test_a_variable_is_named_by_its_construct(snaps):
+    """The C's name of the byte and the rule that keeps it."""
+    rec = answer(snaps, SKIP, hex(VARIABLE))
+    (construct,) = links(rec, "construct")
+    assert rec["is"] == f"$3060 is variable {construct['c']}"
+    assert construct["rule"] == "held" and rec["origin"] == "song"
+
+
+def test_a_field_is_traced_to_its_stores(snaps, capsys, monkeypatch):
+    """darc-cyty's class, each access and the song as the origin of a field the C drops, on a
     stack without awhbitahl's fact sources."""
     real = stages.has
     monkeypatch.setattr(
         stages, "has", lambda m, n=None: None if n == "Sources" else real(m, n)
     )
     rec = answer(snaps, SKIP, hex(FIELD))
-    assert rec["is"] == "$3040 is variable V2_f00[0]" and rec["origin"] == "song"
-    assert links(rec, "construct")[0]["rule"] == "held"
+    assert rec["origin"] == "song" and not links(rec, "construct")
     assert links(rec, "memory")[0]["class"] == "field"
     by = {(f["element"]["pc"], f["element"]["store"]): f for f in links(rec, "fact")}
     assert by[(STORE, True)]["origin"] == "synthetic" and by[(STORE, True)]["joined"]
@@ -212,8 +219,10 @@ def test_a_variable_is_traced_to_the_stores_that_make_it_one(
 
 def test_a_constant_and_an_untouched_byte_say_what_they_are(snaps):
     """A byte no store takes is a constant by its loads; one nothing takes has no origin."""
-    rec = answer(snaps, SKIP, str(TABLE))
-    assert rec["is"] == "$3000 is constant V0_f00[0]" and rec["origin"] == "song"
+    rec = answer(snaps, SKIP, str(CONSTANT))
+    (construct,) = links(rec, "construct")
+    assert rec["is"] == f"$3020 is constant {construct['c']}"
+    assert rec["origin"] == "song"
     assert not any(f["element"]["store"] for f in links(rec, "fact"))
     rec = answer(snaps, SKIP, "0x2FFF")
     assert rec["origin"] == "none" and links(rec, "fact") == []
@@ -224,8 +233,7 @@ def test_code_only_a_synthetic_run_executes_ends_in_a_synthetic_origin(snaps):
     """With synth the block is synthetic; without, the same pc is a deopt no run takes."""
     rec = answer(snaps, SKIP, f"pc:{BLOCK}")
     assert rec["origin"] == "synthetic"
-    assert links(rec, "function")[0]["function"] == "cgen_play"
-    assert [f["kind"] for f in links(rec, "fact")] == ["access", "executed"]
+    assert [f["kind"] for f in links(rec, "fact")] == ["executed"]
     rec = answer(snaps, "plain", f"pc:{BLOCK}")
     assert rec["origin"] == "none" and links(rec, "side") == []
     assert links(rec, "construct")[0]["edge"] == [BRANCH, BLOCK]
@@ -560,21 +568,21 @@ def test_memory_and_lift_changes_are_reported_at_their_stages(snaps, tmp_path):
     assert "    $3000: 12309 range -> 12308 range" in stagediff.text(rec)
 
     def relit(info):
-        info["fixed"].remove(TABLE)
+        info["fixed"].remove(CONSTANT)
         variables = {
             row["addrs"][0]: row
             for row in info["provenance"]["constructs"]
             if row["construct"] == "variable"
         }
-        variables[TABLE]["rule"] = "cell"
-        variables[FIELD].update(construct="check", addrs=[[TABLE, TABLE + 1]])
+        variables[CONSTANT]["rule"] = "cell"
+        variables[VARIABLE].update(construct="check", addrs=[[CONSTANT, CONSTANT + 1]])
         del info["provenance"]["classes"]
 
     c = edited(snaps, tmp_path, "info.json", relit)
     (c.path / "info.prov.json").unlink()
     rec = stagediff.compare(a, c)
     s4 = rec["stages"]["S4"]
-    assert rec["first"] == "S4" and s4["fixed"] == [TABLE] and "folds" not in s4
+    assert rec["first"] == "S4" and s4["fixed"] == [CONSTANT] and "folds" not in s4
     assert rec["needs"] == ["deity-informant 0.83.0 fold records"]
     moved = [(c["construct"], c["from"], c["to"], c["in"]) for c in s4["constructs"]]
     assert len(moved) == 3
@@ -582,8 +590,9 @@ def test_memory_and_lift_changes_are_reported_at_their_stages(snaps, tmp_path):
     assert ("variable", ["held", "facts"], ["cell", "facts"], "b") in moved
     assert ("variable", ["held", "facts"], None, "a") in moved
     said = stagediff.text(rec)
-    assert "    variable V0_f00[0] $3000: held facts -> cell facts" in said
-    assert "  constants changed: $3000" in said
+    name = why.Why(a).answer(hex(CONSTANT))["is"].split()[-1]
+    assert f"    variable {name} $3020: held facts -> cell facts" in said
+    assert "  constants changed: $3020" in said
     assert said[-1] == "needs deity-informant 0.83.0 fold records"
 
 

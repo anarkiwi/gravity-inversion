@@ -13,6 +13,7 @@ import sys
 
 from tqdm import tqdm
 
+import accessors
 import memorysites
 import reading
 from constructs import ROOT
@@ -23,8 +24,9 @@ OUT = ROOT / "out" / "readability"
 
 
 def lift(name, out=OUT, *, annotate=True):
-    """Write target ``name``'s translation to ``out``/<name>.c and .h; the .c path and the
-    translation's info."""
+    """Write target ``name``'s translation to ``out``/<name>.c and .h, and the copies the
+    ratchets count to ``out``/typed and ``out``/bytes; the .c path and the translation's info.
+    """
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
     keep = {}
@@ -34,9 +36,11 @@ def lift(name, out=OUT, *, annotate=True):
     (out / f"{name}.h").write_text(h, encoding="utf-8")
     path = out / f"{name}.c"
     path.write_text(c, encoding="utf-8")
+    accessors.copy_typed(path, out / "typed")
+    accessors.copy_bytes(path, out / "bytes", info)
     memorysites.save(path, keep.get("layout"))
     if annotate:
-        reading.emit(path, arrays=info.get("arrays"))
+        reading.emit(path, info=info)
     return path, info
 
 
@@ -60,7 +64,7 @@ def report_rows(text, names):
 def report(names):
     """Print targets ``names``' readability values against their budgets; whether all hold."""
     got = subprocess.run(
-        ["virtuous-cycles", "-q", "-m", "readability", "report"],
+        ["virtuous-cycles", "-q", "-m", "readability", "-m", "bytewise", "report"],
         capture_output=True,
         text=True,
         check=False,

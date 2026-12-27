@@ -27,6 +27,7 @@ from pypsid import parse_sid_header
 from tqdm import tqdm
 from vagrant_moses import memmap
 
+import accessors
 import cflow
 import costs
 import csyntax
@@ -140,6 +141,7 @@ def generate(psid, out):
     out.mkdir(parents=True, exist_ok=True)
     keep = {}
     c, h, info = transliterate(psid, "gen.h", keep=keep)
+    c = accessors.bytewise(c, info)
     (out / "gen.c").write_text(c, encoding="utf-8")
     (out / "gen.h").write_text(h, encoding="utf-8")
     defs, _ = cflow.parse_header(h)

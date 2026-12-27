@@ -21,6 +21,7 @@ from elftools.elf.elffile import ELFFile
 from pysidtracker.emu import observe_data_access, run_to_rts
 from tqdm import tqdm
 
+import accessors
 import csyntax
 from cflow import (
     Flow,
@@ -721,6 +722,7 @@ def main(argv=None):
         build = ROOT / "tunes" / tune / "build"
         hand = build / f"{tune}.prg.elf"
         c, h, info = transliterate(psid, f"{tune}.h")
+        c = accessors.bytewise(c, info)
         (args.work / tune).mkdir(parents=True, exist_ok=True)
         out[tune] = ablate(
             psid,

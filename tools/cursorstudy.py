@@ -3,10 +3,13 @@
 import argparse
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from tqdm import tqdm
 from wayward_eagle.census import Unit
 from wayward_eagle.cursors import CursorIndex, indexed, source_text
+
+import accessors
 
 
 def recover(graph):
@@ -70,13 +73,16 @@ def study(dev, test):
         raise ValueError("overlapping tune or family")
     results = {}
     for case, row in tqdm(sorted(selected.items()), unit="lift"):
-        unit = Unit(test / case / "lift.c", args=["-Ic64"])
-        results[case] = {
-            "family": row["family"],
-            "cursors": [
-                cursor for fn in unit.functions for cursor in recover(unit.flow(fn))
-            ],
-        }
+        source = test / case / "lift.c"
+        with TemporaryDirectory() as tmp:
+            info = accessors.beside(source)
+            unit = Unit(accessors.copy_bytes(source, tmp, info), args=["-Ic64"])
+            results[case] = {
+                "family": row["family"],
+                "cursors": [
+                    cursor for fn in unit.functions for cursor in recover(unit.flow(fn))
+                ],
+            }
     return results
 
 

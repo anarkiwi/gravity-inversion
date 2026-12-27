@@ -2,7 +2,6 @@
 
 from functools import lru_cache
 from itertools import accumulate
-import json
 import string
 from typing import NamedTuple
 
@@ -278,15 +277,6 @@ def address_table(name):
 
 
 def state_array(name, arrays=None):
-    """Whether ``name`` is a state array: one of ``info["arrays"]``, or by its old spelling
-    where the lifter gives none."""
+    """Whether ``name`` is a state array: one of ``arrays`` (:func:`accessors.state`), or by
+    its spelling in lifts that list none."""
     return numbered(name, "array") if arrays is None else name in arrays
-
-
-def lifted_arrays(path):
-    """``info["arrays"]`` of the info.json beside the lift at ``path``, None without."""
-    try:
-        info = json.loads(path.with_name("info.json").read_bytes())
-    except FileNotFoundError:
-        return None
-    return info.get("arrays")

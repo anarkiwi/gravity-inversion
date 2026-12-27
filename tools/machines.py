@@ -7,6 +7,7 @@ from pathlib import Path
 
 from awhbitahl import runfacts
 
+import accessors
 import condition
 import csyntax
 import machinecheck
@@ -47,7 +48,7 @@ def _report(families, effects, steps, text):
 
 def extract(source, out, arrays=None):
     """Write the outlined C beside its header, with the full structural report; ``arrays`` the
-    lift's ``info["arrays"]``."""
+    names of its state arrays (:func:`accessors.state`)."""
     source = Path(source)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -114,8 +115,9 @@ def check(psid, out, frames):
     trace = out / "trace.json"
     trace.unlink(missing_ok=True)
     c, h, info = _lift(psid, frames)
-    (source,) = transliterate.write(out, c, h, "gen.h", arrays=info.get("arrays"))
-    report, users = extract(source, out, info.get("arrays"))
+    c = accessors.bytewise(c, info)
+    (source,) = transliterate.write(out, c, h, "gen.h", info=info)
+    report, users = extract(source, out, accessors.state(info))
     row = machinecheck.verify(out, psid, info, frames, report["steps"], users=users)
     row["certified"] = bool(info["certified"])
     row["objects"] = {name: a for a, name in machineflow.song_labels(h).items()}
@@ -145,9 +147,9 @@ def main(argv=None):
     if args.source.endswith(".c"):
         if args.frames is not None:
             parser.error("a frame check requires a PSID")
-        report, _ = extract(
-            args.source, args.out, csyntax.lifted_arrays(Path(args.source))
-        )
+        info = accessors.beside(Path(args.source))
+        source = accessors.copy_bytes(args.source, args.out / "source", info)
+        report, _ = extract(source, args.out, accessors.state(info))
     else:
         path = (
             condition.tune_path(condition.FAMILIES[args.source])

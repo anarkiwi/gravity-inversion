@@ -674,10 +674,10 @@ def host_unit(header, status=False):
 
 
 def write(  # pylint: disable=too-many-arguments
-    out_dir, c, h, header, *, annotate=True, arrays=None
+    out_dir, c, h, header, *, annotate=True, info=None
 ):
     """The C paths of translation `c` (units `{file: text}`, or one text as <stem>.c) written
-    into out_dir with its `header` text `h`; `arrays` the lift's ``info["arrays"]``."""
+    into out_dir with its `header` text `h`; `info` the lift's."""
     out = pathlib.Path(out_dir)
     (out / header).write_text(h, encoding="utf-8")
     units = {f"{stem(header)}.c": c} if isinstance(c, str) else c
@@ -686,7 +686,7 @@ def write(  # pylint: disable=too-many-arguments
     play = out / f"{stem(header)}_play.c"
     if annotate and play.name in units:
         state = out / f"{stem(header)}_state.c"
-        reading.emit(play, state if state.name in units else None, arrays)
+        reading.emit(play, state if state.name in units else None, info)
     return [out / name for name in units]
 
 
@@ -799,7 +799,7 @@ def song_builds(root, psid, made, header, *, annotate=True):
                 info["headers"][k],
                 header,
                 annotate=annotate,
-                arrays=info.get("arrays"),
+                info=info,
             )
             units = "".join(f"{p}\n" for p in paths)
             (gen / "units").write_text(units, encoding="utf-8")
@@ -892,7 +892,7 @@ def main(argv=None):
         h,
         args.header,
         annotate=not args.no_reading,
-        arrays=info.get("arrays"),
+        info=info,
     )
     if "cycles" in info:
         (out / "interrupts.json").write_text(

@@ -122,7 +122,7 @@ def findings(unit, loads, path):
             line = bisect_right(starts, offset)
             column = offset - starts[line - 1] + 1
             array = unit.src(node["inner"][0]).strip("() ")
-            pcs = loads.get((line, column, array))
+            pcs, position = loads.get((line, column, array), (None, None))
             address = unit.address(node)
             if pcs:
                 match = "load"
@@ -143,5 +143,5 @@ def findings(unit, loads, path):
                     "evidence": ". ".join(readers[pc][1] for pc in group),
                     "readers": group,
                     "bases": [address] if match == "address" else [],
-                    "position": [line, column] if match == "load" else None,
+                    "position": list(position) if match == "load" else None,
                 }

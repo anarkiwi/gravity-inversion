@@ -73,7 +73,12 @@ void io_write(uint16_t address, uint8_t value);
     path.with_suffix(".h").write_text(rename(header, names), encoding="utf8")
     unnamed = pipeline.recover(path)[:2]
     assert "counter0[0]" in unnamed[0]
-    listed = {"arrays": {name: 4096 for name in names.values()}}
+    listed = {
+        "objects": {n: {"address": 4096, "state": True} for n in names.values()},
+        "state_moves": {"cells": {}},
+        "state": {"vars": {}},
+        "words": {},
+    }
     path.with_name("info.json").write_text(json.dumps(listed), encoding="utf8")
     assert pipeline.recover(path)[:2] == tuple(rename(text, names) for text in given)
 
