@@ -83,11 +83,17 @@ def test_irq_vector():
     assert rec["stages"]["init"]["returns"][0]["returns"]
 
 
-@pytest.mark.parametrize("name,address", [("voice3", 0xD41B), ("raster", 0xD012)])
-def test_hardware_load_is_refused(name, address):
-    """A play that loads a hardware register is refused, the register recorded."""
-    rec = S.survey(psid(name), {"play": 4})
-    assert rec["io"] == [address] and rec["outcome"].startswith("refused: ")
+def test_voice3_load_is_certified():
+    """A play that loads voice 3's oscillator is certified for its every answer, the register
+    recorded."""
+    rec = S.survey(psid("voice3"), {"play": 4})
+    assert rec["io"] == [0xD41B] and rec["outcome"] == "certified"
+
+
+def test_hardware_load_is_refused():
+    """A play that loads another hardware register is refused, the register recorded."""
+    rec = S.survey(psid("raster"), {"play": 4})
+    assert rec["io"] == [0xD012] and rec["outcome"].startswith("refused: ")
     assert rec["reached"] == ["init", "model", "play"]
     assert rec["stages"]["certificate"]["certify"] == []
     assert rec["detail"].startswith("entry $1001 ") and "ledger" not in rec["stages"]

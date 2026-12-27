@@ -22,6 +22,9 @@ LENGTH, FOREVER, CALLS = "length", "forever", "calls"
 MODES = (LENGTH, FOREVER)
 #: The scope held where none is asked for: every call. A length is held only when asked.
 DEFAULT = FOREVER
+#: The volatile bytes whose every answer a certificate holds for: voice 3's oscillator and
+#: envelope, the half-open span of `$D41B` and `$D41C`.
+INPUTS = ((0xD41B, 0xD41D),)
 #: The HVSC root read where none is given: the fixtures `make fixture` fetches.
 FIXTURES = pathlib.Path(__file__).resolve().parent.parent / "fixtures"
 #: The one cache the machines of a lift and of its replay start from (pysidtracker's): the
@@ -140,9 +143,10 @@ def held(ask, songs, count=documented):
 
 def certify(states, pc, volatile, scope):
     """awhbitahl's run facts (``runfacts.certify``) of `pc` called from each of the images
-    `states` over `scope` (a :class:`Held`): its calls alone, or every call."""
+    `states` over `scope` (a :class:`Held`): its calls alone, or every call, each load of
+    voice 3's oscillator and envelope any byte."""
     played = {} if scope.calls is None else {"calls": list(scope.calls)}
-    return runfacts.certify(states, pc, volatile, **played)
+    return runfacts.certify(states, pc, volatile, inputs=INPUTS, **played)
 
 
 def counts(text):

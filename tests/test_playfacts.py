@@ -9,8 +9,8 @@ import playfacts
 import runscope
 from test_reduce import player
 
-#: Play loads a volatile address: no stack certifies it.
-VOICE3 = bytes.fromhex("ad1bd48d00d460")
+#: Play loads the raster line: no facts hold for its answers.
+RASTER = bytes.fromhex("ad12d08d00d460")
 
 
 @pytest.fixture(scope="module", name="psid")
@@ -35,7 +35,7 @@ def test_command_line_reports_each_tune_and_fails_on_a_refusal(psid, tmp_path, c
     """One line per tune and the records as JSON; exit 1 where a tune's facts are refused."""
     good, bad = tmp_path / "good.sid", tmp_path / "bad.sid"
     good.write_bytes(psid)
-    bad.write_bytes(write_psid(load=0x1000, init=0x1006, play=0x1000, image=VOICE3))
+    bad.write_bytes(write_psid(load=0x1000, init=0x1006, play=0x1000, image=RASTER))
     out = tmp_path / "o.json"
     assert playfacts.main([str(good), "--json", str(out)]) == 0
     assert capsys.readouterr().out.startswith("good: scope forever (default); ")

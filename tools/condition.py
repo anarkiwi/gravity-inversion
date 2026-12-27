@@ -51,7 +51,14 @@ def run(family, out, frames=None):
     song = sidtrace.default_song(psid)
     frames = frames or sidtrace.song_calls(psid, song, str(HVSC))
     try:
-        _, _, bad = sidtrace.compare(psid, str(prg), frames, song, info["overruns"])
+        _, _, bad = sidtrace.compare(
+            psid,
+            str(prg),
+            frames,
+            song,
+            info["overruns"],
+            dropped=info["reads"]["dropped"],
+        )
         row["trace"] = f"exact {frames}" if not bad else f"differs {str(bad)[:60]}"
     except AssertionError as e:
         row["trace"] = str(e)[:80]
