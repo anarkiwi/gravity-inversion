@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import mos
 from recovery import benchmark, c64run, objects, pipeline
 
 HEADER = "#include <stdint.h>\nextern uint8_t notes[8], sink;\n"
@@ -252,7 +253,7 @@ def test_target_command(tmp_path, monkeypatch):
     path.write_bytes(b"int x;")
 
     def build(args, **kwargs):
-        assert args[:3] == ["mos-c64-clang", "-Os", "-fno-lto"]
+        assert args[:3] == mos.command("-fno-lto")
         assert args[args.index("-I") + 1] == path.parent
         assert objects.C64 in args
         assert args[args.index("-c") + 1] == "-"

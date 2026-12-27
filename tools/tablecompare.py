@@ -62,7 +62,7 @@ ROWS = (
 )
 #: A tune Makefile's own C flags (common.mk ``CFLAGS_TUNE``).
 CFLAGS_TUNE = re.compile(r"^CFLAGS_TUNE\s*:?=(.*)$", re.M)
-#: common.mk's C flags beside ``-Os``, which `transliterate.compile_prg` passes itself.
+#: common.mk's C flags beside c64/mos.cfg's, which `transliterate.compile_prg` passes itself.
 WARNINGS = ("-Wall", "-Wextra", "-Werror")
 
 

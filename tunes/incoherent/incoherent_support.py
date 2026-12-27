@@ -1,10 +1,10 @@
 """Paths, patched variants and the C build used by the Incoherent Nightmare tests."""
 
-import os
 import pathlib
 import subprocess
 
 from gen_incoherent import generate
+import mos
 from transliterate import build
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -62,7 +62,7 @@ def build_prg(psid, out_dir):
     (out_dir / "incoherent_data.h").write_text(generate(psid), encoding="ascii")
     prg = out_dir / "incoherent.prg"
     subprocess.run(
-        [os.environ.get("CC", "mos-c64-clang"), "-Os", f"-I{out_dir}", "-o", prg]
+        mos.command(f"-I{out_dir}", "-o", prg)
         + [f"-I{DRIVER}", str(ROOT / "src" / "incoherent.c")]
         + [str(DRIVER / "driver.c")],
         check=True,

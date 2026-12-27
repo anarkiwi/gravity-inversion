@@ -5,8 +5,6 @@ self-modifying copies. The generated C must match its SID writes exactly, and sh
 routine, need no more than three functions, and no gotos or flags (every body is structured).
 """
 
-import os
-import pathlib
 import subprocess
 
 import pytest
@@ -14,12 +12,13 @@ from jennings.acme import assemble
 
 import csyntax
 import fuzzplayer
+import mos
 import sidtrace
 from _lifts import FUZZ
 from recovery.traversal import arguments, walk
 from transliterate import code, trap_source, transliterate
 
-DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
+DRIVER = mos.C64
 FRAMES = 200
 IDEAL_FUNCTIONS = 3
 EXTRA_FUNCTIONS = {"brk": 1, "inlineargs": 1}
@@ -44,7 +43,7 @@ def test_exact(player, tmp_path):
     (tmp_path / "gen.h").write_text(unit.header, encoding="utf-8")
     prg = tmp_path / "fuzz.prg"
     subprocess.run(
-        [os.environ.get("CC", "mos-c64-clang"), "-Os", f"-I{tmp_path}", f"-I{DRIVER}"]
+        mos.command(f"-I{tmp_path}", f"-I{DRIVER}")
         + ["-o", prg, tmp_path / "fuzz.c", trap_source(tmp_path), DRIVER / "driver.c"],
         check=True,
     )

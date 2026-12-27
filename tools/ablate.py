@@ -23,6 +23,7 @@ from tqdm import tqdm
 
 import accessors
 import csyntax
+import mos
 from cflow import (
     Flow,
     RET,
@@ -536,9 +537,7 @@ class Ablation:  # pylint: disable=too-many-instance-attributes
         prg = src.with_suffix(".prg")
         subprocess.run(
             [
-                self.cc,
-                "-Os",
-                *self.flags,
+                *mos.command(*self.flags),
                 *flags,
                 f"-I{self.work}",
                 f"-I{DRIVER}",

@@ -1,10 +1,10 @@
 """Paths, the C build and patched variants used by the Ghouls'n'Ghosts tests."""
 
-import os
 import pathlib
 import subprocess
 
 from gen_ghouls import BLOCK_DST, BLOCK_LEN, BLOCK_SRC, generate
+import mos
 from sidtrace import patched, psid_parts
 from transliterate import build
 
@@ -25,7 +25,7 @@ def build_prg(psid, out_dir):
     (out_dir / "ghouls_data.h").write_text(generate(psid), encoding="ascii")
     prg = out_dir / "ghouls.prg"
     subprocess.run(
-        [os.environ.get("CC", "mos-c64-clang"), "-Os", f"-I{out_dir}", "-o", prg]
+        mos.command(f"-I{out_dir}", "-o", prg)
         + [f"-I{DRIVER}", str(ROOT / "src" / "ghouls.c"), str(DRIVER / "driver.c")],
         check=True,
     )

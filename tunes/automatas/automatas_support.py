@@ -1,10 +1,10 @@
 """Paths and the C build used by the Automatas tests."""
 
-import os
 import pathlib
 import subprocess
 
 from gen_automatas import generate
+import mos
 from transliterate import build
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -21,7 +21,7 @@ def build_prg(psid, out_dir):
     (out_dir / "automatas_data.h").write_text(generate(psid), encoding="ascii")
     prg = out_dir / "automatas.prg"
     subprocess.run(
-        [os.environ.get("CC", "mos-c64-clang"), "-Os", *CFLAGS, f"-I{out_dir}"]
+        mos.command(*CFLAGS, f"-I{out_dir}")
         + ["-o", prg, f"-I{DRIVER}", str(ROOT / "src" / "automatas.c")]
         + [str(DRIVER / "driver.c")],
         check=True,

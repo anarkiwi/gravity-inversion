@@ -36,7 +36,9 @@ lifted once from every song's start state (once a player, where songs run differ
 the lift's proof, init runs on the host per song and its I/O writes
 are replayed by the prologue, never translated. Each other song `K` of the header gets its own
 header and `build/songK/gen.prg` (`build/songs` lists them). Each unit's bitcode is linked into
-one module (`build/gen.bc`) that is optimized as one file is. `make check` compares it with sidtrace too, the reference run
+one module (`build/gen.bc`) that is optimized as one file is. Every C64 build but the `-O0` ones
+takes its flags from `c64/mos.cfg`; `-replexitval=never` there stops LLVM's induction variable pass
+replacing a value a loop computes by a closed form, which may multiply, in software on the 6502. `make check` compares it with sidtrace too, the reference run
 under the translation's overrun rule (`build/gen/overruns.json`: the sites the rule bounds), and
 fails where a site's rule replaces a read of song data (`build/gen/song_data.json`: bytes play
 reads, minus those it may write and its instructions') on the original played without it. The

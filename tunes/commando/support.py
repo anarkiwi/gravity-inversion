@@ -1,10 +1,10 @@
 """Paths, song variants and the C builds used by the Commando tests."""
 
-import os
 import pathlib
 import subprocess
 
 from gen_data import generate
+import mos
 from sidtrace import psid_parts
 from transliterate import build
 
@@ -37,7 +37,7 @@ def patched(psid, labels, patches):
 
 def _cc(prg, include, source):
     subprocess.run(
-        [os.environ.get("CC", "mos-c64-clang"), "-Os", f"-I{include}", "-o", prg]
+        mos.command(f"-I{include}", "-o", prg)
         + [f"-I{DRIVER}", str(source), str(DRIVER / "driver.c")],
         check=True,
     )

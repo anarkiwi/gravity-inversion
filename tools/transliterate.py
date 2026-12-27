@@ -40,6 +40,7 @@ from vagrant_moses.memmap import VOLATILE
 import csyntax
 import interrupt_lift
 import interrupt_play
+import mos
 import playerlayout
 import runscope
 from answers import io_mapped
@@ -55,7 +56,7 @@ from sidtrace import (
     psid_parts,
 )
 
-DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
+DRIVER = mos.C64
 #: The write bit of a key of jennings' access log (``pc << 17 | write << 16 | addr``).
 STORE = np.uint64(1 << 16)
 #: The windows ROM is read through, each with the `$01` bits that all set map it in.
@@ -781,13 +782,7 @@ def compile_prg(units, name="gen", flags=()):
     file is; symbols in PRG.elf."""
     out = pathlib.Path(units[0]).parent
     prg, module = out / f"{name}.prg", out / f"{name}.bc"
-    cc = [
-        os.environ.get("CC", "mos-c64-clang"),
-        "-Os",
-        *flags,
-        f"-I{out}",
-        f"-I{DRIVER}",
-    ]
+    cc = mos.command(*flags, f"-I{out}", f"-I{DRIVER}")
     bcs = [f"{u}.bc" for u in units]
     for unit, bc in zip(units, bcs):
         subprocess.run([*cc, *UNIT, "-o", bc, unit], check=True)

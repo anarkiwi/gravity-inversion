@@ -1,12 +1,12 @@
 """SWP music data of the Emomyst PSID: layout, patching, and the C build."""
 
-import os
 import pathlib
 import subprocess
 from typing import NamedTuple
 
 from pypsid import parse_sid_header
 
+import mos
 from sidtrace import psid_parts
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -86,7 +86,7 @@ def build_prg(psid, gen, out_dir):
     (out_dir / "emomyst_data.h").write_text(gen.generate(psid), encoding="ascii")
     prg = out_dir / "emomyst.prg"
     subprocess.run(
-        [os.environ.get("CC", "mos-c64-clang"), "-Os", f"-I{out_dir}", "-o", prg]
+        mos.command(f"-I{out_dir}", "-o", prg)
         + [f"-I{DRIVER}", str(ROOT / "src" / "emomyst.c"), str(DRIVER / "driver.c")],
         check=True,
     )

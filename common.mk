@@ -7,11 +7,12 @@ B := build
 ifeq ($(origin CC),default)
 CC := mos-c64-clang
 endif
-CFLAGS := -Os -Wall -Wextra -Werror
+MOSCFG := $(ROOT)/c64/mos.cfg
+CFLAGS := --config=$(MOSCFG) -Wall -Wextra -Werror
 PY := PYTHONPATH=$(ROOT)/tools$(if $(PYTHONPATH),:$(PYTHONPATH)) python3
 UNIT := -flto -Xclang -disable-llvm-passes -c
 MERGE := -flto -r -nostdlib -Wl,--lto-O0,--lto-emit-llvm
-DRIVER := $(ROOT)/c64/driver.c $(ROOT)/c64/driver.h
+DRIVER := $(ROOT)/c64/driver.c $(ROOT)/c64/driver.h $(MOSCFG)
 SONGLENGTHS := $(FIX)/DOCUMENTS/Songlengths.md5
 SONGLENGTHS_URL := https://www.hvsc.c64.org/download/C64Music/DOCUMENTS/Songlengths.md5
 SONGLENGTHS_MD5 := 44943c7ba2dcdd04cf2ddd169244d0c5
@@ -68,7 +69,7 @@ $(B)/gen/units $(B)/gen/$(TUNE).h $(B)/gen/cgen_trap.c $(B)/gen/overruns.json $(
 
 # Each unit's bitcode with one song's header, left for the whole program's optimization, linked
 # into one module (tools/transliterate.py UNIT and MERGE): the PRG is optimized as one file is.
-%/gen.bc: %/gen/units
+%/gen.bc: %/gen/units $(MOSCFG)
 	for u in $$(cat $*/gen/units); do \
 	  $(CC) $(CFLAGS) $(CFLAGS_TUNE) -I$*/gen -I$(ROOT)/c64 $(UNIT) -o $$u.bc $$u || exit 1; \
 	done

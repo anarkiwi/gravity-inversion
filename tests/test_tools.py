@@ -13,6 +13,7 @@ import pytest
 
 from jennings_handler import playcoverage as disasm
 import lifterstamp
+import mos
 import mutate
 import owners
 import sidtrace
@@ -128,7 +129,7 @@ def test_sizes(tmp_path, capsys):
     )
     driver = constructs.ROOT / "c64"
     subprocess.run(
-        [os.environ.get("CC", "mos-c64-clang"), "-Os", f"-I{driver}", "-o"]
+        mos.command(f"-I{driver}", "-o")
         + [tmp_path / "empty.prg", src, driver / "driver.c"],
         check=True,
     )
