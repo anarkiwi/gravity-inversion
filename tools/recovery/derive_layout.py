@@ -7,6 +7,7 @@ import sys
 from tqdm import tqdm
 from recovery.index_flow import Flow, transient
 from recovery.layout_types import infer
+from recovery.traversal import reachable
 
 
 def copies(flow):
@@ -17,18 +18,6 @@ def copies(flow):
             links[key].update(o.cell for o in terms if not o.change and o.cell != key)
     links.update(flow.sites.slots)
     return links
-
-
-def ancestors(links, key):
-    """Transitive provenance across direct storage copies."""
-    seen = set()
-    todo = [key]
-    while todo:
-        item = todo.pop()
-        if item not in seen:
-            seen.add(item)
-            todo.extend(links.get(item, ()))
-    return seen
 
 
 def selectors(flow, tables):
@@ -78,8 +67,8 @@ def split_pairs(flow, links, keys):
     for lo, hi in addresses:
         if lo != hi and lo in flow.types and hi in flow.types:
             pairs.add((lo, hi))
-        for low in ancestors({**passive, lo: links.get(lo, ())}, lo):
-            for high in ancestors({**passive, hi: links.get(hi, ())}, hi):
+        for low in reachable({**passive, lo: links.get(lo, ())}, [lo]):
+            for high in reachable({**passive, hi: links.get(hi, ())}, [hi]):
                 if (
                     low != high
                     and low in keys
@@ -102,8 +91,8 @@ def groups(flow, pairs, keys, tables, links):
         if words:
             for term in words:
                 low, high = term.split("|")
-                for a in ancestors(links, low):
-                    for b in ancestors(links, high):
+                for a in reachable(links, [low]):
+                    for b in reachable(links, [high]):
                         buckets["word", a, b].add(name)
         else:
             for index in indices:

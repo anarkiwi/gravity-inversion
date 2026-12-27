@@ -60,6 +60,8 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
   it, and what a tune's facts cost.
 - [Lift studies](docs/liftstudy.md) use Stoneburner to compare candidate stacks on frozen player families and rank unresolved metric conflicts.
 - [Cursor recovery](docs/cursor-study.md) identifies indexed state, advances and sentinel branches in frozen C lifts.
+- [SID dependencies](docs/sidanalysis.md): the registers each statement of generated C reaches, the player state
+  and arithmetic behind them, and display names for both.
 - [Reading copies over an archive](docs/corpus-reading.md) validates each reading copy by object identity or a C64 run and reports what stays unnamed.
 - [Graph attribution](docs/attribution.md) ranks recurring C constructs by readability cost and links each example to its syntax and control flow.
 - [Triage](docs/triage.md): the procedure from a failing or drifting gate to attributed
@@ -90,6 +92,7 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/flowgraph.py`, `tools/flowsegment.py`, `tools/condition.py` | value-flow graph of generated C (`tools/irflow.py`), its state machines, and per player family the lift and trace check ([docs/flowgraph.md](docs/flowgraph.md)) |
 | `tools/residue.py` | residue census: each site where generated C keeps the 6502's machine model, against `tests/residue_manifest.json` ([docs/residue.md](docs/residue.md)) |
 | `tools/readability.py` | the generated C whose readability defects (wayward-eagle's census) `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md)) |
+| `tools/sidanalysis/`, `tools/reading.py` | SID register taint, player state and recurring arithmetic of generated C (`python -m sidanalysis`); the annotated reading copy ([docs/sidanalysis.md](docs/sidanalysis.md)) |
 | `tools/wordmath.py` | 16-bit arithmetic the generated C still does in bytes, the `wordmath` metric `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md#word-arithmetic)) |
 | `tools/prgsize.py` | each generated tune's PRG bytes, the `prg` metric `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md#prg-bytes)) |
 | `tools/codemetrics.py` | each generated tune's code information (LZMA bytes, alone and over a hand rewrite's), redundancy and lift bytes per executed instruction, the `codemetrics` metric `virtuous-cycles.toml` ratchets, and their spread over compilers ([docs/codemetrics.md](docs/codemetrics.md)) |
