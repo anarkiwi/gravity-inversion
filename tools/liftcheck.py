@@ -74,9 +74,10 @@ def census(paths, includes):
     and statements of one of their functions."""
     args = ["wayward-eagle", "census", "--json"]
     args += [x for d in includes for x in ("-I", str(d))]
-    r = subprocess.run(
-        [*args, *map(str, paths)], capture_output=True, text=True, check=True
-    )
+    with accessors.counted(paths) as copies:
+        r = subprocess.run(
+            [*args, *map(str, copies)], capture_output=True, text=True, check=True
+        )
     out = {}
     for v in json.loads(r.stdout).values():
         for k, n in v["counts"].items():

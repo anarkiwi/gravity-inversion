@@ -1,7 +1,8 @@
 # Function complexity
 
 `tools/fcomplex.py C...` scores generated C by clang-tidy's
-`readability-function-cognitive-complexity` (SonarSource's cognitive complexity, threshold 0):
+`readability-function-cognitive-complexity` (SonarSource's cognitive complexity, threshold 0), the lifter's accessors counted as
+[single accesses](readability.md#accessors):
 per file its total, nesting penalty, gotos and number of functions scoring above 0, and its most complex functions.
 
     python tools/fcomplex.py tunes/*/build/gen/*.c --top 5

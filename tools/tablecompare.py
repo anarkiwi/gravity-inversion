@@ -17,6 +17,7 @@ import tomllib
 from tqdm import tqdm
 from wayward_eagle.adapter import adapter
 
+import accessors
 import liftcheck
 import tabletruth
 import transliterate
@@ -85,7 +86,7 @@ def readability(psid, tables, out, name):
     combine = READABILITY["combine"]
     options = {
         **READABILITY,
-        "files": [str(out / f"{name}.c")],
+        "files": [str(accessors.copy_typed(out / f"{name}.c", out / "typed"))],
         "include": [str(out), str(transliterate.DRIVER)],
         "combine": {k: w for k, w in combine.items() if k != "opacity"},
     }

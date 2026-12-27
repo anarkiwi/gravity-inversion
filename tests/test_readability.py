@@ -3,6 +3,7 @@
 import subprocess
 import tomllib
 
+import pytest
 from wayward_eagle.adapter import adapter
 
 import readability
@@ -20,16 +21,20 @@ def test_generate_writes_c_and_header(tmp_path):
     assert (tmp_path / "reading" / path.name).is_file()
 
 
-def test_ratchet_config_counts_the_generated_c(tmp_path):
-    """The ratchet's adapter options give each generated file's classes and complexity."""
+@pytest.mark.parametrize(
+    "name, view", [("readability", "typed"), ("bytewise", "bytes")]
+)
+def test_ratchet_config_counts_the_generated_c(tmp_path, name, view):
+    """Each view's adapter options give each generated file's classes and complexity."""
     targets = ["fuzz-loop-0", "fuzz-jsr3-0"]
     readability.main([*targets, "--out", str(tmp_path), "-j", "2", "--no-reading"])
     assert not (tmp_path / "reading").exists()
     cfg = tomllib.loads((ROOT / "virtuous-cycles.toml").read_text(encoding="utf-8"))
-    metric = next(m for m in cfg["metric"] if m["name"] == "readability")
+    metric = next(m for m in cfg["metric"] if m["name"] == name)
     assert metric["adapter"] == "wayward-census"
-    options = dict(metric["options"], files=[str(tmp_path / "*.c")])
-    options["include"] = [str(tmp_path), str(ROOT / "c64")]
+    assert metric["options"]["files"] == [f"out/readability/{view}/*.c"]
+    options = dict(metric["options"], files=[str(tmp_path / view / "*.c")])
+    options["include"] = [str(tmp_path / view), str(ROOT / "c64")]
     got = adapter(options)
     assert got["fuzz-loop-0:goto"] == 0
     assert got["fuzz-jsr3-0:cognitive-complexity"] > 0

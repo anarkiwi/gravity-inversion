@@ -121,7 +121,7 @@ only a whole tune shows the symptom that is a finding ([Fixture gaps](#fixture-g
 ### Y5 readability over budget
 
 1. `python3 tools/readability.py <tune> --report`: each key's value against its budget.
-2. Sites: `wayward-eagle census --json -I out/readability -I c64 out/readability/<tune>.c`
+2. Sites: `wayward-eagle census --json -I out/readability/typed -I c64 out/readability/typed/<tune>.c`
    (`(class, function, line, detail)` per site); complexity by function and construct:
    `python3 tools/fcomplex.py out/readability/<tune>.c --top 10`.
 3. Function to code: `info["provenance"]["functions"][name]["pcs"]`, `gotos` (`[from, to]`),
