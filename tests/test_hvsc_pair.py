@@ -1,6 +1,7 @@
 """Verify the paired sweep: device loads, outcomes, the lone rerun and two real stacks."""
 
 import json
+import sqlite3
 from types import SimpleNamespace
 
 import pytest
@@ -259,4 +260,31 @@ def test_sweep(hvsc, tmp_path, capsys):
     with pytest.raises(SystemExit):
         pair.main([*args, "--out", str(out), "--also", "none.sid", *more[:2]])
     with pytest.raises(SystemExit):
-        pair.main([*args, "--out", str(out)])
+        pair.main([*args, "--out", str(out), *more[:2], "--stack", "C="])
+
+
+def test_release_ahead(hvsc, tmp_path):
+    """The release alone leaves rows and no report; the pair run after it keeps them, those of
+    its lifts included, and lifts the candidate's alone."""
+    root, catalog, _ = hvsc
+    args = [str(root), "--catalog", str(catalog), "--tunes", "2", "--seconds", "0.1"]
+    args += ["--timeout", "100", "--jobs", "2", "--out", str(tmp_path / "o")]
+    args += ["--stack", "A="]
+    assert pair.main(args) == 0
+    assert not (tmp_path / "o" / "report.json").exists()
+
+    def rows():
+        with sqlite3.connect(tmp_path / "o" / "results.sqlite") as db:
+            return set(db.execute("select * from rows"))
+
+    ahead = rows()
+    assert {(s[0], stage) for s, stage, *_ in ahead} == {
+        ("A", "loads"),
+        ("A", "lift"),
+        ("A", "replay"),
+    }
+    assert pair.main([*args, "--stack", "B="]) == 0
+    added = rows() - ahead
+    assert ahead <= rows() and {s[0] for s, *_ in added} == {"B"}
+    got = json.loads((tmp_path / "o" / "report.json").read_text(encoding="utf-8"))
+    assert got["table"] == [["exact", "exact", 2]]

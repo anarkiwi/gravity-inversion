@@ -12,7 +12,6 @@ import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from concurrent.futures import TimeoutError as FutureTimeout
-from functools import partial
 import hashlib
 import importlib
 import json
@@ -320,7 +319,11 @@ def _parser():
     ap.add_argument("--catalog", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument(
-        "--stack", action="append", required=True, metavar="NAME=[DIR[:DIR]]"
+        "--stack",
+        action="append",
+        required=True,
+        metavar="NAME=[DIR[:DIR]]",
+        help="the release then the candidate, or the release alone to lift it ahead",
     )
     ap.add_argument("--tunes", type=int, required=True, help="the sample's size")
     ap.add_argument(
@@ -374,13 +377,22 @@ def settle(path, config):
 
 
 def sweep(args, stacks, results, named):
-    """The report of the sample of `args` and the `named` tunes, lifting what lacks a row."""
+    """The report of the sample of `args` and the `named` tunes, each stack lifting the tunes
+    it lacks a row of; None of a single stack, whose rows a later pair is judged against.
+    """
     kept, aside = screen(args, stacks[0], results, args.tunes)
     tunes = named | kept
-    done = [results.get(s.key, "lift") for s in stacks]
-    work = [e for e in tunes.items() if not all(e[0] in rows for rows in done)]
-    for _, rows in stream(partial(pair, args, stacks), work, args.jobs, "pairs"):
+    done = {s: results.get(s.key, "lift") for s in stacks}
+    lacks = {t: [s for s in stacks if t not in done[s]] for t in tunes}
+    work = [e for e in tunes.items() if lacks[e[0]]]
+
+    def lifted(entry):
+        return pair(args, lacks[entry[0]], entry)
+
+    for _, rows in stream(lifted, work, args.jobs, "pairs"):
         results.put(rows)
+    if len(stacks) == 1:
+        return None
     alone(args, stacks, results, tunes, named)
     return {
         "stacks": {s.key: s.identity.splitlines() for s in stacks},
@@ -393,8 +405,8 @@ def main(argv=None):
     """Run or resume the sweep and write OUT/report.json; exit 1 where a pair got worse."""
     ap = _parser()
     args = ap.parse_args(argv)
-    if len(args.stack) != 2:
-        ap.error("give two stacks")
+    if len(args.stack) > 2:
+        ap.error("give one or two stacks")
     for name in CACHES:
         os.environ.pop(name, None)
     os.environ["TQDM_DISABLE"] = "1"
@@ -423,6 +435,8 @@ def main(argv=None):
         for stack in stacks:
             stack.stop()
         shutil.rmtree(args.out / "warm", ignore_errors=True)
+    if got is None:
+        return 0
     path = args.out / "report.json"
     path.write_text(json.dumps(got, indent=1) + "\n", encoding="utf-8")
     show(got)
