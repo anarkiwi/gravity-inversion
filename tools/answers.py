@@ -42,7 +42,7 @@ class Answers:
     def __call__(self, mpu, _, log):
         mem, state, last = mpu.memory, State(MODEL), [()]
         spans = [a for lo, hi in mm.VOLATILE for a in range(lo, hi)]
-        ram = {a: mem[a] for a in spans}
+        ram = bytearray(memoryview(mem))
 
         def read(addr):
             if not io_mapped(mem[0], mem[1]):

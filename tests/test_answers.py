@@ -20,9 +20,9 @@ def _tune(*play):
     return write_psid(load=0x1000, init=0x1000, play=PLAY, image=image)
 
 
-def _heard(data, seed=0):
+def _heard(data, seed=0, **kw):
     one = Answers(seed)
-    sidtrace.trace_psid(data, CALLS, observe=one)
+    sidtrace.trace_psid(data, CALLS, observe=one, **kw)
     return one.accesses(CALLS + 1)
 
 
@@ -104,6 +104,15 @@ def test_ram_below_the_devices_is_memory():
     assert set(at) == {0x1005, 0x1008}
     assert not underlay.uses_ram([facts], underlay.Port(frozenset(range(8))), VOLATILE)
     assert underlay.uses_ram([facts], transliterate.C64, VOLATILE)
+
+
+@pytest.mark.parametrize("addr", [0xD012, 0xD41B, 0xD41C, 0xD43B, 0xD7FC])
+def test_ram_below_a_readable_register_holds_what_was_loaded(addr):
+    """lda #$34: sta $01: ldx addr: lda #$37: sta $01: stx $d400: rts, on two loaded bytes."""
+    load = "ae" + addr.to_bytes(2, "little").hex()
+    data = _tune(*bytes.fromhex(f"a9348501{load}a93785018e00d460"))
+    for value in (0x1F, 0xE0):
+        assert _heard(data, poke={addr: value})[1:] == [[(0, value)]] * CALLS
 
 
 def test_init_replays_device_writes_alone():
