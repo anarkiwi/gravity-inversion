@@ -4,6 +4,7 @@ Each reader turns a PSID into a truth record in ``tools/gtruth.py``'s region sch
 tables a tracker library places for it; docs/validation.md lists the fields they add.
 """
 
+import functools
 import os
 import pathlib
 import sys
@@ -231,18 +232,26 @@ def _defmon_song(img, facts, tune):
     return regs
 
 
-def defmon(psid):
-    """automatas: the tables ``pydefmon`` places for a defMON replay."""
-    from pydefmon import DefmonPlayer, Tune, spec
+@functools.lru_cache(maxsize=1)
+def defmon_facts(psid):
+    """``(replay image, memory, play's entry, build facts)`` of a defMON replay."""
+    from pydefmon import DefmonPlayer, spec
     from pydefmon.defmon_player import replay_image
 
-    steps = _steps(3, "pydefmon")
     img = replay_image(psid)
     player = DefmonPlayer(img)
     mem = bytes(player.memory)
     base = spec.entry_base(mem, player.entry)
-    facts = spec.build_facts(mem, base, player.entry)
-    tune = Tune.from_replay(mem, base, player.entry)
+    return img, mem, player.entry, spec.build_facts(mem, base, player.entry)
+
+
+def defmon(psid):
+    """automatas: the tables ``pydefmon`` places for a defMON replay."""
+    from pydefmon import Tune
+
+    steps = _steps(3, "pydefmon")
+    img, mem, entry, facts = defmon_facts(psid)
+    tune = Tune.from_replay(mem, facts.base, entry)
     steps.update()
     regs, bad = _defmon_player(mem, facts)
     steps.update()
@@ -280,15 +289,20 @@ GT2_TABLES = (
 GT2_SPEED = ("mt_speedlefttbl", "mt_speedrighttbl")
 
 
-def _gt2_player(sym, code, mem, channels):
-    """GoatTracker 2's jump tables, funktempo table and channel variables, and the jump
-    entries that are not their handlers' low bytes."""
-    labels = sorted(
+def gt2_ends(sym, code):
+    """``{label: end}`` of player.s' labels ``sym`` in ``code``, each up to the next."""
+    at = sorted(
         (v, k)
         for k, v in sym.items()
         if k.startswith("mt_") and isinstance(v, int) and code[0] <= v < code[1]
     )
-    after = {k: n for (_, k), (n, _) in zip(labels, labels[1:] + [(code[1], "")])}
+    return {k: n for (_, k), (n, _) in zip(at, at[1:] + [(code[1], "")])}
+
+
+def _gt2_player(sym, code, mem, channels):
+    """GoatTracker 2's jump tables, funktempo table and channel variables, and the jump
+    entries that are not their handlers' low bytes."""
+    after = gt2_ends(sym, code)
     regs, bad = [], []
     for name, (prefix, cmds) in GT2_JUMPS.items():
         targets = [sym[prefix + c] for c in cmds.split()]
@@ -317,7 +331,7 @@ def _gt2_player(sym, code, mem, channels):
     return regs, bad
 
 
-def _gt2_song(lay, mem):
+def gt2_song(lay, mem):
     """GoatTracker 2's song tables of a ``PackedLayout``."""
     from pygoattracker.packed import packed_orderlist, pattern_rows
 
@@ -352,21 +366,30 @@ def _gt2_song(lay, mem):
     return regs
 
 
+@functools.lru_cache(maxsize=1)
+def gt2_found(psid):
+    """``(model, binding)``: ``decompile_sid``'s model of a packed GoatTracker 2 tune and
+    ``gt2spec``'s match of its player."""
+    os.environ.setdefault("PYSID_TUNECACHE", str(ROOT / "fixtures" / "tunecache"))
+    from pygoattracker import decompile_sid, gt2spec
+
+    model = decompile_sid(psid)
+    return model, gt2spec.binder(model).match(model.image.mem)
+
+
 def goattracker(psid):
     """incoherent: the tables ``pygoattracker`` places for a packed GoatTracker 2 tune:
     ``decompile_sid``'s layout for the song data, ``gt2spec`` labels for the player's.
     """
-    os.environ.setdefault("PYSID_TUNECACHE", str(ROOT / "fixtures" / "tunecache"))
-    from pygoattracker import decompile_sid, gt2spec
+    from pygoattracker import gt2spec
 
     steps = _steps(3, "pygoattracker")
-    model = decompile_sid(psid)
+    model, found = gt2_found(psid)
     lay, mem = model.info.layout, bytes(model.image.mem)
     steps.update()
-    found = gt2spec.binder(model).match(model.image.mem)
     regs, bad = _gt2_player(found.symbols, model.info.code, mem, lay.channels)
     steps.update()
-    rec = finish("pygoattracker", psid, regs + _gt2_song(lay, mem), mem, bad)
+    rec = finish("pygoattracker", psid, regs + gt2_song(lay, mem), mem, bad)
     steps.update()
     steps.close()
     clear = {
@@ -393,7 +416,8 @@ SW_EXPTABH_ZEROS = 11
 SW_CHORD_ENDS = (0x7E, 0x7F)
 
 
-def _sw_found(data):
+@functools.lru_cache(maxsize=1)
+def sw_found(data):
     """``(names, mem)``: pysidwizard's playspec binding of the player, else the names each
     binder stage matches, and the memory init leaves."""
     from pysidtracker import SidImage
@@ -429,6 +453,7 @@ def _sw_found(data):
     return dict(scan.found), mem
 
 
+@functools.lru_cache(maxsize=1)
 def _sw_located(data):
     """pysidwizard's accepted ``(Layout, tables)`` for ``data``."""
     import pysidwizard.sidreader as sr
@@ -473,7 +498,7 @@ def _sw_idioms(mem):
     return out, at
 
 
-def _sw_player(found, mem):
+def sw_player(found, mem):
     """The SID-Wizard player's own tables and per-voice variables, and the ADSR_EXPTB found
     elsewhere than right before EXPTABH."""
     from pysidwizard import playspec as ps
@@ -512,11 +537,12 @@ def _sw_player(found, mem):
     return out + idioms, bad
 
 
-def _sw_tempo_chords(lay, mem):
+def sw_tempo_chords(data, mem):
     """The chord and tempo tables of a SWP layout, and the chord pointers that are not the
     chords' starts."""
     import pysidwizard.sidreader as sr
 
+    lay, _ = _sw_located(data)
     swp = {
         n: lay.ptr_base + (mem[lay.ptr_base + p] | mem[lay.ptr_base + p + 1] << 8)
         for n, p in sr._SWP_TABLE_OFFSETS.items()
@@ -543,7 +569,7 @@ def _sw_tempo_chords(lay, mem):
     ], bad
 
 
-def _sw_song(data, mem):
+def sw_song(data):
     """The song data of the layout pysidwizard's reader accepts."""
     import pysidwizard.sidreader as sr
 
@@ -574,10 +600,9 @@ def _sw_song(data, mem):
         out.append(region(f"SEQUENCE{k}", start, end - start, source=src))
     ends = [(a, sr._stream_end(byte, a, "pattern")) for a in pats]
     out.append(stream("patterns", ends, [lay.ptn_lo + 1], f"{src}: pattern grammar"))
-    bodies = sorted(set(insts)) + [lay.chord_base]
+    bodies = sorted(set(insts)) + [lay.chord_base or lay.end]
     out.append(stream("instruments", list(zip(bodies, bodies[1:])), [lay.inst_lo], src))
-    regs, bad = _sw_tempo_chords(lay, mem)
-    return out + regs, bad
+    return out
 
 
 def sidwizard(psid):
@@ -585,13 +610,15 @@ def sidwizard(psid):
     layout for the song data, its playspec binder and player.asm idioms for the player's.
     """
     steps = _steps(2, "pysidwizard")
-    found, mem = _sw_found(psid)
-    player, bad = _sw_player(found, mem)
+    found, mem = sw_found(psid)
+    player, bad = sw_player(found, mem)
     steps.update()
-    song, bad2 = _sw_song(psid, mem)
+    song = sw_song(psid)
+    chords, bad2 = sw_tempo_chords(psid, mem)
     steps.update()
     steps.close()
-    return grouped(finish("pysidwizard", psid, player + song, mem, bad + bad2), [])
+    regs = player + song + chords
+    return grouped(finish("pysidwizard", psid, regs, mem, bad + bad2), [])
 
 
 V6 = "FXDRIVER version 6 (08/07/1988)"

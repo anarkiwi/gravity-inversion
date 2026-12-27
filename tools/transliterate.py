@@ -40,6 +40,7 @@ from vagrant_moses.memmap import VOLATILE
 import csyntax
 import interrupt_lift
 import interrupt_play
+import playerlayout
 import runscope
 from answers import io_mapped
 from sidtrace import (
@@ -644,6 +645,7 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
         proof=facts,
         synthetic=paths,
         under=under(states, play, one.held, facts),
+        layout=playerlayout.layout(psid),
         **({} if tables is None else {"tables": tables}),
         **path,
     )
