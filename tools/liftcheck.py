@@ -87,12 +87,15 @@ def census(paths, includes):
     return out
 
 
-def replay(psid, prg, frames, sites):
-    """`OK` or the first mismatch of `prg`'s SID writes against `psid` under `sites`."""
+def replay(psid, prg, frames, sites, dropped=()):
+    """`OK` or the first mismatch of `prg`'s SID accesses against `psid` under `sites`, but for
+    the reads `dropped`."""
     song = sidtrace.default_song(psid)
-    _, writes, bad = sidtrace.compare(psid, str(prg), frames, song, sites)
+    _, writes, bad = sidtrace.compare(
+        psid, str(prg), frames, song, sites, dropped=dropped
+    )
     if bad is None:
-        return f"OK {frames} frames, {writes} writes"
+        return f"OK {frames} frames, {writes} accesses"
     return f"MISMATCH frame {bad[0]} write {bad[1]}"
 
 
@@ -126,7 +129,9 @@ def measure(d, psid, frames):
         prg = transliterate.compile_prg(paths)
     ov = d / "overruns.json"
     sites = json.loads(ov.read_text("utf-8")) if ov.exists() else ()
-    out["sidtrace"] = replay(psid, prg, frames, sites)
+    reads = d / "reads.json"
+    dropped = sidtrace.read_dropped(reads if reads.exists() else None)
+    out["sidtrace"] = replay(psid, prg, frames, sites, dropped)
     play = play_units(paths)
     out["cognitive"] = fcomplex.score(play)["total"]["cognitive"]
     counts = census(play, [d, transliterate.DRIVER])
@@ -302,6 +307,7 @@ def lift(psid, out, tables=None):
     (out / "units").write_text("".join(f"{p}\n" for p in paths), "utf-8")
     (out / "overruns.json").write_text(json.dumps(info["overruns"]), "utf-8")
     (out / "song_data.json").write_text(json.dumps(info.get("song_data")), "utf-8")
+    (out / "reads.json").write_text(json.dumps(info["reads"]), "utf-8")
     bounds = {"tables": extent_bounds(info.get("extents")), "starts": info["starts"]}
     bounds["songs"] = list(info["headers"])
     (out / "bounds.json").write_text(json.dumps(bounds), "utf-8")

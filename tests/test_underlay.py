@@ -171,7 +171,7 @@ def fixture_orbits(monkeypatch):
 def test_another_refusal_is_kept(orbits):
     """Play that loads a device, its port left alone, is refused over every call, with no
     orbit of every call run."""
-    data, _ = _tune("lda $d41b\n sta $d400\n rts")
+    data, _ = _tune("lda $d012\n sta $d400\n rts")
     with pytest.raises(runfacts.Unproven, match="loads a volatile address"):
         _facts(data, None)
     assert orbits and None not in orbits

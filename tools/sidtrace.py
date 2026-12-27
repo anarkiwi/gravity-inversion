@@ -197,6 +197,14 @@ def loop_frame(psid, posoff, limit):
     return max(wrapped.values())
 
 
+def read_dropped(path):
+    """The instructions whose reads the translation of the reads.json at `path` does not make;
+    none without a path."""
+    if not path:
+        return ()
+    return json.loads(pathlib.Path(path).read_text(encoding="utf-8"))["dropped"]
+
+
 def read_sites(path):
     """The overrun sites (deity-informant's `info["overruns"]`) of a translation's JSON at
     `path` (`make`'s `build/gen/overruns.json`); none without a path."""
@@ -377,6 +385,10 @@ def main(argv=None):
         "rule replaces a read of it on the original fails",
     )
     ap.add_argument(
+        "--reads",
+        help="the reads of the original the translation does not make (JSON, `info['reads']`)",
+    )
+    ap.add_argument(
         "--song-prg",
         nargs=2,
         action="append",
@@ -391,7 +403,7 @@ def main(argv=None):
         default=[],
         metavar=("SONG", "DIR"),
         help="0-based SONG's own lift (a song of another player): the overruns.json and "
-        "song_data.json of DIR in place of --overruns and --song-data",
+        "song_data.json of DIR in place of --overruns and --song-data, its reads.json of --reads",
     )
     args = ap.parse_args(argv)
     prgs = {int(k): path for k, path in args.song_prg}
@@ -412,7 +424,12 @@ def main(argv=None):
                 addr = read_symbol_list(f.read())[args.wrap[1]]
             frames = loop_frame(psid, addr, args.limit)
         frames, writes, bad = compare(
-            psid, prgs.get(song, args.prg), args.times * frames, song, sites
+            psid,
+            prgs.get(song, args.prg),
+            args.times * frames,
+            song,
+            sites,
+            dropped=read_dropped(own / "reads.json" if own else args.reads),
         )
         if bad:
             failed += 1

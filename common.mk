@@ -58,13 +58,13 @@ $(B)/lifter.stamp: FORCE
 # The translation units of one lift a player from the start state of every song it plays: the
 # start song's listed in $(B)/gen/units beside its header; every other song's units and header
 # in its own build directory's gen, those songs listed in $(B)/songs, and those of another
-# player, with their lift's overruns.json and song_data.json, in $(B)/players. TABLES (detected, none or a
+# player, with their lift's overruns.json, song_data.json and reads.json, in $(B)/players. TABLES (detected, none or a
 # declared layout's JSON path, relative to the tune's directory) chooses the lift's tables;
 # LIFT_ARGS its scope (every call unless --scope length or --calls asks: docs/scope.md), the
 # documented lengths those of $(FIX).
-$(B)/gen/units $(B)/gen/$(TUNE).h $(B)/gen/cgen_trap.c $(B)/gen/overruns.json $(B)/gen/song_data.json &: $(PSID) $(ROOT)/tools/transliterate.py $(ROOT)/tools/reading.py $(B)/lifter.stamp $(SONGLENGTHS)
+$(B)/gen/units $(B)/gen/$(TUNE).h $(B)/gen/cgen_trap.c $(B)/gen/overruns.json $(B)/gen/song_data.json $(B)/gen/reads.json &: $(PSID) $(ROOT)/tools/transliterate.py $(ROOT)/tools/reading.py $(B)/lifter.stamp $(SONGLENGTHS)
 	$(PY) $(ROOT)/tools/transliterate.py $< $(B)/gen --header $(TUNE).h --list $(B)/gen/units --overruns $(B)/gen/overruns.json \
-	  --song-data $(B)/gen/song_data.json --song-builds $(B) --hvsc $(FIX) $(LIFT_ARGS) $(READING_ARGS) $(if $(TABLES),--tables $(TABLES))
+	  --song-data $(B)/gen/song_data.json --reads $(B)/gen/reads.json --song-builds $(B) --hvsc $(FIX) $(LIFT_ARGS) $(READING_ARGS) $(if $(TABLES),--tables $(TABLES))
 
 # Each unit's bitcode with one song's header, left for the whole program's optimization, linked
 # into one module (tools/transliterate.py UNIT and MERGE): the PRG is optimized as one file is.
@@ -92,9 +92,9 @@ $(B)/hand-O0.prg: src/$(TUNE).c $(B)/$(TUNE)_data.h $(DRIVER)
 	$(CC) -O0 -Wall -Wextra -Werror $(CFLAGS_TUNE) -I$(B) -I$(ROOT)/c64 -o $@ $< $(ROOT)/c64/driver.c
 
 # Each song the comparison picks against its own PRG.
-check-gen: $(B)/gen.prg gen-songs $(B)/gen/overruns.json $(B)/gen/song_data.json
+check-gen: $(B)/gen.prg gen-songs $(B)/gen/overruns.json $(B)/gen/song_data.json $(B)/gen/reads.json
 	$(PY) $(ROOT)/tools/sidtrace.py $(PSID) $< $(CHECK_ARGS) --overruns $(B)/gen/overruns.json \
-	  --song-data $(B)/gen/song_data.json \
+	  --song-data $(B)/gen/song_data.json --reads $(B)/gen/reads.json \
 	  $$(sed 's,.*,--song-prg & $(B)/song&/gen.prg,' $(B)/songs 2>/dev/null) \
 	  $$(sed 's,.*,--song-lift & $(B)/song&/gen,' $(B)/players 2>/dev/null)
 

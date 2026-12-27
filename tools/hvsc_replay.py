@@ -59,7 +59,12 @@ def compared(source, psid, song, calls, info):
             return {"outcome": made["cause"]}
         try:
             _, writes, bad = sidtrace.compare(
-                psid, str(made["prg"]), calls, song, info["overruns"]
+                psid,
+                str(made["prg"]),
+                calls,
+                song,
+                info["overruns"],
+                dropped=info["reads"]["dropped"],
             )
         except AssertionError as error:
             stop = c64run.STOP.fullmatch(str(error))
