@@ -320,3 +320,31 @@ original altered by its own overrun rule), `trap KIND`, `cycles`, a compile or l
 timeout, with the first call that shows it. The saved C is the readable form, which can
 exceed the C64's memory where the compact build of `tools/liftcheck.py` fits, so a link
 failure is no verdict on the lift.
+
+### Two stacks over one sample
+
+    python3 tools/hvsc_pair.py "$HVSC" --catalog out/all.json --out out/pair \
+        --stack A= --stack B=out/candidate --tunes 10000 --seconds 10 --jobs 8 --keep B
+
+`--stack NAME=[DIR[:DIR]]` names the directories a stack's workers import from first, the
+installed packages after them: a candidate's packages, or the `site-packages` copied out of an
+image, and GI's own `tools` where it needs others. Each tune of the player-balanced order is
+lifted by both stacks in the same slot, one after the other, the order alternating by the tune's
+digest, each for at most `--timeout` seconds of wall time with the worker's imports and compiled
+kernels already loaded. Each lift is then built and replayed against the original as
+`hvsc_replay.py` does, for at most `--calls` calls of every song and `--replay-timeout` seconds a
+tune. `--seconds` holds the lift's scope, and so the replay, to that much play of each song.
+
+- A tune whose original loads a VIC, SID or CIA register or open bus in that time is set aside
+  and the next of the order takes its place. A tune run from its interrupts may load the latches
+  `$DC0D`, `$DD0D` and `$D019`, which acknowledge them. Loads by the driver and the KERNAL do
+  not count.
+- Tunes one stack alone timed out are lifted again one at a time with `--rerun` seconds.
+- Rows are committed per tune to `results.sqlite` under the digest of every package and tool a
+  stack imports: rerunning goes on, and a changed stack starts afresh. No lift cache is read.
+  `--keep` leaves a stack's C and headers under `lifts/`.
+- `report.json` and the printed table pair the outcomes: `exact`, `wrong writes` (song, call,
+  register and value), `trap`, `no build`, `refused`, `lift error`, `lift timeout`,
+  `replay timeout`. `worse` lists every pair that got worse; `stack page` those B refuses for
+  state kept on the stack page; `limited` those a limit still hides on one side; `changed` those
+  with the same outcome for another reason. The exit status is 1 where `worse` is not empty.
