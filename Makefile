@@ -13,7 +13,7 @@ $(CHECKS): | tune-fixtures
 tune-fixtures:
 	for t in $(TUNES); do $(MAKE) -C $$t fixture || exit 1; done
 
-TEST = python3 -m pytest -n auto --dist loadgroup --durations=25 --cov=tools --cov=tunes
+TEST = python3 -m pytest -p no:pysayme -n auto --dist loadgroup --durations=25 --cov=tools --cov=tunes
 AUDIT_DIR ?= out/strain
 REPLAY_SECONDS ?= 300
 
@@ -22,7 +22,7 @@ test: all
 
 .PHONY: hand test-tools test-tunes
 test-tools: hand
-	$(TEST) --cov-report= --pysayme tests
+	$(TEST) --cov-report= tests
 
 test-tunes: check
 	$(TEST) --cov-report= tunes
