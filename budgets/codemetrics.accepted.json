@@ -1,7 +1,1 @@
-{
- "emomyst:redundancy": {
-  "from": 0.1767,
-  "to": 0.1793,
-  "reason": "deity-informant 0.99.1 assigns a call's result before the test that may replace it, which drops a continue: the program is smaller and more of it repeats."
- }
-}
+{}
