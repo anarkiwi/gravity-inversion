@@ -21,6 +21,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 import sys
+import tempfile
 
 from pebble import ProcessPool
 from tqdm import tqdm
@@ -172,24 +173,31 @@ def screen(args, stack, results, wanted):
     return kept, {k: {**row, **known[k]} for k, row in aside.items()}
 
 
-def _prune(dest, kept):
-    """Leave of a replayed lift its C and headers where it is `kept`, else nothing."""
-    if not kept:
-        shutil.rmtree(dest, ignore_errors=True)
-    for path in dest.rglob("*.*"):
-        if path.suffix not in (".c", ".h"):
-            path.unlink()
+def _keep(work, dest):
+    """Copy the C and headers of the lift in `work` to `dest`, in place of any there."""
+    shutil.rmtree(dest, ignore_errors=True)
+    for path in work.rglob("*.[ch]"):
+        to = dest / path.relative_to(work)
+        to.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, to)
 
 
 def pair(args, stacks, entry, limit=None):
     """The `stacks`' rows of one tune: its lifts one after the other, the stack that goes first
-    by the tune, then their replays."""
+    by the tune, then their replays, in a temporary directory: OUT may be on a network.
+    """
+    with tempfile.TemporaryDirectory(
+        prefix="pair-", ignore_cleanup_errors=True
+    ) as work:
+        return _paired(args, stacks, entry, limit, Path(work))
+
+
+def _paired(args, stacks, entry, limit, work):
+    """:func:`pair` in the directory `work`."""
     tune, row = entry
     turn = stacks[:: -1 if int(tune[:8], 16) & 1 else 1]
     base = {"root": args.root, "row": row, "limit": args.seconds, "calls": args.calls}
-    items = {s: {**base, "dest": f"{args.out}/lifts/{s.key}/{tune}"} for s in turn}
-    for item in items.values():
-        shutil.rmtree(item["dest"], ignore_errors=True)
+    items = {s: {**base, "dest": str(work / s.name / tune)} for s in turn}
     rows = []
     for stack in turn:
         got = stack.bounded("lift", items[stack], limit or args.timeout)
@@ -199,7 +207,8 @@ def pair(args, stacks, entry, limit=None):
         if items[stack]["lift"]["outcome"] == "lifted":
             got = stack.bounded("replay", items[stack], args.replay_timeout)
             rows.append((stack.key, "replay", tune, got))
-        _prune(Path(items[stack]["dest"]), stack.name in args.keep)
+        if stack.name in args.keep:
+            _keep(work / stack.name / tune, Path(args.out, "lifts", stack.key, tune))
     return rows
 
 
@@ -425,16 +434,16 @@ def main(argv=None):
     tune, row = next(iter(files.items()))
     warm = {"root": args.root, "tune": tune, "row": row, "limit": 1}
     stacks = []
-    try:
-        for spec in args.stack:
-            stacks.append(
-                Stack(spec, args.jobs, {**warm, "dest": str(args.out / "warm")})
-            )
-        got = sweep(args, stacks, results, named)
-    finally:
-        for stack in stacks:
-            stack.stop()
-        shutil.rmtree(args.out / "warm", ignore_errors=True)
+    with tempfile.TemporaryDirectory(
+        prefix="warm-", ignore_cleanup_errors=True
+    ) as work:
+        try:
+            for spec in args.stack:
+                stacks.append(Stack(spec, args.jobs, {**warm, "dest": work}))
+            got = sweep(args, stacks, results, named)
+        finally:
+            for stack in stacks:
+                stack.stop()
     if got is None:
         return 0
     path = args.out / "report.json"

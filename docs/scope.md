@@ -103,7 +103,7 @@ The PSID driver enters play with the registers and flags its interrupt found in 
 which it restores after every call. `sidtrace.play_entry` plays a song's first calls on the
 machine and refuses registers that vary. For the rest of the scope `tools/entryproof.py` shows
 from the certified facts that no call may change them: none reads or moves the stack pointer,
-lets an interrupt in, pulls past its return address, takes the stack page by address, or stores
+lets an interrupt in (flags are pulled only as play pushed them), pulls past its return address, takes the stack page by address, or stores
 to the driver, its vectors, or what times its interrupts, and init leaves no NMI enabled. Then
 each call is followed by one entered alike. Where the facts do not show it, every call of the
 scope is played on the machine.

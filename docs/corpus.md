@@ -346,7 +346,8 @@ tune. `--seconds` holds the lift's scope, and so the replay, to that much play o
   own lifts.
 - Rows are committed per tune to `results.sqlite` under the digest of every package and tool a
   stack imports: rerunning goes on, and a changed stack starts afresh. No lift cache is read.
-  `--keep` leaves a stack's C and headers under `lifts/`.
+  Tunes are lifted and built in `TMPDIR`, which should be a local disk; `--keep` copies a
+  stack's C and headers to `lifts/` in `--out`.
 - `report.json` and the printed table pair the outcomes: `exact`, `wrong writes` (song, call,
   register and value), `trap`, `no build`, `refused`, `lift error`, `lift timeout`,
   `replay timeout`. `worse` lists every pair that got worse; `stack page` those B refuses for
