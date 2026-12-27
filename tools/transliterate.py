@@ -147,9 +147,7 @@ def under(states, play, scope, facts):
     each use of a device's address, what the calls find it to be."""
     images, held = distinct(states, scope)
     got = underlay.Under(C64, {play: {C64.value(image) for image in images}})
-    if facts.banks is not None or (
-        held.calls is None and underlay.below(images, facts, got, VOLATILE) is None
-    ):
+    if facts.banks is not None or underlay.below(images, facts, got, VOLATILE) is None:
         return got
     return replace(got, runs=_runs(tuple(images), play, held.calls))
 
@@ -165,22 +163,17 @@ def play_facts(states, play, scope):
     each of `states` over `scope` (a :class:`runscope.Held`: `play_scope`), of memory mapped by
     the port where play uses the RAM below a device (docs/scope.md);
     :class:`awhbitahl.runfacts.Unproven` where they are refused."""
-    images = [s.memory for s in states]
+    images, first = [s.memory for s in states], scope
     if scope.calls is None:
-        try:
-            facts = runscope.certify(images, play, VOLATILE, scope)
-            flat = not underlay.uses_ram(
-                under(states, play, scope, facts).runs, C64, VOLATILE
-            )
-        except runfacts.Unproven:
-            first = replace(scope, calls=(observe.FIRST,) * len(states))
-            if not _below(states, play, first):
-                raise
-            flat = False
-        if flat:
+        first = replace(scope, calls=(observe.FIRST,) * len(states))
+    try:
+        facts = runscope.certify(images, play, VOLATILE, scope)
+        found = under(states, play, scope, facts).runs
+        if not underlay.uses_ram(found, C64, VOLATILE):
             return facts
-    elif not _below(states, play, scope):
-        return runscope.certify(images, play, VOLATILE, scope)
+    except runfacts.Unproven:
+        if not _below(states, play, first):
+            raise
     return underlay.certify(images, play, VOLATILE, C64, scope.calls)
 
 

@@ -37,6 +37,9 @@ def _proved(play, init="a219a007"):
         "48a900856068 60",  # pha: lda #0: sta $60: pla: rts
         "a21ca0ff60",  # ldx #$1c: ldy #$ff: rts
         "a9358501a937850160",  # lda #$35: sta $01: lda #$37: sta $01: rts
+        "082860",  # php: plp: rts
+        "4808286860",  # pha: php: plp: pla: rts
+        "08486828486860",  # php: pha: pla: plp: pha: pla: rts, one slot of both
     ],
 )
 def test_a_call_that_leaves_the_driver_alone_is_proved(play):
@@ -50,7 +53,10 @@ def test_a_call_that_leaves_the_driver_alone_is_proved(play):
         "babd050160",  # tsx: lda $0105,x: rts
         "ba9a60",  # tsx: txs: rts
         "587860",  # cli: sei: rts
-        "082860",  # php: plp: rts
+        "a900482860",  # lda #0: pha: plp: rts
+        # inc $60: lda $60: and #1: beq out: pha: plp: rts: out: php: plp: rts
+        "e660a5602901f003482860082860",
+        "0828a900482860",  # php: plp: lda #0: pha: plp: rts
         "a9018df00160",  # lda #1: sta $01f0: rts
         "a9408d04dc60",  # lda #$40: sta $dc04: rts
         "ad0ddc60",  # lda $dc0d: rts

@@ -6,6 +6,8 @@ raises its interrupts alone is followed by one entered as it was. The certified 
 calls show whether one may do otherwise.
 """
 
+from collections import defaultdict
+
 from cloudchaymber import isa
 from jennings_handler.psid import LEAST_CALLS
 import numpy as np
@@ -14,7 +16,9 @@ from pysidtracker.psid import driver_call, driver_span, entry_run
 from vagrant_moses import memmap
 
 #: What tells play where its stack is or moves it there, or lets an interrupt into play.
-OPEN = frozenset(("TSX", "TXS", "CLI", "PLP", "RTI", "BRK"))
+OPEN = frozenset(("TSX", "TXS", "CLI", "RTI", "BRK"))
+#: What the instructions that push or pull add to SP.
+MOVES = {"PHA": -1, "PHP": -1, "JSR": -2, "PLA": 1, "PLP": 1, "RTS": 2}
 #: The interrupts' vectors in RAM.
 VECTORS = range(0x314, 0x31A)
 #: Of the VIC-II's registers, mirrored through its page, those its raster interrupt is set by.
@@ -46,16 +50,55 @@ STORED = _masked(
 )
 
 
+def _flags(facts, names):
+    """Whether every `PLP` of `facts`, whose instructions are `names` ``{pc: mnemonics}``, pulls
+    what a `PHP` of the same call pushed, by the transfers to it."""
+    before = defaultdict(list)
+    for p, q in facts.edges:
+        before[q].append(p)
+    todo = [
+        (q, h, h + 1)
+        for q, held in names.items()
+        if "PLP" in held
+        for h in facts.heights[q]
+    ]
+    seen = set(todo)
+    while todo:
+        q, h, slot = todo.pop()
+        came = [
+            (p, h - MOVES.get(n, 0), n)
+            for p in before[q]
+            for n in names.get(p, ())
+            if h - MOVES.get(n, 0) in facts.heights[p]
+        ]
+        if not came:
+            return False
+        for p, sp, name in came:
+            if h < slot <= sp:
+                if name != "PHP":
+                    return False
+            elif (p, sp, slot) not in seen:
+                seen.add((p, sp, slot))
+                todo.append((p, sp, slot))
+    return True
+
+
 def depth(facts, states, own=()):
     """The most bytes a call of `facts` from `states` holds on the stack below its return
     address, None where one may reach past it or change how the driver goes on; the bytes `own`
-    are the entry stub's, whose opcodes are known."""
+    are the entry stub's, whose opcodes are known. Flags pulled as play pushed them mask
+    interrupts, as those the driver enters it with do."""
     if facts.heights is None:
         return None
-    for q in facts.executed.difference(own):
-        held = {s.memory[q] for s in states}.union(facts.fetches.get(q, ()))
-        if any(isa.OPCODES[op][0] in OPEN for op in held):
-            return None
+    names = {
+        q: {
+            isa.OPCODES[op][0]
+            for op in {s.memory[q] for s in states}.union(facts.fetches.get(q, ()))
+        }
+        for q in facts.executed.difference(own)
+    }
+    if any(held & OPEN for held in names.values()) or not _flags(facts, names):
+        return None
     for (_, store), at in facts.accesses.items():
         at = list(at)
         if TOUCHED[at].any() or store and STORED[at].any():

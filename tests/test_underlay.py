@@ -140,9 +140,21 @@ def test_each_call_is_entered_with_the_drivers_port():
     """Play that leaves I/O out writes the device again in the next call: the driver has set
     the port, so that write is a device's."""
     data, _ = _tune("inc $1100\n lda $1100\n sta $d400\n lda #$34\n sta $01\n rts")
-    _, facts, under = _facts(data)
+    states, facts, under = _facts(data)
     assert facts.banks is None
-    assert under.runs[0].banks[0x1007] == {7}
+    images = [s.memory for s in states]
+    assert underlay.below(images, facts, under, transliterate.VOLATILE) is None
+
+
+@pytest.mark.parametrize("scope", [runscope.Asked(calls=CALLS), None])
+def test_facts_that_show_the_port_need_no_mapped_orbit(orbits, scope):
+    """Over some calls or every one, play that leaves the devices in is run once, flat."""
+    data, _ = _tune("inc $1100\n lda $1100\n sta $d400\n rts")
+    states = transliterate.song_states(data)
+    held = transliterate.play_scope(states, data, scope=scope)
+    play = transliterate.psid_parts(data)[2]
+    assert transliterate.play_facts(states, play, held).banks is None
+    assert not orbits
 
 
 def test_an_interrupt_player_is_left_to_the_timed_lift(capsys):
