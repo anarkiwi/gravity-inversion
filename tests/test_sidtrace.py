@@ -101,19 +101,22 @@ def test_init_runs_until_it_returns():
 UNDER_ROM = [0x8D, 0x10, 0xA0, 0x60, 0xAD, 0x10, 0xA0, 0x8D, 0x18, 0xD4]
 
 
-def _rom_view(*more):
-    """(play's start states, `rom_view`'s, its facts) of UNDER_ROM with `more`."""
-    data = write_psid(
-        load=0x1000,
-        init=0x1000,
-        play=0x1004,
-        image=bytes([*UNDER_ROM, *more, 0x60]),
-        songs=2,
-    )
+def _rom_view(*more, first=()):
+    """(PSID, play's start states, `rom_view`'s, its facts) of UNDER_ROM with `more`, `first`
+    before play's load."""
+    play = [*first, *UNDER_ROM[4:], *more, 0x60]
+    image = bytes([*UNDER_ROM[:4], *play])
+    data = write_psid(load=0x1000, init=0x1000, play=0x1004, image=image, songs=2)
     states = transliterate.song_states(data)
     scope = transliterate.play_scope(states, data, scope=runscope.Asked("calls", 2))
     facts = transliterate.play_facts(states, 0x1004, scope)
     return data, states, *transliterate.rom_view(states, 0x1004, scope, facts)
+
+
+def _loads(data, states):
+    """Each song's volume writes of the reference, and those its state's $a010 gives."""
+    refs = [sidtrace.trace_psid(data, 1, song=k)[1] for k in range(len(states))]
+    return refs, [[(24, s.memory[0xA010])] for s in states]
 
 
 def test_play_reads_the_rom_over_the_data_init_leaves():
@@ -121,21 +124,56 @@ def test_play_reads_the_rom_over_the_data_init_leaves():
     the machine reads it, not the RAM's init stored below."""
     data, states, seen, _ = _rom_view()
     assert [s.memory[0xA010] for s in states] == [0, 1]
-    for song, state in enumerate(seen):
-        ref = sidtrace.trace_psid(data, 1, song=song)
-        assert ref[1] == [(24, state.memory[0xA010])]
+    refs, held = _loads(data, seen)
+    assert refs == held
 
 
-def test_play_banking_memory_itself_keeps_the_ram():
-    """Play that stores to $01 reads what it banks in: its states are init's."""
-    _, states, seen, _ = _rom_view(0xA9, 0x37, 0x85, 0x01)
-    assert seen is states
+def _bank(value):
+    """lda #value: sta $01."""
+    return 0xA9, value, 0x85, 0x01
 
 
-def test_rom_read_over_ram_play_stores_to_is_refused():
-    """One memory cannot hold both the ROM a byte is read from and the RAM it is stored to."""
+@pytest.mark.parametrize("value", [0x37, 0x36])
+def test_play_that_banks_memory_reads_what_its_port_maps(value):
+    """Play that sets $01 before its load reads the ROM where that maps it and the RAM init
+    left where it does not, and is lifted from states holding what it reads."""
+    data, states, seen, _ = _rom_view(*_bank(0x37), first=_bank(value))
+    refs, held = _loads(data, seen)
+    assert refs == held
+    assert (seen is states) == (value == 0x36)
+
+
+def test_code_below_a_rom_play_also_reads_stays():
+    """A routine play banks in and runs keeps its bytes where play reads the same window's ROM
+    elsewhere."""
+    copy = [0xA9, 0x60, 0x8D, 0x00, 0xA1]  # lda #$60: sta $a100, in init
+    play = [*UNDER_ROM[4:], *_bank(0x36), 0x20, 0x00, 0xA1, *_bank(0x37), 0x60]
+    init = [*UNDER_ROM[:3], *copy, 0x60]
+    at = 0x1000 + len(init)
+    data = write_psid(
+        load=0x1000, init=0x1000, play=at, image=bytes(init + play), songs=2
+    )
+    states = transliterate.song_states(data)
+    scope = transliterate.play_scope(states, data, scope=runscope.Asked("calls", 2))
+    facts = transliterate.play_facts(states, at, scope)
+    seen, facts = transliterate.rom_view(states, at, scope, facts)
+    refs, held = _loads(data, seen)
+    assert refs == held != _loads(data, states)[1]
+    assert seen[0].memory[0xA100] == 0x60 and 0xA100 in facts.executed
+
+
+@pytest.mark.parametrize(
+    "more",
+    [
+        (0x8D, 0x10, 0xA0),  # sta $a010
+        (*_bank(0x36), 0xAD, 0x10, 0xA0, *_bank(0x37)),  # lda $a010 as RAM
+    ],
+)
+def test_rom_read_over_ram_play_uses_is_refused(more):
+    """One memory cannot hold both the ROM a byte is read from and the RAM it is stored to or
+    also read from."""
     with pytest.raises(runfacts.Unproven):
-        _rom_view(0x8D, 0x10, 0xA0)
+        _rom_view(*more)
 
 
 #: One play each: what it stores to $d400 is a register, a flag or the bank it is entered with.
