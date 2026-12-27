@@ -21,3 +21,6 @@ filterwarnings = ["error:.* is deprecated. override :DeprecationWarning"]
 behaviour = true
 roots = ["tools", "tunes", "tests"]
 requirements = "requirements.txt"
+strict-roots = true
+strict-reasons = true
+vectorize = true
