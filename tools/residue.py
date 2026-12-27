@@ -371,7 +371,12 @@ class Census:  # pylint: disable=too-many-instance-attributes
                         for lo, hi in rs
                     )
                     out.append(Site(kind, rs[0][0], f"{name} {spans} ({n} B): {who}"))
-        return out + emission.hull_gaps(self.constructs, self.unit.regs, masks, Site)
+        rows = {}
+        for name, row in self.info.get("rows", {}).items():
+            org = self.unit.regs[row["array"]][0] + row["offset"]
+            rows[name] = org, 0x10000 - org
+        regs = self.unit.regs | rows
+        return out + emission.hull_gaps(self.constructs, regs, masks, Site)
 
     def replayed_init(self):
         """Init's effect replayed from tables instead of translated."""

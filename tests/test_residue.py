@@ -806,12 +806,15 @@ def test_hull_gaps(block):
         {**record, "pcs": [0x100A, 0x100B]},
         {**record, "pcs": [0x100C], "exact_runs": []},
         {**record, "pcs": [0x100E], "c": "R1"},
+        {**record, "pcs": [0x100F], "c": "row0"},
     ]
     info = {**info, "provenance": {**info["provenance"], "constructs": rows}}
+    info["rows"] = {"row0": {"array": "R1", "offset": -4, "stride": 4}}
     found = _found(block.lf._replace(info=info))
     assert found["hull-gap"] == [
         (0x100D, "table-write C0 $100D-$100F, $1011 (4 B)"),
         (0x100E, "table-write R1 $100E-$100F (2 B)"),
+        (0x100F, "table-write row0 $100D-$100F, $1011 (4 B)"),
     ]
 
 
