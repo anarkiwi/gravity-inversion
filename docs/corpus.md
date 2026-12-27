@@ -339,7 +339,8 @@ tune. `--seconds` holds the lift's scope, and so the replay, to that much play o
   and the next of the order takes its place. A tune run from its interrupts may load the latches
   `$DC0D`, `$DD0D` and `$D019`, which acknowledge them. Loads by the driver and the KERNAL do
   not count.
-- Tunes one stack alone timed out are lifted again one at a time with `--rerun` seconds.
+- Tunes one stack alone timed out are lifted again one at a time with `--rerun` seconds, as
+  is a tune of `--also` (a path taken beside the sample) wherever it timed out.
 - Rows are committed per tune to `results.sqlite` under the digest of every package and tool a
   stack imports: rerunning goes on, and a changed stack starts afresh. No lift cache is read.
   `--keep` leaves a stack's C and headers under `lifts/`.

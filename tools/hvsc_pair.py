@@ -344,9 +344,9 @@ def _parser():
     return ap
 
 
-def alone(args, stacks, results, tunes):
+def alone(args, stacks, results, tunes, named=()):
     """Lift again with the longer limit, on the stack that did, the tunes one stack alone
-    timed out, `rerun_jobs` at a time."""
+    timed out and any `named` one, `rerun_jobs` at a time."""
     first, other = [results.get(s.key, "lift") for s in stacks]
     work = []
     for stack, rows, others in zip(stacks, (first, other), (other, first)):
@@ -354,7 +354,8 @@ def alone(args, stacks, results, tunes):
         work += [
             (stack, (t, row))
             for t, row in tunes.items()
-            if rows[t]["outcome"] == "lift timeout" != others[t]["outcome"]
+            if rows[t]["outcome"] == "lift timeout"
+            and (t in named or others[t]["outcome"] != "lift timeout")
             and t not in done
         ]
 
@@ -380,7 +381,7 @@ def sweep(args, stacks, results, named):
     work = [e for e in tunes.items() if not all(e[0] in rows for rows in done)]
     for _, rows in stream(partial(pair, args, stacks), work, args.jobs, "pairs"):
         results.put(rows)
-    alone(args, stacks, results, tunes)
+    alone(args, stacks, results, tunes, named)
     return {
         "stacks": {s.key: s.identity.splitlines() for s in stacks},
         "aside": aside,

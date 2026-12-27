@@ -160,7 +160,8 @@ class Timed:  # pylint: disable=too-few-public-methods
 
 def test_alone(tmp_path):
     """The tunes one stack alone timed out are lifted again by that stack with the longer
-    limit, once, and those rows are judged, their seconds not the loaded machine's."""
+    limit, once, and a named one wherever it timed out. Those rows are judged, their seconds
+    not the loaded machine's."""
     args = SimpleNamespace(
         root="r", out=tmp_path, seconds=1, calls=2, timeout=10, rerun=60, rerun_jobs=1
     )
@@ -170,20 +171,21 @@ def test_alone(tmp_path):
     results = pair.Results(tmp_path / "r.sqlite")
     for entry in tunes.items():
         results.put(pair.pair(args, (a, b), entry))
-    for asked in (["x", "z"], []):
+    named = [t for t, row in tunes.items() if row["path"] == "y"]
+    for given, asked in (((), ["x", "z"]), ((), []), (named, ["y"])):
         a.asked.clear()
         b.asked.clear()
-        pair.alone(args, (a, b), results, tunes)
-        assert not a.asked
+        pair.alone(args, (a, b), results, tunes, given)
+        assert bool(a.asked) == bool(given)
         lifts = [x for x in b.asked if x[0] == "lift"]
         assert lifts == [("lift", p, 60) for p in asked]
     judged = {tunes[t]["path"]: v for t, v in pair.judged(results, "B", tunes).items()}
-    assert [judged[p][3] for p in "wxz"] == [2.0, None, None]
+    assert [judged[p][3] for p in "wxyz"] == [2.0, None, None, None]
     got = {path: v[0] for path, v in judged.items()}
     assert got == {
         "w": "exact",
         "x": "exact",
-        "y": "lift timeout",
+        "y": "exact",
         "z": "lift timeout",
     }
 
