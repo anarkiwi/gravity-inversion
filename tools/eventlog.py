@@ -134,17 +134,13 @@ def cell_offset(ref, recs):
     return name, k * len(fields) + fields.index(member)
 
 
-def regions_of(
-    origins_, text, cells=None, arrays=None, tables=None
-):  # pylint: disable=too-many-arguments,too-many-positional-arguments
+def regions_of(origins_, text, cells=None, tables=None):
     """``{global: {byte offset: origin}}`` (:func:`irmodule.instrument`) of the arrays at
-    ``origins_``, the constant tables ``arrays`` maps element by element
-    the parts of the tables of pointers ``tables`` (:func:`pointer_tables`) and the promoted
-    ``cells`` (C ``text`` declaring their records)."""
+    ``origins_``, the parts of the tables of pointers ``tables`` (:func:`pointer_tables`) and
+    the promoted ``cells`` (C ``text`` declaring their records)."""
     regions = {g: {0: org} for g, org in {**origins_, "cgen_k": 0}.items()}
     for g, runs in block_views(text).items():
         regions.setdefault(g, {}).update(runs)
-    regions.update((g, element_runs(a)) for g, a in (arrays or {}).items())
     regions.update(
         (irmodule.shadow(g, j), element_runs(a))
         for g, parts in (tables or {}).items()
@@ -206,7 +202,6 @@ def unfolded(c_path, out, *, view=None):
 class Player:  # pylint: disable=too-few-public-methods
     """The generated C built natively with its song data read sites instrumented; ``cells``
     maps its promoted variables (``S_8``, ``V0[1].f13``) to their original addresses,
-    ``arrays`` its constant tables to the address each element reads and
     ``tables`` its tables of pointers to the bytes each element is (:func:`pointer_tables`).
     """
 
@@ -217,7 +212,6 @@ class Player:  # pylint: disable=too-few-public-methods
         song,
         copies=(),
         cells=None,
-        arrays=None,
         tables=None,
         *,
         outputs=None,
@@ -230,7 +224,7 @@ class Player:  # pylint: disable=too-few-public-methods
         self.origins = origins(h_text)
         text, self.sites = irmodule.instrument(
             text,
-            regions_of(self.origins, h_text + c_text, cells, arrays, tables),
+            regions_of(self.origins, h_text + c_text, cells, tables),
             irflow.classify(text),
             helpers,
             set(copies),
