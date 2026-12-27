@@ -23,7 +23,7 @@ def _tune(*play):
 def _heard(data, seed=0):
     one = Answers(seed)
     sidtrace.trace_psid(data, CALLS, observe=one)
-    return one.writes(CALLS + 1)
+    return one.accesses(CALLS + 1)
 
 
 @pytest.mark.parametrize("low", [0x1B, 0x12])
@@ -37,6 +37,49 @@ def test_players_of_other_speeds_read_alike(low):
     one, two = _tune(*noise, *read), _tune(*noise, *slow)
     assert sidtrace.trace_psid(one, CALLS) != sidtrace.trace_psid(two, CALLS)
     assert _heard(one) == _heard(two) != _heard(one, 1)
+
+
+#: lda $d41b: sta $d400: lda #$28: sta $d412: lda $d41b: sta $d401: rts
+ORDER = bytes.fromhex("ad1bd48d00d4a9288d12d4ad1bd48d01d460")
+#: Players of ORDER's writes that read otherwise: ahead of a write, the other register, twice.
+OTHERWISE = {
+    "early": "ad1bd48d00d4ad1bd4a2288e12d48d01d460",
+    "other register": "ad1bd48d00d4a9288d12d4ad1cd48d01d460",
+    "twice": "ad1bd4ad1bd48d00d4a9288d12d4ad1bd48d01d460",
+    "none": "a9008d00d4a9288d12d4a9008d01d460",
+}
+
+
+def _compared(monkeypatch, one, two, **kw):
+    """`sidtrace.compare` of the player `one` with the player `two` as its build."""
+
+    def trace(data, *args, sid_model, **kw):
+        del sid_model
+        return sidtrace.trace_psid(data, *args, **kw)
+
+    monkeypatch.setattr(sidtrace, "trace_prg", trace)
+    return sidtrace.compare(_tune(*one), _tune(*two), CALLS, 0, **kw)
+
+
+def test_reads_are_compared_in_order(monkeypatch):
+    """Two reads and three writes a call, made alike."""
+    frames, accesses, bad = _compared(monkeypatch, ORDER, ORDER)
+    assert (frames, accesses, bad) == (CALLS, 5 * CALLS, None)
+
+
+@pytest.mark.parametrize("name", OTHERWISE)
+def test_other_reads_differ_whatever_they_answer(monkeypatch, name):
+    """A player reading otherwise, though every read answers 0 and the writes are the same."""
+    monkeypatch.setattr("answers.zlib.crc32", lambda _: 0)
+    other = bytes.fromhex(OTHERWISE[name])
+    assert _compared(monkeypatch, ORDER, other)[2] is not None
+
+
+def test_a_dropped_read_is_not_compared(monkeypatch):
+    """lda $d41b: lda #1: sta $d400: rts, played without its read."""
+    reads, none = bytes.fromhex("ad1bd4a9018d00d460"), bytes.fromhex("a9018d00d460")
+    assert _compared(monkeypatch, reads, none)[2] is not None
+    assert _compared(monkeypatch, reads, none, dropped=(PLAY,))[2] is None
 
 
 def test_a_read_modify_write_writes_back_what_it_read():
