@@ -1,10 +1,10 @@
 {
  "direction": "lower",
  "budgets": {
-  "automatas": 8285,
-  "commando": 3986,
+  "automatas": 8140,
+  "commando": 3857,
   "emomyst": 7019,
-  "ghouls": 5619,
-  "incoherent": 8684
+  "ghouls": 5599,
+  "incoherent": 8634
  }
 }

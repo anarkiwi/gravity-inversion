@@ -19,6 +19,7 @@ from tqdm import tqdm
 
 import sizes
 from constructs import ROOT, load, memory
+import mos
 from transliterate import compile_prg, transliterate, write
 
 CLASSES = ("load/store", "ALU", "branch", "indirect", "other")
@@ -76,7 +77,7 @@ def owners(elf):
 def hand_bytes(tune, out):
     """`.text` bytes of `tune`'s hand C, built with `-g` under `out`, by the line table."""
     b = pathlib.Path(out).resolve() / "hand"
-    cflags = "-Os -Wall -Wextra -Werror -g"
+    cflags = " ".join((*mos.FLAGS, "-Wall", "-Wextra", "-Werror", "-g"))
     cmd = ["make", "-s", "-C", str(ROOT / "tunes" / tune), f"B={b}", f"CFLAGS={cflags}"]
     subprocess.run(
         [*cmd, str(b / f"{tune}.prg")], check=True, stdout=subprocess.DEVNULL

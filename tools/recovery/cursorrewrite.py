@@ -6,7 +6,6 @@ from pycparser import c_ast as c
 
 from wayward_eagle.c import query as q
 from wayward_eagle.cursors import source_span as _span, source_text, _constant
-from recovery import wordstep
 from recovery.inventory import inventory
 
 
@@ -254,13 +253,9 @@ def rewrite(unit, entry="play"):
 
     rows = inventory(unit, entry)
     text = unit.c.text
-    candidates = list(wordstep.edits(unit, rows))
+    candidates = []
     for fd in unit.functions:
-        sites = {
-            (r["line"], r["cell"])
-            for r in rows
-            if r["function"] == fd.decl.name and r["kind"] != "word"
-        }
+        sites = {(r["line"], r["cell"]) for r in rows if r["function"] == fd.decl.name}
         if sites:
             candidates.extend(filter(None, _edits(unit.flow(fd), sites)))
     return apply_edits(text, candidates)

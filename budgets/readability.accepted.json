@@ -1,1 +1,67 @@
-{}
+{
+ "automatas:effect-in-condition": {
+  "from": 0,
+  "to": 1,
+  "reason": "deity-informant 0.98.0 prints a counter stepped in the condition that tests it as one expression."
+ },
+ "commando:effect-in-condition": {
+  "from": 0,
+  "to": 2,
+  "reason": "deity-informant 0.98.0 prints a counter stepped in the condition that tests it as one expression."
+ },
+ "emomyst:effect-in-condition": {
+  "from": 0,
+  "to": 1,
+  "reason": "deity-informant 0.98.0 prints a counter stepped in the condition that tests it as one expression."
+ },
+ "fuzz-inlineargs-0:cognitive-complexity": {
+  "from": 9,
+  "to": 11,
+  "reason": "The player rewrites its return address or stack pointer: a return goes where the stack sends it, so a side no run takes is not proven unreachable and is a trap."
+ },
+ "fuzz-inlineargs-0:locals": {
+  "from": 6,
+  "to": 7,
+  "reason": "The player rewrites its return address or stack pointer: a return goes where the stack sends it, so a side no run takes is not proven unreachable and is a trap."
+ },
+ "fuzz-inlineargs-0:opacity": {
+  "from": 6,
+  "to": 7,
+  "reason": "The player rewrites its return address or stack pointer: a return goes where the stack sends it, so a side no run takes is not proven unreachable and is a trap."
+ },
+ "fuzz-inlineargs-0:size": {
+  "from": 21,
+  "to": 24,
+  "reason": "The player rewrites its return address or stack pointer: a return goes where the stack sends it, so a side no run takes is not proven unreachable and is a trap."
+ },
+ "fuzz-stackswitch-0:cognitive-complexity": {
+  "from": 9,
+  "to": 11,
+  "reason": "The player rewrites its return address or stack pointer: a return goes where the stack sends it, so a side no run takes is not proven unreachable and is a trap."
+ },
+ "fuzz-stackswitch-0:locals": {
+  "from": 6,
+  "to": 7,
+  "reason": "The player rewrites its return address or stack pointer: a return goes where the stack sends it, so a side no run takes is not proven unreachable and is a trap."
+ },
+ "fuzz-stackswitch-0:opacity": {
+  "from": 6,
+  "to": 7,
+  "reason": "The player rewrites its return address or stack pointer: a return goes where the stack sends it, so a side no run takes is not proven unreachable and is a trap."
+ },
+ "fuzz-stackswitch-0:size": {
+  "from": 21,
+  "to": 24,
+  "reason": "The player rewrites its return address or stack pointer: a return goes where the stack sends it, so a side no run takes is not proven unreachable and is a trap."
+ },
+ "ghouls:effect-in-condition": {
+  "from": 4,
+  "to": 5,
+  "reason": "deity-informant 0.98.0 prints a counter stepped in the condition that tests it as one expression."
+ },
+ "incoherent:effect-in-condition": {
+  "from": 0,
+  "to": 2,
+  "reason": "deity-informant 0.98.0 prints a counter stepped in the condition that tests it as one expression."
+ }
+}

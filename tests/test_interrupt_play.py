@@ -170,10 +170,10 @@ def test_a_rule_that_changes_the_original_is_no_match(tmp_path, monkeypatch):
     """The lift agrees with the original under its overrun rule, the original does not."""
     (tmp_path / "lift.c").write_text("")
     (tmp_path / "info.json").write_text(
-        json.dumps({"headers": {"0": ""}, "overruns": [1]})
+        json.dumps({"headers": {"0": ""}, "overruns": [1], "reads": {"dropped": []}})
     )
     monkeypatch.setattr(hvsc_replay.c64run, "build", lambda *_: {"prg": "x"})
-    monkeypatch.setattr(sidtrace, "compare", lambda *_: (2, 2, None))
+    monkeypatch.setattr(sidtrace, "compare", lambda *_, **__: (2, 2, None))
     plain, ruled = [[], [(0, 1)], [(0, 2)]], [[], [(0, 1)], [(0, 3)]]
     monkeypatch.setattr(
         sidtrace,

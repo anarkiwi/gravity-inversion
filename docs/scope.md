@@ -58,6 +58,18 @@ dependencies with the awhbitahl checkout `AWHBITAHL` built and installed over th
 (`docker/stack.Dockerfile`). `IMAGE=TAG tools/awstack.sh - CMD...` runs `CMD` in it
 ([reduce.md](reduce.md#questions)).
 
+## Reads of voice 3
+
+A play may read voice 3's oscillator and envelope, `$D41B` and `$D41C` (`runscope.INPUTS`). The
+facts hold whatever each read answers, and a branch on one is followed both ways (awhbitahl's
+docs/facts.md, *Answers*); the C makes the read in its place. A tune is `Unproven` where an answer
+decides an address or a transfer other than a branch, or leads to more states than awhbitahl's
+limit. What is claimed is the same reads and SID writes in the same order where the reads give the
+same bytes. It is not that they do on a C64: the C reaches a read at another cycle than the
+original, and an oscillator or envelope read there may have moved on. `info["reads"]` holds the
+claim and the reads the C does not make, and `tools/sidtrace.py` checks it
+([diagnostics.md](diagnostics.md)).
+
 ## RAM below the devices
 
 A play that stores to `$01` can use the RAM at `$D000-$DFFF`, a shadow of the SID's registers

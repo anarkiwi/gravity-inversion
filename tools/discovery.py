@@ -271,12 +271,14 @@ def _provenance(path):
     records = (
         json.loads(sidecar.read_text(encoding="utf-8")) if sidecar.exists() else prov
     )
-    reads = {}
+    reads, rows = {}, info.get("rows", {})
     for record in records.get("constructs", ()):
         for line in record["lines"]:
             pcs[line].update(record.get("pcs", ()))
             if record.get("construct") == "table-read":
-                reads[line, record["column"], record["c"]] = record["pcs"]
+                name = record["c"]
+                name = rows[name]["array"] if name in rows else name
+                reads[line, record["column"], name] = record["pcs"]
     return info, functions, pcs, reads
 
 

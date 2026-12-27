@@ -125,6 +125,17 @@ def test_places_and_views_of_a_lift(tmp_path):
     assert reads and found.issuperset(reads)
 
 
+def test_a_row_is_placed_at_its_accessor():
+    """A row's field is a byte of its array, found at the row's accessor."""
+    rows = {"row0": {"array": "table0", "offset": 2, "stride": 8}}
+    c = "x = 1;\ny = row0(v)->f05 + table0[i];\n"
+    moved = accessors.places(c, INFO | {"rows": rows})
+    text = accessors.bytewise(c, INFO | {"rows": rows}).split("\n")[1]
+    first, second = text.index("table0"), text.rindex("table0")
+    assert moved[2, first + 1, "table0"] == (2, 5) and first < second
+    assert moved[2, second + 1, "table0"] == (2, c.split("\n")[1].index("table0") + 1)
+
+
 def test_state_and_beside(tmp_path):
     """The state arrays are the lift's own, none known without its list."""
     path = tmp_path / "lift.c"

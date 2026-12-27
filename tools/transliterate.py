@@ -40,6 +40,7 @@ from vagrant_moses.memmap import VOLATILE
 import csyntax
 import interrupt_lift
 import interrupt_play
+import mos
 import playerlayout
 import runscope
 from answers import io_mapped
@@ -55,7 +56,7 @@ from sidtrace import (
     psid_parts,
 )
 
-DRIVER = pathlib.Path(__file__).resolve().parent.parent / "c64"
+DRIVER = mos.C64
 #: The write bit of a key of jennings' access log (``pc << 17 | write << 16 | addr``).
 STORE = np.uint64(1 << 16)
 #: The windows ROM is read through, each with the `$01` bits that all set map it in.
@@ -781,13 +782,7 @@ def compile_prg(units, name="gen", flags=()):
     file is; symbols in PRG.elf."""
     out = pathlib.Path(units[0]).parent
     prg, module = out / f"{name}.prg", out / f"{name}.bc"
-    cc = [
-        os.environ.get("CC", "mos-c64-clang"),
-        "-Os",
-        *flags,
-        f"-I{out}",
-        f"-I{DRIVER}",
-    ]
+    cc = mos.command(*flags, f"-I{out}", f"-I{DRIVER}")
     bcs = [f"{u}.bc" for u in units]
     for unit, bc in zip(units, bcs):
         subprocess.run([*cc, *UNIT, "-o", bc, unit], check=True)
@@ -801,8 +796,8 @@ def compile_prg(units, name="gen", flags=()):
 def song_builds(root, psid, made, header, *, annotate=True):
     """Each song but the start song of `psid` written into its `song_build` of `root` as gen/:
     the units of its player's lift among `made` (`lifts`) with its own header from
-    ``info["headers"]``, and of another player than the start song's its overruns.json and
-    song_data.json (`reports`); `root`/songs lists those songs, one per line, and
+    ``info["headers"]``, and of another player than the start song's its overruns.json,
+    song_data.json and reads.json (`reports`); `root`/songs lists those songs, one per line, and
     `root`/players those of another player. The songs' units paths."""
     out, listed = [], {"songs": [], "players": []}
     for i, (c, _, info) in enumerate(made):
@@ -824,7 +819,8 @@ def song_builds(root, psid, made, header, *, annotate=True):
             out.append(paths)
             listed["songs"].append(k)
             if i:
-                reports(info, gen / "overruns.json", gen / "song_data.json")
+                names = ("overruns.json", "song_data.json", "reads.json")
+                reports(info, *(gen / name for name in names))
                 listed["players"].append(k)
     for name, songs in listed.items():
         text = "".join(f"{k}\n" for k in songs)
@@ -832,15 +828,17 @@ def song_builds(root, psid, made, header, *, annotate=True):
     return out
 
 
-def reports(info, overruns=None, song_data=None):
-    """Write a lift's ``info["overruns"]`` and ``info["song_data"]`` (null where the lifter has
-    none) as JSON to the paths given."""
+def reports(info, overruns=None, song_data=None, reads=None):
+    """Write a lift's ``info["overruns"]``, ``info["song_data"]`` (null where the lifter has
+    none) and ``info["reads"]`` as JSON to the paths given."""
     if overruns:
         text = json.dumps(info["overruns"])
         pathlib.Path(overruns).write_text(text, encoding="utf-8")
     if song_data:
         text = json.dumps(info.get("song_data"))
         pathlib.Path(song_data).write_text(text, encoding="utf-8")
+    if reads:
+        pathlib.Path(reads).write_text(json.dumps(info["reads"]), encoding="utf-8")
 
 
 def main(argv=None):
@@ -862,6 +860,7 @@ def main(argv=None):
         "--song-data",
         help="write info['song_data'] (null where the lifter has none) here",
     )
+    ap.add_argument("--reads", help="write info['reads'] as JSON to this file")
     ap.add_argument(
         "--tables",
         type=tables_arg,
@@ -933,7 +932,7 @@ def main(argv=None):
         pathlib.Path(args.list).write_text(
             "".join(f"{p}\n" for p in paths), encoding="utf-8"
         )
-    reports(info, args.overruns, args.song_data)
+    reports(info, args.overruns, args.song_data, args.reads)
     for c, _, info in made:
         times = " ".join(f"{k} {v:.2f}s" for k, v in info["times"].items())
         size = sum(len(t) for t in c.values())

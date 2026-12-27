@@ -1,1 +1,52 @@
-{}
+{
+ "automatas:lift": {
+  "from": 0.4513,
+  "to": 0.4607,
+  "reason": "deity-informant 0.98.0 prints bit tests, rows and updates as what they are (its #702): the code is smaller, with more of it repeated or named for no original instruction."
+ },
+ "automatas:lift:frame": {
+  "from": 0.2135,
+  "to": 0.2228,
+  "reason": "deity-informant 0.98.0 prints bit tests, rows and updates as what they are (its #702): the code is smaller, with more of it repeated or named for no original instruction."
+ },
+ "commando:lift": {
+  "from": 0.454,
+  "to": 0.4847,
+  "reason": "-replexitval=never keeps a loop's running value instead of a software multiply after it: the program is smaller and faster, with four more bytes no original instruction accounts for."
+ },
+ "commando:lift:frame": {
+  "from": 0.0,
+  "to": 0.0061,
+  "reason": "deity-informant 0.98.0 prints bit tests, rows and updates as what they are (its #702): the code is smaller, with more of it repeated or named for no original instruction."
+ },
+ "commando:lift:unmarked": {
+  "from": 0.454,
+  "to": 0.4785,
+  "reason": "-replexitval=never keeps a loop's running value instead of a software multiply after it: the program is smaller and faster, with four more bytes no original instruction accounts for."
+ },
+ "commando:redundancy": {
+  "from": 0.1384,
+  "to": 0.1509,
+  "reason": "deity-informant 0.98.0 prints bit tests, rows and updates as what they are (its #702): the code is smaller, with more of it repeated or named for no original instruction."
+ },
+ "ghouls:lift": {
+  "from": 0.3658,
+  "to": 0.3822,
+  "reason": "deity-informant 0.98.0 prints bit tests, rows and updates as what they are (its #702): the code is smaller, with more of it repeated or named for no original instruction."
+ },
+ "ghouls:lift:copy": {
+  "from": 0.0,
+  "to": 0.0106,
+  "reason": "deity-informant 0.98.0 prints bit tests, rows and updates as what they are (its #702): the code is smaller, with more of it repeated or named for no original instruction."
+ },
+ "ghouls:lift:frame": {
+  "from": 0.0434,
+  "to": 0.0445,
+  "reason": "deity-informant 0.98.0 prints bit tests, rows and updates as what they are (its #702): the code is smaller, with more of it repeated or named for no original instruction."
+ },
+ "ghouls:redundancy": {
+  "from": 0.2457,
+  "to": 0.2565,
+  "reason": "deity-informant 0.98.0 prints bit tests, rows and updates as what they are (its #702): the code is smaller, with more of it repeated or named for no original instruction."
+ }
+}

@@ -1,12 +1,12 @@
 {
  "pins": {
-  "deity-informant": "0.97.0",
+  "deity-informant": "0.98.0",
   "jennings-handler": "0.49.0",
   "vagrant-moses": "0.65.0",
   "levytayshun": "0.3.2",
   "jennings": "0.58.0",
-  "cloudchaymber": "0.21.0",
-  "awhbitahl": "0.18.0",
+  "cloudchaymber": "0.22.0",
+  "awhbitahl": "0.19.0",
   "pysidtracker": "0.80.0"
  },
  "causes": {
@@ -36,7 +36,9 @@
   "fuzz-indx": {
    "hull-gap": "The generated player places each voice field seven bytes apart. The held span includes intervening bytes and some sites reach only the outer voices."
   },
-  "fuzz-inlineargs": {},
+  "fuzz-inlineargs": {
+   "deopt": "trap unrun: a branch side the runs never took; the player returns through an address it puts on the stack itself, so the side is not proven unreachable and is kept as a deopt"
+  },
   "fuzz-jam": {
    "invalid-input-guard": "the JAM opcode the motif places (by construction)"
   },
@@ -46,7 +48,9 @@
   "fuzz-rti": {},
   "fuzz-skip": {},
   "fuzz-smc": {},
-  "fuzz-stackswitch": {},
+  "fuzz-stackswitch": {
+   "deopt": "trap unrun: a branch side the runs never took; the player returns through an address it puts on the stack itself, so the side is not proven unreachable and is kept as a deopt"
+  },
   "fuzz-unrolled": {},
   "fuzz-vflag": {
    "deopt": "trap unrun: a branch side the runs never took, kept as a deopt"
@@ -76,35 +80,35 @@
     ],
     [
      "$110F",
-     "table-read table4 $1AF2-$1AF8, $1AFA-$1B00, $1B02-$1B08, $1B0A-$1B10, $1B12-$1B18, $1B1A-$1B20, $1B22-$1B28, $1B2A-$1B50 (88 B)"
+     "table-read row0 $1AF2-$1AF8, $1AFA-$1B00, $1B02-$1B08, $1B0A-$1B10, $1B12-$1B18, $1B1A-$1B20, $1B22-$1B28, $1B2A-$1B50 (88 B)"
     ],
     [
      "$111E",
-     "table-read array6_lo $1AF0-$1AF6, $1AF8-$1AFE, $1B00-$1B06, $1B08-$1B0E, $1B10-$1B16, $1B18-$1B1E, $1B20-$1B26, $1B28-$1B4E (88 B)"
+     "table-read row0 $1AF0-$1AF6, $1AF8-$1AFE, $1B00-$1B06, $1B08-$1B0E, $1B10-$1B16, $1B18-$1B1E, $1B20-$1B26, $1B28-$1B4E (88 B)"
     ],
     [
      "$1124",
-     "table-read array6_hi $1AF1-$1AF7, $1AF9-$1AFF, $1B01-$1B07, $1B09-$1B0F, $1B11-$1B17, $1B19-$1B1F, $1B21-$1B27, $1B29-$1B4F (88 B)"
+     "table-read row0 $1AF1-$1AF7, $1AF9-$1AFF, $1B01-$1B07, $1B09-$1B0F, $1B11-$1B17, $1B19-$1B1F, $1B21-$1B27, $1B29-$1B4F (88 B)"
     ],
     [
      "$112A",
-     "table-read table4 $1AF3-$1AF9, $1AFB-$1B01, $1B03-$1B09, $1B0B-$1B11, $1B13-$1B19, $1B1B-$1B21, $1B23-$1B29, $1B2B-$1B51 (88 B)"
+     "table-read row0 $1AF3-$1AF9, $1AFB-$1B01, $1B03-$1B09, $1B0B-$1B11, $1B13-$1B19, $1B1B-$1B21, $1B23-$1B29, $1B2B-$1B51 (88 B)"
     ],
     [
      "$1130",
-     "table-read table4 $1AF4-$1AFA, $1AFC-$1B02, $1B04-$1B0A, $1B0C-$1B12, $1B14-$1B1A, $1B1C-$1B22, $1B24-$1B2A, $1B2C-$1B52 (88 B)"
+     "table-read row0 $1AF4-$1AFA, $1AFC-$1B02, $1B04-$1B0A, $1B0C-$1B12, $1B14-$1B1A, $1B1C-$1B22, $1B24-$1B2A, $1B2C-$1B52 (88 B)"
     ],
     [
      "$117F",
-     "table-read table5 $1AF7-$1AFD, $1AFF-$1B05, $1B07-$1B0D, $1B0F-$1B15, $1B17-$1B1D, $1B1F-$1B25, $1B27-$1B2D, $1B2F-$1B55 (88 B)"
+     "table-read row0 $1AF7-$1AFD, $1AFF-$1B05, $1B07-$1B0D, $1B0F-$1B15, $1B17-$1B1D, $1B1F-$1B25, $1B27-$1B2D, $1B2F-$1B55 (88 B)"
     ],
     [
      "$1185",
-     "table-read table5 $1AF6-$1AFC, $1AFE-$1B04, $1B06-$1B0C, $1B0E-$1B14, $1B16-$1B1C, $1B1E-$1B24, $1B26-$1B2C, $1B2E-$1B54 (88 B)"
+     "table-read row0 $1AF6-$1AFC, $1AFE-$1B04, $1B06-$1B0C, $1B0E-$1B14, $1B16-$1B1C, $1B1E-$1B24, $1B26-$1B2C, $1B2E-$1B54 (88 B)"
     ],
     [
      "$118B",
-     "table-read table5 $1AF5-$1AFB, $1AFD-$1B03, $1B05-$1B0B, $1B0D-$1B13, $1B15-$1B1B, $1B1D-$1B23, $1B25-$1B2B, $1B2D-$1B53 (88 B)"
+     "table-read row0 $1AF5-$1AFB, $1AFD-$1B03, $1B05-$1B0B, $1B0D-$1B13, $1B15-$1B1B, $1B1D-$1B23, $1B25-$1B2B, $1B2D-$1B53 (88 B)"
     ],
     [
      "$11A7",
@@ -124,11 +128,11 @@
     ],
     [
      "$120C",
-     "table-read array6_lo $1B00-$1B16 (23 B)"
+     "table-read row0 $1B00-$1B16 (23 B)"
     ],
     [
      "$1212",
-     "table-write array6_lo $1B00-$1B16 (23 B)"
+     "table-write row0 $1B00-$1B16 (23 B)"
     ],
     [
      "$1241",
@@ -148,11 +152,11 @@
     ],
     [
      "$1275",
-     "table-write array6_hi $1AF1-$1B1F (47 B)"
+     "table-write row0 $1AF1-$1B1F (47 B)"
     ],
     [
      "$127C",
-     "table-write array6_lo $1AF0-$1B1E (47 B)"
+     "table-write row0 $1AF0-$1B1E (47 B)"
     ],
     [
      "$134C",
@@ -706,7 +710,7 @@
    "deopt": [
     [
      "$1454",
-     "trap(1) unrun"
+     "trap(2) unrun"
     ]
    ]
   },
@@ -785,6 +789,10 @@
     [
      "$16C7",
      "table-read exptabh_less1 $1886-$188A, $188F-$1890, $1892, $1895, $1897, $189B-$189C, $189E, $18A0, $18A3 (15 B)"
+    ],
+    [
+     "$175A",
+     "table-read R4 $2426-$2428, $242A-$242D, $242F-$2432 (11 B)"
     ],
     [
      "$176A",
@@ -1025,10 +1033,24 @@
   "fuzz-brk-0": {},
   "fuzz-brk-1": {},
   "fuzz-brk-2": {},
-  "fuzz-stackswitch-0": {},
+  "fuzz-stackswitch-0": {
+   "deopt": [
+    [
+     "$1071",
+     "trap(1) unrun"
+    ]
+   ]
+  },
   "fuzz-stackswitch-1": {},
   "fuzz-stackswitch-2": {},
-  "fuzz-inlineargs-0": {},
+  "fuzz-inlineargs-0": {
+   "deopt": [
+    [
+     "$1071",
+     "trap(1) unrun"
+    ]
+   ]
+  },
   "fuzz-inlineargs-1": {},
   "fuzz-inlineargs-2": {},
   "fuzz-skip-0": {},

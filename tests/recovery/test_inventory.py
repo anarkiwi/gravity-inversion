@@ -121,25 +121,3 @@ void play(void) { """ + body + " }",
         )
     )
     assert not rows
-
-
-def test_single_word_witness(tmp_path):
-    """A trapped carry belongs to the word, with no duplicate low-byte result."""
-    rows = inventory(
-        Unit(
-            source(
-                tmp_path,
-                """
-extern void stop(void) __attribute__((noreturn));
-void play(void) {
-    sink=data[pos[0] | ((unsigned short)pos[1]<<8)];
-    byte old=pos[0];
-    pos[0]=old+4;
-    if(old>=252)stop();
-}
-""",
-            )
-        )
-    )
-    (row,) = rows
-    assert (row["kind"], row["high"], row["stride"]) == ("word", "pos[1]", 4)

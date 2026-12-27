@@ -110,6 +110,7 @@ def test_liftcheck_lift_writes_its_extents(monkeypatch, tmp_path):
     def lift(*_, tables, **__):
         got.append(tables)
         info = {"overruns": [], "starts": [], "extents": EXTENTS, "headers": {0: ""}}
+        info["reads"] = {"dropped": []}
         return {"t_play.c": "void play(void) {}\n"}, "", info
 
     monkeypatch.setattr(transliterate, "transliterate", lift)

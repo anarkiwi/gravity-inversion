@@ -113,8 +113,9 @@ def test_certify_plays_the_calls_or_proves_every_call(monkeypatch):
     )
     runscope.certify([b"s"], 0x1000, (), runscope.Held("forever"))
     runscope.certify([b"s", b"t"], 0x1000, (), runscope.Held("calls", (3, 4)))
-    assert seen[0] == (([b"s"], 0x1000, ()), {})
-    assert seen[1] == (([b"s", b"t"], 0x1000, ()), {"calls": [3, 4]})
+    inputs = {"inputs": runscope.INPUTS}
+    assert seen[0] == (([b"s"], 0x1000, ()), inputs)
+    assert seen[1] == (([b"s", b"t"], 0x1000, ()), {"calls": [3, 4], **inputs})
 
 
 def test_spelling_and_options():

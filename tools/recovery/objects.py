@@ -4,16 +4,13 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-C64 = Path(__file__).resolve().parents[2] / "c64"
+import mos
+from mos import C64
 
 
 def object_bytes(path: Path, target: bool) -> bytes:
     """Use stdin so paired builds have the same translation unit name."""
-    compiler = (
-        ["mos-c64-clang", "-Os", "-fno-lto"]
-        if target
-        else ["gcc", "-O2", "-DCGEN_HOST"]
-    )
+    compiler = mos.command("-fno-lto") if target else ["gcc", "-O2", "-DCGEN_HOST"]
     with TemporaryDirectory() as directory:
         output = Path(directory) / "lift.o"
         subprocess.run(

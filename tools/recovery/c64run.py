@@ -8,8 +8,9 @@ import subprocess
 
 import numpy as np
 
+import mos
 import sidtrace
-from recovery.objects import C64
+from mos import C64
 
 DRIVER = C64 / "driver.c"
 #: No global lies in the zero page: llvm-mos gives the address of one less a constant a zero
@@ -50,7 +51,7 @@ def build(source, directory):
     """Compile and link one translation unit into a PRG beside its ELF."""
     prg = Path(directory) / "lift.prg"
     source = Path(source).resolve()
-    command = ["mos-c64-clang", "-Os", "-I", source.parent, "-I", C64]
+    command = mos.command("-I", source.parent, "-I", C64)
     link = fixed_layout() + command + LINK
     for stage, arguments in (
         ("compile", command + ["-c", source, "-o", "lift.o"]),

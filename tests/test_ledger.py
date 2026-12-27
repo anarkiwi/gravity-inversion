@@ -85,10 +85,11 @@ def fixture_tune():
 def test_classes(tune):
     """Each byte is the class of the first run that shows it: play's certified code, the
     jump table entry and song bytes it reads, the state it stores and init's code; the side
-    no run takes and the code only its other entry reaches are not certified."""
+    only an interrupt's write opens and the code only its other entry reaches are not
+    certified."""
     _, syms, r = tune
     got = r["union"]
-    assert "unproven" not in r and r["sides"] == {"closed": 1, "unreachable": 1}
+    assert "unproven" not in r and r["sides"] == {"closed": 1, "open": 1}
     assert got["song"] == 5 and got["state"] == 4 and got["init"] == 1
     assert got["certified"] == syms["song"] - syms["play"] - 4 - 3
     assert got["synthetic"] == got["entry"] == 0
@@ -96,15 +97,15 @@ def test_classes(tune):
 
 
 def test_untouched(tune):
-    """The jump target no song selects is unrun code; the other jump entry, the unread table,
-    the instruction of the side no run takes and the cells only it and that target store
-    are unexplained; inside the layout, those of its code range and the table."""
+    """The jump target no song selects and the side only an interrupt's write opens are unrun
+    code; the other jump entry, the unread table and the cells only those two store are
+    unexplained; inside the layout, those of its code range and the table."""
     _, syms, r = tune
     lo, forced, t1 = syms["unused"], syms["forced"], syms["t1"]
-    assert not r["fill"] and r["candidates"] == [{"run": [t1, t1 + 3]}]
+    unrun = [{"run": [forced, forced + 2]}, {"run": [t1, t1 + 3]}]
+    assert not r["fill"] and r["candidates"] == unrun
     assert r["unexplained"] == [
         {"run": [syms["jumps"] + 1, lo + 2], "bytes": "40090909"},
-        {"run": [forced, forced + 2], "bytes": "ee4d10"},
         {"run": [syms["c1"], syms["extra"]], "bytes": "0000"},
     ]
     assert r["layout"] == {
@@ -115,6 +116,13 @@ def test_untouched(tune):
         "init": {},
         "play": {},
     }
+
+
+def test_unreachable():
+    """A side a constant in a register closes is unreachable, whatever interrupts write."""
+    src = PLAYER.replace("    lda cell\n", "")
+    r = ledger.report(assemble(fuzzplayer.HEADER + src + "\n}\n")[0])
+    assert r["sides"] == {"closed": 1, "unreachable": 1}
 
 
 def test_runs_and_counts():
@@ -137,10 +145,16 @@ def test_runs_and_counts():
 def test_unproven():
     """A play whose runs lean on a device it reads has no certified facts: the ledger says
     why and classes nothing."""
-    for src in (VOICE3, NOPLAIN):
-        r = ledger.report(assemble(fuzzplayer.HEADER + src + "\n}\n")[0])
-        assert set(r) == {"unproven"}
-        assert r["unproven"] == "entry $1001 loads a volatile address at $1001"
+    r = ledger.report(assemble(fuzzplayer.HEADER + NOPLAIN + "\n}\n")[0])
+    assert set(r) == {"unproven"}
+    want = "entry $1001 loads a volatile address at $1004: $D012, no input"
+    assert r["unproven"] == want
+
+
+def test_voice3_is_proven():
+    """A play that loads voice 3's envelope alone has facts for its every answer."""
+    r = ledger.report(assemble(fuzzplayer.HEADER + VOICE3 + "\n}\n")[0])
+    assert "unproven" not in r and not r["candidates"]
 
 
 def test_cli(tune, tmp_path, capsys):
@@ -162,7 +176,7 @@ def test_cli(tune, tmp_path, capsys):
     assert json.loads(out.read_text("utf-8"))[str(path)] == r
     text = capsys.readouterr().out
     assert "synthetic: certified" in text and "layout untouched in unused" in text
-    assert "sides: 1 closed, 1 unreachable" in text
+    assert "sides: 1 closed, 1 open" in text
     path.with_suffix(".json").write_text("{}", "utf-8")
     bare = tmp_path / "noplain.sid"
     bare.write_bytes(assemble(fuzzplayer.HEADER + NOPLAIN + "\n}\n")[0])

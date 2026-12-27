@@ -37,7 +37,8 @@ def voice_stores(keep):
 
 
 def hull_gaps(records, regions, masks, site):
-    """Held bytes skipped by a single certified table access, per original PC."""
+    """Held bytes skipped by a single certified table access, per original PC; ``regions`` is
+    the ``(origin, length)`` of each array and row accessor."""
     held = np.zeros(0x10000, bool)
     for mask in masks.values():
         held |= mask

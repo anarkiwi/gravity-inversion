@@ -120,7 +120,7 @@ def owner(site):
     }:
         return "darc_cyty.extents.words"
     if code == "no-shared-record":
-        return "darc_cyty.extents._types"
+        return "darc_cyty.records.types"
     if code in {"missing-layout", "missing-origins"}:
         return "missing provenance"
     if code in {
