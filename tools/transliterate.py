@@ -36,7 +36,7 @@ from pypsid import parse_sid_header
 from jennings_handler.psid import LEAST_CALLS
 from levytayshun.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP
 from levytayshun.devices import MODEL
-from vagrant_moses.memmap import VOLATILE
+from vagrant_moses.memmap import BANK_DEFAULT, VOLATILE
 
 import csyntax
 import entryproof
@@ -300,31 +300,72 @@ def entered_alike(sources, states, scope, facts, own=()):
                 play_entry(raw, song, n)
 
 
+def through(states, play, scope, facts):
+    """``(rom, ram)``, bool [65536] each: the bytes the calls of `play` from `states` load
+    through the windows of `ROMS` as ROM, and those of the windows they load or run as the RAM
+    below or store to. By the port at each access where play, whose `facts` over `scope` are
+    given, stores to it (:func:`_runs`), else by the start states'."""
+    windows = masks.mask((w.start, w.stop) for w in ROMS)
+    ported = facts.banks is not None or any(
+        w and at & {C64.dir, C64.data} for (_, w), at in facts.accesses.items()
+    )
+    if not any(
+        windows[list(at)].any() for (_, w), at in facts.accesses.items() if not w
+    ):
+        return np.zeros((2, 0x10000), bool)
+    if ported:
+        images, held = distinct(states, scope)
+        by = (
+            [facts]
+            if facts.banks is not None
+            else _runs(tuple(images), play, held.calls)
+        )
+        used = [(*key, at) for f in by for key, at in f.bank_accesses.items()]
+        ran = [(pc, v) for f in by for pc, vs in f.banks.items() for v in vs]
+    else:
+        port = C64.value(states[0].memory)
+        used = [(*key, port, at) for key, at in facts.accesses.items()]
+        ran = [(pc, port) for pc in facts.executed]
+    used += [(pc, False, v, range(pc, min(pc + 3, 0x10000))) for pc, v in ran]
+    seen = np.zeros((2, C64.mask + 1, 0x10000), bool)
+    for _, store, port, at in used:
+        seen[int(store), port, list(at)] = True
+    rom, ram = np.zeros((2, 0x10000), bool)
+    for w, bits in ROMS.items():
+        mapped = np.arange(C64.mask + 1) & bits == bits
+        at = slice(w.start, w.stop)
+        rom[at] = seen[0, mapped, at].any(axis=0)
+        ram[at] = seen[0, ~mapped, at].any(axis=0) | seen[1, :, at].any(axis=0)
+    return rom, ram
+
+
 def rom_view(states, play, scope, facts):
-    """(`states`, their `play_facts`) as `play` reads them: the ROM of each window (`ROMS`) the
-    start states' `$01` maps in and `facts` show play loading from, in place of the RAM below
-    it. Both as given where play loads from no such window or stores to `$00`/`$01`;
-    :class:`awhbitahl.runfacts.Unproven` where it loads an address of one it also stores to,
-    as the store goes to the RAM."""
+    """(`states`, their `play_facts`) as `play` reads them: each window of `ROMS` that play
+    loads as ROM (`through`) holding the ROM but for the bytes play uses as the RAM below it.
+    Both as given where play loads no ROM; :class:`awhbitahl.runfacts.Unproven` where it loads
+    a byte as ROM that it also loads, runs or stores as RAM."""
+    held = np.zeros(0x10000, bool)
+    while True:
+        rom, ram = through(states, play, scope, facts)
+        if (rom & ram).any():
+            raise runfacts.Unproven("play loads ROM over RAM it uses")
+        if not (rom & ~held).any():
+            return states, facts
+        for w in ROMS:
+            if rom[w.start : w.stop].any():
+                held[w.start : w.stop] = True
+        held &= ~ram
+        states = [replace(s, memory=_shown(s.memory, held)) for s in states]
+        facts = play_facts(states, play, scope)
 
-    def taken(store):
-        return set().union(*(at for (_, s), at in facts.accesses.items() if s is store))
 
-    bank = states[0].memory[1]
-    shown = [w for w, bits in ROMS.items() if bank & bits == bits]
-    if {0, 1} & taken(True) or not any(a in w for a in taken(False) for w in shown):
-        return states, facts
-    _, view = wire_mpu(bytearray(states[0].memory))
-    images = {}
-    for s in states:
-        image = images[s.memory] = bytearray(s.memory)
-        for w in shown:
-            image[w.start : w.stop] = bytes(view[a] for a in w)
-    states = [replace(s, memory=bytes(images[s.memory])) for s in states]
-    facts = play_facts(states, play, scope)
-    if any(a in w for a in taken(False) & taken(True) for w in shown):
-        raise runfacts.Unproven("play loads ROM over RAM it stores to")
-    return states, facts
+def _shown(memory, held):
+    """`memory` with the ROMs' bytes at the addresses `held` (bool [65536])."""
+    _, view = wire_mpu(bytearray(memory[:PORT] + bytes([BANK_DEFAULT]) + memory[2:]))
+    image = np.frombuffer(memory, np.uint8).copy()
+    at = np.flatnonzero(held)
+    image[at] = [view[a] for a in at.tolist()]
+    return image.tobytes()
 
 
 def device_loads(facts):
