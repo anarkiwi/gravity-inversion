@@ -9,7 +9,13 @@ from pycparser import c_ast as c
 
 from wayward_eagle.c import query as q
 from wayward_eagle.c.flow import parameters
-from wayward_eagle.cursors import CursorIndex, _constant, _path, indexed, source_text
+from wayward_eagle.cursors import (
+    CursorIndex,
+    constant_value,
+    has_path,
+    indexed,
+    source_text,
+)
 
 
 def _binary(n, op):
@@ -39,16 +45,18 @@ def _address(index, i, n):
     while True:
         if isinstance(n, c.Cast) and index.unit.sema[n].type.canon == "unsigned short":
             n = n.expr
-        elif (_binary(n, "-") or _binary(n, "+")) and _constant(n.right) is not None:
+        elif (_binary(n, "-") or _binary(n, "+")) and constant_value(
+            n.right
+        ) is not None:
             n = n.left
-        elif _binary(n, "+") and _constant(n.left) is not None:
+        elif _binary(n, "+") and constant_value(n.left) is not None:
             n = n.right
         else:
             break
     if index.unit.sema[n].type.canon == "unsigned short":
         i, n = index.definition(i, n) or (i, n)
     for shift, low in _pairs(n, "|"):
-        if not (_binary(shift, "<<") and _constant(shift.right) == 8):
+        if not (_binary(shift, "<<") and constant_value(shift.right) == 8):
             continue
         high = shift.left
         if (
@@ -123,12 +131,12 @@ def _carry(index, update, old, span, condition):
                 or index.source(j, carry.right) == old
             )
         )
-    width = _constant(span)
+    width = constant_value(span)
     return (
         width
         and (_binary(carry, ">") or (width == 1 and _binary(carry, "==")))
         and index.source(j, carry.left) == old
-        and _constant(carry.right) == (255 if carry.op == "==" else 255 - width)
+        and constant_value(carry.right) == (255 if carry.op == "==" else 255 - width)
     )
 
 
@@ -149,9 +157,9 @@ def _split_steps(index, pos):
             low = index.source(k, old)
             if index.cell(low[1]) != index.cell(pos.low[1]):
                 continue
-            if index.unit.sema[new].type.canon != "unsigned char" and not _constant(
-                span
-            ):
+            if index.unit.sema[
+                new
+            ].type.canon != "unsigned char" and not constant_value(span):
                 continue
             for j, load, condition in _high_updates(index, pos.high[1]):
                 if _carry(index, update, low, span, condition):
@@ -166,7 +174,7 @@ def _projected(index, pos):
                 continue
             for j, rhs in _stores(index, pos.high[1]):
                 v, shift = index.definition(j, rhs) or (j, rhs)
-                if not _binary(shift, ">>") or _constant(shift.right) != 8:
+                if not _binary(shift, ">>") or constant_value(shift.right) != 8:
                     continue
                 word = shift.left
                 if index.unit.sema[word].type.canon != "unsigned short":
@@ -187,23 +195,24 @@ def _advance_before(index, pos, step):
     )
     first, last = step.stores[0], step.stores[-1]
     if not (
-        _path(cfg, cfg.entry, first, writes)
-        and _path(cfg, first, last, writes - {first})
-        and _path(cfg, last, cfg.exit, writes - {last})
+        has_path(cfg, cfg.entry, first, writes)
+        and has_path(cfg, first, last, writes - {first})
+        and has_path(cfg, last, cfg.exit, writes - {last})
     ):
         return None
     for start, end in zip(step.loads, step.stores):
         if not (
-            _path(cfg, cfg.entry, start, writes - {first})
-            and _path(cfg, start, end, writes - {first})
+            has_path(cfg, cfg.entry, start, writes - {first})
+            and has_path(cfg, start, end, writes - {first})
         ):
             return None
     for start, end, blocked in (
         (cfg.entry, first, writes),
         (last, cfg.exit, writes - {last}),
     ):
-        if _path(cfg, pos.lookup, end, blocked) and all(
-            _path(cfg, start, load, blocked) and _path(cfg, load, pos.lookup, blocked)
+        if has_path(cfg, pos.lookup, end, blocked) and all(
+            has_path(cfg, start, load, blocked)
+            and has_path(cfg, load, pos.lookup, blocked)
             for load, n in pos[:2]
             if n is not None
         ):
@@ -230,7 +239,7 @@ def _native(index):
                 continue
             for old, span in pairs:
                 origin, source = index.source(i, old)
-                if index.cell(source) != key or _constant(span) is not None:
+                if index.cell(source) != key or constant_value(span) is not None:
                     continue
                 for load, lookup, access in dict.fromkeys(lookups):
                     yield Position((load, cell), (None, None), lookup, access), Step(
@@ -265,7 +274,9 @@ def _children(helper, ret, children, call, lane):
         for i in sorted(writes):
             n = cfg.nodes[i]
             if not (
-                isinstance(n, c.Assignment) and n.op == "=" and _constant(n.rvalue) == 0
+                isinstance(n, c.Assignment)
+                and n.op == "="
+                and constant_value(n.rvalue) == 0
             ):
                 continue
             family, slot = _family(helper, n.lvalue)
@@ -273,7 +284,9 @@ def _children(helper, ret, children, call, lane):
                 slot >= len(args) or not q.equal(args[slot], lane, helper.unit)
             ):
                 continue
-            if _path(cfg, cfg.entry, ret, {i}) or not _path(cfg, i, ret, writes - {i}):
+            if has_path(cfg, cfg.entry, ret, {i}) or not has_path(
+                cfg, i, ret, writes - {i}
+            ):
                 continue
             for child in children.get((family, slot), ()):
                 yield dict(child, reset=helper.unit.line(n))
@@ -287,10 +300,10 @@ def _guards(helper, ret):
         if (
             len(cfg.succ[i]) != 2
             or test not in tests
-            or _path(cfg, cfg.entry, ret, {i})
+            or has_path(cfg, cfg.entry, ret, {i})
         ):
             continue
-        yes, no = (_path(cfg, j, ret, {i}) for j in cfg.succ[i])
+        yes, no = (has_path(cfg, j, ret, {i}) for j in cfg.succ[i])
         if yes != no:
             yield {
                 "test": source_text(helper.unit, test),
@@ -306,7 +319,7 @@ def _returns(helper, children, call, lane):
         if i not in cfg.order:
             continue
         n = cfg.nodes[i]
-        if not isinstance(n, c.Return) or (value := _constant(n.expr)) is None:
+        if not isinstance(n, c.Return) or (value := constant_value(n.expr)) is None:
             return []
         cases.append(
             {
@@ -331,7 +344,7 @@ class _Widths(NamedTuple):
         if n in seen:
             return []
         seen = seen | {n}
-        if (value := _constant(n)) is not None:
+        if (value := constant_value(n)) is not None:
             return [{"stride": value, "children": [], "guards": []}]
         if isinstance(n, c.TernaryOp):
             return self.arms(i, n, seen)
@@ -346,7 +359,7 @@ class _Widths(NamedTuple):
     def addition(self, i, n, seen):
         """Accumulate constant offsets without wrapping."""
         for var, num in _pairs(n, "+"):
-            if (offset := _constant(num)) is not None and offset >= 0:
+            if (offset := constant_value(num)) is not None and offset >= 0:
                 choices = self.choices(i, var, seen)
                 for choice in choices:
                     if choice["stride"] < 0:

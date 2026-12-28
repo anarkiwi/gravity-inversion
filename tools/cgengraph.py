@@ -9,7 +9,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from deity_informant.cgen import printer
+from deity_informant.cgen import cfunc
 
 from transliterate import transliterate
 
@@ -53,7 +53,7 @@ def main(argv=None):
     ap.add_argument("--pc", action="append", type=lambda s: int(s, 0), default=[])
     ap.add_argument("--ops", action="store_true", help="print each block's operations")
     args = ap.parse_args(argv)
-    want, structure = set(args.pc), printer.CFunc.structure
+    want, structure = set(args.pc), cfunc.CFunc.structure
 
     def hook(cf):
         hit = not want or any(pcs_of(cf, n) & want for n in cf.g.items)
@@ -61,11 +61,11 @@ def main(argv=None):
         if hit:
             dump(cf, verbose=args.ops)
 
-    printer.CFunc.structure = hook
+    cfunc.CFunc.structure = hook
     try:
         _, _, info = transliterate(Path(args.sid).read_bytes(), "cgengraph.h")
     finally:
-        printer.CFunc.structure = structure
+        cfunc.CFunc.structure = structure
     gotos = sorted({f"{a:04X}->{b:04X}" for a, b in info["provenance"]["gotos"]})
     print("gotos", len(gotos), " ".join(gotos))
     print("loops", " ".join(f"{h:04X}" for h in info["provenance"]["loops"]))

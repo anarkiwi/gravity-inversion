@@ -5,7 +5,7 @@
 from pycparser import c_ast as c
 
 from wayward_eagle.c import query as q
-from wayward_eagle.cursors import source_span as _span, source_text, _constant
+from wayward_eagle.cursors import source_span as _span, source_text, constant_value
 from recovery.inventory import inventory
 
 
@@ -178,7 +178,7 @@ def _initial(graph, loop, node, guard, step):
         and _plain(unit, decl)
     ):
         return None
-    initial = _constant(decl.init)
+    initial = constant_value(decl.init)
     if initial is None or initial % 256 == (255 if step[1] == "--" else 1):
         return None
     if any(isinstance(x, c.Label) for x in q.walk(loop)) or any(

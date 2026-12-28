@@ -5,7 +5,7 @@
 from pycparser import c_ast as c
 
 from wayward_eagle.c import query as q
-from wayward_eagle.cursors import _constant, source_text
+from wayward_eagle.cursors import constant_value, source_text
 
 _BASE = 0xD400
 _STRIDE = 7
@@ -31,7 +31,7 @@ def _initializer(unit, table):
     if isinstance(base, c.Cast):
         base = base.expr
     if isinstance(base, c.BinaryOp) and base.op == "+":
-        displacement = _constant(base.right)
+        displacement = constant_value(base.right)
         base = base.left
     if not isinstance(base, c.ID) or displacement is None or displacement < 0:
         return {}
@@ -45,7 +45,7 @@ def _initializer(unit, table):
         if not _bytes(unit, decl):
             return {}
         entries = decl.init.exprs[displacement : displacement + _VOICES]
-        offsets = [_constant(x) for x in entries]
+        offsets = [constant_value(x) for x in entries]
         if set(offsets) == set(range(0, _VOICES * _STRIDE, _STRIDE)):
             result = {
                 "storage": base.name,
@@ -54,7 +54,7 @@ def _initializer(unit, table):
                 "evidence": "initializer",
                 "voices": [x // _STRIDE for x in offsets],
             }
-            lane = _constant(table.subscript)
+            lane = constant_value(table.subscript)
             if (
                 lane is not None
                 and 0 <= lane < _VOICES
@@ -82,7 +82,7 @@ def _dynamic(index, vertex, term):
         result.update(_initializer(unit, offset))
     elif isinstance(offset, c.BinaryOp) and offset.op == "*":
         for stride, lane in ((offset.left, offset.right), (offset.right, offset.left)):
-            if _constant(stride) == _STRIDE:
+            if constant_value(stride) == _STRIDE:
                 result["evidence"] = "stride"
                 result["lane"] = (
                     lane.name if isinstance(lane, c.ID) else unit.source(lane) or ""
@@ -99,7 +99,7 @@ def _target(index, vertex, call):
     ):
         return None
     vertex, address = index.source(vertex, q.arguments(call)[0])
-    literal = _constant(address)
+    literal = constant_value(address)
     if literal is not None:
         return (literal - _BASE, None) if _BASE <= literal < _BASE + _WRITABLE else None
     if isinstance(address, c.BinaryOp) and address.op == "+":
@@ -107,7 +107,7 @@ def _target(index, vertex, call):
             (address.left, address.right),
             (address.right, address.left),
         ):
-            reg = _constant(base)
+            reg = constant_value(base)
             if reg is not None and _BASE <= reg < _BASE + _STRIDE:
                 return reg - _BASE, _dynamic(index, vertex, offset)
     return None

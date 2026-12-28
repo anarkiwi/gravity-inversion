@@ -4,7 +4,13 @@ from collections import Counter, defaultdict, deque
 
 from pycparser import c_ast as c
 from wayward_eagle.c import query as q
-from wayward_eagle.cursors import CursorIndex, _constant, _path, _step, source_text
+from wayward_eagle.cursors import (
+    CursorIndex,
+    constant_value,
+    has_path,
+    constant_step,
+    source_text,
+)
 
 from recovery.cross import (
     Site,
@@ -26,7 +32,7 @@ def _arithmetic(index, i, key, node):
     vertex, expr = index.source(i, node.rvalue)
     wrap = False
     if isinstance(expr, c.BinaryOp) and expr.op in ("&", "%"):
-        limit = _constant(expr.right)
+        limit = constant_value(expr.right)
         if not limit or limit < 0 or (expr.op == "&" and limit & (limit + 1)):
             return None
         wrap = True
@@ -51,7 +57,7 @@ def _dispatches(index):
         if test in cfg.switches or isinstance(test, (c.ID, c.ArrayRef)):
             value = test
         elif isinstance(test, c.BinaryOp) and test.op in ("==", "!="):
-            value = test.right if _constant(test.left) is not None else test.left
+            value = test.right if constant_value(test.left) is not None else test.left
         else:
             continue
         load, cell = index.source(guard, value)
@@ -68,7 +74,7 @@ def _dispatches(index):
                     isinstance(node, c.Assignment)
                     and node.op == "="
                     and index.cell(node.lvalue) == key
-                    and _constant(node.rvalue) is not None
+                    and constant_value(node.rvalue) is not None
                     and any(i not in reach[j] for j in cfg.succ[guard])
                 ):
                     yield i, load, node.lvalue
@@ -105,9 +111,9 @@ def _expiry(index, test, key, load):
     if isinstance(expr, c.BinaryOp) and expr.op in ("==", "!="):
         expired = int(expr.op == "!=")
         value, constant = expr.left, expr.right
-        if _constant(value) is not None:
+        if constant_value(value) is not None:
             value, constant = constant, value
-        limit = _constant(constant)
+        limit = constant_value(constant)
         expr = value
     elif isinstance(expr, c.UnaryOp) and expr.op == "!":
         expired, expr = 0, expr.expr
@@ -274,7 +280,7 @@ def _reloads(index, timers, blocked):
                 isinstance(node, c.Assignment)
                 and node.op == "="
                 and index.cell(node.lvalue) == key
-                and not _path(cfg, cfg.entry, i, {test})
+                and not has_path(cfg, cfg.entry, i, {test})
             ):
                 yield i, {"kind": "reload", "timer": test}
 
@@ -295,7 +301,7 @@ def _actions(index, kinds, cursors, timers, blocked):
                 if (
                     len(cfg.succ[i]) == 2
                     and root not in cfg.switches
-                    and (step := _step(store))
+                    and (step := constant_step(store))
                     and index.cell(index.source(i, step[0])[1]) == key
                 ):
                     actions[i] = {"kind": "step", "stride": step[1]}

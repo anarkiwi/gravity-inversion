@@ -17,7 +17,7 @@ import pathlib
 import sys
 from collections import Counter
 
-from deity_informant.cgen import printer
+from deity_informant.cgen import cfunc
 from tqdm import tqdm
 
 import constructs
@@ -34,12 +34,12 @@ def unreduced(fd, *_, **__):
 @contextlib.contextmanager
 def rewrites(on):
     """The printer reducing functions (``on``) or leaving them as they are."""
-    keep = printer.reduce_function
-    printer.reduce_function = keep if on else unreduced
+    keep = cfunc.reduce_function
+    cfunc.reduce_function = keep if on else unreduced
     try:
         yield
     finally:
-        printer.reduce_function = keep
+        cfunc.reduce_function = keep
 
 
 #: Each form: reduced, as translation units.

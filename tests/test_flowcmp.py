@@ -5,7 +5,7 @@ import json
 
 import networkx as nx
 import pytest
-from deity_informant.cgen import printer
+from deity_informant.cgen import cfunc
 
 import flowcmp
 
@@ -13,13 +13,13 @@ import flowcmp
 def test_rewrites_swap_and_restore_the_reducer():
     """Inside ``rewrites(False)`` the printer leaves each function whole, the one definition it
     was; outside it the reducer is back, also after an error."""
-    keep = printer.reduce_function
+    keep = cfunc.reduce_function
     with flowcmp.rewrites(False):
-        assert printer.reduce_function is flowcmp.unreduced
-    assert printer.reduce_function is keep
+        assert cfunc.reduce_function is flowcmp.unreduced
+    assert cfunc.reduce_function is keep
     with pytest.raises(RuntimeError), flowcmp.rewrites(False):
         raise RuntimeError
-    assert printer.reduce_function is keep
+    assert cfunc.reduce_function is keep
     fd = object()
     assert flowcmp.unreduced(fd, frozenset(), None) == [fd]
 
