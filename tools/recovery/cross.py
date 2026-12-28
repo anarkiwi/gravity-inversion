@@ -9,7 +9,7 @@ from pycparser import c_ast as c
 
 from wayward_eagle.c import ints, query as q
 from wayward_eagle.c.flow import parameters
-from wayward_eagle.cursors import _base, _constant, _path, source_text
+from wayward_eagle.cursors import is_static_array, constant_value, has_path, source_text
 
 
 class Site(NamedTuple):
@@ -27,7 +27,7 @@ class Site(NamedTuple):
 
 
 def _lane(index, n):
-    if (value := _constant(n)) is not None:
+    if (value := constant_value(n)) is not None:
         return ("constant", value)
     if isinstance(n, c.ID) and index.unit.sema[n].ref in index.stable:
         return ("variable", index.unit.sema[n].ref)
@@ -48,7 +48,7 @@ def _bind(index, call, child, lane):
             if child.unit.sema[p].type.canon == index.unit.sema[arg].type.canon:
                 return _lane(index, arg)
             names = child.unit.sema[p].type.canon.split()
-            if (value := _constant(arg)) is not None and all(
+            if (value := constant_value(arg)) is not None and all(
                 (typ := ints.named(names, bits)) and typ.holds(value)
                 for bits in ints.MODELS
             ):
@@ -74,7 +74,9 @@ def _local_effects(index, helpers, callers):
                     continue
                 if index.cell(dest):
                     yield i, _storage(index, dest)
-                elif isinstance(dest, c.ArrayRef) and _base(index.unit, dest.name):
+                elif isinstance(dest, c.ArrayRef) and is_static_array(
+                    index.unit, dest.name
+                ):
                     yield i, (
                         q.key(dest.name, index.unit, converted=False),
                         ("unknown",),
@@ -128,9 +130,9 @@ def _local(helpers):
 
 def _through(cfg, stops, site, *, trailing=False):
     return (
-        _path(cfg, cfg.entry, site.start, stops)
-        and _path(cfg, site.start, site.end, stops)
-        and _path(cfg, site.end, cfg.exit, set() if trailing else stops - {site.end})
+        has_path(cfg, cfg.entry, site.start, stops)
+        and has_path(cfg, site.start, site.end, stops)
+        and has_path(cfg, site.end, cfg.exit, set() if trailing else stops - {site.end})
     )
 
 
@@ -196,13 +198,15 @@ def _parents(helpers, callers, name, storage, site):
 def _order(cfg, stops, read, write):
     if read.end == write.end:
         return None
-    if not _through(cfg, stops, write) or not _path(cfg, read.start, read.end, stops):
+    if not _through(cfg, stops, write) or not has_path(
+        cfg, read.start, read.end, stops
+    ):
         return None
-    if _path(cfg, cfg.entry, read.start, stops) and _path(
+    if has_path(cfg, cfg.entry, read.start, stops) and has_path(
         cfg, read.end, write.start, stops
     ):
         return "after"
-    if _path(cfg, write.end, read.start, stops - {write.end}) and _path(
+    if has_path(cfg, write.end, read.start, stops - {write.end}) and has_path(
         cfg, read.end, cfg.exit, stops
     ):
         return "before"

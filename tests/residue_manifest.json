@@ -1,12 +1,12 @@
 {
  "pins": {
-  "deity-informant": "0.99.1",
-  "jennings-handler": "0.50.0",
-  "vagrant-moses": "0.68.0",
+  "deity-informant": "0.100.0",
+  "jennings-handler": "0.51.0",
+  "vagrant-moses": "0.69.0",
   "levytayshun": "0.3.2",
   "jennings": "0.58.0",
-  "cloudchaymber": "0.22.0",
-  "awhbitahl": "0.19.1",
+  "cloudchaymber": "0.24.0",
+  "awhbitahl": "0.20.1",
   "pysidtracker": "0.80.0"
  },
  "causes": {

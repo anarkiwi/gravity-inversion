@@ -8,7 +8,12 @@ from pycparser import c_ast as c
 
 from wayward_eagle.c import query as q
 from wayward_eagle.c.flow import CFG, bits, parameters, solve
-from wayward_eagle.cursors import CursorIndex, _base, _constant, source_text
+from wayward_eagle.cursors import (
+    CursorIndex,
+    is_static_array,
+    constant_value,
+    source_text,
+)
 from sidanalysis.sidsinks import register_mask
 
 KINDS = ("value", "control", "address", "guard")
@@ -43,10 +48,10 @@ def storage(index, node):
     if isinstance(node, c.ID):
         if index.cell(node):
             return (index.unit.sema[node].ref, 0)
-    elif isinstance(node, c.ArrayRef) and _base(index.unit, node.name):
+    elif isinstance(node, c.ArrayRef) and is_static_array(index.unit, node.name):
         return (
             q.key(node.name, index.unit, converted=False),
-            _constant(node.subscript),
+            constant_value(node.subscript),
         )
     return None
 

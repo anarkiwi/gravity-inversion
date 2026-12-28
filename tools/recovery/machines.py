@@ -7,7 +7,13 @@ from collections import defaultdict, deque
 from pycparser import c_ast as c
 
 from wayward_eagle.c import query as q
-from wayward_eagle.cursors import CursorIndex, indexed, source_text, _path, _constant
+from wayward_eagle.cursors import (
+    CursorIndex,
+    indexed,
+    source_text,
+    has_path,
+    constant_value,
+)
 from recovery.records import records
 from recovery.traversals import traversals
 from recovery.cross import call_effects, links, recurrences, remaining, witness
@@ -53,7 +59,7 @@ def _updates(index, key):
         ):
             continue
         vertex, rhs = index.source(i, n.rvalue)
-        if (value := _constant(rhs)) is not None:
+        if (value := constant_value(rhs)) is not None:
             result[i] = _event(index, "restart", i, value=value)
         elif isinstance(rhs, c.ArrayRef) and any(
             j == vertex and access is rhs for _, j, access in index.lookups[key]
@@ -70,10 +76,10 @@ def _before(index, key, advance, load, lookup):
     writes = index.writes[key]
     return (
         advance != lookup
-        and _path(cfg, cfg.entry, advance, writes)
-        and _path(cfg, advance, load, writes - {advance})
-        and _path(cfg, load, lookup, writes)
-        and _path(cfg, lookup, cfg.exit, writes)
+        and has_path(cfg, cfg.entry, advance, writes)
+        and has_path(cfg, advance, load, writes - {advance})
+        and has_path(cfg, load, lookup, writes)
+        and has_path(cfg, lookup, cfg.exit, writes)
     )
 
 
@@ -88,10 +94,10 @@ def _matches(index, key, hits, updates):
                 yield i, lookup, access, "before"
             if (
                 event["kind"] == "redirect"
-                and _path(cfg, cfg.entry, load, writes)
-                and _path(cfg, load, lookup, writes)
-                and _path(cfg, lookup, i, writes)
-                and _path(cfg, i, cfg.exit, writes - {i})
+                and has_path(cfg, cfg.entry, load, writes)
+                and has_path(cfg, load, lookup, writes)
+                and has_path(cfg, lookup, i, writes)
+                and has_path(cfg, i, cfg.exit, writes - {i})
             ):
                 yield i, lookup, access, "after"
 
@@ -121,11 +127,11 @@ def _termination(index, key, lookup):
             continue
         for guard, value, yes, no in guards:
             if (
-                _path(cfg, cfg.entry, load, index.writes[key])
-                and not _path(cfg, cfg.entry, lookup, {guard})
-                and _path(cfg, no, lookup, index.writes[key])
-                and not _path(cfg, yes, lookup, {guard})
-                and _path(cfg, yes, cfg.exit, index.writes[key] | {guard})
+                has_path(cfg, cfg.entry, load, index.writes[key])
+                and not has_path(cfg, cfg.entry, lookup, {guard})
+                and has_path(cfg, no, lookup, index.writes[key])
+                and not has_path(cfg, yes, lookup, {guard})
+                and has_path(cfg, yes, cfg.exit, index.writes[key] | {guard})
             ):
                 yield value, guard
 
@@ -179,7 +185,7 @@ def _finish(index, key, starts, events, stores):
                 gate = gates[event["value"]]
                 event = dict(event, kind="terminate", guard=gate)
             elif any(
-                _path(index.graph.cfg, i, j, index.writes[key] - {i}) for j in starts
+                has_path(index.graph.cfg, i, j, index.writes[key] - {i}) for j in starts
             ):
                 event = dict(event, retry=True)
         events.append(event)
@@ -189,7 +195,7 @@ def _reason(index, key, load):
     if not index.writes[key]:
         return "no-local-write"
     cfg = index.graph.cfg
-    if not _path(cfg, cfg.entry, load, index.writes[key]):
+    if not has_path(cfg, cfg.entry, load, index.writes[key]):
         return "overwritten-before-load"
     if any(cell == key for _, _, cell, _, _ in index.steps):
         return "disconnected-advance"

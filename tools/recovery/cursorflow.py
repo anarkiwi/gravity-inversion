@@ -8,7 +8,7 @@ from pycparser import c_ast as c
 
 from wayward_eagle.c import query as q
 from wayward_eagle.c.flow import bits, parameters
-from wayward_eagle.cursors import _constant, _path, source_text
+from wayward_eagle.cursors import constant_value, has_path, source_text
 
 from recovery.cross import _bind, _direct, _storage, _stops
 
@@ -24,10 +24,10 @@ def snapshots(index):
             if load != origin or lookup == step:
                 continue
             if (
-                _path(cfg, cfg.entry, load, writes)
-                and _path(cfg, load, step, writes)
-                and _path(cfg, step, lookup, writes - {step})
-                and _path(cfg, lookup, cfg.exit, writes)
+                has_path(cfg, cfg.entry, load, writes)
+                and has_path(cfg, load, step, writes)
+                and has_path(cfg, step, lookup, writes - {step})
+                and has_path(cfg, lookup, cfg.exit, writes)
             ):
                 yield step, dest, stride, lookup
 
@@ -57,7 +57,7 @@ def _sources(index, i, n, seen=frozenset()):
     elif isinstance(n, c.Cast) and index.unit.sema[n].type.canon == "unsigned char":
         yield from _sources(index, i, n.expr, seen)
     elif isinstance(n, c.BinaryOp) and n.op in ("+", "-"):
-        if (k := _constant(n.right)) is not None:
+        if (k := constant_value(n.right)) is not None:
             for j, x, delta in _sources(index, i, n.left, seen):
                 yield j, x, delta + (k if n.op == "+" else -k)
     elif isinstance(n, c.ID) and index.unit.sema[n].ref in index.graph.own:
@@ -77,7 +77,7 @@ def _scratch(index, i, n, seen):
     if not isinstance(n, c.ID):
         return
     writes = index.writes.get(index.cell(n), ())
-    if len(writes) == 1 and not _path(cfg, cfg.entry, i, writes):
+    if len(writes) == 1 and not has_path(cfg, cfg.entry, i, writes):
         (j,) = writes
         store = cfg.nodes[j]
         if isinstance(store, c.Assignment) and store.op == "=":
@@ -96,9 +96,9 @@ def _accesses(index, key, end, stops):
     cfg = index.graph.cfg
     for load, lookup, _ in index.lookups.get(key, ()):
         if (
-            _path(cfg, cfg.entry, load, stops)
-            and _path(cfg, load, lookup, stops)
-            and _path(cfg, lookup, end, stops)
+            has_path(cfg, cfg.entry, load, stops)
+            and has_path(cfg, load, lookup, stops)
+            and has_path(cfg, lookup, end, stops)
         ):
             yield index.unit.line(cfg.nodes[lookup])
 
@@ -125,7 +125,7 @@ def _returns(caller, child, target, call, stops):
             if _project(child, _storage(child, n), caller, call) != target:
                 continue
             blocked = stops(child.graph.fd.decl.name, _storage(child, n))
-            if not _path(cfg, start, i, blocked):
+            if not has_path(cfg, start, i, blocked):
                 continue
             for line in _accesses(child, child.cell(n), i, blocked):
                 yield delta, (child.graph.fd.decl.name,), line
@@ -174,7 +174,7 @@ class _Trace:
             isinstance(n, c.ID)
             and (arg := self.params[name].get(index.unit.sema[n].ref)) is not None
         ):
-            if _path(
+            if has_path(
                 index.graph.cfg, index.graph.cfg.entry, vertex, self.stops(name, target)
             ):
                 for step, path, line in self.arguments(name, target, arg, chain):
@@ -186,7 +186,7 @@ class _Trace:
     def _reads(self, name, target, start, end, n):
         index = self.helpers[name]
         stops = self.stops(name, target)
-        if _path(index.graph.cfg, start, end, stops):
+        if has_path(index.graph.cfg, start, end, stops):
             yield from _accesses(index, index.cell(n), end, stops)
 
     def evidence(self, name, i, store):
@@ -203,7 +203,7 @@ class _Trace:
                 sources = self.arguments(name, target, arg, (name,))
             else:
                 continue
-            if not _path(index.graph.cfg, origin, i, self.stops(name, target)):
+            if not has_path(index.graph.cfg, origin, i, self.stops(name, target)):
                 continue
             for delta, chain, line in sources:
                 if delta + offset:

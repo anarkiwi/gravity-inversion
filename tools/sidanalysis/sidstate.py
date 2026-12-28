@@ -9,7 +9,7 @@ from pycparser import c_ast as c
 
 from wayward_eagle import legible
 from wayward_eagle.c import query as q
-from wayward_eagle.cursors import _path, source_text
+from wayward_eagle.cursors import has_path, source_text
 from recovery.traversal import reachable
 from sidanalysis import recurrences, sidnames, sidtaint
 from sidanalysis.sidsinks import register_mask
@@ -226,7 +226,7 @@ def _reloads(graph, states):
         cfg = idx.graph.cfg
         for test, _ in graph.arms[vertex]:
             other, j, cond = graph.points[test]
-            if other is not idx or _path(cfg, cfg.entry, j, steps):
+            if other is not idx or has_path(cfg, cfg.entry, j, steps):
                 continue
             if any(
                 idx.cell(idx.source(j, n)[1]) == key for n, _ in sidtaint.terms(cond)

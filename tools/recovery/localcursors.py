@@ -11,10 +11,10 @@ from wayward_eagle.c.flow import UNEVALUATED, parameters
 from wayward_eagle.c.model import INTEGERS
 from wayward_eagle.cursors import (
     CursorIndex,
-    _base,
-    _constant,
-    _path,
-    _step,
+    is_static_array,
+    constant_value,
+    has_path,
+    constant_step,
     source_text,
 )
 
@@ -116,7 +116,7 @@ class _LoopIndex(CursorIndex):
             and isinstance(n.subscript, c.ID)
             and self.unit.sema[n.subscript].ref in self.graph.own
             and self.unit.sema[n].type.canon in INTEGERS
-            and _base(self.unit, n.name)
+            and is_static_array(self.unit, n.name)
         ):
             return q.key(n, self.unit, converted=False)
         return super().cell(n)
@@ -151,7 +151,7 @@ class _LoopIndex(CursorIndex):
                 or not isinstance(dest.subscript, c.ID)
             ):
                 continue
-            if self.unit.sema[dest.subscript].ref != ref or not _path(
+            if self.unit.sema[dest.subscript].ref != ref or not has_path(
                 cfg, load, i, outside | self.writes[key]
             ):
                 continue
@@ -160,10 +160,10 @@ class _LoopIndex(CursorIndex):
                 for v, j, _ in self.lookups[key]
                 if v in cycle
                 and j in cycle
-                and _path(cfg, v, j, outside)
+                and has_path(cfg, v, j, outside)
                 and (
-                    _path(cfg, i, v, outside | (self.writes[key] - {i}))
-                    or _path(cfg, v, i, outside | self.writes[key])
+                    has_path(cfg, i, v, outside | (self.writes[key] - {i}))
+                    or has_path(cfg, v, i, outside | self.writes[key])
                 )
             }
             if uses:
@@ -185,8 +185,8 @@ class _LoopIndex(CursorIndex):
                     if isinstance(n := cfg.nodes[j], c.Assignment)
                     and n.op == "="
                     and self.cell(n.lvalue) == key
-                    and _constant(n.rvalue) == 0
-                    and _path(cfg, i, j, outside | (self.writes[key] - {i}))
+                    and constant_value(n.rvalue) == 0
+                    and has_path(cfg, i, j, outside | (self.writes[key] - {i}))
                 )
                 yield row
 
@@ -204,7 +204,7 @@ class _LoopIndex(CursorIndex):
                 and d.var in reads
             ):
                 continue
-            step = _step(n)
+            step = constant_step(n)
             if (
                 not step
                 or not isinstance(step[0], c.ID)

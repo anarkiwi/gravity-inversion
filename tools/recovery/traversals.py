@@ -7,7 +7,7 @@ from typing import NamedTuple
 from pycparser import c_ast as c
 
 from wayward_eagle.c import ints, query as q
-from wayward_eagle.cursors import _constant, _first, _path, source_text
+from wayward_eagle.cursors import constant_value, first_stops, has_path, source_text
 
 from recovery.cross import _bind, _storage, _stops
 
@@ -24,7 +24,7 @@ class Bound(NamedTuple):
 
 
 def _after(cfg, i, stops):
-    return set().union(*(_first(cfg, j, stops) for j in cfg.succ[i]))
+    return set().union(*(first_stops(cfg, j, stops) for j in cfg.succ[i]))
 
 
 def _range(index, cell, bound):
@@ -47,15 +47,17 @@ def _bound(index, step, writes, branch):
     cfg = index.graph.cfg
     guard, limit, done, body = branch
     stops = writes | {guard, cfg.exit}
-    if _first(cfg, body, stops) != {advance} or not _path(cfg, body, step[3], stops):
+    if first_stops(cfg, body, stops) != {advance} or not has_path(
+        cfg, body, step[3], stops
+    ):
         return None
-    exits = _first(cfg, done, stops)
+    exits = first_stops(cfg, done, stops)
     if len(exits) != 1:
         return None
     reset = exits.pop()
     n = cfg.nodes[reset]
     if isinstance(n, c.Assignment) and n.op == "=" and index.cell(n.lvalue) == step[2]:
-        restart = _constant(n.rvalue)
+        restart = constant_value(n.rvalue)
         if restart is not None:
             return Bound(guard, limit, reset, restart, advance, step[4])
     return None
@@ -77,7 +79,11 @@ def _result(cfg, i, writes):
     if not ends or not ends <= returns - writes:
         return None
     values = {
-        _constant(cfg.nodes[j].expr) if isinstance(cfg.nodes[j], c.Return) else None
+        (
+            constant_value(cfg.nodes[j].expr)
+            if isinstance(cfg.nodes[j], c.Return)
+            else None
+        )
         for j in ends
     }
     return values.pop() if len(values) == 1 else None
@@ -94,7 +100,7 @@ def _branch(test, call, value):
             if test.left is call
             else test.left if test.right is call else None
         )
-        if arg is not None and (literal := _constant(arg)) is not None:
+        if arg is not None and (literal := constant_value(arg)) is not None:
             return (literal == value) == (test.op == "==")
     return None
 
@@ -112,7 +118,9 @@ def _driver(index, i, call, values, blocked):
     yes, no = cfg.succ[i]
     repeat, leave = (yes, no) if again else (no, yes)
     stops = blocked | {i, cfg.exit}
-    return _first(cfg, repeat, stops) == {i} and _first(cfg, leave, stops) == {cfg.exit}
+    return first_stops(cfg, repeat, stops) == {i} and first_stops(
+        cfg, leave, stops
+    ) == {cfg.exit}
 
 
 class _Traversal(NamedTuple):
@@ -146,7 +154,7 @@ class _Traversal(NamedTuple):
             cfg, bound.reset, stops
         ) == {cfg.exit}:
             yield name, bound.guard, {}
-        elif _first(cfg, cfg.entry, stops) == {bound.guard}:
+        elif first_stops(cfg, cfg.entry, stops) == {bound.guard}:
             values = tuple(
                 _result(cfg, i, writes) for i in (bound.advance, bound.reset)
             )
@@ -161,9 +169,9 @@ class _Traversal(NamedTuple):
         uses = [
             (i, n, "after")
             for load, i, n in dict.fromkeys(index.lookups.get(step[2], ()))
-            if _path(cfg, bound.guard, load, stops - {bound.guard})
-            and _path(cfg, load, i, stops)
-            and _path(cfg, i, bound.advance, stops)
+            if has_path(cfg, bound.guard, load, stops - {bound.guard})
+            and has_path(cfg, load, i, stops)
+            and has_path(cfg, i, bound.advance, stops)
         ]
         for caller, i, values in self.loops(name, storage, bound):
             yield step[2], uses, {

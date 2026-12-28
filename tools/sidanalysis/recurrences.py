@@ -11,7 +11,7 @@ from pycparser import c_ast as c
 
 from wayward_eagle.c import query as q
 from wayward_eagle.c.flow import parameters
-from wayward_eagle.cursors import source_text, _constant, _path
+from wayward_eagle.cursors import source_text, constant_value, has_path
 from wayward_eagle.streamguards import Guards
 from recovery.traversal import reachable
 from sidanalysis.sidtaint import (
@@ -28,7 +28,7 @@ def _arithmetic(node):
     """Signed steps, excluding calculations in subscripts and predicates."""
     if isinstance(node, c.Assignment):
         if node.op in ("+=", "-="):
-            return node.op[0], _constant(node.rvalue)
+            return node.op[0], constant_value(node.rvalue)
         node = node.rvalue
     elif isinstance(node, c.Decl):
         node = node.init
@@ -39,7 +39,7 @@ def _arithmetic(node):
     while isinstance(node, c.Cast) or isinstance(node, c.BinaryOp) and node.op == ">>":
         node = node.expr if isinstance(node, c.Cast) else node.left
     if isinstance(node, c.BinaryOp) and node.op in ("+", "-"):
-        return node.op, _constant(node.right)
+        return node.op, constant_value(node.right)
     return None
 
 
@@ -183,7 +183,7 @@ class Graph:  # pylint: disable=too-many-instance-attributes
             return True
         reader, i, expr = self.points[load]
         if reader is index and (stable := index.cell(dest)):
-            if not _path(
+            if not has_path(
                 index.graph.cfg, index.graph.cfg.entry, i, index.writes[stable]
             ):
                 return False
