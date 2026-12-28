@@ -151,3 +151,12 @@ jobs:
         run: pip install -r requirements.txt pytest pytest-xdist
       - name: Test
         run: python -m pytest -q -n auto --dist=worksteal -p no:cacheprovider tests/test_vtools_docker.py
+  ci:
+    if: always()
+    needs: [checks, test, vtools-integration]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
