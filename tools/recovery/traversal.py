@@ -12,6 +12,18 @@ def walk(node):
         yield from walk(child)
 
 
+def reachable(edges, starts):
+    """Vertices on any path from the starts, themselves included."""
+    seen = set()
+    todo = list(starts)
+    while todo:
+        v = todo.pop()
+        if v not in seen:
+            seen.add(v)
+            todo.extend(edges.get(v, ()))
+    return seen
+
+
 def line(node):
     """One-based source location."""
     return node.start_point.row + 1

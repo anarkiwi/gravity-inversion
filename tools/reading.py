@@ -4,12 +4,12 @@ from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from wayward_eagle import sidstate
 from wayward_eagle.c import regions
 from wayward_eagle.census import COGNITIVE, Unit, census
 
 import branchroles
 from recovery.pipeline import recover
+from sidanalysis import sidstate
 
 C64 = Path(__file__).resolve().parents[1] / "c64"
 
