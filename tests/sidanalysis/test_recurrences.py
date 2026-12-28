@@ -193,3 +193,33 @@ def test_carry_link(source):
 }""")
     groups = analyze(Unit(path), "play")["groups"]
     assert {tuple(group["fields"]) for group in groups} == {("a", "b"), ("x",)}
+
+
+def test_a_lane_through_a_cast(source):
+    """A cast in a subscript names a type, which no caller's binding changes."""
+    path = source("""void play(byte i){
+    if(gate)pos[(byte)(i/7)]++;
+    else pos[(byte)(i/7)]--;
+    io_write(0xd400,pos[(byte)(i/7)]);
+}""")
+    groups = analyze(Unit(path), "play")["groups"]
+    assert [group["fields"] for group in groups] == [["pos[(byte)(i/7)]"]]
+
+
+def test_a_test_no_play_reaches_guards_nothing(source):
+    """A function also called where play never comes, past a call that does not return,
+    has no tests there."""
+    path = source("""void stop(void){ for(;;); }
+void step(void){ x++; }
+void sweep(void){
+    if(direction){ step(); a++; } else a--;
+    if(gate){ step(); b++; } else b--;
+}
+void play(void){
+    sweep();
+    io_write(0xd402,a);
+    io_write(0xd400,b);
+    if(up){ stop(); sweep(); }
+}""")
+    report = analyze(Unit(path), "play")
+    assert {tuple(g["fields"]) for g in report["groups"]} == {("a",), ("b",)}
