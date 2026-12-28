@@ -27,6 +27,17 @@ def _controls(cfg):
     return result
 
 
+def _skippable(node):
+    """The calls in an expression that some evaluation of it does not make."""
+    arms = []
+    for x in q.walk(node, q.TYPES):
+        if isinstance(x, c.TernaryOp):
+            arms += x.iftrue, x.iffalse
+        elif isinstance(x, c.BinaryOp) and x.op in ("&&", "||"):
+            arms.append(x.right)
+    return {call for arm in arms for call in q.calls(arm)}
+
+
 def storage(index, node):
     """The array or cell a node names, with its constant lane if it has one."""
     if isinstance(node, c.ID):
@@ -97,30 +108,57 @@ class Program:
         graph.succ[graph.entry] = [start]
         if root.exit in self.blocks[None]:
             graph.succ[self.blocks[None][root.exit]] = [start, graph.exit]
-        self._links(graph)
+        self._links(graph, start)
 
-    def _links(self, graph):
-        for block in self.blocks.values():
-            for i, v in block.items():
-                name, _ = graph.nodes[v]
-                cfg = self.indices[name].graph.cfg
-                tail = v
-                node = cfg.nodes[i]
-                for call in q.calls(node) if node else ():
-                    if (child := self.calls.get((v, call))) is None:
-                        continue
-                    sub = self.indices[child].graph.cfg
-                    instance = self.blocks[call]
-                    graph.succ[tail].append(instance[sub.entry])
-                    if sub.exit not in instance:
-                        break
-                    tail = instance[sub.exit]
-                else:
-                    if tail != v:
-                        self.after[v] = graph.add(None)
-                        graph.succ[tail].append(self.after[v])
-                        tail = self.after[v]
-                    graph.succ[tail].extend(block[j] for j in cfg.succ[i])
+    def _links(self, graph, start):
+        """Link the vertices play reaches from ``start``, so that a call it never makes
+        gives its callee no return."""
+        block_of = {v: b for b in self.blocks.values() for v in b.values()}
+        seen, pending = set(), [start]
+
+        def link(tail, head):
+            graph.succ[tail].append(head)
+            if tail in seen:
+                pending.append(head)
+
+        while pending:
+            v = pending.pop()
+            if v in seen:
+                continue
+            seen.add(v)
+            pending.extend(graph.succ[v])
+            if v in block_of:
+                self._link(graph, v, block_of[v], link)
+        self.calls = {at: child for at, child in self.calls.items() if at[0] in seen}
+
+    def _link(self, graph, v, block, link):
+        """Run the calls of vertex ``v`` in turn, then its successors in ``block``."""
+        name, i = graph.nodes[v]
+        cfg = self.indices[name].graph.cfg
+        node, tail = cfg.nodes[i], v
+        skippable = _skippable(node) if node else ()
+        for call in q.calls(node) if node else ():
+            if (child := self.calls.get((v, call))) is None:
+                continue
+            sub = self.indices[child].graph.cfg
+            instance = self.blocks[call]
+            link(tail, instance[sub.entry])
+            ends = [instance[sub.exit]] if sub.exit in instance else []
+            if call in skippable:
+                ends.append(tail)
+                tail = graph.add(None)
+                for end in ends:
+                    link(end, tail)
+            elif ends:
+                (tail,) = ends
+            else:
+                return
+        if tail != v:
+            self.after[v] = graph.add(None)
+            link(tail, self.after[v])
+            tail = self.after[v]
+        for j in cfg.succ[i]:
+            link(tail, block[j])
 
     def points(self):
         """Original statement and function context for each reachable copy."""

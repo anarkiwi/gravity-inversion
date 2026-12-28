@@ -118,6 +118,8 @@ continuations. They are a reading aid for generated lifts.
 The analysis links the exit back to the play entry, solves reaching stores,
 then propagates register bits backward to a fixed point. Direct calls
 separate contexts by immediate call site. Deeper call histories merge.
+A call in an arm of `?:` or right of `&&` or `||` may be skipped, so code after
+a checked read runs although its out-of-range arm traps.
 A dynamic array store may reach any lane of that array. Constant lanes and
 scalar assignments overwrite earlier definitions of the same location.
 Arguments, return values, local copies and branch dependencies participate

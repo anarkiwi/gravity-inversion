@@ -77,7 +77,10 @@ def _bindings(program):
 
 
 def _project(key, bindings):
-    """Preserve the typed subscript tree, substituting only bound declarations."""
+    """Preserve the typed subscript tree, substituting only bound declarations. The type a
+    cast names has no declaration to substitute."""
+    if isinstance(key, q.Shape):
+        return key
     kind, attrs, children = key
     if kind == "ID":
         seen = set()

@@ -161,3 +161,42 @@ def test_recursive(player):
 }
 void cgen_play(void){emit(count); position++;}"""))
     assert sites["position++"]["value"] == 1
+
+
+@pytest.mark.parametrize(
+    "read",
+    [
+        "count<16 ? table[count] : outside()",
+        "count>15 ? outside() : table[count]",
+        "count<16 || outside()",
+        "!(count>15 && outside())",
+    ],
+)
+def test_a_call_an_expression_may_skip(player, read):
+    """What follows a checked read runs, though the call it makes out of range never
+    returns."""
+    sites = by_statement(
+        player(
+            """static byte outside(void){ for(;;); }
+void cgen_play(void){
+    scratch="""
+            + read
+            + """;
+    io_write(0xd402,position);
+    position=2;
+}"""
+        )
+    )
+    assert sites["position=2"]["value"] == 4
+
+
+def test_a_call_that_never_returns(player):
+    """Nothing follows a call every evaluation makes that does not return."""
+    sites = by_statement(player("""static byte outside(void){ for(;;); }
+void cgen_play(void){
+    io_write(0xd402,position);
+    if(count) return;
+    scratch=outside();
+    position=2;
+}"""))
+    assert "position=2" not in sites
