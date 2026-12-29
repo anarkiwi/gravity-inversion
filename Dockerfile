@@ -1,4 +1,4 @@
-FROM ghcr.io/anarkiwi/docker-mos-llvm-sdk:v23.4.0 AS deps
+FROM ghcr.io/anarkiwi/docker-mos-llvm-sdk:v23.4.0 AS llvm
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && curl -fsSL -o /etc/apt/keyrings/llvm.asc https://apt.llvm.org/llvm-snapshot.gpg.key \
     && . /etc/os-release \
@@ -8,8 +8,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && ln -s /usr/lib/llvm-22/bin/mlir-opt /usr/lib/llvm-22/bin/mlir-translate /usr/lib/llvm-22/bin/opt /usr/local/bin/ \
     && rm -rf /var/lib/apt/lists/*
 ENV VIRTUAL_ENV=/venv PATH=/venv/bin:$PATH CLANG=clang-22 LLVM_LINK=llvm-link-22
+
+FROM llvm AS packages
 COPY requirements.txt requirements-dev.txt /tmp/
 RUN python3 -m venv /venv && pip install --no-cache-dir -r /tmp/requirements-dev.txt
+
+FROM llvm AS analyzer
+RUN apt-get update && apt-get install -y --no-install-recommends g++ llvm-22-dev
+COPY --from=packages /venv/lib/python*/site-packages/deity_informant/_llvm/ /src/
+RUN sh /src/build-di-state.sh /di-state
+
+FROM packages AS deps
+COPY --from=analyzer /di-state /usr/local/bin/
 
 FROM deps AS discovery
 WORKDIR /src

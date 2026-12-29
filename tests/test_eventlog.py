@@ -252,6 +252,23 @@ void cgen_play(uint8_t a) {
 """
 
 
+def test_physical_fields():
+    """Each original byte maps to one LLVM global even when C exposes field macros."""
+    storage = {
+        "group": {"kind": "fields", "backing": "group", "addresses": [7, 9, 11]},
+        "phase": {"kind": "field", "backing": "group", "addresses": [9, 11]},
+        "cursor": {"kind": "scalar", "backing": "cursor", "addresses": [20]},
+        "table": {"kind": "field", "backing": "table", "addresses": [30, 32]},
+    }
+    cells = eventlog.promoted_cells({"inventory": {"layouts": [{"storage": storage}]}})
+    assert eventlog.regions_of({}, "", cells) == {
+        "cgen_k": {0: 0},
+        "group": {0: 7, 1: 9, 2: 11},
+        "cursor": {0: 20},
+        "table": {0: 30, 1: 32},
+    }
+
+
 def test_promoted_cells(tmp_path):
     """Stores to a promoted scalar and to a field of a record array log the cells' original
     addresses; the bytes the original never writes read from them are reads."""
@@ -397,8 +414,8 @@ def _dispatched(psid, frames, song, table, code):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("translation", TUNES, indirect=True)
-def test_hand(translation):  # pylint: disable=too-many-locals
+@pytest.mark.parametrize("tune", TUNES)
+def test_hand(tune):  # pylint: disable=too-many-locals
     """Over the song the generated C's SID writes and song data reads are the original's
     under the translation's overrun rule (:func:`eventlog.run_tune`); those in the -O0 hand C's
     arrays (its SID writes the original's) are the hand C's play reads, but for the DISPATCH
@@ -406,17 +423,13 @@ def test_hand(translation):  # pylint: disable=too-many-locals
     reads, the SWITCHED bytes only it reads, and for the reads the rule moves: those the
     reference under it and the plain original differ in (a read past a table reads its last
     entry)."""
-    tune, unit = translation
     prg = ROOT / "tunes" / tune / "build" / "hand-O0.prg"
     if not (PSIDS[tune].exists() and prg.exists()):
         pytest.skip("needs `make` builds")
-    psid = unit.psid
-    assert psid == PSIDS[tune].read_bytes()
+    psid = PSIDS[tune].read_bytes()
     song = sidtrace.default_song(psid)
     frames = 6000 if tune == "commando" else sidtrace.song_calls(psid, song, FIX)
-    log, summary, orig, mask = eventlog.run_tune(
-        psid, frames, lifted=(unit.text, unit.header, unit.info)
-    )
+    log, summary, orig, mask = eventlog.run_tune(psid, frames)
     writes, hand = eventlog.prg_reads(
         prg,
         frames,

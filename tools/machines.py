@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from awhbitahl import runfacts
+from deity_informant.cgen import inventory
 
 import accessors
 import condition
@@ -114,7 +115,8 @@ def check(psid, out, frames):
     out.mkdir(parents=True, exist_ok=True)
     trace = out / "trace.json"
     trace.unlink(missing_ok=True)
-    c, h, info = _lift(psid, frames)
+    with inventory.collect():
+        c, h, info = _lift(psid, frames)
     c = accessors.bytewise(c, info)
     (source,) = transliterate.write(out, c, h, "gen.h", info=info)
     report, users = extract(source, out, accessors.state(info))

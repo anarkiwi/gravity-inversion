@@ -13,8 +13,10 @@ This writes `OUT/events.jsonl` and `OUT/summary.json`.
 
 1. **Song data.** `tools/transliterate.py` runs init on the host and lifts play from the state it
    leaves (the `.h` holds that state, the `.c` the code); init is translated where exact, else
-   replayed from tables (`info["init"]`). Song data is every byte the PSID loads
-   that is in no instruction the lift translates (`info["starts"]`) and that the original's run
+   replayed from tables (`info["init"]`). Compact output retains the device offset tables
+   used by the C64 build, including reads the typed lift can express as arithmetic. Song data
+   is every byte the PSID loads that is in no instruction the lift translates
+   (`info["starts"]`) and that the original's run
    (init and the play calls) never writes: `eventlog.song_mask`, `eventlog.reference`. The bytes
    init sets are `.h` variables, not song data.
 2. **Sites.** `tools/irmodule.py` lowers the `.c` to LLVM IR with clang, so each C array read is
@@ -36,9 +38,9 @@ This writes `OUT/events.jsonl` and `OUT/summary.json`.
 4. **Native run.** The instrumented IR, linked with `tools/eventlog.c`, runs init and the play
    calls. It logs each site's read of a song data byte (the original address from the array and
    the `.h` origin) and each store to a region, span or promoted variable (the cell's original
-   address, value and old value), each with the copy index. A promoted variable (`S_<offset>`,
-   an element of a field array `V<s>_f<offset>[copy]`) maps to its original address by the
-   lift's `info["state"]["vars"]`. A read of an element of a table of pointers
+   address, value and old value), each with the copy index. The lift's storage inventory maps each
+   physical global and byte offset to an original address. Field macros can share one LLVM global,
+   so only the backing object is registered. A read of an element of a table of pointers
    (`ptrs_<table>`, `const uint8_t *`) is the reads of its low and high bytes at the addresses
    `info["ptr_tables"]` gives, with the bytes the PSID loads there; a read through the pointer
    is one of the region array it points into. Init's reads (its copy of the `.h` state) are

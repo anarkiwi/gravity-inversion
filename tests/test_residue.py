@@ -2,9 +2,11 @@
 manifest (tests/residue_manifest.json, `python3 tools/residue.py --write-manifest`), and each
 detector finds exactly the sites of a small synthetic lift."""
 
+import ctypes
 import json
 
 import pytest
+from deity_informant.cgen import harness
 from jennings.acme import assemble
 
 import cflow
@@ -807,14 +809,17 @@ def test_hull_gaps(block):
         {**record, "pcs": [0x100C], "exact_runs": []},
         {**record, "pcs": [0x100E], "c": "R1"},
         {**record, "pcs": [0x100F], "c": "row0"},
+        {**record, "pcs": [0x1010], "c": "selector_span0"},
     ]
     info = {**info, "provenance": {**info["provenance"], "constructs": rows}}
+    info["access_aliases"] = {"selector_span0": {"region": "R1", "indexed": True}}
     info["rows"] = {"row0": {"array": "R1", "offset": -4, "stride": 4}}
     found = _found(block.lf._replace(info=info))
     assert found["hull-gap"] == [
         (0x100D, "table-write C0 $100D-$100F, $1011 (4 B)"),
         (0x100E, "table-write R1 $100E-$100F (2 B)"),
         (0x100F, "table-write row0 $100D-$100F, $1011 (4 B)"),
+        (0x1010, "table-write selector_span0 $100E-$100F (2 B)"),
     ]
 
 
@@ -858,11 +863,16 @@ send:   sta ${base:04x},x
 """
     psid, labels = assemble(fuzzplayer.HEADER + body)
     lift = residue.generate(psid, tmp_path)
-    assert base in {
-        cflow.leading(node["inner"][1])
-        for node, _ in costs.walk(lift.tree)
-        if node.get("kind") == "CallExpr" and costs.callee(node) == "io_write"
-    }
+    lib = harness.build(
+        tmp_path / "gen.c",
+        tmp_path / "player.so",
+        flags=(*harness.CFLAGS, "-DCGEN_HOST", f"-I{residue.DRIVER}"),
+    )
+    lib.tune_init(0)
+    lib.tune_play()
+    assert ctypes.c_uint32.in_dll(lib, "logn").value == 4
+    addresses = (ctypes.c_uint16 * 4).in_dll(lib, "loga")
+    assert addresses[:] == [base + v for v in (7, 14, 7, 0)]
     assert lift.voice_stores == {(labels["send"], base + v) for v in (0, 7, 14)}
     census = residue.Census(lift)
     assert not census.constant_voices()

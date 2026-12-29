@@ -1,13 +1,13 @@
 {
  "pins": {
-  "deity-informant": "0.100.0",
+  "deity-informant": "0.101.0",
   "jennings-handler": "0.51.0",
   "vagrant-moses": "0.69.0",
   "levytayshun": "0.3.2",
   "jennings": "0.58.0",
   "cloudchaymber": "0.24.0",
   "awhbitahl": "0.20.1",
-  "pysidtracker": "0.80.0"
+  "pysidtracker": "0.80.1"
  },
  "causes": {
   "automatas": {
@@ -80,35 +80,35 @@
     ],
     [
      "$110F",
-     "table-read row0 $1AF2-$1AF8, $1AFA-$1B00, $1B02-$1B08, $1B0A-$1B10, $1B12-$1B18, $1B1A-$1B20, $1B22-$1B28, $1B2A-$1B50 (88 B)"
+     "table-read table4 $1AF2-$1AF8, $1AFA-$1B00, $1B02-$1B08, $1B0A-$1B10, $1B12-$1B18, $1B1A-$1B20, $1B22-$1B28, $1B2A-$1B50 (88 B)"
     ],
     [
      "$111E",
-     "table-read row0 $1AF0-$1AF6, $1AF8-$1AFE, $1B00-$1B06, $1B08-$1B0E, $1B10-$1B16, $1B18-$1B1E, $1B20-$1B26, $1B28-$1B4E (88 B)"
+     "table-read modulator0_lo $1AF0-$1AF6, $1AF8-$1AFE, $1B00-$1B06, $1B08-$1B0E, $1B10-$1B16, $1B18-$1B1E, $1B20-$1B26, $1B28-$1B4E (88 B)"
     ],
     [
      "$1124",
-     "table-read row0 $1AF1-$1AF7, $1AF9-$1AFF, $1B01-$1B07, $1B09-$1B0F, $1B11-$1B17, $1B19-$1B1F, $1B21-$1B27, $1B29-$1B4F (88 B)"
+     "table-read modulator0_hi $1AF1-$1AF7, $1AF9-$1AFF, $1B01-$1B07, $1B09-$1B0F, $1B11-$1B17, $1B19-$1B1F, $1B21-$1B27, $1B29-$1B4F (88 B)"
     ],
     [
      "$112A",
-     "table-read row0 $1AF3-$1AF9, $1AFB-$1B01, $1B03-$1B09, $1B0B-$1B11, $1B13-$1B19, $1B1B-$1B21, $1B23-$1B29, $1B2B-$1B51 (88 B)"
+     "table-read table4 $1AF3-$1AF9, $1AFB-$1B01, $1B03-$1B09, $1B0B-$1B11, $1B13-$1B19, $1B1B-$1B21, $1B23-$1B29, $1B2B-$1B51 (88 B)"
     ],
     [
      "$1130",
-     "table-read row0 $1AF4-$1AFA, $1AFC-$1B02, $1B04-$1B0A, $1B0C-$1B12, $1B14-$1B1A, $1B1C-$1B22, $1B24-$1B2A, $1B2C-$1B52 (88 B)"
+     "table-read table4 $1AF4-$1AFA, $1AFC-$1B02, $1B04-$1B0A, $1B0C-$1B12, $1B14-$1B1A, $1B1C-$1B22, $1B24-$1B2A, $1B2C-$1B52 (88 B)"
     ],
     [
      "$117F",
-     "table-read row0 $1AF7-$1AFD, $1AFF-$1B05, $1B07-$1B0D, $1B0F-$1B15, $1B17-$1B1D, $1B1F-$1B25, $1B27-$1B2D, $1B2F-$1B55 (88 B)"
+     "table-read table5 $1AF7-$1AFD, $1AFF-$1B05, $1B07-$1B0D, $1B0F-$1B15, $1B17-$1B1D, $1B1F-$1B25, $1B27-$1B2D, $1B2F-$1B55 (88 B)"
     ],
     [
      "$1185",
-     "table-read row0 $1AF6-$1AFC, $1AFE-$1B04, $1B06-$1B0C, $1B0E-$1B14, $1B16-$1B1C, $1B1E-$1B24, $1B26-$1B2C, $1B2E-$1B54 (88 B)"
+     "table-read table5 $1AF6-$1AFC, $1AFE-$1B04, $1B06-$1B0C, $1B0E-$1B14, $1B16-$1B1C, $1B1E-$1B24, $1B26-$1B2C, $1B2E-$1B54 (88 B)"
     ],
     [
      "$118B",
-     "table-read row0 $1AF5-$1AFB, $1AFD-$1B03, $1B05-$1B0B, $1B0D-$1B13, $1B15-$1B1B, $1B1D-$1B23, $1B25-$1B2B, $1B2D-$1B53 (88 B)"
+     "table-read table5 $1AF5-$1AFB, $1AFD-$1B03, $1B05-$1B0B, $1B0D-$1B13, $1B15-$1B1B, $1B1D-$1B23, $1B25-$1B2B, $1B2D-$1B53 (88 B)"
     ],
     [
      "$11A7",
@@ -128,35 +128,35 @@
     ],
     [
      "$120C",
-     "table-read row0 $1B00-$1B16 (23 B)"
+     "table-read modulator0_lo $1B00-$1B16 (23 B)"
     ],
     [
      "$1212",
-     "table-write row0 $1B00-$1B16 (23 B)"
+     "table-write modulator0_lo $1B00-$1B16 (23 B)"
     ],
     [
      "$1241",
-     "table-read array6_lo $1AF0-$1B1E (47 B)"
+     "table-read modulator0_lo $1AF0-$1B1E (47 B)"
     ],
     [
      "$1245",
-     "table-read array6_hi $1AF1-$1B1F (47 B)"
+     "table-read modulator0_hi $1AF1-$1B1F (47 B)"
     ],
     [
      "$1258",
-     "table-read array6_lo $1AF0-$1B1E (47 B)"
+     "table-read modulator0_lo $1AF0-$1B1E (47 B)"
     ],
     [
      "$125F",
-     "table-read array6_hi $1AF1-$1B1F (47 B)"
+     "table-read modulator0_hi $1AF1-$1B1F (47 B)"
     ],
     [
      "$1275",
-     "table-write row0 $1AF1-$1B1F (47 B)"
+     "table-write modulator0_hi $1AF1-$1B1F (47 B)"
     ],
     [
      "$127C",
-     "table-write row0 $1AF0-$1B1E (47 B)"
+     "table-write modulator0_lo $1AF0-$1B1E (47 B)"
     ],
     [
      "$134C",
@@ -792,7 +792,7 @@
     ],
     [
      "$175A",
-     "table-read R4 $2426-$2428, $242A-$242D, $242F-$2432 (11 B)"
+     "table-read selector_store_data_span2 $2426-$2428, $242A-$242D, $242F-$2432 (11 B)"
     ],
     [
      "$176A",
@@ -816,11 +816,11 @@
    "address-dispatch": [
     [
      "$124D",
-     "subscript by address C6[(uint16_t)((W_336 + v52) - C6_ORG)]"
+     "subscript by address C6[(uint16_t)((W_336 + v50) - C6_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address C6[(uint16_t)((W_379 + v55) - C6_ORG)]"
+     "subscript by address C6[(uint16_t)((W_379 + v53) - C6_ORG)]"
     ],
     [
      "$124D",
@@ -832,7 +832,7 @@
     ],
     [
      "$124D",
-     "subscript by address C6[(uint16_t)((W_524 + v57) - C6_ORG)]"
+     "subscript by address C6[(uint16_t)((W_524 + v55) - C6_ORG)]"
     ],
     [
      "$124D",
@@ -844,47 +844,47 @@
     ],
     [
      "$124D",
-     "subscript by address R4[(uint16_t)((W_253 + (uint8_t)(v3 + 1)) - R4_ORG)]"
+     "subscript by address predicate_selector_store_data_span0[(uint16_t)((W_72F + chordpos[v2]) - predicate_selector_store_data_span0_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R4[(uint16_t)((W_72F + chordpos[v2]) - R4_ORG)]"
+     "subscript by address predicate_span0[(uint16_t)((W_253 + (uint8_t)(v3 + 1)) - predicate_span0_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R4[(uint16_t)((W_758 + v107) - R4_ORG)]"
+     "subscript by address selector_store_data_span0[(uint16_t)((W_276 + v9) - selector_store_data_span0_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R6[(uint16_t)((W_33F + v52) - R6_ORG)]"
+     "subscript by address selector_store_data_span0[(uint16_t)((W_27F + v9) - selector_store_data_span0_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R6[(uint16_t)((W_382 + v55) - R6_ORG)]"
+     "subscript by address selector_store_data_span0[(uint16_t)((W_394 + v44) - selector_store_data_span0_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R6[(uint16_t)((W_412 + v18) - R6_ORG)]"
+     "subscript by address selector_store_data_span0[(uint16_t)((W_39D + v44) - selector_store_data_span0_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R6[(uint16_t)((W_52D + v57) - R6_ORG)]"
+     "subscript by address selector_store_data_span1[(uint16_t)((W_33F + v50) - selector_store_data_span1_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R7[(uint16_t)((W_276 + v9) - R7_ORG)]"
+     "subscript by address selector_store_data_span1[(uint16_t)((W_412 + v18) - selector_store_data_span1_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R7[(uint16_t)((W_27F + v9) - R7_ORG)]"
+     "subscript by address selector_store_data_span2[(uint16_t)((W_758 + v105) - selector_store_data_span2_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R7[(uint16_t)((W_394 + v44) - R7_ORG)]"
+     "subscript by address store_data_span0[(uint16_t)((W_382 + v53) - store_data_span0_ORG)]"
     ],
     [
      "$124D",
-     "subscript by address R7[(uint16_t)((W_39D + v44) - R7_ORG)]"
+     "subscript by address store_data_span0[(uint16_t)((W_52D + v55) - store_data_span0_ORG)]"
     ],
     [
      "$17C8",
@@ -1104,15 +1104,15 @@
    "hull-gap": [
     [
      "$1072",
-     "table-read array0 $3021-$3026, $3028-$302D (12 B)"
+     "table-read store_data_array0 $3021-$3026, $3028-$302D (12 B)"
     ],
     [
      "$1078",
-     "table-write array0 $3021-$3026, $3028-$302D (12 B)"
+     "table-write store_data_array0 $3021-$3026, $3028-$302D (12 B)"
     ],
     [
      "$1088",
-     "table-write array0 $3021-$302D (13 B)"
+     "table-write store_data_array0 $3021-$302D (13 B)"
     ]
    ]
   },
@@ -1120,11 +1120,11 @@
    "hull-gap": [
     [
      "$108F",
-     "table-read counter0 $3041-$3046, $3048-$304D (12 B)"
+     "table-read modulator0 $3041-$3046, $3048-$304D (12 B)"
     ],
     [
      "$10A2",
-     "table-write counter0 $3041-$3046, $3048-$304D (12 B)"
+     "table-write modulator0 $3041-$3046, $3048-$304D (12 B)"
     ]
    ]
   },
