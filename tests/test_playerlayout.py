@@ -105,7 +105,8 @@ def test_a_part_the_player_lacks_loses_its_names_alone(monkeypatch, capsys):
 
 def test_a_lift_goes_by_its_trackers_names():
     """The lift of a defMON tune calls its voices' variables and its patterns by name."""
-    c, _, info = transliterate.transliterate(_psid("automatas"), "gen.h")
-    assert "uint8_t freq_lo[3]" in c and "data_at(pattern, " in c and "word(ptr, " in c
+    c, h, info = transliterate.transliterate(_psid("automatas"), "gen.h")
+    assert "uint8_t freq_lo[3]" in h and "freq_lo[" in c
+    assert "data_at(pattern, " in c and "word(ptr, " in c
     used = {r["name"] for r in info["layout"] if r["used"]}
     assert {"column1", "trigger", "note_base", "rows_lo"} <= used

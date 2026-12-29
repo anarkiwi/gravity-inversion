@@ -19,6 +19,7 @@ import tempfile
 
 import numpy as np
 from cloudchaymber.flow.graph import instruction_bytes
+from deity_informant.cgen import inventory
 from pysidtracker.emu import observe_data_access
 from tqdm import tqdm
 from vagrant_moses import memmap
@@ -134,6 +135,19 @@ def cell_offset(ref, recs):
     return name, k * len(fields) + fields.index(member)
 
 
+def promoted_cells(info):
+    """Map each promoted byte to its physical global and offset in the LLVM module."""
+    if "inventory" not in info:
+        return info["state"].get("vars")
+    storage = info["inventory"]["layouts"][0]["storage"]
+    return {
+        (name, offset): address
+        for name, row in storage.items()
+        if row["kind"] in ("scalar", "field", "fields") and name == row["backing"]
+        for offset, address in enumerate(row["addresses"])
+    }
+
+
 def regions_of(origins_, text, cells=None, tables=None):
     """``{global: {byte offset: origin}}`` (:func:`irmodule.instrument`) of the arrays at
     ``origins_``, the parts of the tables of pointers ``tables`` (:func:`pointer_tables`) and
@@ -148,7 +162,7 @@ def regions_of(origins_, text, cells=None, tables=None):
     )
     recs = records(text)
     for ref, addr in (cells or {}).items():
-        g, off = cell_offset(ref, recs)
+        g, off = ref if isinstance(ref, tuple) else cell_offset(ref, recs)
         regions.setdefault(g, {})[off] = addr
     return regions
 
@@ -201,7 +215,7 @@ def unfolded(c_path, out, *, view=None):
 
 class Player:  # pylint: disable=too-few-public-methods
     """The generated C built natively with its song data read sites instrumented; ``cells``
-    maps its promoted variables (``S_8``, ``V0[1].f13``) to their original addresses,
+    maps (global, byte offset) pairs or legacy lvalues to their original addresses,
     ``tables`` its tables of pointers to the bytes each element is (:func:`pointer_tables`).
     """
 
@@ -483,7 +497,8 @@ class Log:
 
 def run_tune(psid, frames, song=None, *, lifted=None):
     """``(log, summary, reads, mask)`` of a PSID over init and `frames` play calls,
-    translated by tools/transliterate.py or supplied as its gen.h result in ``lifted``.
+    translated in compact mode to retain device offset table reads, or supplied as a
+    gen.h result in ``lifted`` with the storage inventory collected.
     The ``reads`` and song data ``mask`` are
     :func:`reference`'s under the translation's overrun rule, of the loaded bytes of no
     instruction the lift translates."""
@@ -492,7 +507,10 @@ def run_tune(psid, frames, song=None, *, lifted=None):
     song = sidtrace.default_song(psid) if song is None else song
     with tempfile.TemporaryDirectory() as tmp:
         if not lifted:
-            c, _, info = transliterate.transliterate(psid, "gen.h", song=song)
+            with inventory.collect():
+                c, _, info = transliterate.transliterate(
+                    psid, "gen.h", song=song, compact=True
+                )
             lifted = c, info["headers"][song], info
         c, h, info = lifted
         c_path = pathlib.Path(tmp) / "gen.c"
@@ -507,7 +525,7 @@ def run_tune(psid, frames, song=None, *, lifted=None):
             tmp,
             mask,
             copies,
-            info["state"].get("vars"),
+            promoted_cells(info),
             tables=pointer_tables(info.get("ptr_tables"), psid),
         )
         rec = player.run(song, frames, io)

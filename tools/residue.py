@@ -324,9 +324,12 @@ class Census:  # pylint: disable=too-many-instance-attributes
             out[name] = m
         return out
 
-    def _rows(self):
-        """{row accessor: (address of its first row, bytes from there to the top of memory)}."""
-        out = {}
+    def _table_regions(self):
+        """Physical bounds for arrays and aliases, and row spans from their first row."""
+        out = self.unit.regs.copy()
+        for name, view in self.info.get("access_aliases", {}).items():
+            if view["indexed"] and view["region"] in self.unit.regs:
+                out[name] = self.unit.regs[view["region"]]
         for name, row in self.info.get("rows", {}).items():
             org = self.unit.regs[row["array"]][0] + row["offset"]
             out[name] = org, 0x10000 - org
@@ -379,8 +382,9 @@ class Census:  # pylint: disable=too-many-instance-attributes
                         for lo, hi in rs
                     )
                     out.append(Site(kind, rs[0][0], f"{name} {spans} ({n} B): {who}"))
-        regions = self.unit.regs | self._rows()
-        return out + emission.hull_gaps(self.constructs, regions, masks, Site)
+        return out + emission.hull_gaps(
+            self.constructs, self._table_regions(), masks, Site
+        )
 
     def replayed_init(self):
         """Init's effect replayed from tables instead of translated."""

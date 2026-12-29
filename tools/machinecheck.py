@@ -17,7 +17,7 @@ def _events(path, psid, info, mask):
         path,
         path.parent,
         mask,
-        cells=info["state"].get("vars"),
+        cells=eventlog.promoted_cells(info),
         tables=eventlog.pointer_tables(info.get("ptr_tables"), psid),
         outputs=outputs,
         driver=True,
