@@ -113,7 +113,7 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/hvsc_replay.py` | [Replay the lifts of a batch against their SIDs](docs/corpus.md#large-discovery-runs) |
 | `tools/hvsc_pair.py`, `tools/hvsc_pairstage.py` | [Lift and replay one HVSC sample with two lifter stacks and list every tune that got worse](docs/corpus.md#two-stacks-over-one-sample) |
 | `tools/lifttriage.py`, `tools/wordreads.py`, `tools/sidwidth.py`, `tools/pitchtables.py` | [Trace word reads and SID register computations to their layout and type evidence](docs/triage-tools.md#typed-word-triage) |
-| `tools/transliterate.py` | PSID → translation units (or one `.c`) + `.h` with levytayshun's `cgen` (needs `mlir-opt` 22, `clang-format`) |
+| `tools/transliterate.py` | PSID → translation units (or one `.c`) + `.h` with deity-informant (needs LLVM/MLIR 22, `di-state`, `clang-format`) |
 | `tools/wpcorpus.py`, `tools/wpsong.py`, `tools/smclabel.py`, `tools/calldiff.py` | HVSC corpus run, one song in-process, the rows of self-modifying code labels, and the first differing call of a song ([docs/corpus.md](docs/corpus.md)) |
 | `tools/corpussum.py`, `tools/rowsdiff.py`, `tools/corpusequiv.py`, `tools/factsequiv.py`, `tools/decimal_scan.py`, `tools/sidcmp.py` | corpus summaries and run comparisons, decimal-mode songs, and the machine's SID register changes against sidplayfp's ([docs/corpus.md](docs/corpus.md)) |
 | `tools/layout.py`, `tools/ghidra_layout.py`, `tools/layoutscore.py` | a PSID's layout map from darc-cyty's certified layout, applied to Ghidra, scored against ground truth ([docs/layout.md](docs/layout.md), [docs/validation.md](docs/validation.md)) |
