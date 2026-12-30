@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  checks:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -55,7 +55,7 @@ jobs:
             sh -ec 'git config --global --add safe.directory /src; make lint test-public'
   ci:
     if: always()
-    needs: [checks]
+    needs: [test]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
