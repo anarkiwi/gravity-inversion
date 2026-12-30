@@ -1,49 +1,57 @@
-"""Dump cgen's structuring graph of the C functions holding given instructions.
+"""Dump the input graph of C functions holding given instructions.
 
-``python tools/cgengraph.py FILE.sid --pc 0x62EF ...`` translates a PSID as transliterate does
-and prints each matching function's nodes (first instruction, branch instruction, edges by
-target instruction, ``*`` a back edge), then the printed gotos and loop heads.
+``python tools/cgengraph.py FILE.sid --pc 0x62EF ...`` lists each matching function's
+MLIR blocks, first and last known instruction addresses, successors (* marks DFS
+back edges), then the counts of gotos and loops in the emitted C.
 """
 
 import argparse
-import sys
 from pathlib import Path
+import re
+import sys
+from unittest.mock import patch
 
-from deity_informant.cgen import cfunc
+import deity_informant_emitc as emitc
+from deity_informant_emitc import ir
+import networkx as nx
+from tree_sitter import Query, QueryCursor
 
+from csyntax import C, PARSER
 from transliterate import transliterate
 
+PC = re.compile(r'"(0x[0-9a-fA-F]+)"')
+CONTROL = Query(
+    C, "(goto_statement) @goto [(while_statement) (do_statement) (for_statement)] @loop"
+)
 
-def pcs_of(cf, n):
-    """The instruction addresses graph node ``n`` of C function ``cf`` holds."""
-    return {o.pc for b in cf.blocks(n) for o in b.ops if o.pc}
 
+def dump(fn, want, verbose=False):
+    """Print one function's graph if it contains any requested instruction."""
+    blocks = fn.regions[0]
+    pcs = {
+        b.name: [int(pc, 16) for op in b.ops for pc in PC.findall(op.where)]
+        for b in blocks
+    }
+    if not blocks or (want and not any(want.intersection(at) for at in pcs.values())):
+        return
+    graph = nx.DiGraph()
+    for block in blocks:
+        graph.add_node(block.name)
+        graph.add_edges_from((block.name, t) for t, _, _ in block.ops[-1].edges())
+    pre = dict(zip(nx.dfs_preorder_nodes(graph), range(len(graph))))
+    post = dict(zip(nx.dfs_postorder_nodes(graph), range(len(graph))))
 
-def dump(cf, out=print, verbose=False):
-    """Print C function ``cf``'s structured graph by instruction address."""
-    g = cf.g
-    out(f"== {cf.f.name} entry {cf.first_pc(g.entry) or 0:04X}")
-    for n in sorted(g.items, key=lambda n: (cf.first_pc(n) or 0, n)):
-        es = " ".join(
-            f"{'*' if (n, t) in g.back else ''}{cf.first_pc(t) or 0:04X}[{t}]"
-            for t, _ in g.succ[n]
-        )
-        kinds = ",".join(sorted({it[0] for it in g.items[n]}))
-        out(
-            f"  [{n}] {cf.first_pc(n) or 0:04X}..{cf.source_pc(n) or 0:04X} {kinds:12} -> {es}"
-        )
-        for it in g.items[n]:
-            if it[0] == "ops" and verbose:
-                out(
-                    "        "
-                    + "; ".join(
-                        o.name.split(".")[-1]
-                        + ("@" + o.prop("callee")[1:] if o.name == "func.call" else "")
-                        for o in it[1].ops
-                    )
-                )
-            if it[0] == "copy":
-                out("        " + ", ".join(f"{d} := {v}" for d, v, _ in it[1]))
+    def edge(n, t):
+        back = pre[t] <= pre[n] and post[n] <= post[t]
+        return f"{'*' if back else ''}{(pcs[t] or [0])[0]:04X}[{t}]"
+
+    print(f"== {fn.prop('sym_name')} entry {(pcs[blocks[0].name] or [0])[0]:04X}")
+    for block in blocks:
+        n = block.name
+        at = pcs[n] or [0]
+        print(f"  [{n}] {at[0]:04X}..{at[-1]:04X} ->", *(edge(n, t) for t in graph[n]))
+        if verbose:
+            print("        " + "; ".join(op.name for op in block.ops))
 
 
 def main(argv=None):
@@ -53,22 +61,19 @@ def main(argv=None):
     ap.add_argument("--pc", action="append", type=lambda s: int(s, 0), default=[])
     ap.add_argument("--ops", action="store_true", help="print each block's operations")
     args = ap.parse_args(argv)
-    want, structure = set(args.pc), cfunc.CFunc.structure
+    want, compiler = set(args.pc), emitc.emit
 
-    def hook(cf):
-        hit = not want or any(pcs_of(cf, n) & want for n in cf.g.items)
-        structure(cf)
-        if hit:
-            dump(cf, verbose=args.ops)
+    def hook(text, **kwargs):
+        for fn in ir.parse(text).regions[0][0].ops:
+            if fn.name == "func.func":
+                dump(fn, want, args.ops)
+        return compiler(text, **kwargs)
 
-    cfunc.CFunc.structure = hook
-    try:
-        _, _, info = transliterate(Path(args.sid).read_bytes(), "cgengraph.h")
-    finally:
-        cfunc.CFunc.structure = structure
-    gotos = sorted({f"{a:04X}->{b:04X}" for a, b in info["provenance"]["gotos"]})
-    print("gotos", len(gotos), " ".join(gotos))
-    print("loops", " ".join(f"{h:04X}" for h in info["provenance"]["loops"]))
+    with patch.object(emitc, "emit", hook):
+        code, _, _ = transliterate(Path(args.sid).read_bytes(), "cgengraph.h")
+    statements = QueryCursor(CONTROL).captures(PARSER.parse(code.encode()).root_node)
+    print("gotos", len(statements.get("goto", ())))
+    print("loops", len(statements.get("loop", ())))
     return 0
 
 

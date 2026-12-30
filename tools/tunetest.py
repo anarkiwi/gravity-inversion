@@ -1,6 +1,8 @@
 """Checks the tunes' tests share: generated header values, traps of the hand C, its data
 footprint and the generated C of patched songs."""
 
+from pathlib import Path
+
 import pytest
 
 import csyntax
@@ -91,6 +93,10 @@ def assert_variant_in_set(psid, variant, out_dir, frames, song=None):
 def fake_tune(root):
     """Tune directory ``root``/tunes/t of an empty PSID whose Makefile includes common.mk
     from ``root`` with the generated translation (``GEN := 1``)."""
+    tools = root / "tools"
+    tools.mkdir(exist_ok=True)
+    for source in Path(__file__).parent.glob("*.py"):
+        (tools / source.name).touch()
     docs = root / "fixtures" / "DOCUMENTS"
     docs.mkdir(parents=True, exist_ok=True)
     (docs / "Songlengths.md5").write_text("[Database]\n", encoding="ascii")

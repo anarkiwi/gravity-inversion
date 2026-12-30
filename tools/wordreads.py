@@ -2,7 +2,7 @@
 
 from collections import Counter, defaultdict
 from itertools import permutations
-from darc_cyty.extents import word_reason
+from deity_informant_memory.extents import word_reason
 
 import cflow
 import costs

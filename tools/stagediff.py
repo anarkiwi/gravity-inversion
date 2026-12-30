@@ -11,12 +11,14 @@ import pathlib
 import shutil
 import subprocess
 import sys
+from collections import Counter
 
 from jennings_handler import triage
 from tqdm import tqdm
 
 import accessors
 import runscope
+import emitmetrics
 import stages
 import why
 from constructs import ROOT
@@ -31,9 +33,10 @@ SHOWN = 12
 
 
 def song_diff(a, b):
-    """The difference of two snapshots' certified facts: awhbitahl's ``facts.diff`` of the
+    """The difference of two snapshots' certified facts: deity_informant_evidence's
+    ``facts.diff`` of the
     pickles where the stack has it and reads both, else of the summaries' elements."""
-    diff = stages.has("awhbitahl.facts", "diff")
+    diff = stages.has("deity_informant_evidence.facts", "diff")
     x, y = a.pickle(stages.FACTS_PKL), b.pickle(stages.FACTS_PKL)
     if diff is not None and x is not None and y is not None:
         return {
@@ -73,10 +76,7 @@ def construct_key(rec):
 
 def constructs(snap):
     """``{key: record}`` of a snapshot's construct records."""
-    info = snap.info
-    prov = info.get("provenance", {})
-    got = snap.json(stages.PROV, {}).get("constructs", prov.get("constructs")) or []
-    return {construct_key(r): r for r in got}
+    return {construct_key(r): r for r in snap.constructs or ()}
 
 
 def lift_diff(a, b):
@@ -146,21 +146,25 @@ def function_keys(report):
 
 
 def measured(snap):
-    """``{key: record}`` of the C functions of a snapshot: the entry of the lifted function
-    where the provenance names it, else its name, to its name, the entry of the lifted
-    function it is or is a piece of, its census keys and its lines."""
-    spans = stages.has("deity_informant.cgen.constructs", "functions")
-    where = spans(snap.text(stages.C)) if spans else {}
+    """Sum census measures over each entry and its uniquely owned outlined bodies."""
+    where = emitmetrics.spans(snap.text(stages.C))
     fns = snap.info.get("provenance", {}).get("functions", {})
     out = {}
     for name, keys in function_keys(census(snap)).items():
         own = why.owner(fns, name)
-        out[fns[name]["entry"] if name in fns else name] = {
-            "function": name,
-            "entry": own and fns[own]["entry"],
-            "keys": keys,
-            "span": where.get(name, (0, -1)),
-        }
+        entry = fns[own]["entry"] if own else None
+        row = out.setdefault(
+            entry if own else name,
+            {
+                "function": own or name,
+                "entry": entry,
+                "keys": Counter(),
+                "spans": [],
+            },
+        )
+        row["keys"].update(keys)
+        if name in where:
+            row["spans"].append(where[name])
     return out
 
 
@@ -177,8 +181,8 @@ def function_diff(a, b, changed):
             continue
         mine = []
         for c in changed:
-            lo, hi = per[c["in"]].get(key, {}).get("span", (0, -1))
-            if any(lo <= n <= hi for n in c["record"]["lines"]):
+            spans = per[c["in"]].get(key, {}).get("spans", ())
+            if any(lo <= n <= hi for lo, hi in spans for n in c["record"]["lines"]):
                 mine.append(c)
         named = per["b"].get(key) or per["a"][key]
         out.append(

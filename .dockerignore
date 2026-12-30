@@ -5,3 +5,6 @@ build/
 out/
 **/__pycache__/
 .coverage*
+fixtures/
+.fixturecache/
+.tunecache/

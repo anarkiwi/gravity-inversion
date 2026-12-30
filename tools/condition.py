@@ -44,7 +44,7 @@ def run(family, out, frames=None):
     psid = tune_path(tune).read_bytes()
     d = pathlib.Path(out) / family
     d.mkdir(parents=True, exist_ok=True)
-    c, h, info = transliterate.transliterate(psid, "gen.h", compact=True, split=True)
+    c, h, info = transliterate.transliterate(psid, "gen.h", split=True)
     row = {"family": family, "tune": tune}
     units = transliterate.write(d, c, h, "gen.h", info=info)
     prg = transliterate.compile_prg(units)
@@ -56,8 +56,8 @@ def run(family, out, frames=None):
             str(prg),
             frames,
             song,
-            info["overruns"],
-            dropped=info["reads"]["dropped"],
+            info.get("overruns", ()),
+            dropped=info.get("reads", {}).get("dropped", ()),
         )
         row["trace"] = f"exact {frames}" if not bad else f"differs {str(bad)[:60]}"
     except AssertionError as e:

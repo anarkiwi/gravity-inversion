@@ -12,8 +12,8 @@ import os
 import sys
 
 import numpy as np
-from awhbitahl.coverage import READ, WRITE
-from cloudchaymber.masks import mask
+from deity_informant_evidence.coverage import READ, WRITE
+from deity_informant_analysis.masks import mask
 from dejennings.sections import runs
 from vagrant_moses import memmap
 from jennings.acme import read_symbol_list
@@ -30,7 +30,9 @@ CLEAN = {"extra": [], "missing": [], "overlap": []}
 def instruction_bytes(data, cov):
     """Mask of the image's instruction bytes: jennings' listing from `cov`."""
     load_addr, _, _, image = psid_parts(data)
-    return code_bytes(data, cov) & mask([(load_addr, load_addr + len(image))])
+    return code_bytes(data, cov) & mask(
+        [(load_addr, load_addr + len(image))], size=65536
+    )
 
 
 class Original:  # pylint: disable=too-few-public-methods
@@ -55,7 +57,7 @@ class Original:  # pylint: disable=too-few-public-methods
                 load_addr, _, _, image = psid_parts(data)
                 self.image[load_addr : load_addr + len(image)] = True
         self.used = (self.flags & (READ | WRITE)) != 0
-        self.used &= ~mask([IO, STACK])
+        self.used &= ~mask([IO, STACK], size=65536)
 
     def footprint(self):
         """Mask of the original's data: non-instruction image bytes and bytes used as data."""
@@ -79,7 +81,7 @@ def check(orig, held, named):
     read = orig.used & ((orig.flags & READ) != 0)
     return {
         "extra": runs(h & ~orig.footprint()),
-        "missing": runs(read & ~mask([ZP]) & ~operands & ~h & ~n),
+        "missing": runs(read & ~mask([ZP], size=65536) & ~operands & ~h & ~n),
         "overlap": runs(h & n),
     }
 

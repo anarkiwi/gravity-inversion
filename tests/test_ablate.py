@@ -236,10 +236,10 @@ def _psid(asm):
 
 
 def _generated(psid, out):
-    c, h, _ = transliterate(psid, "gen.h")
+    c, h, info = transliterate(psid, "gen.h")
     (out / "gen.c").write_text(c, encoding="utf-8")
     (out / "gen.h").write_text(h, encoding="utf-8")
-    return out / "gen.c"
+    return {"c_path": out / "gen.c", "memory": info["memory"]}
 
 
 def test_evaluate(tiny):
@@ -374,7 +374,7 @@ def fixture_player(tmp_path_factory):
     out = tmp_path_factory.mktemp("player")
     psid = _psid(fuzzplayer.HEADER + PLAYER)
     return psid, ablate.ablate(
-        psid, _generated(psid, out), frames=FRAMES, work=out / "w", verify=True
+        psid, **_generated(psid, out), frames=FRAMES, work=out / "w", verify=True
     )
 
 
@@ -410,7 +410,7 @@ def test_fuzz_exact(style, tmp_path):
     psid = _psid(fuzzplayer.player(style, 0))
     report = ablate.ablate(
         psid,
-        _generated(psid, tmp_path),
+        **_generated(psid, tmp_path),
         frames=FRAMES,
         work=tmp_path / "w",
         verify=True,
@@ -419,6 +419,7 @@ def test_fuzz_exact(style, tmp_path):
 
 
 @pytest.mark.slow
+@pytest.mark.local_library
 def test_main(capsys, tmp_path):
     """The CLI reports a tune's steps against its hand translation, as tables or JSON."""
     assert ablate.main(["commando", "--frames", "50", "--work", str(tmp_path)]) == 0

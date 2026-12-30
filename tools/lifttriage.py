@@ -118,9 +118,9 @@ def owner(site):
         "different-address-sinks",
         "unresolved-sink-pair",
     }:
-        return "darc_cyty.extents.words"
+        return "deity_informant_memory.extents.words"
     if code == "no-shared-record":
-        return "darc_cyty.records.types"
+        return "deity_informant_memory.records.types"
     if code in {"missing-layout", "missing-origins"}:
         return "missing provenance"
     if code in {
@@ -128,16 +128,16 @@ def owner(site):
         "different-index-expressions",
         "layout-word-emitted-as-bytes",
     }:
-        return "deity_informant.cgen.printer"
+        return "deity_informant_emitc"
     if (
         site["kind"] in ("compound-carry-candidate", "comparison-arithmetic")
         or code == "high-arithmetic-with-comparison"
     ):
         return "deity_informant.cgen.arithmetic"
     return {
-        "semantic-read": "deity_informant.cgen.printer",
+        "semantic-read": "deity_informant_emitc",
         "sid-field": "sidfields._trace",
-        "stride": "deity_informant.cgen.indices",
+        "stride": "deity_informant.cgen.portable",
     }.get(site["kind"], "unattributed")
 
 

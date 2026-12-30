@@ -10,12 +10,13 @@ import subprocess
 import pytest
 from jennings.acme import assemble
 
-import csyntax
+import cflow
+import costs
 import fuzzplayer
+import emitmetrics
 import mos
 import sidtrace
 from _lifts import FUZZ
-from recovery.traversal import arguments, walk
 from transliterate import code, trap_source, transliterate
 
 DRIVER = mos.C64
@@ -55,12 +56,16 @@ def test_exact(player, tmp_path):
 def test_voice_routine(player):
     """Voice 2 and 3 registers are written through the voice index, never as constants."""
     _, _, unit = player
-    root = csyntax.PARSER.parse(unit.text.encode()).root_node
+    functions = unit.info["provenance"]["functions"]
+    bodies = set(functions).union(*(f.get("pieces", ()) for f in functions.values()))
     found = {
-        csyntax.integer(csyntax.text(arguments(node)[0]))
-        for node in walk(root)
-        if csyntax.text(csyntax.field(node, "function")) == "io_write"
+        cflow.constant(node["inner"][1])
+        for name, definition in costs.functions(unit.tree)
+        if name in bodies
+        for node, _ in costs.walk(definition)
+        if node.get("kind") == "CallExpr" and costs.callee(node) == "io_write"
     }
+    assert found
     assert not found & set(VOICE_REGS)
 
 
@@ -69,14 +74,21 @@ def test_functions(player):
     """No more functions than init, play and the voice routine."""
     style, _, unit = player
     ideal = IDEAL_FUNCTIONS + EXTRA_FUNCTIONS.get(style, 0)
-    assert unit.info["structure"]["functions"] <= ideal
+    routines = set(unit.info["provenance"]["functions"])
+    assert "cgen_play" in routines
+    routines.add("tune_init")
+    assert routines <= emitmetrics.spans(unit.text).keys()
+    assert len(routines) <= ideal
 
 
 @pytest.mark.parametrize("translation", FUZZ, indirect=True)
 def test_structured(player):
-    """A structured body needs no gotos and no structuring flags."""
+    """A structured body has no goto statements in the emitted C."""
     _, _, unit = player
-    assert unit.text.count("goto ") + unit.info["structure"].get("flags", 0) == 0
+    assert "goto " not in unit.text
+    assert all(
+        not f["transfers"] for f in unit.info["provenance"]["functions"].values()
+    )
 
 
 @pytest.mark.parametrize("translation", FUZZ, indirect=True)

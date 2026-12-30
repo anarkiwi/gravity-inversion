@@ -1,8 +1,8 @@
 # Triage tools
 
 Three tools that answer, for one `.sid`, which fact caused a construct of the lifted C and
-where that fact came from. They join what the dependencies record: awhbitahl's facts and
-their origins, darc-cyty's `because`, deity-informant's construct and fold records. The
+where that fact came from. They join what the dependencies record: deity-informant-evidence's facts and
+their origins, deity-informant-memory's `because`, deity-informant's source maps and fold records. The
 procedure they serve is [triage.md](triage.md); the tests they are used in and the reducer
 are [reduce.md](reduce.md).
 
@@ -26,11 +26,11 @@ One lift, as `tools/transliterate.py` does it (`transliterate.transliterate` wit
 |---|---|
 | `stamp.json` | the PSID's SHA-256, the options, the scope held ([scope.md](scope.md)), each lifting package's version and source digest (`tools/lifterstamp.py`) |
 | `states.json` | each start state in the facts' order: index, label (the song), digest of its RAM |
-| `facts.pkl`, `synth.pkl` | the certified `Facts` and the `Synthesized`, as `tools/ask.py --snapshot` writes them and awhbitahl's `tools/facts_where.py`, `facts_diff.py` and `facts_cost.py` read them |
-| `facts.json` | `song`, `synthetic` and `joined`: the element keys by kind (awhbitahl docs/factsources.md) of the song set's facts, of the synthetic runs' and of `synth.join`; the `scope` held; each certificate record's `entry`, `form`, `kind`, `closed`, `calls`, `scope`, `claim`, `cost`, `exact` where the stack gives them; synth's `sides` (`[branch, target, outcome, why]`); `left_out`, the stores the join drops (`synth.unproven`, awhbitahl 0.8.0); `dispatch`, the dispatch tables synth was given (darc-cyty's `Layout.dispatch`: `pc`, `operands`, `loads` as `[pc, base, start, end]`, `entries`, `targets`) |
-| `layout.json`, `cells.json` | darc-cyty's `Layout.json()` as the lift took it, and `Cells.json()` of `cells.cells(layout)`: its decision from the facts alone, over the bytes the runs store |
-| `because.json` | darc-cyty's `because` record of each byte of the image and each address a certified access takes (darc-cyty docs/because.md) |
-| `info.json`, `info.prov.json` | the lift's whole `info` and its construct records (deity-informant docs/folds.md) |
+| `facts.pkl`, `synth.pkl` | the certified `Facts` and the `Synthesized`, as `tools/ask.py --snapshot` writes them and the evidence tools read them |
+| `facts.json` | `song`, `synthetic` and `joined`: the element keys by kind (deity-informant-evidence docs/factsources.md) of the song set's facts, of the synthetic runs' and of `synth.join`; the `scope` held; each certificate record's `entry`, `form`, `kind`, `closed`, `calls`, `scope`, `claim`, `cost`, `exact` where the stack gives them; synth's `sides` (`[branch, target, outcome, why]`); `left_out`, the stores the join drops (`synth.unproven`, deity-informant-evidence 0.1.0); `dispatch`, the dispatch tables synth was given (deity-informant-memory's `Layout.dispatch`: `pc`, `operands`, `loads` as `[pc, base, start, end]`, `entries`, `targets`) |
+| `layout.json`, `cells.json` | deity-informant-memory's `Layout.json()` as the lift took it, and `Cells.json()` of `cells.cells(layout)`: its decision from the facts alone, over the bytes the runs store |
+| `because.json` | deity-informant-memory's `because` record of each byte of the image and each address a certified access takes |
+| `info.json` | the lift's metadata with emitted C source maps, memory allocations and fold records |
 | `lift.c`, `lift.h` | the single-text C the readability census reads, and song `N`'s header (default the start song's), of the [player](players.md) song `N` runs |
 
 `--no-synth` lifts from the song set's facts alone; `--tables`, `--scope`, `--calls` and
@@ -39,9 +39,17 @@ pickle is read back only by the stack that wrote it; every other file is JSON or
 snapshot written by one install is compared by another. It exits 2, with one line, where
 the file is no PSID, certification refuses, or the header has no such song.
 
-The cells the lift itself promotes are a subset of darc-cyty's (it decides over its own
-candidates): a construct record's `rule` (`cell` or `held`) and `info.json`'s `fixed` say
-what the lift did, `because.json` what the memory model says.
+The portable emitter identifies memory arrays by their inclusive address ranges in
+`info.json`. Use `name:memory_0` for the access groups of one allocation and
+`line:16` for the instructions on one C line. The source map retains every originating
+instruction on a line. An inlined operation uses its own address, excluding its caller.
+Function records count the distinct mapped instructions, which can exclude eliminated
+instructions. A goto with an ambiguous endpoint keeps its C line and target label.
+
+`because.json` explains the certified memory analysis. `tools/mirrors.py` lists the
+overlap between stores and read views and identifies reads past the address space.
+References below to construct records and `info.prov.json` describe archived snapshots.
+Only these snapshots have the original printer's variable promotions and accessor rules.
 
 ## Why
 
@@ -49,11 +57,11 @@ what the lift did, `because.json` what the memory model says.
 
 | Query | Answers |
 |---|---|
-| `ADDR`, `addr:ADDR` | what the byte is (a constant, a variable, a region byte, a code cell), its construct records, darc-cyty's class, object and mirrors, each dispatch table holding it (the transfer, the load, the operand it feeds, its entry), and every access of it |
+| `ADDR`, `addr:ADDR` | what the byte is (a constant, a variable, a region byte, a code cell), its construct records, deity-informant-memory's class, object and mirrors, each dispatch table holding it (the transfer, the load, the operand it feeds, its entry), and every access of it |
 | `range:START:STOP[:STEP]` | accesses grouped by instruction and direction for START inclusive to STOP exclusive, with positive STEP (default 1). JSON includes the exact addresses, dispatch entries and individual fact origins. |
 | `stride:ADDR` | all addresses of the layout field holding this byte, their spacing, promoted variables or exclusion reasons, signed word pairs and access origins |
 | `end:ADDR` | why the object holding the byte ends where it does: the proof, the overrun entry, the highest access of each site behind the end |
-| `pc:PC` | the constructs made from the instruction, its function, its executed fact and its facts in those constructs; synth's outcome of every side at the instruction (for a deopt its untaken edge among them); for a patched transfer its dispatch tables and their targets, the index range darc-cyty's layout bounds each table load to with its guards (and any entry outside it), the targets the lift gives it, and each operand byte play or synth stores (of the two after the instruction, up to one a fact executes) with what synth varies there and the stores that write it |
+| `pc:PC` | the constructs made from the instruction, its function, its executed fact and its facts in those constructs; synth's outcome of every side at the instruction (for a deopt its untaken edge among them); for a patched transfer its dispatch tables and their targets, the index range deity-informant-memory's layout bounds each table load to with its guards (and any entry outside it), the targets the lift gives it, and each operand byte play or synth stores (of the two after the instruction, up to one a fact executes) with what synth varies there and the stores that write it |
 | `line:N` | the constructs named on line `N` of `lift.c` and the lifted function holding it |
 | `load:LINE:COLUMN` | the specific indexed table read beginning at this one-based position and the load instructions contributing to it |
 | `NAME`, `name:NAME` | a C variable, `trap(K)` or function |
@@ -71,7 +79,7 @@ site that the join excluded. An edge with no recorded origin can still lead
 to a store that only synthetic runs made. The store link gives its address,
 origin and reason for exclusion.
 
-With readable pickles, awhbitahl's `factsources.Sources` identifies the
+With readable pickles, deity-informant-evidence's `factsources.Sources` identifies the
 song state with its route and claim, or the
 synthetic run with its side, source state, call, the bytes it changed and who stores them,
 and whether the join left the fact out. Without it the origin kind comes from `facts.json`
@@ -152,16 +160,16 @@ the size and readability budgets.
 
 **Other queries**
 
-Why is `$1209` of emomyst a variable? In a snapshot taken before awhbitahl 0.8.0, no fact takes it:
+Why is `$1209` of emomyst a variable? In a snapshot taken before deity-informant-evidence 0.1.0, no fact takes it:
 
     $1209 is constant
     memory $1209: class byte, kind code, no object
     no certified or synthetic access takes $1209
     origin none
     scope forever (default)
-    needs awhbitahl 0.8.0
+    needs deity-informant-evidence 0.1.0
 
-On a stack with awhbitahl 0.8.0 it is a region byte, and the chain ends in one synthetic run:
+On a stack with deity-informant-evidence 0.1.0 it is a region byte, and the chain ends in one synthetic run:
 
     $1209 is a byte of region $1209-$1209, a code cell
     memory $1209: class byte, kind code, no object
@@ -174,8 +182,8 @@ Why did the copies at `$1051` of the fuzz player `fuzz-skip-0` not fold
 element once:
 
     copies $1051 $1061 $1071: apart, faults: copy $1051 runs $1051, by synthetic
-    copy $1051 only: fact executed $1051: synthetic (run and changed bytes: needs awhbitahl 0.8.0)
-    copy $1061 only: fact executed $1061: song (route: needs awhbitahl 0.8.0)
+    copy $1051 only: fact executed $1051: synthetic (run and changed bytes: needs deity-informant-evidence 0.1.0)
+    copy $1061 only: fact executed $1061: song (route: needs deity-informant-evidence 0.1.0)
     origin song
 
 What selects the targets of incoherent's patched `JSR` at `$0A65` (`pc:0x0A65`)? Each side
@@ -206,7 +214,7 @@ were held over different scopes, then per stage:
 
 | Stage | Compared |
 |---|---|
-| S1 | certified fact elements added and removed by kind, grouped by pc (an address for a value kind): `awhbitahl.facts.diff` of the two `facts.pkl` where the stack has it and reads both, else the same difference of `facts.json` |
+| S1 | certified fact elements added and removed by kind, grouped by pc (an address for a value kind): `deity_informant_evidence.facts.diff` of the two `facts.pkl` where the stack has it and reads both, else the same difference of `facts.json` |
 | S2 | the joined facts the same way, and each side whose outcome changed |
 | S3 | objects by start (end and proof kind), overrun sites, each byte's class and kind (`because.json`), mirrors |
 | S4 | constructs added, removed or decided by another rule (a variable by its addresses, a check, deopt or goto by its instructions), bytes that became or stopped being constant, and the sets of copies whose fold state changed with their `why` (deity-informant's `cgen.folds.diff`) |
@@ -225,7 +233,7 @@ The generic queries also run in jennings-handler, which works from its own run o
 
 | Here | jennings-handler |
 |---|---|
-| `tools/stages.py SID --out DIR` (S1 to S3) | `jennings-handler dis SID --run --synth --save DIR`: certified facts, synth's sides, darc-cyty's layout, cells and `because` records, the listing |
+| `tools/stages.py SID --out DIR` (S1 to S3) | `jennings-handler dis SID --run --synth --save DIR`: certified facts, synth's sides, deity-informant-memory's layout, cells and `because` records, the listing |
 | `tools/why.py DIR ADDR`, `end:ADDR`, `pc:PC` | `jennings-handler why DIR\|SID ADDR`, `end:ADDR`, `pc:PC`, and `side:B-T`, `sides`, `cell:ADDR[@PC]`, `repeat` |
 | `tools/stagediff.py A B` (S1 to S3) | `jennings-handler diff A B` (facts, sides, layout, listing) |
 
@@ -407,7 +415,7 @@ high subscripts separately using the emitter's table identifier, line
 and column. An empty lane has no exact attribution. The broader `pcs`
 list can include unrelated constructs on the same lines. The matcher
 uses `pysidtracker.notefreq.frequency_span` for strided octave evidence
-and `darc_cyty.extents.word_reason` to explain the layout decision.
+and `deity_informant.memory_adapter.extents.word_reason` to explain the layout decision.
 
 ### Certified memory reads
 

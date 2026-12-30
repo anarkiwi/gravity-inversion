@@ -13,7 +13,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from awhbitahl import trace
+from deity_informant_evidence import trace
 from deity_informant import wholeprog
 
 from smclabel import failed_path, guarded, pool_rows, sid_image, sweep_parser, tunes

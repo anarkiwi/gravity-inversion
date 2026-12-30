@@ -107,10 +107,10 @@ read back, and its playroutine's SHA-256, and the distinct playroutines.
 ## Check A: run facts against brute force
 
 For each song state (`liftcheck.song_states`), play's run facts are taken
-(`awhbitahl.runfacts.certify`, `transliterate.VOLATILE` volatile) within the size class's CPU
+(`deity_informant_evidence.runfacts.certify`, `transliterate.VOLATILE` volatile) within the size class's CPU
 seconds (`songchecks.SECONDS`, `setitimer(ITIMER_PROF)`): of every call, or with `--calls N`
 of `N` calls played, a generated song having no documented length ([scope.md](scope.md)). The
-plain orbit runs independently of them: awhbitahl's `MPU.orbit` over every byte outside the
+plain orbit runs independently of them: deity-informant-evidence's `MPU.orbit` over every byte outside the
 volatile ranges (`sidtrace.orbit_spans`), to its first repeat (`songchecks.ORBIT` calls at most), or over the same `N`
 calls. A state is equal where the facts' access keys (`pc`, load or store, address) and edges
 are exactly the orbit's. Each state reports the scope, the record's form (`certificate`,
@@ -123,9 +123,9 @@ are exactly the orbit's. Each state reports the scope, the record's form (`certi
 Over the songs of one playroutine (a full-build sweep holds it constant; otherwise songs are
 grouped by their playroutine's SHA-256 and checked per group), the union of the instructions
 the songs' plain orbits run is what that player does. From the group's first song, the plain
-one, play's instructions are counted certified (`awhbitahl.runfacts.certify`, over `--calls`
+one, play's instructions are counted certified (`deity_informant_evidence.runfacts.certify`, over `--calls`
 calls where given) and with the
-synthetic facts of its frontier (`awhbitahl.synth.synth`). The result lists both differences
+synthetic facts of its frontier (`deity_informant_evidence.synth.synth`). The result lists both differences
 with addresses and their nearest `player.s` label: `tools_only`, code the tools reach that no
 song runs, and `songs_only`, code songs run that the tools miss, and `synth`, the frontier
 sides by outcome (`synth.report`).

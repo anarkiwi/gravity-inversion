@@ -17,8 +17,8 @@ import sys
 from dataclasses import dataclass
 from functools import cached_property
 
-from awhbitahl import runfacts, synth, synthdomain
-from cloudchaymber.isa import OPCODES
+from deity_informant_evidence import runfacts, synth, synthdomain
+from deity_informant_6502.isa import OPCODES
 from jennings_handler import predicates
 
 import runscope
@@ -73,9 +73,12 @@ class Asked:
 
 
 def stack_has(module, name):
-    """Attribute `name` of awhbitahl's `module`; :class:`Unasked` where the stack lacks it."""
+    """Attribute `name` of deity_informant_evidence's `module`; :class:`Unasked` where the stack
+    lacks it."""
     try:
-        return getattr(importlib.import_module(f"awhbitahl.{module}"), name)
+        return getattr(
+            importlib.import_module(f"deity_informant_evidence.{module}"), name
+        )
     except (ImportError, AttributeError) as e:
         raise Unasked(f"the stack has no {module}.{name}") from e
 
@@ -165,7 +168,8 @@ class Stack:
     @cached_property
     def synthesized(self):
         """``(got, kwargs, closings)``: synth's result as the lift calls it, its bounds and
-        the :class:`~awhbitahl.synthcopies.Closing` of each side a run closed that the
+        the :class:`~deity_informant_evidence.synthcopies.Closing` of each side a run closed that
+        the
         result holds closed (:func:`closed_closings`)."""
         found = self.lifted[0]
         if found is None:
@@ -179,7 +183,7 @@ class Stack:
 
     @cached_property
     def domain(self):
-        """synth's :class:`~awhbitahl.synthdomain.Domain` of the song set."""
+        """synth's :class:`~deity_informant_evidence.synthdomain.Domain` of the song set."""
         _, kw, _ = self.synthesized
         bounds = {k: v for k, v in kw.items() if k != "quiet"}
         memories = [s.memory for s in self.states]
@@ -208,7 +212,8 @@ def closed_closings(got, closings):
 
 
 def counterpart(image, closed, side):
-    """The side to ask :func:`~awhbitahl.synthcopies.copy_of` for where `side` (``(branch,
+    """The side to ask :func:`~deity_informant_evidence.synthcopies.copy_of` for where `side`
+    (``(branch,
     target)``) of another branch is the copy's side corresponding to `closed`: of a relative
     branch the one the same displacement on, of a transfer with an absolute or indirect
     operand (several targets from one site) the one to the same target, asked at the closed

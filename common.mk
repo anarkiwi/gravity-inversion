@@ -20,6 +20,7 @@ HVSC := https://www.hvsc.c64.org/download/C64Music
 
 # $(call fetch,file,url,md5)
 define fetch
+	@test "$(FIXTURECACHE_OFFLINE)" != 1 || { echo "Missing local fixture: $(1)" >&2; exit 1; }
 	mkdir -p $(dir $(1))
 	curl -fsSL -o $(1).tmp '$(2)'
 	echo '$(3)  $(1).tmp' | md5sum -c --quiet
@@ -32,6 +33,11 @@ define mosbuild
 endef
 
 fixture: $(FIX)/$(FIXTURE)
+
+.PHONY: verify-fixture
+verify-fixture:
+	echo '$(MD5)  $(FIX)/$(FIXTURE)' | md5sum -c --quiet
+	echo '$(SONGLENGTHS_MD5)  $(SONGLENGTHS)' | md5sum -c --quiet
 
 # The PSID the generated translation is lifted from.
 psid: $(PSID)
@@ -56,6 +62,9 @@ SONG_PRGS = $$(sed 's,.*,$(B)/song&/gen.prg,' $(B)/songs 2>/dev/null)
 $(B)/lifter.stamp: FORCE
 	$(PY) $(ROOT)/tools/lifterstamp.py $@
 
+LIFT_TOOLS := transliterate reading playernames wordstores fieldnames playerlayout \
+              archive_access emitmetrics mosviews moswindows mosio
+
 # The translation units of one lift a player from the start state of every song it plays: the
 # start song's listed in $(B)/gen/units beside its header; every other song's units and header
 # in its own build directory's gen, those songs listed in $(B)/songs, and those of another
@@ -63,7 +72,7 @@ $(B)/lifter.stamp: FORCE
 # declared layout's JSON path, relative to the tune's directory) chooses the lift's tables;
 # LIFT_ARGS its scope (every call unless --scope length or --calls asks: docs/scope.md), the
 # documented lengths those of $(FIX).
-$(B)/gen/units $(B)/gen/$(TUNE).h $(B)/gen/cgen_trap.c $(B)/gen/overruns.json $(B)/gen/song_data.json $(B)/gen/reads.json &: $(PSID) $(ROOT)/tools/transliterate.py $(ROOT)/tools/reading.py $(B)/lifter.stamp $(SONGLENGTHS)
+$(B)/gen/units $(B)/gen/$(TUNE).h $(B)/gen/cgen_trap.c $(B)/gen/overruns.json $(B)/gen/song_data.json $(B)/gen/reads.json &: $(PSID) $(addprefix $(ROOT)/tools/,$(addsuffix .py,$(LIFT_TOOLS))) $(B)/lifter.stamp $(SONGLENGTHS)
 	$(PY) $(ROOT)/tools/transliterate.py $< $(B)/gen --header $(TUNE).h --list $(B)/gen/units --overruns $(B)/gen/overruns.json \
 	  --song-data $(B)/gen/song_data.json --reads $(B)/gen/reads.json --song-builds $(B) --hvsc $(FIX) $(LIFT_ARGS) $(READING_ARGS) $(if $(TABLES),--tables $(TABLES))
 
@@ -71,7 +80,8 @@ $(B)/gen/units $(B)/gen/$(TUNE).h $(B)/gen/cgen_trap.c $(B)/gen/overruns.json $(
 # into one module (tools/transliterate.py UNIT and MERGE): the PRG is optimized as one file is.
 %/gen.bc: %/gen/units $(MOSCFG)
 	for u in $$(cat $*/gen/units); do \
-	  $(CC) $(CFLAGS) $(CFLAGS_TUNE) -I$*/gen -I$(ROOT)/c64 $(UNIT) -o $$u.bc $$u || exit 1; \
+	  wrap=; if grep -Fq 'defined(GI_WRAP_POINTER)' "$$u"; then wrap="-fwrapv-pointer -DGI_WRAP_POINTER"; fi; \
+	  $(CC) $(CFLAGS) $(CFLAGS_TUNE) -I$*/gen -I$(ROOT)/c64 $(UNIT) $$wrap -o $$u.bc $$u || exit 1; \
 	done
 	$(CC) $(MERGE) -o $@ $$(sed 's/$$/.bc/' $*/gen/units)
 

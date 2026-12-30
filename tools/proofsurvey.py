@@ -21,8 +21,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
-from awhbitahl import components as C
-from awhbitahl import runfacts
+from deity_informant_evidence import components as C
+from deity_informant_evidence import runfacts
 from pypsid import SidFormatError, parse_sid_header
 from pysidtracker.errors import SidError
 from pysidtracker.playspec.outproof import THREAD_VARS
@@ -55,9 +55,9 @@ HEAD = 0x80
 MODULE = "proofsurvey"
 #: The paths of a summary's examples per reason.
 EXAMPLES = 5
-#: The census access kinds that load (awhbitahl `components.ACCESSES`).
+#: The census access kinds that load (deity_informant_evidence `components.ACCESSES`).
 LOADS = [i for i, k in enumerate(C.ACCESSES) if "load" in k or k == "read"]
-#: The fields of a state's record of awhbitahl's run facts kept, where it has them.
+#: The fields of a state's record of deity_informant_evidence's run facts kept, where it has them.
 RECORD = ("form", "kind", "closed", "calls", "scope", "exact")
 
 

@@ -12,7 +12,7 @@ import pathlib
 import re
 import sys
 
-from darc_cyty.extents import Declared
+from deity_informant_memory.extents import Declared, label as site_label
 from tqdm import tqdm
 
 from constructs import ROOT, load
@@ -339,7 +339,8 @@ def verdicts(truth, lay):
     }
 
 
-#: The overrun entry kinds (darc-cyty's ``extents.ENTRIES``) a byte of a truth table may
+#: The overrun entry kinds (deity-informant-memory's ``extents.ENTRIES``) a byte of a truth table
+# may
 #: have: song data, or a variable where play writes it (not every source marks its state).
 ALLOWED = {"table": {"data", "variable"}}
 
@@ -409,8 +410,8 @@ def tune_layout(tune):
     code's range where it bounds the index, the runs' reach where that is shorter."""
     # pylint: disable=import-outside-toplevel
     from deity_informant import cgen
-    from levytayshun.cgen import ENTRIES, SENSITIVE
-    from levytayshun.devices import MODEL
+    from c64host.cgen import ENTRIES, SENSITIVE
+    from c64host.devices import MODEL
 
     import transliterate
     from sidtrace import boot_ram, default_song, psid_parts
@@ -438,14 +439,13 @@ def tune_layout(tune):
 
 def score(tune):
     """Print ``tune``'s table verdicts and overrun disagreements against its truth."""
-    from darc_cyty.extents import label  # pylint: disable=import-outside-toplevel
 
     truth = json.loads(truth_path(tune).read_text(encoding="utf-8"))
     lay = tune_layout(tune)
     for s, v in sorted(verdicts(truth, lay).items()):
         r = region_at(truth, s)[2]
         print(f"{tune} ${s:04X} {r['kind']} {'/'.join(r['labels'])}: {v}")
-    false, missed, wrong = overruns(truth, lay, label)
+    false, missed, wrong = overruns(truth, lay, site_label)
     for site, base, past in false:
         print(f"{tune} {site} base ${base:04X}: overrun inside its table {past}")
     for site, base, past in missed:

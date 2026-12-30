@@ -21,6 +21,7 @@ def _events(path, psid, info, mask):
         tables=eventlog.pointer_tables(info.get("ptr_tables"), psid),
         outputs=outputs,
         driver=True,
+        memory=info.get("memory"),
     )
     if max(len(player.sites), len(outputs)) > 65536:
         raise ValueError("event site exceeds uint16_t")
@@ -91,7 +92,11 @@ def verify(out, psid, info, frames, steps, *, users):
     """Verify a default song over the requested calls, including its init writes."""
     song = sidtrace.default_song(psid)
     ref, io, _, mask = eventlog.reference(
-        psid, frames, song, eventlog.song_mask(psid, info["starts"]), info["overruns"]
+        psid,
+        frames,
+        song,
+        eventlog.song_mask(psid, info["starts"]),
+        info.get("overruns", ()),
     )
     (before, after), sites, outputs = _native(out, psid, info, mask, (song, frames, io))
     compare_events(before, after, ref)

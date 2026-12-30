@@ -165,6 +165,8 @@ def compare(base, trial):
         a, b = base[key], trial[key]
         if a["scope"] != b["scope"]:
             raise ValueError(f"{key}: different held scope")
+        if liftmetrics.OPTIONAL.intersection(a["metrics"].keys() ^ b["metrics"].keys()):
+            raise ValueError(f"{key}: different lift metrics")
         if diff := changes(a["metrics"], b["metrics"]):
             delta[key] = diff
         if diff := changes(a["sites"], b["sites"]):

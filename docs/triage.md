@@ -18,12 +18,12 @@ A symptom is attributed to one stage. The owner of the stage owns the fix
 
 | Stage | Consumes | Produces | Owner | Reference |
 |---|---|---|---|---|
-| S0 song set | the PSID, its songs, the variants a tune's tests declare (`VARIANTS`) | one `provenance.State` per song and variant song (`transliterate.song_states`) | gravity-inversion chooses, awhbitahl `provenance` runs init | awhbitahl [provenance](https://github.com/anarkiwi/awhbitahl/blob/main/docs/provenance.md) |
-| S1 certification | the states, play, the volatile ranges | `facts.Facts` (`transliterate.play_facts`: `runfacts.certify`): `accesses`, `executed`, `edges`, `slots`, `bases`, `cells`, `fetches`, `scratch`, per state `states`, and per state a record in `certificates`. A state is proven by a cover point's certificate, by segments, or by composition, whose units are followed or closed; or it is refused (`Unproven`, `Dependent`) | awhbitahl | [facts](https://github.com/anarkiwi/awhbitahl/blob/main/docs/facts.md), [segmentation](https://github.com/anarkiwi/awhbitahl/blob/main/docs/segmentation.md), [coverage](https://github.com/anarkiwi/awhbitahl/blob/main/docs/coverage.md) |
-| S2 frontier and synthetic facts | S1's facts, S3's bounds of them (`cells.synth_bounds`) | `synth.Synthesized` (`transliterate.play_synthetic`): `facts`, `sides` (closed, unreachable, unread, open), `runs`, `time`; the lift's paths `synth.join`, and the synthetic stores the join leaves out | cloudchaymber `frontier`, awhbitahl `synth` | [synth](https://github.com/anarkiwi/awhbitahl/blob/main/docs/synth.md) |
-| S3 memory model | S1's facts (never S2's), the images, the code's index ranges, a declared layout (`TABLES=PATH`) | `extents.Layout` (objects, each end with its proof, overrun entries by kind, disagreements, contradictions), `cells.Cells` (scalars, structs, `why`, mirrors) | darc-cyty | [extents](https://github.com/anarkiwi/darc-cyty/blob/main/docs/extents.md), [cells](https://github.com/anarkiwi/darc-cyty/blob/main/docs/cells.md) |
+| S0 song set | the PSID, its songs, the variants a tune's tests declare (`VARIANTS`) | one `provenance.State` per song and variant song (`transliterate.song_states`) | gravity-inversion chooses, deity-informant-evidence `provenance` runs init | deity-informant-evidence [provenance](https://github.com/anarkiwi/deity-informant-evidence/blob/main/docs/api.md) |
+| S1 certification | the states, play, the volatile ranges | `facts.Facts` (`transliterate.play_facts`: `runfacts.certify`): `accesses`, `executed`, `edges`, `slots`, `bases`, `cells`, `fetches`, `scratch`, per state `states`, and per state a record in `certificates`. A state is proven by a cover point's certificate, by segments, or by composition, whose units are followed or closed; or it is refused (`Unproven`, `Dependent`) | deity-informant-evidence | [facts](https://github.com/anarkiwi/deity-informant-evidence/blob/main/docs/facts.md), [coverage](https://github.com/anarkiwi/deity-informant-evidence/blob/main/docs/coverage.md) |
+| S2 frontier and synthetic facts | S1's facts, S3's bounds of them (`cells.synth_bounds`) | `synth.Synthesized` (`transliterate.play_synthetic`): `facts`, `sides` (closed, unreachable, unread, open), `runs`, `time`; the lift's paths `synth.join`, and the synthetic stores the join leaves out | deity-informant-evidence | [synth](https://github.com/anarkiwi/deity-informant-evidence/blob/main/docs/synth.md) |
+| S3 memory model | S1's facts (never S2's), the images, the code's index ranges, a declared layout (`TABLES=PATH`) | `extents.Layout` (objects, each end with its proof, overrun entries by kind, disagreements, contradictions), `cells.Cells` (scalars, structs, `why`, mirrors) | deity-informant-memory | [extents](https://github.com/anarkiwi/deity-informant-memory/blob/main/docs/extents.md), [cells](https://github.com/anarkiwi/deity-informant-memory/blob/main/docs/cells.md) |
 | S4 lift | S1's facts as proof, S2's join as paths, S3's model | the `.c`, a `.h` per state, `info` | deity-informant (`wholeprog`, `cgen`) | [certified](https://github.com/anarkiwi/deity-informant/blob/main/docs/certified.md), [cgen](https://github.com/anarkiwi/deity-informant/blob/main/docs/cgen.md) |
-| S5 reduction | S4's C | the C as printed, the census | wayward-eagle, applied inside S4 | [census](https://github.com/anarkiwi/wayward-eagle/blob/main/docs/census.md) |
+| S5 readability | S4's C | the census | wayward-eagle | [census](https://github.com/anarkiwi/wayward-eagle/blob/main/docs/census.md) |
 | S6 build and gates | the C, the headers, `c64/driver.c` | `build/gen.prg`, the gate's verdicts | gravity-inversion, virtuous-cycles, llvm-mos | [readability.md](readability.md), `tools/gate.sh` |
 
 The stack a run used is `out/gate-lifter.log` (`tools/lifterstamp.py`): each lifting package's
@@ -70,8 +70,8 @@ only a whole tune shows the symptom that is a finding ([Fixture gaps](#fixture-g
    S3; no address set at all is S1; a set the lift did not use is S4. `python3 tools/why.py DIR
    end:ADDR` gives the facts behind the object's end. **GAP G4**: the lift's rule that left the
    access unbounded is not a construct record.
-5. State: `why.py` names the states of each access. Which state alone gives it is awhbitahl's
-   `tools/facts_where.py DIR/facts.pkl --origin sN --sole` (0.8.0, not yet the pinned release).
+5. `tools/why.py DIR ADDR` identifies the song states or synthetic runs supporting each
+   access. See `deity_informant_evidence.factsources.Sources` for the source index.
 
 ### Y2 output differs
 
@@ -103,20 +103,19 @@ only a whole tune shows the symptom that is a finding ([Fixture gaps](#fixture-g
    `begin`, `joined` tables, sites and overrun entries by kind; `mirrors` each decided mirror.
 4. Facts: an end by `flow` or an overrun entry rests on the indexes the certified runs take at
    the object's sites: `python3 tools/why.py DIR end:ADDR` prints the proof, the overrun entry
-   and the highest access of each site with its origin (the state alone: awhbitahl 0.8.0).
+   and the highest access of each site with its origin (the state alone: deity-informant-evidence).
 5. A table the truth holds and no site indexes is S0: no song of the set reads it.
 
 ### Y4 variable or constant
 
-1. `python3 tools/residue.py <tune> --cells`: each promoted instruction byte, its variable and
-   role. `info["fixed"]` lists the constant bytes, `info["state"]["vars"]` each variable's
-   address, `info["state"][...]["bytes"]` the bytes left in a region by reason,
-   `info["provenance"]["cells"]` the code cells. `tools/stages.py` writes `info` whole
-   (`info.json`).
+1. `tools/stages.py` writes `info.json`. The inclusive ranges in `info["memory"]`
+   map each C allocation back to its bytes. Inspect `cells.json` and `because.json`
+   for the layout evidence. A location without a store in the certified executions
+   can still depend on an initial state.
 2. `python3 tools/why.py DIR ADDR`: which of these the byte is, the stores that make it
    variable and each one's origin; `--expect synthetic` exits 0 only where no song state gives
    a store. The run, the bytes it changed and whether the join left the store out need
-   awhbitahl 0.8.0 in the stack that runs `why.py`.
+   deity-informant-evidence in the stack that runs `why.py`.
 
 ### Y5 readability over budget
 
@@ -132,8 +131,8 @@ only a whole tune shows the symptom that is a finding ([Fixture gaps](#fixture-g
 4. Cause: a deopt in the function is `info["trap_info"][k]` (`kind`, `pc`, `from`, `guards`);
    an `unrun` one is a frontier side, whose outcome and reason are S2's
    (`python3 tools/why.py DIR 'trap(K)'` prints the untaken edge and the side's outcome and
-   reason; a closed side's run, its start state and the bytes it changed are awhbitahl 0.8.0's
-   `tools/facts_where.py DIR/synth.pkl --side B:T`). Copies left apart: `why.py DIR fold:ENTRY`.
+   reason). Inspect `synth.pkl` for the closed side's start state and changes.
+   Use `why.py DIR fold:ENTRY` to check whether copies were folded.
 5. Against the last run that passed: `python3 tools/stagediff.py DIR_OLD DIR_NEW`.
 
 ### Y6 PRG over budget
@@ -148,18 +147,11 @@ only a whole tune shows the symptom that is a finding ([Fixture gaps](#fixture-g
 
 ### Y7 not finishing in seconds
 
-1. Which stage: `python3 tools/transliterate.py PSID OUT --header t.h` prints the lift's
-   `info["times"]` (`lift`, `mlir`, `layout`, `structure`, `print`); `info["phase_times"]`
-   splits the native lift. Certification shows only as a progress bar; a variant's whole lift
-   as its test's duration (`python3 -m pytest tunes/<tune>/tests --durations=0`).
-2. S1: `python3 tools/benchstates.py PSID --out out/bench`, then in an awhbitahl checkout at
-   the pinned version `python tools/learn_bench.py out/bench/<stem>.pkl --certify --stages`
-   (certify, verify, valued of the first state), `tools/compose_compare.py` (the composed
-   route beside the others), `tools/orbitfeed.py` (which feed locations set the orbit's length).
-   The routes `certify` tried, in order, each one's outcome, calls and situations, and the work
-   run more than once are each record's `cost` in awhbitahl 0.8.0 (`tools/facts_cost.py
-   DIR/facts.pkl`; the snapshot's `facts.json` copies it). **GAP G1**: `benchstates.py` takes
-   PSID files, so not a variant.
+1. Inspect `info["times"]` and `info["phase_times"]` for lift and compiler timings.
+   For a variant's whole lift use `python3 -m pytest tunes/<tune>/tests --durations=0`.
+2. Inspect the `cost` of each certificate in the snapshot's `facts.json` for
+   certification routes, outcomes, calls, situations and repeated work.
+   `python3 tools/benchstates.py PSID --out out/bench` saves the start states.
 3. S2: `Synthesized.time` and each `Side.time`, per phase (`synth_report.py`).
 4. S4: deity-informant's `python tools/liftime.py GI_TREE <tune> [--pyspy DIR]`: seconds and
    calls per phase.
@@ -169,9 +161,8 @@ only a whole tune shows the symptom that is a finding ([Fixture gaps](#fixture-g
 
 1. `python3 tools/proofsurvey.py one PSID`: the stage reached, `outcome`, `detail`, and for
    `dependent on input` each read site.
-2. `no cover point`: awhbitahl's `tools/cover_compare.py STATE --pc ENTRY --orbit CALLS` and
-   `tools/cover_segments.py STATE` on the state's RAM. **GAP G1**: nothing writes a start
-   state as a RAM dump.
+2. For `no cover point` inspect the initial state, call count and scope of
+   the failed certification route.
 3. A refusal inside composition (no cut, registers, stack, links) is the exception's text
    alone. **GAP G7**: each route's refusal is not kept once a later route is tried.
 
@@ -183,7 +174,7 @@ With a fact and its provenance (`tools/why.py`), the stage is decided in this or
    S1 where the state's record leaves it open (`slots_open`, `cells_open`, `fetches_open`); S2
    where its code is a side left `open` or `unread`.
 2. A fact no call of play makes: S1, and its certificate's claim is not exact (the record's
-   `exact`, awhbitahl 0.8.0).
+   `exact`, deity-informant-evidence).
 3. A fact that is synthetic only and shaped anything but paths, copies and folding: S2 if the
    join let it through, S4 if the lift read it from the instruction.
 4. A fact that is certified and right, and the memory model contradicts it: S3.
@@ -195,13 +186,13 @@ With a fact and its provenance (`tools/why.py`), the stage is decided in this or
 | Gap | Question | Owner | Paths it closes | State |
 |---|---|---|---|---|
 | G1 stage snapshot | What did each stage produce for this tune or variant on this stack? | gravity-inversion | all: each stage's product on disk, as input to every other tool | `tools/stages.py SID --out DIR`. Open: a `<tune>:<variant>` target, start states as RAM dumps, `--stages DIR` in the other tools |
-| G2 fact provenance | Which state, route, synthetic run and join decision gives this fact, and what does this origin alone give? | awhbitahl | Y1 to Y5, Y8 | awhbitahl 0.8.0 (`factsources.Sources`, `tools/facts_where.py`), not yet the pinned release; `why.py` uses it where installed |
-| G3 memory decisions | Which facts set this extent's end, this overrun entry, this cell's class, this mirror? | darc-cyty | Y1, Y3, Y4, Y6 | closed: darc-cyty 0.6.0 `because.because`, in the snapshot as `because.json` |
+| G2 fact provenance | Which state, route, synthetic run and join decision gives this fact, and what does this origin alone give? | deity-informant-evidence | Y1 to Y5, Y8 | `why.py` uses `factsources.Sources` |
+| G3 memory decisions | Which facts set this extent's end, this overrun entry, this cell's class, this mirror? | deity-informant-memory | Y1, Y3, Y4, Y6 | closed: deity-informant-memory `because.because`, in the snapshot as `because.json` |
 | G4 construct provenance | Which instructions and facts made this C variable, check, deopt, goto, line? | deity-informant | Y2, Y4, Y5, Y6 | deity-informant 0.83.0: `info["provenance"]["constructs"]` (variable, check, deopt, goto) and `["classes"]`. Open: region bytes, mirrors, switches, unbounded accesses, a pc per C line, pieces of a function to their pcs |
 | G5 why | Why is this address, pc or line what it is, and which fact would have to exist or not for it to be X? | gravity-inversion | Y4 in one command; the last step of Y1, Y3, Y5, Y6 | `tools/why.py DIR QUERY [--expect song\|synthetic\|none]`. Open: `blocking`, `stage` and `owner` of an expected class |
-| G6 stage diff | Between two stacks or options, which facts changed, at which stage first, which copies stopped folding, which function's readability moved, and which fact explains each? | awhbitahl (fact diff), gravity-inversion (chain) | Y2, Y5, Y6, Y9 | `tools/stagediff.py DIR_A DIR_B`; `awhbitahl.facts.diff` (0.8.0), deity-informant's `tools/folds.py A.json B.json`. Open: `metrics` with `explained` and `unexplained`, PRG bytes |
-| G7 cost record and budget | Per stage, route, pass and state: calls, situations, and work repeated or discarded? | awhbitahl, deity-informant (records), gravity-inversion (budget) | Y7, Y8 | records: awhbitahl 0.8.0 (`cost`, `tools/facts_cost.py`), copied into `facts.json`. Open: the lift's counts, `tools/stagecost.py` and its budget |
-| G8 exactness evidence | Is each certificate's fact set exact, an upper bound or sampled, and by what check? | awhbitahl | Y2, Y3, rule 2 of *Owner of a fact* | awhbitahl 0.8.0 (`exact` on each record), copied into `facts.json` |
+| G6 stage diff | Between two stacks or options, which facts changed, at which stage first, which copies stopped folding, which function's readability moved, and which fact explains each? | deity-informant-evidence (fact diff), gravity-inversion (chain) | Y2, Y5, Y6, Y9 | `tools/stagediff.py DIR_A DIR_B`; `jennings_handler.triage`, deity-informant's `tools/folds.py A.json B.json`. Open: `metrics` with `explained` and `unexplained`, PRG bytes |
+| G7 cost record and budget | Per stage, route, pass and state: calls, situations, and work repeated or discarded? | deity-informant-evidence, deity-informant (records), gravity-inversion (budget) | Y7, Y8 | records: deity-informant-evidence (`cost`), copied into `facts.json`. Open: the lift's counts, `tools/stagecost.py` and its budget |
+| G8 exactness evidence | Is each certificate's fact set exact, an upper bound or sampled, and by what check? | deity-informant-evidence | Y2, Y3, rule 2 of *Owner of a fact* | deity-informant-evidence (`exact` on each record), copied into `facts.json` |
 | G9 triage report | All of the above for a fixture, variant or tune, ranked, against the previous run | gravity-inversion | the loop | open |
 | G10 ask | Does this `.sid` on this stack show this one thing? Answered by exit code | gravity-inversion | every interestingness test | `tools/ask.py SID QUESTION [--stack CMD] [--unlike CMD]` ([reduce.md](reduce.md#questions)), `tools/reprocheck.py`. Open: the questions below that `ask.py` does not list |
 | G11 fixture from a reduced tune | A tune-free synthetic fixture that shows what a reduced tune shows | gravity-inversion emits, the owner's repository keeps | [Fixture gaps](#fixture-gaps) | open; `jennings-handler reduce` gives the reduced tune |
@@ -212,8 +203,8 @@ gravity-inversion tools only compose them.
 
 The sections below are the specifications as first written. Where a tool exists its own
 document says what it does: [triage-tools.md](triage-tools.md) for G1, G5 and G6,
-[reduce.md](reduce.md) for G10, awhbitahl's docs/factsources.md and docs/cost.md for G2, G7 and
-G8, darc-cyty's docs/because.md for G3, deity-informant's docs/folds.md for G4.
+[reduce.md](reduce.md) for G10, deity-informant-evidence's docs/factsources.md and docs/cost.md for G2, G7 and
+G8, deity-informant-memory's docs/cells.md for G3, deity-informant's docs/folds.md for G4.
 
 ### G1 stage snapshot
 
@@ -224,7 +215,7 @@ G8, darc-cyty's docs/because.md for G3, deity-informant's docs/folds.md for G4.
 |---|---|
 | `stamp.json` | `lifterstamp`'s identity, the options, the host's CPU count |
 | `states/<label>.ram`, `states.json` | each start state's 64 KiB, and `{label, song, variant, digest, io}` per state |
-| `songset.pkl`, `bench.pkl` | the song set as awhbitahl's `tools/synth_report.py` and `tools/learn_bench.py` read it |
+| `songset.pkl`, `bench.pkl` | the song set as deity-informant-evidence's `tools/synth_report.py` and `tools/learn_bench.py` read it |
 | `facts.json` | the song facts, field by field, sets as sorted lists |
 | `synth.json` | `synth.report`, each run's `(side, source, call, regs, changed)`, the joined facts, the stores the join left out |
 | `layout.json`, `cells.json` | `Layout`'s and `Cells.json()` |
@@ -243,7 +234,7 @@ result reused in place of a gate's own run.
 
 Library: `Facts.sources`, kept where facts are joined (`runfacts.certify`, `facts.union`,
 `Synthesized.facts`, `synth.join`): `{kind: {element: frozenset of origin index}}` over a tuple
-`origins`. CLI, in awhbitahl: `tools/facts_where.py SONGSET.pkl (--pc PC | --addr A | --edge A:B | --origin
+`origins`. CLI, in deity-informant-evidence: `tools/facts_where.py SONGSET.pkl (--pc PC | --addr A | --edge A:B | --origin
 N [--sole]) [--json]`. One record per element, both shapes of origin shown:
 
     {"kind": "executed|edge|access|slot|base|cell|fetch|scratch",
@@ -275,7 +266,7 @@ instruction stores reports `stores[].origin` without `song`.
 
 ### G3 memory decisions
 
-Library, in darc-cyty: `Layout.because(addr)` and `Cells.because(addr)`.
+Library, in deity-informant-memory: `Layout.because(addr)` and `Cells.because(addr)`.
 
     {"addr": 4617, "object": [4132, 4153],
      "class": "scalar|field|view|unread|fixed|song data|code|overrun entry",
@@ -320,7 +311,7 @@ fact in `by` and `facts`, and with `--expect` the verdict:
 
     {"target": "emomyst", "addr": 4617, "is": "region byte", "expected": "constant",
      "blocking": [{"fact": {...G2 record...}, "must": "not exist|exist", "stage": "S2|S4"}],
-     "owner": "awhbitahl|darc-cyty|deity-informant|gravity-inversion"}
+     "owner": "deity-informant-evidence|deity-informant-memory|deity-informant|gravity-inversion"}
 
 `stage` and `owner` follow [Owner of a fact](#owner-of-a-fact). Test: for each curated tune,
 each byte of `info["fixed"]` with `--expect constant` has no `blocking`, each promoted cell
@@ -328,7 +319,7 @@ has one whose removal from the facts makes a re-lift hold it constant.
 
 ### G6 stage diff
 
-Library: `awhbitahl.facts.diff(a, b)` (`{kind: {"added": [...], "removed": [...]}}` of
+Library: `deity-informant-evidence.facts.diff(a, b)` (`{kind: {"added": [...], "removed": [...]}}` of
 elements). CLI: `tools/stagediff.py DIR_A DIR_B [TARGET...] [--json]` over two G1 snapshots,
 each written by its own install; it imports neither stack.
 
@@ -344,7 +335,7 @@ each written by its own install; it imports neither stack.
 
 A metric's sites in B and not in A (census sites matched by function and detail, PRG bytes by
 `owners`) are each given the changed constructs in their function and those constructs' changed
-facts; `unexplained` counts sites with none. Builds on awhbitahl's `tools/facts_compare.py
+facts; `unexplained` counts sites with none. Builds on deity-informant-evidence's `tools/facts_compare.py
 --dump/--against`, deity-informant's `tools/liftref.py diff`, `tools/gi_keys.py`,
 `tools/tablecompare.py`, `tools/owners.py`. Test: two snapshots of one stack differ in nothing;
 a snapshot with `--no-synth` against one with gives `first: S2` and `unexplained: 0` on every
@@ -369,7 +360,7 @@ the one copy and the one run; a lift against itself reports neither section.
 
 ### G7 cost record and budget
 
-awhbitahl: each state's record in `certificates` gains `cost`; `Synthesized.time` gains counts.
+deity-informant-evidence: each state's record in `certificates` gains `cost`; `Synthesized.time` gains counts.
 deity-informant: `info["times"]` and `info["phase_times"]` gain calls. gravity-inversion:
 `tools/stagecost.py DIR` prints `{key: value}` for a virtuous-cycles `command` metric `cost`
 held by `budgets/cost.json`.
@@ -404,7 +395,7 @@ Each state's record in `certificates` gains `exact`:
 
 `only_claimed` counts the elements the claim holds that the bounded replay did not make; a
 closed unit is `exact` only by a check that its facts equal the facts of the played prefix
-(`sandwich`), else `upper-bound`. G2 copies `claim` to each element. darc-cyty and
+(`sandwich`), else `upper-bound`. G2 copies `claim` to each element. deity-informant-memory and
 deity-informant treat an `upper-bound` access as S1's finding wherever it alone decides an
 extent, a cell's class or a path. Builds on `certificate.verify`, `compose.verify_transitions`,
 `PREFIX`, `tools/cover_compare.py --orbit`, `tools/compose_compare.py`, `tools/songchecks.py`
@@ -475,14 +466,14 @@ follow capability*) and runs in that repository's tests.
 
 | Fixture | Pins | Symptoms | Owner | State |
 |---|---|---|---|---|
-| F1 a table read past its extent into song data, into unchanging code and into a stored byte | extents, overrun entries by kind, the mirror | Y1, Y3 | darc-cyty, replayed in deity-informant | to confirm against their tests; none in this repository below a whole tune |
+| F1 a table read past its extent into song data, into unchanging code and into a stored byte | extents, overrun entries by kind, the mirror | Y1, Y3 | deity-informant-memory, replayed in deity-informant | to confirm against their tests; none in this repository below a whole tune |
 | F2 one player image with two song states, one of which alone reads further and takes a branch | per-state facts and their union, headers that differ, `.c` that does not | Y2, Y3 | gravity-inversion (`tools/gensongs.py`, `tools/fuzzplayer.py`) | generated songs and fuzz players exist; none is declared the reproduction of a class |
 | F3 a store into a code operand made only by a synthetic run | the join leaving the store out, the lift holding the byte constant and the store unrun | Y4, Y5, Y6 | deity-informant | exists (its test of that rule) |
-| F4 a byte whose only store no certified run makes, tested by a frontier branch | synth not varying a byte without a certified store | Y4, Y5 | awhbitahl | missing |
-| F5 three copies of a routine with a self-modified counter: one copy's store song-proven, one closed synthetically, one left open | the fold of copies with unequal sides, and the lowering rule of each store | Y5, Y6 | awhbitahl (the facts), deity-informant (the fold and lowering) | missing |
-| F6 a routine whose composition closes a unit over states play never meets, with facts that differ there | G8's claim; exact against upper bound | Y2, Y3 | awhbitahl | missing |
-| F7 a routine with a known count of units, situations and prefix passes | G7's counts, asserted exactly; a route tried out of order fails | Y7 | awhbitahl | missing |
-| F8 one routine per refusal: no cover point, no cut, registers that differ, an input steering more than hardware writes | each refusal's reason and what was tried | Y8 | awhbitahl | to confirm against its tests |
+| F4 a byte whose only store no certified run makes, tested by a frontier branch | synth not varying a byte without a certified store | Y4, Y5 | deity-informant-evidence | missing |
+| F5 three copies of a routine with a self-modified counter: one copy's store song-proven, one closed synthetically, one left open | the fold of copies with unequal sides, and the lowering rule of each store | Y5, Y6 | deity-informant-evidence (the facts), deity-informant (the fold and lowering) | missing |
+| F6 a routine whose composition closes a unit over states play never meets, with facts that differ there | G8's claim; exact against upper bound | Y2, Y3 | deity-informant-evidence | missing |
+| F7 a routine with a known count of units, situations and prefix passes | G7's counts, asserted exactly; a route tried out of order fails | Y7 | deity-informant-evidence | missing |
+| F8 one routine per refusal: no cover point, no cut, registers that differ, an input steering more than hardware writes | each refusal's reason and what was tried | Y8 | deity-informant-evidence | to confirm against its tests |
 | F9 a lifter stub that turns one constant into a variable | `tools/why.py`, `tools/stagediff.py`, `tools/triage.py` end to end | Y4, Y5, Y9 | gravity-inversion | missing, with G5, G6 and G9 |
 
 ## The loop
@@ -545,7 +536,7 @@ done by hand. `cause: unattributed` is allowed only with `gaps` set.
 | Y4 | `tools/stages.py $1 --out D && tools/why.py D ADDR --expect synthetic` | exists; `ask.py` has `fact:store:PC:ADDR@synthetic` for the store alone |
 | Y5 | `tools/why.py D fold:ENTRY --expect synthetic`, `tools/why.py D 'trap(K)' --expect none`, `tools/ask.py $1 copy-asymmetry:BRANCH`; for a regression `tools/stagediff.py` of old and new | exists for copies, deopts and stack differences. **GAP G10**: a census class count of one function by exit status |
 | Y6 | `tools/ask.py $1 'prg>=N'` under `--unlike` old, or the construct's Y4 or Y5 test | **GAP G10** for the PRG's bytes |
-| Y7 | `tools/ask.py $1 'count:KEY>=N'`, `form:ROUTE` | exists; a count of awhbitahl 0.8.0's `cost` needs that stack (`--stack`) |
+| Y7 | `tools/ask.py $1 'count:KEY>=N'`, `form:ROUTE` | exists; a count of deity-informant-evidence's `cost` needs that stack (`--stack`) |
 | Y8 | `tools/ask.py $1 refused:REASON` | exists |
 | Y9 | as Y5 or Y6 with `--unlike` the old stack | as those |
 | Y10 | none: not a property of a tune | |
@@ -620,7 +611,7 @@ Checked at step 2 of every run; each failure is a Y10 finding owned by gravity-i
 
 ## Worked example
 
-emomyst lifted with an awhbitahl release candidate in place of the pinned release.
+emomyst lifted with an deity-informant-evidence release candidate in place of the pinned release.
 
 | Step | Command or gap | Result |
 |---|---|---|
@@ -632,7 +623,7 @@ emomyst lifted with an awhbitahl release candidate in place of the pinned releas
 | 6 owner | [Owner of a fact](#owner-of-a-fact), rule 3 | S4, deity-informant: a store only synthetic runs make is unrun |
 | 7 fix | deity-informant lands and releases, gravity-inversion pins | the finding's `evidence` no longer reports `$1209` |
 | 8 verify | `make gate AGAINST=origin/main` | complexity 239 over 235, `dead-store` 2: a new finding |
-| 9 second finding | awhbitahl 0.8.0's `tools/facts_where.py B/synth.pkl --varied 0x1191` (then: sides read by hand) | three closed sides start from states varying `$1191`, whose only store (`$11F1`, `DEC $1191`) no certified run makes: S2, awhbitahl |
+| 9 second finding | deity-informant-evidence's `tools/facts_where.py B/synth.pkl --varied 0x1191` (then: sides read by hand) | three closed sides start from states varying `$1191`, whose only store (`$11F1`, `DEC $1191`) no certified run makes: S2, deity-informant-evidence |
 | 10 close | `virtuous-cycles tighten`, commit `budgets/*.json`, remove the entries | budgets at the measured values, so the next drift of this size fails |
 
 Between steps 1 and 2 the tune is reduced under the test `python3 tools/stages.py $1 --out D &&
@@ -641,7 +632,7 @@ on the reduced tune; steps 1, 8 and 10 alone run on the whole one. Step 3 is now
 `python3 tools/stagediff.py A B` of the two stacks' snapshots (`first S2`, the joined
 elements added by pc, `$1A13->$1A60` from `open` to `closed`, `$1209` among the constants
 changed, the function whose `copy-variable` moved); steps 4 and 5 are `python3 tools/why.py B
-0x1209` ([triage-tools.md](triage-tools.md#worked-questions)); step 9 is awhbitahl 0.8.0's
+0x1209` ([triage-tools.md](triage-tools.md#worked-questions)); step 9 is deity-informant-evidence's
 `tools/facts_where.py B/synth.pkl --varied 0x1191`. The variant that diverged from the same cause (`vibrato_types`, `$D418` at
 call 2) is the same finding under a second `observable`.
 

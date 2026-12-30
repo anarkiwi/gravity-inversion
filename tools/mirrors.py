@@ -1,42 +1,45 @@
-"""The overrun mirrors of a lift: where play's stores of variables are mirrored into tables.
+"""Report certified table views, overlapping stores and reads beyond the address space.
 
-``mirrors.py PSID``: lifts PSID (``transliterate.transliterate``) and prints the indexed sites
-it clamps to their table's extent, each store's mirror (darc-cyty's decision, from the lift's
-``info["extents"]["mirrors"]``: the span its table's reads reach and the view the ``.c``
-writes, or none) and the stores left unmirrored, which liftcheck fails.
+``mirrors.py PSID`` uses the memory analysis that bounds frontier synthesis. A view is
+evidence from certified accesses. The portable emitter may store the bytes in one array.
 """
 
 import argparse
 import pathlib
 import sys
 
+from deity_informant_memory import cells
+
 import transliterate
 
 
-def lines(info):
-    """The report of lift ``info``."""
-    ext = info["extents"]
-    clamps = [c["site"] for c in ext["clamps"] if c["clamped"]]
-    out = [f"clamped: {' '.join(clamps) or '-'}"]
-    for m in ext.get("mirrors", ()):
-        (lo, hi), (b0, b1) = m["span"], m["bytes"]
+def lines(report):
+    """List each store and the certified load with which its bytes overlap."""
+    out = []
+    for mirror in report["mirrors"]:
+        (lo, hi), (b0, b1) = mirror["span"], mirror["bytes"]
+        reach = "whole" if mirror["always"] else "partial"
         out.append(
-            f"span ${lo:04X}-${hi:04X} store ${m['store']:04X} of ${b0:04X}-${b1:04X}: "
-            f"{m['view'] or 'no view'}"
+            f"span ${lo:04X}-${hi:04X} read ${mirror['load']:04X} "
+            f"store ${mirror['pc']:04X} of ${b0:04X}-${b1:04X}: {reach}"
         )
-    unmirrored = " ".join(f"${pc:04X}" for pc in info["unmirrored"]) or "-"
-    out.append(f"unmirrored: {unmirrored}")
+    past = " ".join(f"${pc:04X}" for pc in report["unmirrorable"]) or "-"
+    out.append(f"reads past address space: {past}")
     return out
 
 
 def main(argv=None):
-    """Lift and print the report; nonzero where a store is unmirrored."""
+    """Report the certified views, returning nonzero on an out-of-range read."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("psid", type=pathlib.Path)
     args = ap.parse_args(argv)
-    info = transliterate.transliterate(args.psid.read_bytes(), "gen.h")[2]
-    print("\n".join(lines(info)))
-    return 1 if info["unmirrored"] else 0
+    keep = {}
+    transliterate.transliterate(args.psid.read_bytes(), "gen.h", keep=keep)
+    if keep.get("layout") is None:
+        raise SystemExit("no certified memory layout")
+    report = cells.cells(keep["layout"]).json()
+    print("\n".join(lines(report)))
+    return int(bool(report["unmirrorable"]))
 
 
 if __name__ == "__main__":

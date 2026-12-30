@@ -1,7 +1,7 @@
-"""What a known tracker calls its player's data, for deity-informant's ``layout``.
+"""What a known tracker calls its player's data, for table analysis.
 
 pysidtracker's format registry names the tracker of a tune, ``tablesources`` places its tables,
-and :func:`tables` spells them as :class:`Table` (deity-informant docs/cgen.md, *Layout names*).
+and :func:`tables` spells them as :class:`Table`.
 """
 
 import dataclasses
@@ -9,8 +9,7 @@ import functools
 import re
 import sys
 
-from cloudchaymber.isa import OPCODES
-from deity_informant.cgen.layout import Enum, Table
+from deity_informant_6502.isa import OPCODES
 from pysidtracker import SidParseError
 from pysidtracker.errors import SidError
 from pysidtracker.formats import find_format
@@ -23,6 +22,50 @@ import tablesources
 HALVES = ("_lo", "_hi")
 #: What a reader raises where a tune's player lacks what it reads.
 MISSING = (SidError, ValueError, LookupError, TypeError)
+
+
+@dataclasses.dataclass(frozen=True)
+class Enum:
+    """What the numbers ``values`` (``{number: name}``) of one kind, ``name``, are called: an
+    effect's or a command's."""
+
+    name: str
+    values: dict = dataclasses.field(compare=False)
+    pairs: tuple = dataclasses.field(init=False, repr=False)
+
+    def __post_init__(self):
+        object.__setattr__(self, "pairs", tuple(sorted(self.values.items())))
+
+
+@dataclasses.dataclass(frozen=True)
+class Table:  # pylint: disable=too-many-instance-attributes
+    """``length`` bytes of one table or variable, ``stride`` apart from ``address``.
+
+    The code may index it from up to ``before`` bytes below ``address``; ``points`` is what to
+    call the data the pointers it holds lead to. Its bytes are ``values``; it is indexed by
+    ``index``, number ``n`` reading the byte at ``address - before + n * stride``."""
+
+    address: int
+    length: int
+    name: str
+    stride: int = 1
+    before: int = 0
+    points: str = ""
+    values: Enum | None = None
+    index: Enum | None = None
+
+    @property
+    def places(self):
+        """The addresses of its bytes."""
+        return range(
+            self.address, self.address + self.length * self.stride, self.stride
+        )
+
+    def spelled(self, k):
+        """The name of what starts at element ``k``, or ``-k`` bytes below the first."""
+        half = next((h for h in HALVES if self.name.endswith(h)), "")
+        at = f"_at{k}" if k > 0 else f"_less{-k}" if k else ""
+        return self.name.removesuffix(half) + at + half
 
 
 def _state(label, at, count=1, stride=1):
@@ -184,7 +227,7 @@ def _parts(region):
     elif "fields" in region:
         for f in region["fields"]:
             yield f["labels"][0], at + f["offset"], n, region["stride"]
-    elif kind not in ("parallel", "stream"):
+    elif kind != "parallel":
         yield label, at, region["size"], 1
     for v in region.get("views", ()):
         yield v["labels"][0], v["addr"], v["size"], 1

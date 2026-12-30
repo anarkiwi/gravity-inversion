@@ -5,11 +5,11 @@ import functools
 import math
 from dataclasses import replace
 
-from awhbitahl.components import MAX_CYCLES
-from awhbitahl.facts import footprint
-from awhbitahl.provenance import State
-from awhbitahl.runfacts import Unproven
-from cloudchaymber import masks
+from deity_informant_evidence.components import MAX_CYCLES
+from deity_informant_evidence.facts import footprint
+from deity_informant_evidence.provenance import State
+from deity_informant_evidence.runfacts import Unproven
+from deity_informant_analysis import masks
 from jennings.devices.mpu6502 import MPU
 from jennings.memory import ObservableMemory
 from jennings_handler import player, sid_image
@@ -36,7 +36,8 @@ def players(psid, asked=None):
     """``({song: its player}, scope held)`` of `psid`, the start song first, under `asked` (a
     :class:`runscope.Asked`, None the documented lengths, held in calls at each player's own
     period). Each song's player is compared with the machine over its calls before the next
-    song's is looked for; :class:`~awhbitahl.runfacts.Unproven` at the first song with none,
+    song's is looked for; :class:`~deity_informant_evidence.runfacts.Unproven` at the first song
+    with none,
     with another entry than the start song's or whose player is not the machine's."""
     head = parse_sid_header(psid)
     songs = sorted(range(head.songs), key=lambda k: k != head.start_song - 1)
@@ -76,7 +77,8 @@ def states(got):
 
 
 def check(psid, song, calls):
-    """Raise :class:`~awhbitahl.runfacts.Unproven` where the player of `song` is not the
+    """Raise :class:`~deity_informant_evidence.runfacts.Unproven` where the player of `song` is
+    not the
     machine's over `calls` calls."""
     last = found(psid, song, calls)
     if not last:
@@ -88,7 +90,7 @@ def check(psid, song, calls):
 def program(facts, starts):
     """``(lo, hi)`` of the code the calls of `facts` run and the data they read and never store
     from the `starts` states, the zero page and the stack aside."""
-    held = masks.mask()
+    held = masks.mask(size=65536)
     for start in starts:
         loaded, stored, code = footprint(facts, start.memory)
         held |= code | loaded & ~stored

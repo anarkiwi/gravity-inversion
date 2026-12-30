@@ -18,9 +18,10 @@ import tomllib
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import numpy as np
-from awhbitahl import native
-from awhbitahl.facts import MAX_CYCLES
-from cloudchaymber import isa, masks
+from deity_informant_evidence import native
+from deity_informant_evidence.facts import MAX_CYCLES
+from deity_informant_6502 import isa
+from deity_informant_analysis import masks
 from tqdm import tqdm
 
 import accessors
@@ -193,7 +194,8 @@ def _groups(keys):
 
 
 def orbit_remap(sites, vol):
-    """awhbitahl's Remap of the plain overrun rule of `sites` (``sidtrace.overrun_zeros``), an
+    """deity_informant_evidence's Remap of the plain overrun rule of `sites`
+    (``sidtrace.overrun_zeros``), an
     address of the volatile mask `vol` read as it stands; None where no site redirects.
     """
     at = {}
@@ -207,7 +209,8 @@ def orbit_remap(sites, vol):
 
 def walk(image, pc, volatile, limit, sites=()):
     """``(how, frames, {(pc, store): sorted addresses}, {pc: sorted successors})`` of the
-    calls of `pc` from RAM `image` under the overrun `sites` (awhbitahl's ``MPU.orbit``, the
+    calls of `pc` from RAM `image` under the overrun `sites` (deity_informant_evidence's
+    ``MPU.orbit``, the
     state all memory outside `volatile`): up to the first repeated state (``"closed"``),
     `limit` calls (``"open"``) or the first call that loads a volatile address, jams, leaves
     its frame or runs past the cycle cap, that call included."""
@@ -219,7 +222,7 @@ def walk(image, pc, volatile, limit, sites=()):
         limit,
         keep=keep,
         volatile=vol,
-        remap=orbit_remap(sites, masks.mask(volatile)),
+        remap=orbit_remap(sites, masks.mask(volatile, size=65536)),
     )
     got, edges = np.asarray(got, np.int64), np.asarray(edges, np.int64)
     out, succ = {}, {}
@@ -301,13 +304,15 @@ def lift(psid, out, tables=None):
     out.mkdir(parents=True, exist_ok=True)
     header = "tune.h"
     c, h, info = transliterate.transliterate(
-        psid, header, compact=True, split=True, tables=tables
+        psid, header, split=True, tables=tables, keep={}
     )
     paths = transliterate.write(out, c, h, header, info=info)
     (out / "units").write_text("".join(f"{p}\n" for p in paths), "utf-8")
-    (out / "overruns.json").write_text(json.dumps(info["overruns"]), "utf-8")
+    (out / "overruns.json").write_text(json.dumps(info.get("overruns", ())), "utf-8")
     (out / "song_data.json").write_text(json.dumps(info.get("song_data")), "utf-8")
-    (out / "reads.json").write_text(json.dumps(info["reads"]), "utf-8")
+    (out / "reads.json").write_text(
+        json.dumps(info.get("reads", {"dropped": []})), "utf-8"
+    )
     bounds = {"tables": extent_bounds(info.get("extents")), "starts": info["starts"]}
     bounds["songs"] = list(info["headers"])
     (out / "bounds.json").write_text(json.dumps(bounds), "utf-8")

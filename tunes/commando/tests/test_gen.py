@@ -37,7 +37,7 @@ def fixture_generated(ref_psid):
 @cache
 def _compiled(psid):
     """Reference units shared by variants of the same unpatched player."""
-    return transliterate.transliterate(psid, "commando.h", split=True, compact=True)
+    return transliterate.transliterate(psid, "commando.h", split=True)
 
 
 @pytest.fixture(scope="module", name="wrap")
@@ -58,10 +58,15 @@ def _plain(perm, psid, generated):
 
 
 def test_generated_shape(generated):
-    """Structured C without goto, as the state's, each entry's and the host's units."""
+    """Structured C without goto, with a single state and init definition in the host."""
     c = generated[0]
     assert not any(re.search(r"\bgoto\b", text) for text in c.values())
-    assert {f"commando_{u}.c" for u in ("state", "init", "play", "host")} <= set(c)
+    assert "void cgen_play(" in c["commando_play.c"]
+    assert '#include "commando.h"' in c["commando_host.c"]
+    assert '#define GI_ORIGINS_ONLY\n#include "commando.h"' in c["commando_play.c"]
+    assert "#ifndef GI_ORIGINS_ONLY" in generated[1]
+    assert "struct mlir_state mlir_state =" in generated[1]
+    assert "void cgen_init(void) {" in generated[1]
 
 
 def test_main(tmp_path, capsys, generated):
@@ -80,7 +85,7 @@ def test_main(tmp_path, capsys, generated):
 UNCLOSED = pytest.mark.xfail(
     run=False,
     reason="the song set's certificate is not keyed on delineated state: it composes a "
-    "whole-product orbit that synth then replays call by call (awhbitahl)",
+    "whole-product orbit that synth then replays call by call (deity_informant_evidence)",
 )
 
 

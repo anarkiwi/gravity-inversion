@@ -15,7 +15,27 @@ All need `CLANG` (clang 22 with the llvm-mos-compatible IR, e.g. `../bin/clang22
 (`mos-c64-clang`) for the trace check, `dot`, and `HVSC` (default
 `/scratch/datasets/hvsc/C64Music`).
 
+## Comparing forms
+
+`python tools/flowcmp.py OUT TUNE` checks the effect of branch scheduling.
+It emits the same factored blocks twice with explicit temporaries and no
+function outlining. One schedule uses labels and gotos, the other uses
+structured control. It compares every graph and state-machine edge by source,
+destination and kind. The schedule override exists only in this diagnostic.
+
+`--against split` checks compilation boundaries with the production emitter
+settings. It compiles the player and host as separate units and as one file
+with the host definitions last. The comparison reports both PRG sizes.
+For graph extraction the host analysis exposes constant byte scalars as
+loads so Clang can retain their uses even when it sees the definition.
+
 ## Graph
+
+Graphviz lays out acyclic dependencies from left to right. When feedback joins
+multiple nodes in a strongly connected component, the renderer uses Graphviz’s
+multilevel force-directed layout (`sfdp`). It retains each directed edge and
+its dependency style in the DOT and SVG files. Straight edges between the same
+endpoints can overlap in the rendered view.
 
 `irmodule.lower(..., passes=True)` lowers the `.c` at `-O0` with names and line tables
 (translation units each, linked into one module by `llvm-link`, `LLVM_LINK`, e.g. `llvm-link-22`);

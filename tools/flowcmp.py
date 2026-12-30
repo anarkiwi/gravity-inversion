@@ -1,6 +1,5 @@
-"""Value-flow graphs, state machines and PRG sizes of tunes' C in two forms: reduced by
-wayward-eagle's rewrites against left whole (`raw`), or as translation units against one file
-(`split`).
+"""Compare value-flow graphs, state machines and PRG sizes of structured and labelled C
+(``raw``), or separate translation units and one file (``split``).
 
 Forms that keep behavior keep what derives from what, so the graphs and machines of the two
 should match; each difference is an edge one has that the other lacks (docs/flowgraph.md).
@@ -11,13 +10,16 @@ should match; each difference is an edge one has that the other lacks (docs/flow
 """
 
 import argparse
-import contextlib
+from contextlib import contextmanager, nullcontext
+from dataclasses import replace
+from unittest.mock import patch
 import json
 import pathlib
 import sys
 from collections import Counter
 
-from deity_informant.cgen import cfunc
+import deity_informant_emitc as emitc
+from deity_informant_emitc import function
 from tqdm import tqdm
 
 import constructs
@@ -26,20 +28,22 @@ import flowsegment
 import transliterate
 
 
-def unreduced(fd, *_, **__):
-    """``reduce_function``'s result for a function left as it is."""
-    return [fd]
-
-
-@contextlib.contextmanager
+@contextmanager
 def rewrites(on):
-    """The printer reducing functions (``on``) or leaving them as they are."""
-    keep = cfunc.reduce_function
-    cfunc.reduce_function = keep if on else unreduced
-    try:
+    """Isolate scheduling of the same factored blocks with explicit temporaries."""
+    emit, schedule = emitc.emit, function.schedule
+
+    def compile_form(*args, options=None, **kwargs):
+        selected = replace(options or emitc.Options(), inline=False, outline=False)
+        return emit(*args, options=selected, **kwargs)
+
+    def layout(blocks, structured, **kwargs):
+        return schedule(blocks, structured and on, **kwargs)
+
+    with patch.object(emitc, "emit", compile_form), patch.object(
+        function, "schedule", layout
+    ):
         yield
-    finally:
-        cfunc.reduce_function = keep
 
 
 #: Each form: reduced, as translation units.
@@ -51,12 +55,14 @@ def edges(g):
     return {(str(u), str(v), d.get("kind")) for u, v, d in g.edges(data=True)}
 
 
-def form(psid, mode, d):
+def form(psid, mode, d, *, control):
     """``(graph edges, machine edges, PRG bytes)`` of ``psid``'s C in form ``mode`` under
     ``d``."""
     on, split = FORMS[mode]
-    with rewrites(on):
-        c, h, info = transliterate.transliterate(psid, "gen.h", split=split)
+    with rewrites(on) if control else nullcontext():
+        c, h, info = transliterate.transliterate(psid, "gen.h", split=True)
+    if not split:
+        c = "\n".join(c[name] for name in sorted(c, key=lambda n: n == "gen_host.c"))
     d.mkdir(parents=True, exist_ok=True)
     units = transliterate.write(d, c, h, "gen.h", info=info)
     g, _, q = flowsegment.graphs(units, d / "gen.h")
@@ -71,7 +77,10 @@ def compare(tune, out, every=False, against="raw"):
     bytes}}`` of ``tune``'s graph and machines in form ``against`` and reduced, ``lost``/``gained``
     counting edges by ``(source, kind)``."""
     psid = (constructs.ROOT / constructs.load(tune)["psid"]).read_bytes()
-    got = {m: form(psid, m, out / tune / m) for m in (against, "reduced")}
+    got = {
+        m: form(psid, m, out / tune / m, control=against == "raw")
+        for m in (against, "reduced")
+    }
     rows = {}
     for i, part in enumerate(("graph", "machines")):
         a, b = got[against][i], got["reduced"][i]

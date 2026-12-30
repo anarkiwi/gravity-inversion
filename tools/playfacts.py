@@ -1,8 +1,7 @@
-"""Play's run facts of a PSID over a scope, with what they cost (docs/scope.md).
+"""Report scope, analysis duration and per-state run facts for each PSID (docs/scope.md).
 
-playfacts.py SID... [--scope S] [--calls N] [--hvsc ROOT] [--json PATH]: per tune the scope
-held, the seconds `transliterate.play_facts` took and each start state's record; exits 1
-where some tune's facts are refused.
+playfacts.py SID... [--scope S] [--calls N] [--hvsc ROOT] [--json PATH]
+Exit with an error if any tune fails certification.
 """
 
 import argparse
@@ -11,7 +10,7 @@ import pathlib
 import sys
 import time
 
-from awhbitahl import runfacts
+from deity_informant_evidence import runfacts
 from tqdm import tqdm
 
 import runscope

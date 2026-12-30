@@ -10,6 +10,8 @@ from pypsid import write_psid
 
 import _corpus as H
 import liftsweep
+import runscope
+import transliterate
 
 pytestmark = pytest.mark.skipif(not NATIVE, reason="needs the native extension")
 
@@ -83,3 +85,20 @@ def test_translate_and_replay_in_process(mlir_ready):  # pylint: disable=unused-
         "exact",
         "the reference returns from 1 of 4",
     )
+
+
+def test_split_program_links_once(
+    tmp_path, mlir_ready
+):  # pylint: disable=unused-argument
+    """The host unit owns all definitions and the play unit owns the mapped instructions."""
+    c, h, info = transliterate.transliterate(
+        sid(INIT + EXACT),
+        "gen.h",
+        split=True,
+        scope=runscope.Asked(calls=2),
+        synthetic=False,
+    )
+    assert list(info["source_maps"]) == ["gen_play.c"]
+    assert [u for u, text in c.items() if '#include "gen.h"' in text] == ["gen_host.c"]
+    paths = transliterate.write(tmp_path, c, h, "gen.h", info=info)
+    assert transliterate.compile_prg(paths).stat().st_size > 2

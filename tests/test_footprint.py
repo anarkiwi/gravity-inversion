@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
-from awhbitahl.coverage import EXEC, READ, WRITE
-from cloudchaymber.masks import mask
+from deity_informant_evidence.coverage import EXEC, READ, WRITE
+from deity_informant_analysis.masks import mask
 
 import footprint
 import playmap
@@ -15,12 +15,12 @@ import sidtrace
 def _original(code=(), image=(), flags=None):
     """An Original from masks: `code` and `image` address spans, `flags` {address: flags}."""
     orig = footprint.Original.__new__(footprint.Original)
-    orig.code, orig.image = mask(code), mask(image)
+    orig.code, orig.image = mask(code, size=65536), mask(image, size=65536)
     orig.flags = np.zeros(0x10000, np.uint8)
     for a, f in (flags or {}).items():
         orig.flags[a] = f
     orig.used = (orig.flags & (READ | WRITE)) != 0
-    orig.used &= ~mask([footprint.IO, footprint.STACK])
+    orig.used &= ~mask([footprint.IO, footprint.STACK], size=65536)
     return orig
 
 
@@ -99,6 +99,7 @@ def test_coverage_cache(sample_psid, tmp_path, monkeypatch):
                 footprint.Original([run], 1)
 
 
+@pytest.mark.local_library
 def test_maps():
     """A tune's generator gives its held arrays and named addresses, disjoint."""
     path, runs = footprint.default_runs("ghouls")
@@ -109,6 +110,7 @@ def test_maps():
     assert set(held) == {"song", "v", "sid"}
 
 
+@pytest.mark.local_library
 def test_main(capsys):
     """The CLI reports each tune's held bytes and no extra or missing ones."""
     assert footprint.main(["commando", "--jobs", "1"]) == 0

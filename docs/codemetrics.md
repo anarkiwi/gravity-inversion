@@ -24,6 +24,13 @@ marker printed inside a statement, which does not compile, is dropped) and built
 `transliterate.compile_prg` with `-g` and the tune's `CFLAGS_TUNE`, under `out/codemetrics/<tune>/`.
 `$CC` chooses the compiler.
 
+MOS compilation uses the same players and state headers for measurement and replay.
+The compiler unrolls initialization sweeps confined to one SID register bank, so
+each ordered port write can use an absolute address. A shared tail calling another
+shared tail stays out of line when its signature uses byte values. For wide integers
+the compiler can inline the call and avoid moving both bytes through the call frame.
+The generated source keeps the host callbacks and their order on other targets.
+
 A hand rewrite is a directory `DIR/<tune>/` of C units, the ones its `units` file names (by
 file name) or else every `.c` but `cgen_trap.c`, with their headers. It is copied under the
 build directory and built exactly as the translation is. `--hand` or `$CODEMETRICS_HAND`

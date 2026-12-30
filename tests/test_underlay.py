@@ -2,7 +2,7 @@
 
 import re
 
-from awhbitahl import runfacts
+from deity_informant_evidence import runfacts
 from deity_informant import underlay
 from deity_informant.smc.asm import assemble
 from pypsid import write_psid
@@ -94,23 +94,24 @@ def _facts(data, calls=CALLS):
 
 def _replayed(path, data, scope):
     """The C of `data` over `scope`, which makes the original's SID writes."""
-    c, h, _ = transliterate.transliterate(
+    c, h, info = transliterate.transliterate(
         data, "lift.h", info_path=path / "info.json", scope=scope
     )
     (path / "lift.c").write_text(c, encoding="utf-8")
     (path / "lift.h").write_text(h, encoding="utf-8")
     assert hvsc_replay.play(path, data, [CALLS])["outcome"] == hvsc_replay.OK
-    return c, h
+    assert h == info["headers"][0]
+    return c, info["memory"]
 
 
 @pytest.mark.parametrize("scope", [runscope.Asked(calls=CALLS), None])
 def test_a_shadow_below_the_sid_is_memory(tmp_path, scope):
     """The C keeps the shadow in memory at its own address and makes the original's SID
     writes, whether the facts hold over some calls or every one."""
-    c, h = _replayed(tmp_path, _shadow()[0], scope)
+    c, memory = _replayed(tmp_path, _shadow()[0], scope)
     calls = re.findall(r"^ .*(io_\w+)\(", c, re.M)
     assert calls == ["io_write", "io_write"]
-    assert re.search(r"_ORG 0xD400$", h, re.M)
+    assert any(lo <= 0xD400 <= hi for lo, hi in memory.values())
 
 
 def test_a_shadow_through_a_pointer_is_memory(tmp_path):

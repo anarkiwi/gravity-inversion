@@ -19,6 +19,7 @@ def loops(tune):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("tune", TUNES)
+@pytest.mark.local_library
 def test_multi_entry_loops_are_mapped(tune):
     """The only loops whose header does not dominate them are the map's multi-entry loops."""
     found = {e for _, multi in loops(tune).values() for e in multi}
@@ -32,6 +33,7 @@ def test_multi_entry_loops_are_mapped(tune):
 
 
 @pytest.mark.slow
+@pytest.mark.local_library
 def test_post_dominators_need_loops():
     """Emomyst's init loop exit $1151 -> $115B: the raw graph's post-dominators make $115B the
     branch's join, but it leaves the loop at a target other than the loop's follow $1158.
@@ -47,6 +49,7 @@ def test_post_dominators_need_loops():
     assert 0x1151 in body and 0x115B not in body and 0x1158 not in body
 
 
+@pytest.mark.local_library
 def test_main(capsys):
     """The CLI prints each tune's loops."""
     passes.main(["commando"])

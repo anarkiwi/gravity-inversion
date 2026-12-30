@@ -16,7 +16,7 @@ from collections import Counter, defaultdict
 from typing import NamedTuple
 
 import numpy as np
-from awhbitahl.coverage import READ, WRITE
+from deity_informant_evidence.coverage import READ, WRITE
 from elftools.elf.elffile import ELFFile
 from pysidtracker.emu import observe_data_access, run_to_rts
 from tqdm import tqdm
@@ -600,7 +600,7 @@ def accounting(psid, frames, song, elf, regs):
     bitmaps = {s.name: s["st_size"] for s in symbols(elf) if s.name.endswith("_DATA")}
     out = []
     for r, (org, n) in sorted(regs.items(), key=lambda x: x[1]):
-        if csyntax.numbered(r, "C"):
+        if csyntax.numbered(r, "C", "memory_"):
             c, d = code[org : org + n], data[org : org + n]
             out.append(
                 {
@@ -634,15 +634,17 @@ def ablate(  # pylint: disable=too-many-arguments
     flags=(),
     verify=False,
     sites=(),
+    memory=None,
 ):
     """Report of one translation: steps, hand .text and residual, data accounting; a verified
     step against the reference under the overrun rule of `sites` (the translation's)."""
     ab = Ablation(c_path, work=work, flags=flags).observe(psid, frames, song, sites)
     rows, prg = ab.run(verify)
     base = pathlib.Path(work) / "baseline.prg.elf"
+    held = {k: (lo, hi - lo + 1) for k, (lo, hi) in (memory or {}).items()}
     out = {
         "steps": rows,
-        "data": accounting(psid, frames, ab.song, base, ab.regs),
+        "data": accounting(psid, frames, ab.song, base, ab.regs | held),
         "data_bytes": data_bytes(base),
         "final_data_bytes": data_bytes(f"{prg}.elf"),
     }
@@ -731,7 +733,8 @@ def main(argv=None):
             hand=hand if hand.exists() else None,
             flags=tune_flags(tune),
             verify=args.verify,
-            sites=info["overruns"],
+            sites=info.get("overruns", ()),
+            memory=info.get("memory"),
         )
     print(
         json.dumps(out, indent=1)

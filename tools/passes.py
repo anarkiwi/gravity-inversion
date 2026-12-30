@@ -8,7 +8,7 @@ depth-first search are loops; one whose target does not dominate its source is a
 import argparse
 
 import networkx as nx
-from cloudchaymber.flow.graph import successors
+from deity_informant_analysis.flow.graph import successors
 
 from constructs import JSR, OPCODE, memory, run
 from sidtrace import psid_parts

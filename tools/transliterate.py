@@ -1,13 +1,8 @@
 """Translate a SID player into C, using a timed machine for interrupt-driven tunes.
 
-Writes the player as deity-informant's translation units (the state's, each entry's, the
-shared functions') and the C64 host (`tune_init`/`tune_play` for c64/driver.c) as its own unit
-into OUT_DIR, with the song data in the header. Init runs once per song on sidtrace's C64
-(`c64_init`, `song_states`) and is not translated: play is lifted once from every state it
-leaves, with play's run facts from those states certified (`play_facts`, over the calls
-`play_scope` holds) as the lift's proof, into one set of units, a header per song and a
-prologue (`cgen_init`) replaying init's I/O; each song builds with its own header (`song_build`).
-Songs whose calls run different players (`players`) are lifted apart, a set of units each.
+Emit one set of C units per player with a header per song and a C64 host unit
+for c64/driver.c. Init runs once per song on sidtrace's C64. Its final states
+seed play certification and its I/O is replayed in cgen_init.
 """
 
 import argparse
@@ -21,12 +16,14 @@ import sys
 from dataclasses import dataclass, replace
 from tempfile import TemporaryDirectory
 
-from awhbitahl import banked, observe, provenance, runfacts, synth
-from awhbitahl.entry import entered, stub
-from cloudchaymber import isa, masks
-from cloudchaymber.flow.semantics import REGISTERS, role
-from darc_cyty import cells
+from deity_informant_evidence import banked, observe, provenance, runfacts, synth
+from deity_informant_evidence.entry import entered, stub
+from deity_informant_6502 import isa
+from deity_informant_analysis import masks
+from deity_informant_analysis.flow.semantics import REGISTERS, role
+from deity_informant_memory import cells
 from deity_informant import cgen, underlay
+from deity_informant.cgen import infojson
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 import reading
@@ -34,16 +31,18 @@ from pysidtracker.emu import observe_data_access, sync_ram, wire_mpu
 from pysidtracker.poweron import psid_play_bank
 from pypsid import parse_sid_header
 from jennings_handler.psid import LEAST_CALLS
-from levytayshun.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, TRAP
-from levytayshun.devices import MODEL
+from c64host.cgen import ENTRIES, HOST_REPLAYED, SENSITIVE, place_state, trap_source
+from c64host.devices import MODEL
 from vagrant_moses.memmap import BANK_DEFAULT, VOLATILE
 
 import csyntax
+import emitmetrics
 import entryproof
 import interrupt_lift
 import interrupt_play
 import mos
-import playerlayout
+import moswindows
+import playernames
 import runscope
 from answers import io_mapped
 from sidtrace import (
@@ -63,15 +62,11 @@ DRIVER = mos.C64
 STORE = np.uint64(1 << 16)
 #: The windows ROM is read through, each with the `$01` bits that all set map it in.
 ROMS = {range(0xA000, 0xC000): 3, range(0xE000, 0x10000): 2}
-#: The CPU port.
 PORT = 1
 #: What the 6510 port maps at the devices' addresses.
 C64 = underlay.Port(frozenset(v for v in range(8) if io_mapped(7, v)))
-#: Each flag's bit of the status byte, by the name :mod:`cloudchaymber.flow.semantics` gives it.
 FLAGS = {REGISTERS[i]: bit for i, bit in isa.STATUS_BITS}
-#: The stack page.
 STACK = range(0x100, 0x200)
-#: The prototypes of the entries the host calls: init replayed, play called with ``A = 0``.
 PROTOS = f"void {ENTRIES[0]}(void);\nvoid {ENTRIES[1]}(uint8_t a{{status}});\n"
 
 
@@ -114,7 +109,7 @@ def c64_init(
 
 
 def song_states(psid, songs=None, trace=None):
-    """The :class:`~awhbitahl.provenance.State` init leaves on sidtrace's C64
+    """The :class:`~deity_informant_evidence.provenance.State` init leaves on sidtrace's C64
     (`c64_init` on the header's SID model) for each of 0-based `songs` (default every song of
     `psid`) from its boot RAM, labelled by song, `$01` the bank the PSID driver sets around
     play; `trace` as `c64_init`'s, one entry per distinct song, ascending."""
@@ -159,10 +154,11 @@ def _below(states, play, scope):
 
 
 def play_facts(states, play, scope):
-    """The certified run facts (:func:`awhbitahl.runfacts.certify`) of `play` called from
+    """The certified run facts (:func:`deity_informant_evidence.runfacts.certify`) of `play`
+    called from
     each of `states` over `scope` (a :class:`runscope.Held`: `play_scope`), of memory mapped by
     the port where play uses the RAM below a device (docs/scope.md);
-    :class:`awhbitahl.runfacts.Unproven` where they are refused."""
+    :class:`deity_informant_evidence.runfacts.Unproven` where they are refused."""
     images, first = [s.memory for s in states], scope
     if scope.calls is None:
         first = replace(scope, calls=(observe.FIRST,) * len(states))
@@ -305,7 +301,7 @@ def through(states, play, scope, facts):
     through the windows of `ROMS` as ROM, and those of the windows they load or run as the RAM
     below or store to. By the port at each access where play, whose `facts` over `scope` are
     given, stores to it (:func:`_runs`), else by the start states'."""
-    windows = masks.mask((w.start, w.stop) for w in ROMS)
+    windows = masks.mask(((w.start, w.stop) for w in ROMS), size=65536)
     ported = facts.banks is not None or any(
         w and at & {C64.dir, C64.data} for (_, w), at in facts.accesses.items()
     )
@@ -342,7 +338,8 @@ def through(states, play, scope, facts):
 def rom_view(states, play, scope, facts):
     """(`states`, their `play_facts`) as `play` reads them: each window of `ROMS` that play
     loads as ROM (`through`) holding the ROM but for the bytes play uses as the RAM below it.
-    Both as given where play loads no ROM; :class:`awhbitahl.runfacts.Unproven` where it loads
+    Both as given where play loads no ROM; :class:`deity_informant_evidence.runfacts.Unproven`
+    where it loads
     a byte as ROM that it also loads, runs or stores as RAM."""
     held = np.zeros(0x10000, bool)
     while True:
@@ -372,7 +369,7 @@ def device_loads(facts):
     """The PCs whose loads in certified ``facts`` reach a device: a mapped one's where the port
     maps it, a flat one's at any of its addresses."""
     if facts.banks is None:
-        timed = masks.mask(VOLATILE)
+        timed = masks.mask(VOLATILE, size=65536)
         return {
             pc
             for (pc, store), at in facts.accesses.items()
@@ -446,11 +443,10 @@ def distinct(states, scope):
 def play_synthetic(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     states, play, facts, keep=None, synthetic=True
 ):
-    """The synthetic facts (:func:`awhbitahl.synth.synth`) of `play`'s frontier over the song
-    set `states` with their certified `facts`, as a function of the song set's table layout
-    (a :class:`darc_cyty.extents.Layout`, or None): its objects, dispatch tables and tables
-    bound the synthesized states (:func:`darc_cyty.cells.synth_bounds`). `keep` (a dict)
-    gets the `layout`, the `bounds` and the result as `synth`: None where not `synthetic`.
+    """Return the frontier synthesis callback for the certified song set.
+
+    The layout supplies dispatch and object bounds via ``cells.synth_bounds``.
+    ``keep`` records the layout, bounds and synthesis result (None when disabled).
     """
     volatile, machine = VOLATILE, {}
     if facts.banks is not None:
@@ -470,14 +466,15 @@ def play_synthetic(  # pylint: disable=too-many-arguments,too-many-positional-ar
     return run
 
 
-#: ``--tables``' value for no table detection (darc-cyty's ``extents.NONE``).
+#: ``--tables``' value for no table detection (deity-informant-memory's ``extents.NONE``).
 NO_TABLES = "none"
 
 
 def tables_arg(value):
     """``--tables`` `value` as `transliterate`'s `tables`: ``detected`` (or None) the tables
-    darc-cyty detects, ``none`` no table detection, else the path of a declared layout's
-    JSON (darc-cyty docs/extents.md, *Declared tables*; ``tools/tabletruth.py
+    deity-informant-memory detects, ``none`` no table detection, else the path of a declared
+    layout's
+    JSON (deity-informant-memory docs/extents.md, *Declared tables*; ``tools/tabletruth.py
     export``)."""
     if value in (None, "detected"):
         return None
@@ -563,38 +560,34 @@ def lifts(  # pylint: disable=too-many-arguments,too-many-locals
     split=False,
     tables=None,
     *,
-    compact=False,
     variants=(),
     synthetic=True,
     info_path=None,
     keep=None,
     scope=None,
     song=None,
+    preserve_loads=False,
 ):
-    """(c, h, info) of each player of `psid` (`players`), the one of `song` (default the start
-    song) first: lifted once from the start state of every song it plays (`song_states`) on
-    the boot RAM, with play's certified run facts from them (`play_facts`); the C includes
-    `header`, `h` the start song's or, of another player, its first song's (each of its songs'
-    in ``info["headers"]`` by its 0-based number); ``info["players"]``, where there are
-    several, the songs of each as they are lifted; `lines`: with deity-informant's `#line`
-    markers (docs/sizes.md, *Byte ownership*); `compact` retains byte operations for C64
-    builds; `split`: `c` the translation units `{file: text}` with the host's
-    (:func:`host_unit`), else one text; `tables` the proof's table layout (`tables_arg`:
-    None detected, ``none`` or a declared layout); `variants` PSIDs of the same player with
-    other song data, their songs' start states in the song set too, each song's header by
-    ``(i, song)`` for the `i`-th variant; `synthetic` joins play's synthetic facts
-    (`play_synthetic`) for the code's paths, folding the sides they find unreachable
-    (`False`: the song set's facts alone); `info_path`: where the lift writes its info as
-    JSON, its construct records beside it (deity-informant docs/folds.md), that name in its
-    `player_dir` for another player; `keep` (a dict) gets the products of the last lift's
-    stages: `states`, `facts`, and `play_synthetic`'s; `scope` (a :class:`runscope.Asked`,
-    None the default) the calls the facts hold over, the scope held in ``info["scope"]``.
+    """Yield (c, h, info) per player, starting with the selected or default song.
+    Each lift uses the certified play facts of all its songs and variants.
+    Headers in ``info["headers"]`` use zero-based song or (variant, song) keys.
+    With multiple players, ``info["players"]`` lists their songs in lift order.
+    ``split`` returns a filename-to-source mapping including the host unit.
+    ``lines`` requests #line markers for byte ownership (docs/sizes.md).
+    ``tables`` selects a detected, disabled or declared layout via tables_arg.
+    ``synthetic`` extends the song facts with play_synthetic path evidence.
+    ``info_path`` saves JSON including maps and folds under each player_dir.
+    ``keep`` collects states, facts and synthetic products from the last lift.
+    ``scope`` requests the calls reported in ``info["scope"]``.
+    ``preserve_loads`` keeps explicit C reads for event instrumentation.
     """
     head = parse_sid_header(psid)
     start = default_song(psid)
     load, _, play, image = psid_parts(psid)
-    options = {"lines": lines, "split": split, "tables": tables, "compact": compact}
-    options.update(variants=variants, synthetic=synthetic, keep=keep)
+    options = {"lines": lines, "split": split, "tables": tables}
+    options.update(
+        variants=variants, synthetic=synthetic, keep=keep, preserve_loads=preserve_loads
+    )
     if not played(psid):
         if head.is_basic or variants or tables is not None or lines:
             raise ValueError(
@@ -660,10 +653,10 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
     lines,
     split,
     tables,
-    compact,
     variants,
     synthetic,
     keep,
+    preserve_loads,
 ):
     """(c, h, info) of the :class:`Player` `one`, `path` the keywords of where the lift writes
     its info and the others as `lifts` takes them; None where the tune's interrupts call it
@@ -680,26 +673,35 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
     else:
         keep.update(states=states, facts=facts, scope=one.held)
         paths = play_synthetic(states, play, facts, keep, synthetic)
+    options = cgen.Translation(
+        loaded=loaded,
+        states=states,
+        prologue=ENTRIES[0],
+        devices=MODEL,
+        proof=facts,
+        synthetic=paths,
+        under=under(states, play, one.held, facts),
+        tables=tables,
+    )
     c, h, info = cgen.translate(
         ram,
         [(play, ENTRIES[1])],
         VOLATILE,
         SENSITIVE,
-        loaded=loaded,
-        header=header,
-        states=states,
-        prologue=ENTRIES[0],
-        devices=MODEL,
-        lines=lines,
-        split=split,
-        compact=compact,
-        proof=facts,
-        synthetic=paths,
-        under=under(states, play, one.held, facts),
-        layout=playerlayout.layout(psid),
-        **({} if tables is None else {"tables": tables}),
-        **path,
+        translation=options,
+        output=cgen.Output(
+            header=header,
+            lines=lines,
+            split=split,
+            compact=False,
+            preserve_loads=preserve_loads,
+        ),
     )
+    c = playernames.apply(psid, c, info, header=header)
+    emitmetrics.annotate(c, info)
+    if keep is not None and keep.get("layout") is not None:
+        info["extents"] = keep["layout"].json()
+    info["certified"] = facts is not None
     if one.got and info["unbounded"]:
         print(
             "interrupt player refused: its lift has unbounded accesses", file=sys.stderr
@@ -709,18 +711,23 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
         psid,
         {k: one.got[k] for k in one.songs()},
         one.held,
-        overrun_remap(info["overruns"]),
+        overrun_remap(info.get("overruns", ())),
     ):
         print("interrupt player refused: its overrun rule changes it", file=sys.stderr)
         return None
     info["scope"], info["entry"] = one.held.json(), play
     status = ENTRIES[1] in info.get("status", ())
+    place_state(info["headers"], info["memory"], info["state"]["fields"])
     if status:
         play_header(info, psid, variants)
-        h = info["headers"][states[0].label]
+    h = info["headers"][states[0].label]
     if split:
-        return {**c, f"{stem(header)}_host.c": host_unit(header, status)}, h, info
-    return c + HOST_REPLAYED, h, info
+        _host_units(c, header, status, info["source_maps"])
+    else:
+        c += HOST_REPLAYED
+    if path:
+        infojson.write(info, path["info_path"])
+    return c, h, info
 
 
 def song_build(root, psid, song):
@@ -735,11 +742,15 @@ def stem(header):
     return pathlib.PurePath(header).stem
 
 
-def host_unit(header, status=False):
-    """levytayshun's C64 host replaying init (`tune_init` ignores its song: each song builds
-    with its own header) as a translation unit: the entries' prototypes before it."""
+def _host_units(units, header, status, maps):
+    """Put the host beside init so exactly one C file owns the state definitions."""
+    base = stem(header)
+    state = units.pop(f"{base}_state.c")
     protos = PROTOS.format(status=", uint8_t p" if status else "")
-    return f'#include "{header}"\n{protos}{HOST_REPLAYED}'
+    units[f"{base}_host.c"] = state + protos + HOST_REPLAYED
+    src, dst = f"{base}_{ENTRIES[1]}.c", f"{base}_play.c"
+    units[dst] = units.pop(src)
+    maps[dst] = maps.pop(src)
 
 
 def write(  # pylint: disable=too-many-arguments
@@ -759,18 +770,8 @@ def write(  # pylint: disable=too-many-arguments
     return [out / name for name in units]
 
 
-def trap_source(out_dir):
-    """levytayshun's C64 `trap`, written as out_dir/cgen_trap.c: its own translation unit."""
-    path = pathlib.Path(out_dir) / "cgen_trap.c"
-    path.write_text(TRAP, encoding="utf-8")
-    return path
-
-
 def code(c):
-    """The code of generated C `c` (a text, or units by name): its constant tables renamed in
-    order of first use and their data elided, what a lift of the same program from data at
-    other addresses keeps (the tables' names carry their addresses, their data the data's
-    pointers)."""
+    """Compare player code after dropping placed data and renaming tables by use order."""
     text = "".join(c[k] for k in sorted(c)) if isinstance(c, dict) else c
     text = csyntax.undefined(text, csyntax.address_table)
     order = dict.fromkeys(
@@ -780,7 +781,7 @@ def code(c):
 
 
 def compiler_inputs(psid, header, song, variants):
-    """Compact split units and the selected header, scoped to one installed lifter."""
+    """Split units and the selected header, scoped to one installed lifter."""
     directory = os.getenv("GI_LIFT_CACHE")
     if directory:
         variants = tuple(variants)
@@ -792,9 +793,7 @@ def compiler_inputs(psid, header, song, variants):
             if any(pathlib.Path(name).name != name for name in c):
                 raise ValueError("invalid cached translation unit")
             return c, h
-    c, h, info = transliterate(
-        psid, header, compact=True, split=True, variants=variants, song=song
-    )
+    c, h, info = transliterate(psid, header, split=True, variants=variants, song=song)
     if song is not None:
         h = info["headers"][song]
     if directory:
@@ -827,15 +826,15 @@ MERGE = ("-flto", "-r", "-nostdlib", "-Wl,--lto-O0,--lto-emit-llvm")
 
 
 def compile_prg(units, name="gen", flags=()):
-    """name.prg beside `units` (C paths) built by $CC (default mos-c64-clang) with cgen_trap.c
-    and c64/driver.c from the units' bitcode linked into one module (name.bc), optimized as one
-    file is; symbols in PRG.elf."""
+    """Link generated units, trap and C64 driver beside the sources, retaining ELF symbols."""
     out = pathlib.Path(units[0]).parent
     prg, module = out / f"{name}.prg", out / f"{name}.bc"
     cc = mos.command(*flags, f"-I{out}", f"-I{DRIVER}")
     bcs = [f"{u}.bc" for u in units]
     for unit, bc in zip(units, bcs):
-        subprocess.run([*cc, *UNIT, "-o", bc, unit], check=True)
+        subprocess.run(
+            [*cc, *UNIT, *moswindows.flags(unit), "-o", bc, unit], check=True
+        )
     subprocess.run([cc[0], *MERGE, "-o", module, *bcs], check=True)
     subprocess.run(
         [*cc, "-o", prg, module, trap_source(out), DRIVER / "driver.c"], check=True
@@ -882,13 +881,15 @@ def reports(info, overruns=None, song_data=None, reads=None):
     """Write a lift's ``info["overruns"]``, ``info["song_data"]`` (null where the lifter has
     none) and ``info["reads"]`` as JSON to the paths given."""
     if overruns:
-        text = json.dumps(info["overruns"])
+        text = json.dumps(info.get("overruns", ()))
         pathlib.Path(overruns).write_text(text, encoding="utf-8")
     if song_data:
         text = json.dumps(info.get("song_data"))
         pathlib.Path(song_data).write_text(text, encoding="utf-8")
     if reads:
-        pathlib.Path(reads).write_text(json.dumps(info["reads"]), encoding="utf-8")
+        pathlib.Path(reads).write_text(
+            json.dumps(info.get("reads", {"dropped": []})), encoding="utf-8"
+        )
 
 
 def main(argv=None):
@@ -946,7 +947,6 @@ def main(argv=None):
         lifts(
             psid,
             args.header,
-            compact=True,
             split=True,
             tables=args.tables,
             scope=scope,

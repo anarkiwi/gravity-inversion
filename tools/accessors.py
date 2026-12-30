@@ -7,7 +7,7 @@ import json
 import pathlib
 from tempfile import TemporaryDirectory
 
-from deity_informant.cgen import lookaside, reader
+import archive_access as lookaside
 
 import csyntax
 
@@ -89,7 +89,7 @@ def counted(paths):
 def bytewise(c, info):
     """The text of a lift's ``c`` with every accessor spelled out in bytes, line for line; as it
     is where ``info`` lists no words, that of a lifter without accessors."""
-    return reader.Lift(c, info).bytewise if info and "words" in info else c
+    return lookaside.bytewise(c, info) if info and "words" in info else c
 
 
 def _tagged(c, info):
@@ -139,9 +139,15 @@ def places(c, info):
 
 def state(info):
     """The names of a lift's state arrays, None where ``info`` lists no arrays."""
+    if info and "memory" in info:
+        return set(info["memory"]).difference(info.get("state", {}).get("vars", {}))
     if not info or "objects" not in info:
         return None
-    return {name for name, at in reader.Lift("", info).arrays.items() if at.state}
+    names = {name for name, at in info["objects"].items() if at["state"]}
+    names.update(
+        cell.partition("[")[0] for cell in info.get("state", {}).get("vars", {})
+    )
+    return names
 
 
 def beside(path):

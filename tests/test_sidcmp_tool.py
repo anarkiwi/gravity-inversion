@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import zstandard
 from pysidtracker import oracle
-from levytayshun.oracle import core
+from c64host.oracle import core
 
 import sidcmp
 from test_wpcorpus_tool import sid

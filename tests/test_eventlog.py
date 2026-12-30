@@ -415,6 +415,7 @@ def _dispatched(psid, frames, song, table, code):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("tune", TUNES)
+@pytest.mark.local_library
 def test_hand(tune):  # pylint: disable=too-many-locals
     """Over the song the generated C's SID writes and song data reads are the original's
     under the translation's overrun rule (:func:`eventlog.run_tune`); those in the -O0 hand C's
@@ -483,5 +484,25 @@ def test_main(tmp_path):
     events = [json.loads(l) for l in (out / "events.jsonl").read_text().splitlines()]
     assert events[0]["site"] is None and len(events) > 1
     assert {e["copy"] for e in events[1:]} == {None}
+    assert all(
+        e["region"].startswith("memory_") and e["offset"] >= 0 for e in events[1:]
+    )
     summary = json.loads((out / "summary.json").read_text())
     assert summary["frames"] == 51 and summary["reads"] == len(events) - 1
+
+
+def test_packed_backing_regions():
+    """Use actual ABI offsets and the selected window, even for discontinuous lanes."""
+    info = {
+        "memory": {"b": (40, 64), "a": (12, 14), "c": (90, 93), "d": (23, 50)},
+        "state": {"members": ["a", "b"]},
+        "strides": {"b": 8},
+        "indices": {"c": [90, 91, 93]},
+        "windows": {"d": {0: (23, 32), 1: (41, 50)}},
+    }
+    assert eventlog.regions_of({}, "", eventlog.promoted_cells(info, 1)) == {
+        "cgen_k": {0: 0},
+        "mlir_state": {0: 12, 3: 40, 4: 48, 5: 56, 6: 64},
+        "c": {0: 90, 2: 93},
+        "d": {0: 41},
+    }

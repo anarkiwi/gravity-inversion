@@ -11,8 +11,8 @@ import pytest
 from pypsid import write_psid
 
 from deity_informant import NATIVE
-from levytayshun import oracle as machine
-from levytayshun.oracle import core
+from c64host import oracle as machine
+from c64host.oracle import core
 
 import wpcorpus
 import _corpus as H

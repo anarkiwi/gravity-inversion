@@ -19,9 +19,9 @@ mkdir -p out/mos-sdk && docker run --rm -u $(id -u):$(id -g) -v /scratch:/scratc
   sh -c 'for d in c64 commodore common; do cp -r /usr/local/llvm-mos/mos-platform/$d/include out/mos-sdk/$d; done'
 ```
 
-`tools/flowcmp.py` checks the rewrites that lower the score keep behavior's data flow: the
-value-flow graphs and state machines (docs/flowgraph.md) of each tune's C with and without
-wayward-eagle's rewrites, each differing edge listed, and each form's PRG size. `--against split`
-compares the translation units with the one file instead.
+`tools/flowcmp.py` compares the value-flow graphs and state machines
+([flowgraph.md](flowgraph.md)) of structured and labelled code from
+deity-informant-emitc. It lists differing edges and each form's PRG size.
+`--against split` compares separate translation units with one C file.
 
     python tools/flowcmp.py OUT TUNE ... [--edges] [--against split]

@@ -10,15 +10,15 @@ import pathlib
 import re
 
 import numpy as np
-from awhbitahl.coverage import EXEC
-from cloudchaymber.flow.graph import LEN, successors
-from cloudchaymber.isa import OPCODES
+from deity_informant_evidence.coverage import EXEC
+from deity_informant_analysis.flow.graph import LEN, successors
+from deity_informant_6502.isa import OPCODES
 from pysidtracker.image import SidImage
 
 from jennings_handler.playcoverage import listing
 from playmap import coverage
 
-#: The opcode of each ``(mnemonic, mode)``: the lowest of cloudchaymber's that has it.
+#: The opcode of each ``(mnemonic, mode)``: the lowest of deity_informant_6502's that has it.
 OPCODE = {}
 for _op, _form in sorted(OPCODES.items()):
     OPCODE.setdefault(_form, _op)

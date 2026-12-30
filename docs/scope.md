@@ -1,10 +1,10 @@
 # Scope of the run facts
 
-Play's run facts (awhbitahl's `runfacts.certify`) are held over a scope: the calls of play
+Play's run facts (deity-informant-evidence's `runfacts.certify`) are held over a scope: the calls of play
 they describe. `tools/runscope.py` decides it for every tool that certifies, from what the
 caller asks:
 
-| Asked | Scope held | awhbitahl |
+| Asked | Scope held | deity-informant-evidence |
 |---|---|---|
 | `--scope length` | each song's documented length in calls | `certify(..., calls=[N per state])`: those calls played, no claim past them; each record has `form` `played` and `scope` `{"calls": N}` |
 | `--scope forever` | every call | `certify(...)`: a proof of all calls, or `Unproven` |
@@ -53,17 +53,17 @@ or `refused` with the reason (exit 1). `--json` writes each tune's record with e
 
 ## Stack images
 
-`tools/stackimage.sh AWHBITAHL TAG` builds the image `TAG`: this repository's pinned
-dependencies with the awhbitahl checkout `AWHBITAHL` built and installed over the pinned one
+`tools/stackimage.sh EVIDENCE TAG` builds the image `TAG`: this repository's pinned
+dependencies with the deity-informant-evidence checkout `EVIDENCE` built and installed over the pinned one
 (`docker/stack.Dockerfile`). `IMAGE=TAG tools/awstack.sh - CMD...` runs `CMD` in it
 ([reduce.md](reduce.md#questions)).
 
 ## Reads of voice 3
 
 A play may read voice 3's oscillator and envelope, `$D41B` and `$D41C` (`runscope.INPUTS`). The
-facts hold whatever each read answers, and a branch on one is followed both ways (awhbitahl's
+facts hold whatever each read answers, and a branch on one is followed both ways (deity-informant-evidence's
 docs/facts.md, *Answers*); the C makes the read in its place. A tune is `Unproven` where an answer
-decides an address or a transfer other than a branch, or leads to more states than awhbitahl's
+decides an address or a transfer other than a branch, or leads to more states tha deity-informant-evidence's
 limit. What is claimed is the same reads and SID writes in the same order where the reads give the
 same bytes. It is not that they do on a C64: the C reaches a read at another cycle than the
 original, and an oscillator or envelope read there may have moved on. `info["reads"]` holds the
@@ -78,7 +78,7 @@ port (`deity_informant.underlay`, its docs/underlay.md); this repo gives it what
 which values of the 6510 port map I/O in (`transliterate.C64`) and the port at play's start,
 the driver's.
 
-1. `transliterate.play_facts` asks awhbitahl's banked orbit whether the calls of the scope use
+1. `transliterate.play_facts` asks deity-informant-evidence's banked orbit whether the calls of the scope use
    such RAM, each entered with the driver's port. With every call in scope it runs only where it
    is needed: the certified facts, followed along their transfers, do not show the devices
    mapped in at each use of their addresses, or they are refused and a first look at the calls
@@ -142,7 +142,7 @@ finite scope. The manifest `interrupts.json` records the scope and cycle
 endpoints indexed by one-based song number.
 
 Gravity Inversion uses jennings-handler to collect observed instruction
-sites under the SID driver, each song run once and the songs side by side. It emits C from cloudchaymber instruction
+sites under the SID driver, each song run once and the songs side by side. It emits C from deity-informant-6502 instruction
 templates for those sites. The program reads live operands and shares
 registers, the hardware stack and banked memory between handlers and
 foreground code. Execution outside the translated instruction set stops

@@ -1,27 +1,27 @@
-"""Tests for tools/flowcmp.py: a tune's value-flow graph and state machines are the same with
-and without wayward-eagle's rewrites."""
+"""Compare structured and labelled C flow graphs."""
 
+from unittest.mock import patch
 import json
 
 import networkx as nx
 import pytest
-from deity_informant.cgen import cfunc
+import deity_informant_emitc as emitc
+from deity_informant_emitc import function
 
 import flowcmp
 
 
 def test_rewrites_swap_and_restore_the_reducer():
-    """Inside ``rewrites(False)`` the printer leaves each function whole, the one definition it
-    was; outside it the reducer is back, also after an error."""
-    keep = cfunc.reduce_function
-    with flowcmp.rewrites(False):
-        assert cfunc.reduce_function is flowcmp.unreduced
-    assert cfunc.reduce_function is keep
-    with pytest.raises(RuntimeError), flowcmp.rewrites(False):
-        raise RuntimeError
-    assert cfunc.reduce_function is keep
-    fd = object()
-    assert flowcmp.unreduced(fd, frozenset(), None) == [fd]
+    """Even a failed translation must restore the default emitter."""
+    schedule = function.schedule
+    with patch.object(emitc, "emit") as compiler:
+        with pytest.raises(RuntimeError), flowcmp.rewrites(False):
+            emitc.emit("test", options=emitc.Options(group_state=True))
+            raise RuntimeError
+        compiler.assert_called_once_with(
+            "test", options=emitc.Options(inline=False, outline=False, group_state=True)
+        )
+        assert emitc.emit is compiler and function.schedule is schedule
 
 
 def test_edges_by_name_and_kind():
@@ -43,6 +43,7 @@ def _commando(capsys, out, form, *args):
 
 
 @pytest.mark.slow
+@pytest.mark.local_library
 def test_commando_keeps_its_flow(tmp_path, capsys):
     """Commando's graph and machines have no edge one form has that the other lacks; the CLI
     says so and exits 0."""
@@ -50,9 +51,15 @@ def test_commando_keeps_its_flow(tmp_path, capsys):
     for part in ("graph", "machines"):
         assert row[part]["edges"] == {"lost": [], "gained": []}
     assert (tmp_path / "commando" / "reduced" / "machines.dot").exists()
+    raw, structured = (
+        (tmp_path / "commando" / mode / "gen.c").read_text(encoding="utf-8")
+        for mode in ("raw", "reduced")
+    )
+    assert raw.count("goto ") > structured.count("goto ")
 
 
 @pytest.mark.slow
+@pytest.mark.local_library
 def test_split_keeps_flow_and_size(tmp_path, capsys):
     """Commando as translation units has the one file's graph and machines, and its PRG."""
     row = _commando(capsys, tmp_path, "split", "--against", "split")

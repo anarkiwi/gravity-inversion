@@ -1,4 +1,4 @@
-"""Write a tune's start states as awhbitahl's ``tools/learn_bench.py`` reads them.
+"""Write a tune's start states as deity_informant_evidence's ``tools/learn_bench.py`` reads them.
 
 ``benchstates.py PSID... --out DIR``: per PSID file, ``DIR/<stem>.pkl`` holding
 ``{"states": [RAM after init, per song], "play": play address, "volatile": the C64's volatile

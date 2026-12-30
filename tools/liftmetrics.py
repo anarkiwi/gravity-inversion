@@ -6,6 +6,8 @@ import stagediff
 import stages
 import studyedges
 
+OPTIONAL = frozenset(("overruns", "unmirrored", "unknown_access"))
+
 
 def measure(path):
     """Sum function measures and count residual lift obligations per translation."""
@@ -14,9 +16,12 @@ def measure(path):
     for keys in stagediff.function_keys(stagediff.census(snap)).values():
         totals.update(keys)
     totals["opacity"] = totals["opaque-name"] + 2 * totals["raw-memory"]
-    for key in ("traps", "overruns", "unbounded", "unmirrored"):
+    for key in ("traps", "unbounded"):
         totals[key] = len(snap.info[key])
-    totals["unknown_access"] = int(snap.info["unknown_access"])
+    for key in OPTIONAL.intersection(snap.info):
+        totals[key] = (
+            int(snap.info[key]) if key == "unknown_access" else len(snap.info[key])
+        )
     return dict(totals)
 
 

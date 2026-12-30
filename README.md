@@ -5,16 +5,16 @@ C64 SID playroutines translated from 6502 machine code to C with the
 the same SID register writes, in the same order and play call, as the original up to the
 tune's end.
 
-Tunes and their data are not part of this repository: each tune's build fetches its
-original (MD5-pinned) into `fixtures/`, which CI caches, and generates the C data header
-from it byte-identical.
+Local builds use hash-verified files in `fixtures/`. See [CI](docs/ci.md) for
+the hosted and offline checks required before merging.
 
 ## Use
 
-    docker build -t gi .      # lint, build, compare
-    docker run --rm gi make test   # tests (the real C64 ROMs fetched, or mounted at $C64_ROMS)
+    docker build -t gi .      # build the development image and lint
+    make test-public          # tools without private files
+    make test-library READING_ARGS=--no-reading AGAINST=origin/main
 
-or, with `mos-c64-clang` and `requirements-dev.txt` installed:
+With `mos-c64-clang` and `requirements-dev.txt` installed:
 
     make                      # tunes/*/build/*.prg
     make check                # compare each tune's SID writes against its original
@@ -22,7 +22,7 @@ or, with `mos-c64-clang` and `requirements-dev.txt` installed:
     make readability          # readability defects of the generated C against budgets/
     make prg                  # generated PRG bytes against budgets/prg.json
     make codemetrics [HAND=DIR]   # code information, redundancy, lift bytes per instruction
-    make liftcheck            # each tune's lift: no unbounded access or unmirrored store, replay, orbit
+    make liftcheck            # replay, access bounds and orbit checks
     make gate AGAINST=origin/main   # the merge gate: every step above, logs in out/gate-*.log
 
 See [CI](docs/ci.md) for the parallel test targets, coverage and caches.
@@ -36,7 +36,9 @@ lifted once from every song's start state (once a player, where songs run differ
 the lift's proof, init runs on the host per song and its I/O writes
 are replayed by the prologue, never translated. Each other song `K` of the header gets its own
 header and `build/songK/gen.prg` (`build/songs` lists them). Each unit's bitcode is linked into
-one module (`build/gen.bc`) that is optimized as one file is. Every C64 build but the `-O0` ones
+one module (`build/gen.bc`) for optimization. The MOS host places mutable arrays
+in `.data` to keep indexed accesses outside zero page. A biased base can wrap in
+zero-page addressing and carry into the stack in absolute addressing. Every C64 build but the `-O0` ones
 takes its flags from `c64/mos.cfg`; `-replexitval=never` there stops LLVM's induction variable pass
 replacing a value a loop computes by a closed form, which may multiply, in software on the 6502. `make check` compares it with sidtrace too, the reference run
 under the translation's overrun rule (`build/gen/overruns.json`: the sites the rule bounds), and
@@ -97,13 +99,13 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/prgsize.py` | each generated tune's PRG bytes, the `prg` metric `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md#prg-bytes)) |
 | `tools/codemetrics.py` | each generated tune's code information (LZMA bytes, alone and over a hand rewrite's), redundancy and lift bytes per executed instruction, the `codemetrics` metric `virtuous-cycles.toml` ratchets, and their spread over compilers ([docs/codemetrics.md](docs/codemetrics.md)) |
 | `tools/costs.py` | constructs in generated C that cost code size ([docs/costs.md](docs/costs.md)) |
-| `tools/ledger.py`, `tools/entries.py` | every byte of a tune's image by what play's and init's runs do with it: certified, synthetic (awhbitahl's `synth` over play's frontier), entry (host API slots beside init and play), song data, state, init's code, state and data, fill; the rest untouched, with the frontier sides by outcome ([docs/ledger.md](docs/ledger.md)) |
+| `tools/ledger.py`, `tools/entries.py` | every byte of a tune's image by what play's and init's runs do with it: certified, synthetic (deity-informant-evidence's `synth` over play's frontier), entry (host API slots beside init and play), song data, state, init's code, state and data, fill; the rest untouched, with the frontier sides by outcome ([docs/ledger.md](docs/ledger.md)) |
 | `tools/proofsurvey.py`, `tools/proofsummary.py` | how far HVSC tunes get through init, play, the run facts of their scope and the ledger: a seeded stratified sample, each tune contained under CPU limits, and its summary ([docs/proofsurvey.md](docs/proofsurvey.md)) |
 | `tools/gensongs.py`, `tools/gtpack.py`, `tools/songchecks.py` | seeded GoatTracker 2 songs packed with the real playroutine, with the packer's layout; run facts against the plain orbit, and certified and synthetic code against the union of real songs ([docs/gensongs.md](docs/gensongs.md)) |
 | `tools/ablate.py` | where a generated translation's PRG bytes go: cumulative ablation of its C (AST model in `tools/cflow.py`) and a data accounting ([docs/ablate.md](docs/ablate.md)) |
 | `tools/ghidra_ref.py`, `tools/ghidra/` | Ghidra headless reference decompilation of each target, seeded at the PSID's and the lifter's entries; image `docker/ghidra.Dockerfile` ([docs/ghidra_ref.md](docs/ghidra_ref.md)) |
 | `tools/mutate.py` | mutation check: run a test command against source edits |
-| `tools/runscope.py`, `tools/playfacts.py`, `tools/stackimage.sh` | the scope play's run facts are held over; a tune's facts over a scope with their seconds and records; a stack image with an awhbitahl checkout installed ([docs/scope.md](docs/scope.md)) |
+| `tools/runscope.py`, `tools/playfacts.py`, `tools/stackimage.sh` | the scope play's run facts are held over; a tune's facts over a scope with their seconds and records; a stack image with a deity-informant-evidence checkout installed ([docs/scope.md](docs/scope.md)) |
 | `jennings-handler reduce`, `tools/ask.py`, `tools/reprocheck.py`, `tools/awstack.sh` | [Reduce a PSID under a lift test and check recorded questions across stacks](docs/reduce.md) |
 | `tools/stages.py`, `tools/why.py`, `tools/stagediff.py` | every stage's product of one lift written to a directory; why an address, pc, line, C name or set of copies is what it is, down to the origin of its facts; the first stage at which two snapshots differ ([docs/triage-tools.md](docs/triage-tools.md)) |
 | `tools/discovery.py`, `tools/geometry.py` | [Discover recurring computations and strided accesses across lifts](docs/triage-tools.md#discovery) |
@@ -116,15 +118,15 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/transliterate.py` | PSID → translation units (or one `.c`) + `.h` with deity-informant (needs LLVM/MLIR 22, `di-state`, `clang-format`) |
 | `tools/wpcorpus.py`, `tools/wpsong.py`, `tools/smclabel.py`, `tools/calldiff.py` | HVSC corpus run, one song in-process, the rows of self-modifying code labels, and the first differing call of a song ([docs/corpus.md](docs/corpus.md)) |
 | `tools/corpussum.py`, `tools/rowsdiff.py`, `tools/corpusequiv.py`, `tools/factsequiv.py`, `tools/decimal_scan.py`, `tools/sidcmp.py` | corpus summaries and run comparisons, decimal-mode songs, and the machine's SID register changes against sidplayfp's ([docs/corpus.md](docs/corpus.md)) |
-| `tools/layout.py`, `tools/ghidra_layout.py`, `tools/layoutscore.py` | a PSID's layout map from darc-cyty's certified layout, applied to Ghidra, scored against ground truth ([docs/layout.md](docs/layout.md), [docs/validation.md](docs/validation.md)) |
+| `tools/layout.py`, `tools/ghidra_layout.py`, `tools/layoutscore.py` | a PSID's layout map from deity-informant-memory's certified layout, applied to Ghidra, scored against ground truth ([docs/layout.md](docs/layout.md), [docs/validation.md](docs/validation.md)) |
 | `tools/playerlayout.py` | what a tune's tracker calls its tables and variables, for the lift's names ([docs/validation.md](docs/validation.md)) |
 | `tools/tabletruth.py`, `tools/tablecompare.py` | the curated tunes' true tables, deity-informant's extents scored against them and exported as a declared layout, and a tune's lifts compared by table layout ([docs/validation.md](docs/validation.md#table-oracle-of-the-curated-tunes)) |
-| `tools/liftcheck.py`, `tools/mirrors.py`, `tools/accbisect.py`, `tools/gate.sh` | a lift judged: unbounded accesses, unmirrored stores, replay, orbit, census ([docs/validation.md](docs/validation.md)); its overrun mirrors; the certified access sites that change its replay; the merge gate |
+| `tools/liftcheck.py`, `tools/mirrors.py`, `tools/accbisect.py`, `tools/gate.sh` | a lift judged: unbounded accesses, replay, orbit, census ([docs/validation.md](docs/validation.md)); certified view and store overlap; the certified access sites that change its replay; the merge gate |
 | `tools/owners.py`, `tools/fcomplex.py`, `tools/flowcmp.py`, `tools/sidplot.py` | each `.text` byte's owner ([docs/sizes.md](docs/sizes.md#byte-ownership)); cognitive complexity by function ([docs/fcomplex.md](docs/fcomplex.md)); C forms compared by value flow; a tune's SID registers plotted from its HVSC capture |
-| `tools/fuzzplayer.py`, `tools/benchstates.py`, `tools/translate.py` | generated three-voice players by dispatch style; a tune's start states as awhbitahl's benchmarks read them; one `cgen.translate` rerun from saved inputs |
+| `tools/fuzzplayer.py`, `tools/benchstates.py`, `tools/translate.py` | generated three-voice players by dispatch style; a tune's start states as deity-informant-evidence's benchmarks read them; one `cgen.translate` rerun from saved inputs |
 | `tools/vtools.py`, `pysidid`, `tools/sidreloc.py`, `tools/gtruth.py` | SIDId, the `gi-vtools` image, sidreloc and GoatTracker 2 ground truth ([docs/validation.md](docs/validation.md)) |
 | `tools/cgenplay.py`, `tools/liftsweep.py`, `tools/wpsurvey.py` | a PSID's play translated and replayed against the reference (deity-informant's C harness); many PSIDs translated and replayed under time limits; play lifted across a tree, with what keeps its stack in memory and `--check` against the reference |
-| `tools/cgengraph.py`, `tools/cgenref.py` | a PSID's lift's call graph, and the generated C of every tune and fuzz player kept as a reference for a deity-informant wheel |
+| `tools/cgengraph.py`, `tools/cgenref.py` | a PSID's MLIR control flow by instruction address, and the generated C of every tune and fuzz player kept as a reference for a deity-informant wheel |
 | `tools/header.py` | shared header formatting and CLI of the tune data generators |
 | `tools/tunetest.py` | checks the tunes' tests share: header values, traps, data footprint, generated C of patched songs |
 

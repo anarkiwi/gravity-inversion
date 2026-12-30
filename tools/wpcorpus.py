@@ -25,13 +25,13 @@ from pathlib import Path  # noqa: E402
 
 import numpy as np  # noqa: E402
 import zstandard  # noqa: E402
-from awhbitahl import trace  # noqa: E402
-from cloudchaymber import masks  # noqa: E402
-from cloudchaymber.isa import pack_status  # noqa: E402
-from levytayshun import frames  # noqa: E402
-from levytayshun import host as c64  # noqa: E402
-from levytayshun.machine import C64, view  # noqa: E402
-from levytayshun.oracle import (  # noqa: E402
+from deity_informant_evidence import trace  # noqa: E402
+from deity_informant_analysis import masks  # noqa: E402
+from deity_informant_6502.isa import pack_status  # noqa: E402
+from c64host import frames  # noqa: E402
+from c64host import host as c64  # noqa: E402
+from c64host.machine import C64, view  # noqa: E402
+from c64host.oracle import (  # noqa: E402
     ENTRY_KIND,
     MachineOracle,
     Mem,

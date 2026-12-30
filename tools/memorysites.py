@@ -6,7 +6,17 @@ import json
 
 from jennings_handler import memory
 
+from tree_sitter import Query, QueryCursor
+
 import costs
+import csyntax
+import emitmetrics
+
+_READ = Query(
+    csyntax.C,
+    """(call_expression function:(identifier) @name) @call
+(subscript_expression argument:[(identifier) (field_expression)] @name) @array""",
+)
 
 
 def sidecar(path):
@@ -105,43 +115,107 @@ def _matches(readers, pcs):
     return groups.items()
 
 
-def findings(unit, loads, path):
+def findings(unit, loads, path, info=None):
     """Exact table-read matches and address-only matches for constant region reads."""
     if not sidecar(path).is_file():
         return
     report = json.loads(sidecar(path).read_text(encoding="utf-8"))
     readers, cells = _index(report)
-    starts = [0, *(i + 1 for i, ch in enumerate(unit.text) if ch == "\n")]
+    for key, pc in mapped_reads(unit.text, info or {}, report):
+        loads.setdefault(key, ([pc], key[:2]))
+    for name, node, line, position, pcs, address, match in _matched_reads(
+        unit, loads, cells
+    ):
+        for role, group in _matches(readers, pcs):
+            reason = f"{match}/{role}"
+            yield {
+                "kind": "semantic-read",
+                "shape": reason,
+                "reason": reason,
+                "operations": 1,
+                "line": line,
+                "function": name,
+                "detail": unit.src(node),
+                "evidence": ". ".join(readers[pc][1] for pc in group),
+                "readers": group,
+                "bases": [address] if match == "address" else [],
+                "position": list(position) if match == "load" else None,
+            }
+
+
+def _matched_reads(unit, loads, cells):
+    starts = csyntax.line_starts(unit.text)
     for name in unit.fns:
         if name == "cgen_init":
             continue
         for node, _ in costs.walk(unit.body(name)):
-            if node.get("kind") != "ArraySubscriptExpr" or not unit.rvalue(node):
+            if node.get("kind") == "CallExpr":
+                array = costs.callee(node)
+            elif node.get("kind") == "ArraySubscriptExpr" and unit.rvalue(node):
+                array = unit.src(node["inner"][0]).strip("() ")
+            else:
                 continue
             offset = unit.span(node)[0]
             line = bisect_right(starts, offset)
             column = offset - starts[line - 1] + 1
-            array = unit.src(node["inner"][0]).strip("() ")
             pcs, position = loads.get((line, column, array), (None, None))
-            address = unit.address(node)
+            address = (
+                unit.address(node) if node["kind"] == "ArraySubscriptExpr" else None
+            )
             if pcs:
-                match = "load"
+                yield name, node, line, position, pcs, address, "load"
             elif array in unit.arrays and address in cells:
-                match, pcs = "address", cells[address]
-            else:
+                yield name, node, line, position, cells[address], address, "address"
+
+
+def mapped_reads(code, info, report):
+    """Match one emitted read to a unique instruction and its certified region."""
+    regions = info.get("memory", {})
+    if not regions or not report:
+        return
+    mapping = info.get("source_maps", {})
+    origins = emitmetrics.origins(mapping.get("None", mapping.get(None, {})))
+    sites = {
+        s["pc"]: s["addresses"]
+        for s in report["sites"]
+        if not s["store"] and "bank" not in s
+    }
+    candidates = defaultdict(list)
+    for name, region, (line, column) in _references(code, info):
+        pcs = {
+            pc
+            for pc in origins.get(line + 1, ())
+            if sites.get(pc)
+            and all(emitmetrics.contains(info, region, addr) for addr in sites[pc])
+        }
+        if len(pcs) == 1:
+            candidates[line + 1, pcs.pop()].append((column + 1, name))
+    for (line, pc), refs in candidates.items():
+        if len(refs) == 1:
+            col, name = refs[0]
+            yield (line, col, name), pc
+
+
+def _references(code, info):
+    regions = info["memory"]
+    members = set(info.get("state", {}).get("members", ()))
+    for _, nodes in QueryCursor(_READ).matches(
+        csyntax.PARSER.parse(code.encode()).root_node
+    ):
+        node = nodes["name"][0]
+        name = csyntax.text(node)
+        call = "call" in nodes
+        region = name.removeprefix("read_").removesuffix("_at") if call else name
+        if node.type == "field_expression":
+            region = name.removeprefix("mlir_state.")
+            if region not in members:
                 continue
-            for role, group in _matches(readers, pcs):
-                reason = f"{match}/{role}"
-                yield {
-                    "kind": "semantic-read",
-                    "shape": reason,
-                    "reason": reason,
-                    "operations": 1,
-                    "line": line,
-                    "function": name,
-                    "detail": unit.src(node),
-                    "evidence": ". ".join(readers[pc][1] for pc in group),
-                    "readers": group,
-                    "bases": [address] if match == "address" else [],
-                    "position": list(position) if match == "load" else None,
-                }
+        if region not in regions or (call and name != f"read_{region}_at"):
+            continue
+        expr = nodes["call" if call else "array"][0]
+        if (
+            expr.parent.type == "assignment_expression"
+            and csyntax.field(expr.parent, "left") == expr
+        ):
+            continue
+        yield name, region, node.start_point

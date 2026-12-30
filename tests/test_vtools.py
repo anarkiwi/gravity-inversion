@@ -90,6 +90,7 @@ def test_docker_cmd_mounts_env_and_user():
         ["x", "y"], [("/scratch/a", "/in", True)], {"K": "v"}, "img", True
     )
     assert cmd[:3] == ["docker", "run", "--rm"] and "-i" in cmd
+    assert "--network=none" in cmd
     assert cmd[cmd.index("-v") + 1] == "/scratch/a:/in:ro"
     assert cmd[cmd.index("-e") + 1] == "K=v" and cmd[-3:] == ["img", "x", "y"]
 

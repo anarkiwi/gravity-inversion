@@ -5,7 +5,7 @@ import pathlib
 
 import numpy as np
 import pytest
-from awhbitahl import runfacts
+from deity_informant_evidence import runfacts
 from pypsid import write_psid
 from pysidtracker.emu import SidWriteLog, wire_mpu
 from pysidtracker.survey import hvsc_capture
@@ -410,6 +410,7 @@ CAPTURES = pathlib.Path("/scratch/datasets/hvsc/C64Music")
 
 
 @pytest.mark.skipif(not CAPTURES.exists(), reason="no HVSC captures")
+@pytest.mark.local_library
 def test_against():
     """The original renders as its capture."""
     fixtures = pathlib.Path(__file__).resolve().parents[1] / "fixtures"

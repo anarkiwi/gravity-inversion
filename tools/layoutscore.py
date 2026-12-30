@@ -23,9 +23,9 @@ from difflib import SequenceMatcher  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 import numpy as np  # noqa: E402
-from cloudchaymber.flow.graph import instruction_bytes  # noqa: E402
-from cloudchaymber.flow.semantics import INDIRECT  # noqa: E402
-from cloudchaymber.isa import MEM_MODES, MODE_LEN, OPCODES  # noqa: E402
+from deity_informant_analysis.flow.graph import instruction_bytes  # noqa: E402
+from deity_informant_analysis.flow.semantics import INDIRECT  # noqa: E402
+from deity_informant_6502.isa import MEM_MODES, MODE_LEN, OPCODES  # noqa: E402
 from pebble import ProcessPool  # noqa: E402
 from tqdm import tqdm  # noqa: E402
 

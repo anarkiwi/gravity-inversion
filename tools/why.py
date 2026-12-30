@@ -17,6 +17,7 @@ from jennings_handler import triage
 
 import memorysites
 import runscope
+import emitmetrics
 import stages
 from stages import Bad
 
@@ -28,7 +29,7 @@ QUERY = re.compile(r"(?:(addr|stride|end|pc|line|fold|name):)?(.+)")
 SHOWN = 12
 #: The synthetic runs of one fact printed as text.
 RUNS = 2
-AWHBITAHL = "awhbitahl 0.8.0"
+EVIDENCE = "deity-informant-evidence 0.1.0"
 
 
 def number(text):
@@ -107,7 +108,7 @@ def spell(kind, key):
 
 
 def spell_origin(origin):
-    """One origin record of awhbitahl's ``factsources`` for reading."""
+    """One origin record of deity_informant_evidence's ``factsources`` for reading."""
     if origin["origin"] == "song":
         routes = ", ".join(
             f"{e['route']} {e['exact']}" for e in origin.get("entries", ())
@@ -136,9 +137,9 @@ class Origins(triage.Evidence):
         self.needs = None
         song = snap.pickle(stages.FACTS_PKL)
         self.states = getattr(song, "states", ())
-        make = stages.has("awhbitahl.factsources", "Sources")
+        make = stages.has("deity_informant_evidence.factsources", "Sources")
         if make is None:
-            self.needs = AWHBITAHL
+            self.needs = EVIDENCE
             return
         synthetic = snap.pickle(stages.SYNTH_PKL)
         if not summary and synthetic is None and song is None:
@@ -150,7 +151,7 @@ class Origins(triage.Evidence):
         try:
             self.sources = make(synthetic or song)
         except Exception as e:  # pylint: disable=broad-exception-caught
-            self.needs = f"{AWHBITAHL} facts ({type(e).__name__}: {e})"
+            self.needs = f"{EVIDENCE} facts ({type(e).__name__}: {e})"
 
     def _plain(self, kind, key, origin):
         states = [
@@ -259,6 +260,9 @@ class Origins(triage.Evidence):
 def owner(functions, name):
     """The lifted function of the provenance `functions` that C function `name` is, or is
     a piece of; None where none."""
+    owners = [fn for fn, row in functions.items() if name in row.get("pieces", ())]
+    if owners:
+        return owners[0] if len(owners) == 1 else None
     while name:
         if name in functions:
             return name
@@ -293,6 +297,28 @@ def fact_keys(rec):
     return got or [("executed", (pc,)) for pc in rec["pcs"]]
 
 
+def allocations(info, addr):
+    """Actual element offsets, including state-specific window bases."""
+    for name, (low, high) in info.get("memory", {}).items():
+        if not emitmetrics.contains(info, name, addr):
+            continue
+        indices = info.get("indices", {}).get(name)
+        stride = info.get("strides", {}).get(name, 1)
+        windows = info.get("windows", {}).get(name, {None: (low, high)})
+        for state, (a, b) in windows.items():
+            if a <= addr <= b:
+                offset = indices.index(addr) if indices else (addr - a) // stride
+                label = f"{name}[{offset}]"
+                if state is not None:
+                    label += f" in state {state}"
+                yield {
+                    "link": "allocation",
+                    "c": name,
+                    "offset": offset,
+                    "text": f"{label} at {hx(addr)}",
+                }, label
+
+
 class Why:
     """The chain of one query over a snapshot (:class:`stages.Snapshot`)."""
 
@@ -307,10 +333,9 @@ class Why:
     @cached_property
     def constructs(self):
         """The lift's construct records."""
-        prov = self.info.get("provenance", {})
-        got = self.snap.json(stages.PROV, {}).get("constructs", prov.get("constructs"))
-        if got is None:
-            self.needs.append("deity-informant 0.83.0 construct records")
+        got = self.snap.constructs
+        if got is None and "source_maps" not in self.info:
+            self.needs.append("construct records or a C source map")
         return got or []
 
     @cached_property
@@ -320,10 +345,10 @@ class Why:
 
     @cached_property
     def because(self):
-        """darc-cyty's ``because`` record of each address of the snapshot."""
+        """deity-informant-memory's ``because`` record of each address of the snapshot."""
         got = self.snap.json(stages.BECAUSE)
         if got is None:
-            self.needs.append("darc-cyty 0.6.0 because records")
+            self.needs.append("deity-informant-memory 0.1.0 because records")
         return (got or {}).get("records", {})
 
     @cached_property
@@ -335,12 +360,26 @@ class Why:
         """The fact links of `keys` (``[(kind, key)]``), each once, ascending."""
         return [self.origins.record(k, key, role) for k, key in sorted(set(keys))]
 
-    def _span(self, interval):
+    def _span(self, interval, name=None):
         """Group accessed bytes by instruction, preserving every fact and its origin."""
         start, stop, step = interval
         rows = self.origins.access_range(start, stop, step)
         chain, facts = [], []
         for row in rows:
+            if name:
+                keep = {
+                    a
+                    for a in row["addresses"]
+                    if emitmetrics.contains(self.info, name, a)
+                }
+                if not keep:
+                    continue
+                row = dict(
+                    row,
+                    addresses=sorted(keep),
+                    keys=[key for key in row["keys"] if key[1][2] in keep],
+                    dispatch=[d for d in row["dispatch"] if d["addr"] in keep],
+                )
             action = "stores" if row["store"] else "loads"
             n = len(row["addresses"])
             text = f'{hx(row["pc"])} {action} {n} distinct bytes'
@@ -355,11 +394,12 @@ class Why:
                 }
             )
             facts.extend(self.facts(row["keys"]))
-        what = f"[{hx(start)}, {hx(stop)}) step {step}, {len(rows)} access groups"
+        what = f"[{hx(start)}, {hx(stop)}) step {step}, {len(chain)} access groups"
         return what, chain, facts, facts
 
     def memory(self, addr):
-        """The links of darc-cyty's record of `addr`: its class and object, each mirror."""
+        """The links of deity-informant-memory's record of `addr`: its class and object, each
+        mirror."""
         rec = self.because.get(str(addr))
         if rec is None:
             return None, []
@@ -459,6 +499,9 @@ class Why:
         keys += triage.by_keys(rec["by"]) if rec else []
         keys += self.origins.accesses(addr)
         chain = [construct_link(r) for r in recs] + links
+        if found := list(allocations(self.info, addr)):
+            what = ", ".join(label for _, label in found)
+            chain.extend(link for link, _ in found)
         chain += self.origins.table_links(addr)
         chain += memorysites.at_address(self._semantic, addr)
         varied = self.origins.varied(addr)
@@ -589,11 +632,18 @@ class Why:
         links, stores = self.transfer(pc)
         chain += links
         keys = [k for k in self.evidence_keys(recs) if k[1][0] == pc]
+        keys.extend(
+            ("access", key)
+            for entries in self.origins.access.values()
+            for key in entries
+            if key[0] == pc
+        )
         facts = self.facts([("executed", (pc,)), *keys])
         return hx(pc), chain, facts + self.facts(stores, "operand"), facts
 
     def index_ranges(self, dispatch):
-        """The links of the index range darc-cyty's layout bounds each load of a dispatch
+        """The links of the index range deity-informant-memory's layout bounds each load of a
+        dispatch
         table to, with the guards it gives, and whether the table's entries exceed it.
         """
         ranges = {
@@ -668,6 +718,17 @@ class Why:
             and r["column"] == column
         ]
         if not records:
+            for key, pc in memorysites.mapped_reads(
+                self.snap.text(stages.C), self.info, self._semantic
+            ):
+                if key[:2] == position:
+                    facts = self.facts([("executed", (pc,))])
+                    return (
+                        f"load at {line}:{column}",
+                        memorysites.links(self._semantic, [pc]),
+                        facts,
+                        facts,
+                    )
             raise Bad(f"no table read at {line}:{column}")
         pcs = {pc for r in records for pc in r["pcs"]}
         return self.of_constructs(
@@ -677,21 +738,39 @@ class Why:
     def line(self, line):
         """Why line `line` of the C holds the constructs it does."""
         recs = [r for r in self.constructs if line in r["lines"]]
-        spans = stages.has("deity_informant.cgen.constructs", "functions")
-        more = []
-        if spans is not None:
-            got = spans(self.snap.text(stages.C))
-            more = [
-                self.function_link(own)
-                for n, (a, b) in got.items()
-                if a <= line <= b and (own := owner(self.functions, n))
-            ]
+        got = emitmetrics.spans(self.snap.text(stages.C))
+        more = [
+            self.function_link(own)
+            for n, (a, b) in got.items()
+            if a <= line <= b and (own := owner(self.functions, n))
+        ]
+        source = self.info.get("source_maps", {})
+        pcs = sorted(
+            emitmetrics.origins(source.get("None", source.get(None, {}))).get(line, ())
+        )
+        if pcs and not recs:
+            more.append(
+                {
+                    "link": "source_map",
+                    "line": line,
+                    "pcs": pcs,
+                    "text": f"mapped instructions {hxs(pcs)}",
+                }
+            )
+            facts = self.facts(("executed", (pc,)) for pc in pcs)
+            return f"line {line}", more, facts, facts
         if not recs and not more:
-            raise Bad(f"line {line}: no construct or lifted function")
+            raise Bad(f"line {line}: no mapped instruction or lifted function")
         return self.of_constructs(f"line {line}", recs, more)
 
     def name(self, name):
         """Why the C variable, trap or function `name` is there."""
+        if name in self.info.get("memory", {}):
+            lo, hi = self.info["memory"][name]
+            what, chain, facts, direct = self._span(
+                (lo, hi + 1, self.info.get("strides", {}).get(name, 1)), name
+            )
+            return f"{name} {what}", chain, facts, direct
         recs = [r for r in self.constructs if name in (r["c"], r["c"].split("[")[0])]
         own = owner(self.functions, name)
         more = [] if own is None else [self.function_link(own)]

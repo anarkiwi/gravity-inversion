@@ -9,7 +9,7 @@ import re
 import subprocess
 from time import perf_counter
 
-from cloudchaymber.isa import OPCODES, bus_only, template
+from deity_informant_6502.isa import OPCODES, bus_only, template
 from jennings_handler import interrupt, run, sid_image
 
 import runscope

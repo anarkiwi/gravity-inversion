@@ -27,6 +27,7 @@ def _named(tune):
         ("emomyst", "freq_lo", 7, "pptr_lo", "patterns"),
     ],
 )
+@pytest.mark.local_library
 def test_a_known_tracker_names_its_tables(tune, field, stride, half, leads):
     """Each table is where the tune's truth has it, a voice's variable an element a voice, a
     pointer table's halves a pair that leads to what the pointers are of."""
@@ -43,6 +44,7 @@ def test_a_known_tracker_names_its_tables(tune, field, stride, half, leads):
     assert (pointers["hi"], pointers["count"]) == (high.address, high.length)
 
 
+@pytest.mark.local_library
 def test_two_bytes_a_player_combines_are_no_word():
     """defMON's ``wgh`` and ``wgl`` are two waveform bytes, GoatTracker's ``lo`` and ``hi`` a
     word's."""
@@ -50,6 +52,7 @@ def test_two_bytes_a_player_combines_are_no_word():
     assert "chnfreqlo" not in _named("incoherent")
 
 
+@pytest.mark.local_library
 def test_goattrackers_commands_are_an_enumeration():
     """The commands' variables hold them and the jump tables are indexed by them."""
     named = _named("incoherent")
@@ -59,6 +62,7 @@ def test_goattrackers_commands_are_an_enumeration():
 
 
 @pytest.mark.parametrize("family", list(gt1spec.OPERANDS))
+@pytest.mark.local_library
 def test_goattracker_1_names_its_song_player_and_operands(monkeypatch, family):
     """An instrument is a record of the packed row's bytes, the tables follow in the packed
     order, and an operand the player modifies has its name."""
@@ -88,6 +92,7 @@ def test_goattracker_1_names_its_song_player_and_operands(monkeypatch, family):
     assert got["chnnote"].stride == 7 and got["fxjmp"].address == places["fxjmp"]
 
 
+@pytest.mark.local_library
 def test_a_part_the_player_lacks_loses_its_names_alone(monkeypatch, capsys):
     """A reader that fails leaves the other parts' names; a tune no reader knows has none."""
 
@@ -103,6 +108,7 @@ def test_a_part_the_player_lacks_loses_its_names_alone(monkeypatch, capsys):
     assert playerlayout.layout(_psid("ghouls")) is None
 
 
+@pytest.mark.local_library
 def test_a_lift_goes_by_its_trackers_names():
     """The lift of a defMON tune calls its voices' variables and its patterns by name."""
     c, h, info = transliterate.transliterate(_psid("automatas"), "gen.h")
