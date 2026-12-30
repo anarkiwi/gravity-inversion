@@ -2,7 +2,7 @@
 
 stages.py SID --out DIR [--song N] [--no-synth] [--tables T] [--scope S] [--calls N]: one
 lift as tools/transliterate.py does it, over the calls asked for (tools/runscope.py); the
-certified facts, the synth result, darc-cyty's layout and cells, the lift's info and
+certified facts, the synth result, deity-informant-memory's layout and cells, the lift's info and
 construct records and the C. Exits 2 where the tune does not lift.
 """
 
@@ -19,6 +19,7 @@ from jennings_handler import triage
 from tqdm import tqdm
 
 import ask
+import emitmetrics
 import lifterstamp
 import memorysites
 import runscope
@@ -192,6 +193,16 @@ class Snapshot:
     def info(self):
         """Lift metadata shared by construct, fold and function comparisons."""
         return self.json(INFO)
+
+    @cached_property
+    def constructs(self):
+        """Read archived constructs or match unrun edges to emitted trap calls."""
+        records = self.json(PROV, {}).get(
+            "constructs", self.info.get("provenance", {}).get("constructs")
+        )
+        if records is None and self.info.get("traps") and "source_maps" in self.info:
+            return list(emitmetrics.trap_sites(self.text(C), self.info))
+        return records
 
     def json(self, name, default=None):
         """The JSON of file `name`; `default` where the snapshot lacks it."""

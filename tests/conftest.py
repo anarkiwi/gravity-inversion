@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 
 import pytest
 from vagrant_moses import roms
-from levytayshun import host
+from c64host import host
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -43,3 +43,11 @@ def fixture_translation(request, tmp_path_factory):
     name = request.param
     psid, _, _ = residue.target(name)
     return name, residue.generate(psid, tmp_path_factory.mktemp(name))
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(items):
+    """Keep all indirect uses of the assembled sample in the offline suite."""
+    for item in items:
+        if "sample_psid" in item.fixturenames:
+            item.add_marker(pytest.mark.local_library)

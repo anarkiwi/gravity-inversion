@@ -6,7 +6,7 @@ import itertools
 import operator
 from collections import defaultdict
 
-from cloudchaymber.flow import Interval
+from deity_informant_analysis.flow import Interval
 from vagrant_moses import memmap
 
 import csyntax

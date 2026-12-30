@@ -8,7 +8,7 @@ calls show whether one may do otherwise.
 
 from collections import defaultdict
 
-from cloudchaymber import isa
+from deity_informant_6502 import isa
 from jennings_handler.psid import LEAST_CALLS
 import numpy as np
 from pysidtracker.image import SidImage

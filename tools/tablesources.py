@@ -641,7 +641,7 @@ STORES = ((OPCODE["STA", "zp"], 5), (OPCODE["STA", "abs"], 6))
 def _decodes(mem, start, limit=64):
     """The ``[(address, mnemonic, operand)]`` of the code at ``start`` up to its first jump
     or return, or None where it meets an illegal opcode or ``BRK`` first."""
-    from cloudchaymber.isa import ILLEGAL_OPCODES, MODE_LEN, OPCODES
+    from deity_informant_6502.isa import ILLEGAL_OPCODES, MODE_LEN, OPCODES
 
     out, a = [], start
     for _ in range(limit):

@@ -5,8 +5,7 @@ from collections import Counter
 import json
 from pathlib import Path
 
-from awhbitahl import runfacts
-from deity_informant.cgen import inventory
+from deity_informant_evidence import runfacts
 
 import accessors
 import condition
@@ -99,12 +98,16 @@ def _lift(psid, frames):
         [(play, transliterate.ENTRIES[1])],
         transliterate.VOLATILE,
         transliterate.SENSITIVE,
-        loaded=(load, load + len(image)),
-        header="gen.h",
-        states=states,
-        prologue=transliterate.ENTRIES[0],
-        devices=transliterate.MODEL,
+        translation=transliterate.cgen.Translation(
+            loaded=(load, load + len(image)),
+            states=states,
+            prologue=transliterate.ENTRIES[0],
+            devices=transliterate.MODEL,
+        ),
+        output=transliterate.cgen.Output(header="gen.h"),
     )
+    transliterate.place_state(info["headers"], info["memory"], info["state"]["fields"])
+    h = info["headers"][states[0].label]
     if transliterate.ENTRIES[1] in info["status"]:
         h = transliterate.play_header(info, psid)
     return c + transliterate.HOST_REPLAYED, h, info
@@ -115,15 +118,14 @@ def check(psid, out, frames):
     out.mkdir(parents=True, exist_ok=True)
     trace = out / "trace.json"
     trace.unlink(missing_ok=True)
-    with inventory.collect():
-        c, h, info = _lift(psid, frames)
+    c, h, info = _lift(psid, frames)
     c = accessors.bytewise(c, info)
     (source,) = transliterate.write(out, c, h, "gen.h", info=info)
     report, users = extract(source, out, accessors.state(info))
     row = machinecheck.verify(out, psid, info, frames, report["steps"], users=users)
-    row["certified"] = bool(info["certified"])
+    row["certified"] = bool(info.get("certified"))
     row["objects"] = {name: a for a, name in machineflow.song_labels(h).items()}
-    row["variables"] = info["state"].get("vars", {})
+    row["variables"] = info.get("state", {}).get("vars", {})
     trace.write_text(json.dumps(row, indent=2, sort_keys=True) + "\n", encoding="utf8")
     return report
 

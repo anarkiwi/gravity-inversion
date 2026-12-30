@@ -63,8 +63,8 @@ def compared(source, psid, song, calls, info):
                 str(made["prg"]),
                 calls,
                 song,
-                info["overruns"],
-                dropped=info["reads"]["dropped"],
+                info.get("overruns", ()),
+                dropped=info.get("reads", {}).get("dropped", ()),
             )
         except AssertionError as error:
             stop = c64run.STOP.fullmatch(str(error))
@@ -79,10 +79,10 @@ def compared(source, psid, song, calls, info):
         call, index, want, got = bad
         first = {"call": call, "index": index, "want": want, "got": got}
         return {"outcome": "writes differ", **first, "writes": writes}
-    if info["overruns"]:
+    if info.get("overruns", ()):
         bad = first_divergence(
             sidtrace.reference(psid, calls, song=song),
-            sidtrace.reference(psid, calls, info["overruns"], song=song),
+            sidtrace.reference(psid, calls, info.get("overruns", ()), song=song),
         )
         if bad:
             return {"outcome": RULE, "call": bad[0], "writes": writes}

@@ -4,6 +4,7 @@ import json
 import sys
 
 import numpy as np
+import pytest
 
 import cgenref
 
@@ -67,6 +68,7 @@ def test_cases_are_the_tunes_and_fuzz_seeds():
     assert "fuzz:loop:0" in got and len(set(got)) == len(got)
 
 
+@pytest.mark.local_library
 def test_gen_translates_each_case(tmp_path, monkeypatch):
     """``gen`` writes each case's lift, the assembled tune's and a fuzz player's; two runs of
     one environment do not differ."""

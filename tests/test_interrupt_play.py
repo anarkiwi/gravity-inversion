@@ -5,7 +5,7 @@ import math
 from dataclasses import replace
 
 import pytest
-from awhbitahl.runfacts import Unproven
+from deity_informant_evidence.runfacts import Unproven
 from jennings_handler import player
 from pypsid import write_psid
 

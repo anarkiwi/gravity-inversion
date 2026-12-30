@@ -16,8 +16,8 @@ import pathlib
 import shutil
 
 import numpy as np
-from awhbitahl.coverage import EXEC
-from cloudchaymber.flow.graph import LEN
+from deity_informant_evidence.coverage import EXEC
+from deity_informant_analysis.flow.graph import LEN
 from elftools.elf.elffile import ELFFile
 from tqdm import tqdm
 

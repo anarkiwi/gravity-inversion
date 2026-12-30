@@ -60,7 +60,6 @@ def test_snapshot_holds_every_stage_of_the_real_lift(snaps):
         "facts.json",
         "facts.pkl",
         "info.json",
-        "info.prov.json",
         "layout.json",
         "lift.c",
         "lift.h",
@@ -87,14 +86,19 @@ def test_snapshot_holds_every_stage_of_the_real_lift(snaps):
     assert [BLOCK] not in summary["song"]["executed"]
     assert [BRANCH, BLOCK, "closed"] in [s[:3] for s in summary["sides"]]
     saved = snap.json("info.json")
-    assert saved["schema"] == 1 and saved["fixed"] == sorted(info["fixed"])
-    assert (
-        snap.json("info.prov.json")["constructs"] == saved["provenance"]["constructs"]
-    )
+    assert saved["schema"] == 1
+    assert saved["memory"] == {k: list(v) for k, v in info["memory"].items()}
+    assert saved["source_maps"]["None"] == {
+        str(k): list(v) for k, v in info["source_maps"][None].items()
+    }
     assert [s["label"] for s in snap.json("states.json")] == [0]
     stamp = snap.json("stamp.json")
     assert stamp["sid"] == hashlib.sha256(psid).hexdigest() and stamp["synthetic"]
-    assert set(stamp["lifter"]) >= {"deity-informant", "darc-cyty", "awhbitahl"}
+    assert set(stamp["lifter"]) >= {
+        "deity-informant",
+        "deity-informant-memory",
+        "deity-informant-evidence",
+    }
     assert snap.json("because.json")["records"][str(FIELD)]["class"] == "field"
     assert FIELD in snap.json("layout.json")["objects"][2].values()
 
@@ -181,36 +185,38 @@ def test_queries_name_an_address_a_pc_a_line_copies_or_a_c_name():
         why.parse("fold:f1")
 
 
-def test_a_variable_is_named_by_its_construct(snaps):
+def test_a_variable_is_named_by_its_allocation(snaps):
     """The C's name of the byte and the rule that keeps it."""
     rec = answer(snaps, SKIP, hex(VARIABLE))
-    (construct,) = links(rec, "construct")
-    assert rec["is"] == f"$3060 is variable {construct['c']}"
-    assert construct["rule"] == "held" and rec["origin"] == "song"
+    (allocation,) = links(rec, "allocation")
+    assert rec["is"] == f"$3060 is {allocation['c']}[0]"
+    assert rec["origin"] == "song"
+    assert any(r["element"]["store"] for r in links(rec, "fact"))
 
 
 def test_a_field_is_traced_to_its_stores(snaps, capsys, monkeypatch):
-    """The rule that keeps it, darc-cyty's class, each access and the song as the origin of a
-    field, on a stack without awhbitahl's fact sources."""
+    """The rule that keeps it, deity-informant-memory's class, each access and the song as the
+    origin of a
+    field, on a stack without deity_informant_evidence's fact sources."""
     real = stages.has
     monkeypatch.setattr(
         stages, "has", lambda m, n=None: None if n == "Sources" else real(m, n)
     )
     rec = answer(snaps, SKIP, hex(FIELD))
-    assert rec["origin"] == "song" and links(rec, "construct")[0]["rule"] == "held"
+    assert rec["origin"] == "song" and links(rec, "allocation")[0]["offset"] == 0
     assert links(rec, "memory")[0]["class"] == "field"
     by = {(f["element"]["pc"], f["element"]["store"]): f for f in links(rec, "fact")}
     assert by[(STORE, True)]["origin"] == "synthetic" and by[(STORE, True)]["joined"]
-    assert "needs awhbitahl 0.8.0" in by[(STORE, True)]["text"]
+    assert "needs deity-informant-evidence 0.1.0" in by[(STORE, True)]["text"]
     assert by[(0x1067, True)]["origin"] == "song"
     assert "song state 0" in by[(0x1067, True)]["text"]
-    assert rec["needs"] == ["awhbitahl 0.8.0"]
+    assert rec["needs"] == ["deity-informant-evidence 0.1.0"]
     out = str(snaps[SKIP][1])
     assert why.main([out, hex(FIELD), "--expect", "song"]) == 0
     assert capsys.readouterr().out.splitlines()[-3:] == [
         "origin song",
         "scope forever (default)",
-        "needs awhbitahl 0.8.0",
+        "needs deity-informant-evidence 0.1.0",
     ]
     assert why.main([out, hex(FIELD), "--expect", "synthetic", "--json"]) == 1
     assert json.loads(capsys.readouterr().out)["expected"] == "synthetic"
@@ -219,8 +225,8 @@ def test_a_field_is_traced_to_its_stores(snaps, capsys, monkeypatch):
 def test_a_constant_and_an_untouched_byte_say_what_they_are(snaps):
     """A byte no store takes is a constant by its loads; one nothing takes has no origin."""
     rec = answer(snaps, SKIP, str(CONSTANT))
-    (construct,) = links(rec, "construct")
-    assert rec["is"] == f"$3020 is constant {construct['c']}"
+    (allocation,) = links(rec, "allocation")
+    assert rec["is"] == f"$3020 is {allocation['c']}[0]"
     assert rec["origin"] == "song"
     assert not any(f["element"]["store"] for f in links(rec, "fact"))
     rec = answer(snaps, SKIP, "0x2FFF")
@@ -289,7 +295,8 @@ def test_copies_say_whether_they_folded_and_what_set_them_apart(snaps):
 
 
 class Sources:
-    """A stand-in for awhbitahl's ``factsources.Sources``: the store of the skipped block
+    """A stand-in for deity_informant_evidence's ``factsources.Sources``: the store of the
+    skipped block
     by one synthetic run and left out, every other element by song state 0."""
 
     syn = True
@@ -336,7 +343,9 @@ class Sources:
         return {"stores": [store], "runs": [{"run": 3, "kind": "song data"}]}
 
 
-def test_awhbitahl_origins_name_the_state_and_the_run(snaps, monkeypatch):
+def test_deity_informant_evidence_origins_name_the_state_and_the_run(
+    snaps, monkeypatch
+):
     """Where the stack has fact sources, a fact names its song state and route, or its
     synthetic run with the bytes it changed and the join's decision."""
     real = stages.has
@@ -366,7 +375,9 @@ def test_awhbitahl_origins_name_the_state_and_the_run(snaps, monkeypatch):
         rec = answer(snaps, "plain", hex(FIELD))
     finally:
         (snaps["plain"][1] / "kept.pkl").rename(snaps["plain"][1] / "facts.pkl")
-    assert rec["needs"] == ["awhbitahl 0.8.0 facts (ValueError: nothing to source)"]
+    assert rec["needs"] == [
+        "deity-informant-evidence 0.1.0 facts (ValueError: nothing to source)"
+    ]
 
 
 def transfers(root):
@@ -518,7 +529,8 @@ def edited(snaps, tmp_path, name, edit):
 
 
 def test_a_certified_fact_dropped_is_the_first_difference(snaps, tmp_path, monkeypatch):
-    """One access gone from the song set's facts shows at S1, by its pc; awhbitahl's own
+    """One access gone from the song set's facts shows at S1, by its pc;
+    deity_informant_evidence's own
     diff of the pickles is used where the stack has one."""
     a = stages.Snapshot(snaps[SKIP][1])
     b = edited(snaps, tmp_path, "facts.json", lambda f: f["song"]["access"].pop(0))
@@ -566,7 +578,25 @@ def test_memory_and_lift_changes_are_reported_at_their_stages(snaps, tmp_path):
     }
     assert "    $3000: 12309 range -> 12308 range" in stagediff.text(rec)
 
+    def archive(info):
+        info["fixed"] = [CONSTANT]
+        info["provenance"]["constructs"] = [
+            {
+                "construct": "variable",
+                "addrs": [addr],
+                "rule": "held",
+                "from": "facts",
+                "c": name,
+                "pcs": [],
+                "lines": [],
+            }
+            for addr, name in [(CONSTANT, "constant"), (VARIABLE, "counter")]
+        ]
+
+    a = edited(snaps, tmp_path, "info.json", archive)
+
     def relit(info):
+        archive(info)
         info["fixed"].remove(CONSTANT)
         variables = {
             row["addrs"][0]: row
@@ -577,8 +607,9 @@ def test_memory_and_lift_changes_are_reported_at_their_stages(snaps, tmp_path):
         variables[VARIABLE].update(construct="check", addrs=[[CONSTANT, CONSTANT + 1]])
         del info["provenance"]["classes"]
 
-    c = edited(snaps, tmp_path, "info.json", relit)
-    (c.path / "info.prov.json").unlink()
+    sub = tmp_path / "relit"
+    sub.mkdir()
+    c = edited(snaps, sub, "info.json", relit)
     rec = stagediff.compare(a, c)
     s4 = rec["stages"]["S4"]
     assert rec["first"] == "S4" and s4["fixed"] == [CONSTANT] and "folds" not in s4
@@ -589,8 +620,7 @@ def test_memory_and_lift_changes_are_reported_at_their_stages(snaps, tmp_path):
     assert ("variable", ["held", "facts"], ["cell", "facts"], "b") in moved
     assert ("variable", ["held", "facts"], None, "a") in moved
     said = stagediff.text(rec)
-    name = why.Why(a).answer(hex(CONSTANT))["is"].split()[-1]
-    assert f"    variable {name} $3020: held facts -> cell facts" in said
+    assert "    variable constant $3020: held facts -> cell facts" in said
     assert "  constants changed: $3020" in said
     assert said[-1] == "needs deity-informant 0.83.0 fold records"
 
@@ -784,3 +814,35 @@ def test_range_evidence(tmp_path):
     for query in ("range:3:0", "range:0:65537", "range:a:4", "range:0:4:0"):
         with pytest.raises(stages.Bad):
             got.answer(query)
+
+
+def test_portable_source_map_and_allocation(tmp_path):
+    """A generated counter's write and state are backed by the certified execution."""
+    from pypsid import write_psid  # pylint: disable=import-outside-toplevel
+
+    data = write_psid(
+        load=0x1000,
+        init=0x1000,
+        play=0x1006,
+        image=bytes.fromhex("a9058d0020 60 ad0020 8d00d4 ee0020 60"),
+    )
+    stages.snapshot(data, tmp_path)
+    snap = stages.Snapshot(tmp_path)
+    line = next(
+        i
+        for i, s in enumerate(snap.text(stages.C).splitlines(), 1)
+        if "io_write(SID_V_FREQ_LO_0," in s
+    )
+    record = why.Why(snap).answer(f"line:{line}")
+    assert record["origin"] == "song" and not record["needs"]
+    assert links(record, "source_map")[0]["pcs"] == [0x1009]
+    name = next(
+        n for n, span in snap.info["memory"].items() if span == [0x2000, 0x2000]
+    )
+    storage = why.Why(snap).answer(f"name:{name}")
+    assert storage["origin"] == "song"
+    assert {(r["pc"], r["store"]) for r in links(storage, "access_range")} == {
+        (0x1006, False),
+        (0x100C, False),
+        (0x100C, True),
+    }

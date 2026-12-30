@@ -6,12 +6,12 @@ import pathlib
 import sys
 
 import numpy as np
-from awhbitahl.components import MAX_CYCLES
-from awhbitahl.coverage.elf import load_elf
+from deity_informant_evidence.components import MAX_CYCLES
+from deity_informant_evidence.coverage.elf import load_elf
 from jennings.acme import read_symbol_list
 from jennings.devices.mpu6502 import Breakpoints, Remap
-from cloudchaymber import masks
-from cloudchaymber.isa import OPCODES
+from deity_informant_analysis import masks
+from deity_informant_6502.isa import OPCODES
 from jennings_handler.psid import (
     MODEL_FLAGS,
     against,
@@ -74,10 +74,11 @@ IO = range(mm.IO_BASE, mm.IO_LAST + 1)
 
 
 def orbit_spans(volatile):
-    """``(keep, volatile)`` of awhbitahl's ``MPU.orbit`` for the state every byte outside the
+    """``(keep, volatile)`` of deity_informant_evidence's ``MPU.orbit`` for the state every byte
+    outside the
     spans `volatile` (``[(lo, hi)]``, ``hi`` exclusive): each the runs of its mask as
     ``range`` objects."""
-    vol = masks.mask(volatile)
+    vol = masks.mask(volatile, size=65536)
     return tuple(
         [range(lo, lo + n) for lo, n in masks.runs(bits)] for bits in (~vol, vol)
     )

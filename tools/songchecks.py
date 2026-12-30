@@ -2,7 +2,8 @@
 
 Check A takes play's run facts from each song state and runs the plain orbit over the same
 calls; check B compares the code the real songs of one playroutine run with what play's
-certified and synthetic facts (awhbitahl ``synth``) reach from one plain song; `certify`
+certified and synthetic facts (deity_informant_evidence ``synth``) reach from one plain song;
+`certify`
 times the facts by size class (docs/gensongs.md).
 """
 
@@ -16,8 +17,8 @@ import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
-from awhbitahl import components as C
-from awhbitahl import runfacts, synth
+from deity_informant_evidence import components as C
+from deity_informant_evidence import runfacts, synth
 from tqdm import tqdm
 
 import gtpack
@@ -85,7 +86,8 @@ def certify(state, play, seconds, calls=None):
 
 def orbit(state, play, limit):
     """(end, calls, access keys, edge keys, seconds) of play's plain orbit from `state`
-    within `limit` calls (awhbitahl's ``MPU.orbit``): the state every byte outside the
+    within `limit` calls (deity_informant_evidence's ``MPU.orbit``): the state every byte outside
+    the
     volatile ranges."""
     start = time.time()
     keep, vol = sidtrace.orbit_spans(transliterate.VOLATILE)

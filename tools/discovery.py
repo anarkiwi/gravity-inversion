@@ -15,6 +15,7 @@ from tqdm import tqdm
 import accessors
 import cflow
 import costs
+import emitmetrics
 import geometry
 import lifttriage
 import memorysites
@@ -261,6 +262,7 @@ def _provenance(path):
         else path.with_suffix(".info.json")
     )
     info = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() else {}
+    pcs.update(emitmetrics.origins(info.get("source_maps", {}).get("None", {})))
     prov = info.get("provenance", {})
     functions = prov.get("functions", {})
     sidecar = (
@@ -326,7 +328,7 @@ def scan(path):
     )
     for row in chain(
         expressions(unit, values),
-        memorysites.findings(unit, loads, path),
+        memorysites.findings(unit, loads, path, info),
         geometry.findings(unit, values),
         wordreads.findings(unit, values, defs, info, initial),
         sidwidth.findings(unit, values),

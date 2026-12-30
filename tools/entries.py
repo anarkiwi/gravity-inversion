@@ -2,11 +2,11 @@
 
 The ``JMP abs`` slots at the image's load address (:func:`sid_image`) name the player's
 other entries (stop, sound effect, volume, tempo); each is certified from every song state with
-``A = 0`` (awhbitahl's ``runfacts.certify``), what it runs beyond play its own code.
+``A = 0`` (deity_informant_evidence's ``runfacts.certify``), what it runs beyond play its own code.
 """
 
 import numpy as np
-from awhbitahl import runfacts
+from deity_informant_evidence import runfacts
 
 import runscope
 from jennings_handler.load import sid_image

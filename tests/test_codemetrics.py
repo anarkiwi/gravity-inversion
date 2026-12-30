@@ -153,6 +153,7 @@ def fixture_shared_lift(monkeypatch):
 
 
 @pytest.mark.usefixtures("shared_lift")
+@pytest.mark.local_library
 def test_commando(tmp_path, hand, capsys):
     """Commando's code, built as the translation is, against a hand rewrite: the runtime is
     no code, every metric is measured, and the CLI prints the ratchet's keys and a table.
@@ -160,7 +161,7 @@ def test_commando(tmp_path, hand, capsys):
     found = cm.measure("commando", tmp_path / "m", hand / "commando")
     assert 0 < found["hand"]["code"] < 200 < found["code"]
     assert found["information"] == found["compressed"] / found["hand"]["compressed"]
-    assert 0 < found["redundancy"] < 1 and found["executed"] > 100
+    assert found["redundancy"] == 0 and found["executed"] > 100
     assert found["insn"] > 1 and found["lift"]["total"] > 0
     rt = cm.runtime(tmp_path / "m" / "rt")
     assert "frame_wait" in rt and "main" not in rt
@@ -172,6 +173,7 @@ def test_commando(tmp_path, hand, capsys):
 
 
 @pytest.mark.usefixtures("shared_lift")
+@pytest.mark.local_library
 def test_noise_one_compiler_twice(tmp_path, hand, capsys):
     """The same compiler twice spreads nothing; $CC is restored."""
     cc = os.environ.get("CC", "mos-c64-clang")

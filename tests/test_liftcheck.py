@@ -5,7 +5,7 @@ import shutil
 
 import numpy as np
 import pytest
-from cloudchaymber.isa import OPCODES
+from deity_informant_6502.isa import OPCODES
 
 import csyntax
 import liftcheck

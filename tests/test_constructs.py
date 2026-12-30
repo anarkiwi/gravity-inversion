@@ -3,7 +3,7 @@ each entry valid and covered as the map says, and translated as the hand C does 
 provenance)."""
 
 import pytest
-from awhbitahl import runfacts
+from deity_informant_evidence import runfacts
 from vagrant_moses.memmap import VOLATILE
 
 from sidtrace import default_song, psid_parts
@@ -11,6 +11,9 @@ from transliterate import song_states
 from _lifts import case
 from residue import TUNES
 import constructs
+import emitmetrics
+
+pytestmark = pytest.mark.local_library
 
 UNCHECKED = {"region", "inline_repeat", "unrolled_stores", "per_voice_paths"}
 #: Why emomyst's shared tails past tick2 are not lifted as functions.
@@ -28,8 +31,8 @@ MISSED = {
 @pytest.fixture(scope="session", name="provenance")
 def fixture_provenance(translation):
     """cgen's provenance of the tune's generated C, with the instructions the C translates
-    (`starts`), the addresses of its promoted variables (`vars`), those its reads and
-    pointer sets reach (`reads`, from play's certified facts from the start song's state),
+    (`starts`), the addresses it allocates for persistent writes (`vars`), those its reads
+    reach (`reads`, from play's certified facts from the start song's state),
     the transfers play's certified facts over every song, joined with its synthetic facts as
     the lift joins them, take (`ran`) and the instructions they execute (`executed`), and the
     transfers the C traps at as never run (`unrun`, ``(from, to)``).
@@ -45,11 +48,19 @@ def fixture_provenance(translation):
         if not store and pc in info["starts"]
         for a in addrs
     }
+    stores = {
+        int(a)
+        for (pc, store), addrs in facts.accesses.items()
+        if store and pc in info["starts"]
+        for a in addrs
+    }
+    state_bytes = {a for a in stores if emitmetrics.allocated(info, a)}
     return {
-        **info["provenance"],
+        **emitmetrics.control_evidence(unit.text, info),
         "starts": set(info["starts"]),
-        "vars": set(info["state"]["vars"].values()),
-        "reads": reads | {int(a) for w in info["ptr_sets"].values() for a in w},
+        "vars": state_bytes,
+        "cells": stores,
+        "reads": reads,
         "ran": {tuple(e) for e in paths["edges"]},
         "executed": set(paths["executed"]),
         "unrun": {(t[2], t[1]) for t in info["traps"].values() if t[0] == "unrun"},

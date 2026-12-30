@@ -14,15 +14,15 @@ import time
 from concurrent.futures import TimeoutError as FutureTimeout
 from pathlib import Path
 
-from awhbitahl import provenance
-from awhbitahl.facts import MAX_CYCLES
+from deity_informant_evidence import provenance
+from deity_informant_evidence.facts import MAX_CYCLES
 from deity_informant import cgen, wholeprog
 from deity_informant.cgen import harness
 from deity_informant.cgen.__main__ import addr_range
 from pebble import ProcessPool
 from pysidtracker.image import SidImage
 from tqdm import tqdm
-from levytayshun.devices import MODEL
+from c64host.devices import MODEL
 
 NAMES = ("init", "run")
 #: The harness flags less ``-Werror``: a program that never returns compiles to C that warns.
@@ -46,14 +46,15 @@ def translate(data, volatile, base=None):
     a = max(start - 1, 0)
     t = time.perf_counter()
     states = provenance.starts(image, entries[0][0], volatile, range(a, a + 1))
-    kw = {
-        "loaded": loaded,
-        "header": "t.h",
-        "states": states,
-        "prologue": entries[0][1],
-    }
-    kw["devices"] = MODEL
-    c, h, info = cgen.translate(image, entries[1:], volatile, (), **kw)
+    c, h, info = cgen.translate(
+        image,
+        entries[1:],
+        volatile,
+        translation=cgen.Translation(
+            loaded=loaded, states=states, prologue=entries[0][1], devices=MODEL
+        ),
+        output=cgen.Output(header="t.h"),
+    )
     return time.perf_counter() - t, c, h, len(info["traps"])
 
 

@@ -12,6 +12,7 @@ build splits it into translation units.
 
     python3 tools/residue.py ghouls fuzz-rti-0 path/to/tune.sid [--kind code-as-data ...] [--json]
     python3 tools/residue.py ghouls --cells
+    python3 tools/residue.py ghouls --storage
     python3 tools/residue.py --write-manifest
 
 A target is a tune, a fuzz player `fuzz-<style>-<seed>` (`tools/fuzzplayer.py`) or a PSID path.
@@ -31,7 +32,24 @@ An access's **interval** is the hull of the addresses its C expression can take,
 over its C type: a subscript of a header array (`R*`, `C*`, a region slice, `CGEN_IX`) its base's
 origin plus the index's interval, within the held array (else the block) holding the base;
 `rdCj(p, y)` the interval of `p + y` within span `Cj`; `rd`/`wr`/`oob_rd`/`oob_wr` that of
-their address. The held arrays are `CGEN_ARRAYS`.
+their address.
+
+Standalone lifts derive the held arrays from `info["memory"]`. As in the
+`CGEN_ARRAYS` inventory, scalar state, instance fields and separately
+addressed block objects have their own records. A packed lane maps each
+physical element through `strides` or `indices`. A state field additionally
+requires all its accesses to select elements by constant, instance
+projection or aligned induction. Immutable objects in `windows` have
+per-state origins and bounds. The compiler zero-fills any unreachable
+`padding` in the backing bytes. Named pointer aliases retain the same
+storage and report their offsets in `field_aliases`.
+
+Use `--storage` for a separate check of all arrays including the packed
+state fields and per-state objects. It reports instruction overlaps even
+where an initialized object replaces the bytes executed by init. The
+diagnostic does not update the manifest. `Census.logical_gaps()` also
+reports gaps in the original address space, including bytes eliminated by
+packing.
 
 A **block** `B<b>` (`info["blocks"]`, `B<b>_ORG`, `B<b>_LEN`, stored by `CGEN_STORAGE`) holds
 the image's bytes; the held arrays and regions are **slices** of it (`#define C1 (B0 + (C1_ORG -
@@ -72,7 +90,12 @@ program's meaning: the accesses through it count where they are printed as resid
 | `invalid-input-guard`: guard on invalid input (informational) | a trap every guard of which traps input the original's meaning does not define, or that only the entry guard implies (below) | the trap's pc (for a check hoisted to a pointer's definition, the store completing the pointer, `Program.slack`) | `trap(k)` and its kind |
 
 The hull census uses single-PC `table-read` and `table-write` constructs
-with `exact_runs` in cgen provenance. It intersects the gaps with the named
+with certified access sets. A surviving `tables:i` location must name one
+use of that instruction in that direction. The compiler's `table_accesses`
+record supplies the direction and copy PCs. Fused or copied origins,
+multiple bank mappings and multiple bus slots do not uniquely identify
+the emitted access. Slot zero must account for the whole address set.
+The census intersects the gaps with the named
 region and held arrays, excluding block padding. A site lacking exact
 attribution contributes no gaps. Static bounds and synthetic witnesses
 cannot establish which bytes a certified song access skips. Other sites
@@ -175,6 +198,24 @@ the manifest's diff.
 Informational by construction: the `jam` motif's JAM trap. The `rmw` motif's ISC immediate
 and the `smc` style's operand cells are immediates: state, no site. The manifest's causes name
 the rest, which are lift residue.
+
+### Cross-check against the previous backend
+
+`tests/legacy_residue.json` preserves the original census.
+`test_migration_residue_limits` requires the same targets and checks the
+total number of sites of each kind against that file. It also compares
+the bytes reported by hull-gap and code-as-data sites. Repeated gaps
+at different PCs contribute separately. The ordinary manifest test
+continues to require an exact match of every site.
+
+Some site lists change even when physical data shrinks. In Automatas,
+the reads at $13F4, $1406, $1410, $1420, $1426 and $143F select
+different subsets of shared data. Every skipped byte at those sites
+was held by the previous backend. In Emomyst, $1946 and $1953 remain
+in a shared allocation as two separate code overlaps inside the
+former $1939 through $1953 span. In Incoherent, $0C49 contributes
+one site for the extra copy. Its two source locations are the
+inlined switch and the caller's return in the default arm.
 
 ## Undercounted and accepted constructs
 

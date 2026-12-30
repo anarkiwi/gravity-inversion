@@ -1,7 +1,7 @@
 #!/bin/sh
-# awstack.sh AWHBITAHL CMD...: CMD in the stack image ($IMAGE, default gi-reg:aw080b) with the
-# awhbitahl checkout AWHBITAHL (its native module built) first on PYTHONPATH, or with the
-# image's own awhbitahl where AWHBITAHL is - (an image of tools/stackimage.sh), this repository
+# awstack.sh EVIDENCE CMD...: CMD in the stack image ($IMAGE, default gi-reg:aw080b) with the
+# deity-informant-evidence checkout EVIDENCE first on PYTHONPATH, or with the
+# image's own deity-informant-evidence where EVIDENCE is - (an image of tools/stackimage.sh), this repository
 # mounted at its own path; the ROM cache is $ROMCACHE (default out/romcache). CMD is stopped
 # inside the container after $STACK_TIMEOUT seconds (default 50), on $STACK_CPUS CPUs (default 2).
 # $GI_DOCKER_HOST, where set, is the Docker daemon used (as DOCKER_HOST) in place of the local one.

@@ -18,7 +18,20 @@ AUDIT_DIR ?= out/strain
 REPLAY_SECONDS ?= 300
 
 test: all
-	$(TEST) --cov-report=term-missing
+	$(TEST) --cov-report=term-missing --cov-fail-under=86
+
+.PHONY: test-public test-library
+test-public:
+	FIXTURECACHE_OFFLINE=1 python3 -m pytest -p no:pysayme -n auto --dist=worksteal \
+		--cov=tools --cov=tunes --cov-fail-under=86 --durations=25 -m "not local_library" tests
+
+test-library: export FIXTURECACHE_OFFLINE=1
+test-library:
+	python3 tools/vtools.py check
+	for t in $(TUNES); do $(MAKE) -C $$t verify-fixture || exit 1; done
+	$(MAKE) gt2 check
+	$(MAKE) test
+	$(MAKE) readability codemetrics
 
 .PHONY: hand test-tools test-tunes
 test-tools: hand

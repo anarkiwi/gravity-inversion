@@ -44,6 +44,8 @@ def test_rounds(tmp_path):
 
 def test_incompatible():
     """A missing gate or a shorter certification cannot improve a score."""
+    with pytest.raises(ValueError, match="different lift metrics"):
+        liftstudy.compare(arm(overruns=0), arm())
     a, b = arm(), arm()
     b["sid"]["scope"] = "length"
     with pytest.raises(ValueError, match="scope"):

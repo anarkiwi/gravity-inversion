@@ -1,7 +1,8 @@
 """Every byte of a tune's image accounted for, by what play's, its entries' and init's runs do.
 
 ledger.py PSID... [--json PATH] [--layout JSON]: in union over the song states, each byte by the
-first class that holds, from awhbitahl's certified and synthetic facts and their footprint; the
+first class that holds, from deity_informant_evidence's certified and synthetic facts and their
+footprint; the
 never-touched rest split into dejennings' unrun code and the unexplained (docs/ledger.md).
 """
 
@@ -11,10 +12,10 @@ import pathlib
 
 import dejennings as dj
 import numpy as np
-from awhbitahl import facts as F
-from awhbitahl import runfacts, synth
-from cloudchaymber.masks import hull, runs as mask_runs
-from cloudchaymber.flow.graph import instruction_bytes
+from deity_informant_evidence import facts as F
+from deity_informant_evidence import runfacts, synth
+from deity_informant_analysis.masks import hull, runs as mask_runs
+from deity_informant_analysis.flow.graph import instruction_bytes
 from vagrant_moses.memmap import VOLATILE
 
 import entries
@@ -98,7 +99,8 @@ def counts(classes):
 
 
 class Runs:  # pylint: disable=too-few-public-methods,too-many-instance-attributes
-    """A tune's runs: play's certified `song` facts and its `synthetic` ones (awhbitahl
+    """A tune's runs: play's certified `song` facts and its `synthetic` ones
+    (deity_informant_evidence
     ``synth``), its entries' `slots` (:func:`entries.found`) and `called` (:func:`entries.run`),
     over `scope` (a :class:`runscope.Asked`; the :class:`runscope.Held` kept), the image
     `mem` and `span`, init's :func:`init_runs` `init` united over the states,

@@ -85,7 +85,13 @@ def graph(c_paths, labels=None, entries=None, split=False, header=None):
 def analyze(c_paths, header=None):
     """Lower the translation units once for all graph views."""
     c_paths, header = units_of(c_paths, header)
-    text = irmodule.lower(c_paths, [header.parent, DRIVER], ["CGEN_HOST"], passes=True)
+    if len(c_paths) == 1 and c_paths[0].with_suffix(".h") == header:
+        with tempfile.TemporaryDirectory() as tmp:
+            text, _, _ = eventlog.unfolded(c_paths[0], pathlib.Path(tmp))
+    else:
+        text = irmodule.lower(
+            c_paths, [header.parent, DRIVER], ["CGEN_HOST"], passes=True
+        )
     return lowered(text, header.read_text(encoding="utf-8"))
 
 
@@ -191,7 +197,11 @@ def value_cycles(g):
 
 def dot(g):
     """Graphviz DOT text of ``g``."""
-    out = ["digraph flow {", "rankdir=LR;", "node [fontsize=10];"]
+    cyclic = any(len(group) > 1 for group in nx.strongly_connected_components(g))
+    layout = (
+        "graph [layout=sfdp, overlap=false, splines=line];" if cyclic else "rankdir=LR;"
+    )
+    out = ["digraph flow {", layout, "node [fontsize=10];"]
     for n, kind in g.nodes(data="kind"):
         shape, fill = STYLE[kind]
         style = f', style=filled, fillcolor="{fill}"' if fill else ""

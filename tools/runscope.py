@@ -15,7 +15,7 @@ import os
 import pathlib
 import sys
 
-from awhbitahl import runfacts
+from deity_informant_evidence import runfacts
 from pysidtracker.songlength import read_songlengths, song_calls
 
 LENGTH, FOREVER, CALLS = "length", "forever", "calls"
@@ -142,7 +142,8 @@ def held(ask, songs, count=documented):
 
 
 def certify(states, pc, volatile, scope):
-    """awhbitahl's run facts (``runfacts.certify``) of `pc` called from each of the images
+    """deity_informant_evidence's run facts (``runfacts.certify``) of `pc` called from each of
+    the images
     `states` over `scope` (a :class:`Held`): its calls alone, or every call, each load of
     voice 3's oscillator and envelope any byte."""
     played = {} if scope.calls is None else {"calls": list(scope.calls)}

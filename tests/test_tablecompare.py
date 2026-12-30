@@ -7,6 +7,7 @@ import shutil
 import subprocess
 
 import pytest
+from pypsid import write_psid
 
 import constructs
 import liftcheck
@@ -46,16 +47,33 @@ def test_tables_arg_names_a_layout(tmp_path):
     assert transliterate.tables_arg(str(path)) == {"tables": [{"start": 1, "end": 2}]}
 
 
+@pytest.fixture(name="counter_psid")
+def _counter_psid():
+    """A counter and two return instructions suffice for option forwarding."""
+    return write_psid(
+        load=0x1000, init=0x1000, play=0x1001, image=bytes.fromhex("60ee002060")
+    )
+
+
 def _translate_spy(monkeypatch):
     """The keyword arguments of each ``cgen.translate`` call `transliterate` makes, its song
     states, facts and synthetic facts stubbed."""
     calls = []
 
     def translate(*_, **kw):
-        calls.append(kw)
-        return {"t_play.c": ""}, "", {}
+        calls.append(kw["translation"])
+        return (
+            {"t_cgen_play.c": "", "t_state.c": ""},
+            "",
+            {
+                "provenance": {"functions": {}},
+                "source_maps": {"t_cgen_play.c": {}},
+                "memory": {},
+                "state": {"fields": {}},
+                "headers": {0: ""},
+            },
+        )
 
-    monkeypatch.setattr(transliterate, "song_states", lambda psid: [])
     monkeypatch.setattr(transliterate, "play_facts", lambda *_: "facts")
     monkeypatch.setattr(transliterate, "under", lambda *_: None)
     monkeypatch.setattr(transliterate, "play_synthetic", lambda *_, **__: "synthetic")
@@ -71,17 +89,17 @@ def _translate_spy(monkeypatch):
     return calls
 
 
-def test_transliterate_passes_the_layout(monkeypatch, sample_psid):
+def test_transliterate_passes_the_layout(monkeypatch, counter_psid):
     """The lift takes the run facts, and the layout only where one is given, so detection
     keeps the lifter's default."""
     calls = _translate_spy(monkeypatch)
-    transliterate.transliterate(sample_psid, "t.h", split=True)
-    transliterate.transliterate(sample_psid, "t.h", split=True, tables="none")
-    assert [c.get("tables", "-") for c in calls] == ["-", "none"]
-    assert all(c["proof"] == "facts" and c["synthetic"] == "synthetic" for c in calls)
+    transliterate.transliterate(counter_psid, "t.h", split=True)
+    transliterate.transliterate(counter_psid, "t.h", split=True, tables="none")
+    assert [c.tables for c in calls] == [None, "none"]
+    assert all(c.proof == "facts" and c.synthetic == "synthetic" for c in calls)
 
 
-def test_transliterate_cli_takes_tables(monkeypatch, tmp_path, sample_psid):
+def test_transliterate_cli_takes_tables(monkeypatch, tmp_path, counter_psid):
     """``--tables`` reaches the lift as `tables_arg` reads it."""
     got = []
 
@@ -92,7 +110,7 @@ def test_transliterate_cli_takes_tables(monkeypatch, tmp_path, sample_psid):
 
     monkeypatch.setattr(transliterate, "lifts", lambda *a, **kw: [lift(*a, **kw)])
     psid = tmp_path / "t.sid"
-    psid.write_bytes(sample_psid)
+    psid.write_bytes(counter_psid)
     for value in ("none", "detected"):
         assert (
             transliterate.main(
@@ -119,7 +137,7 @@ def test_liftcheck_lift_writes_its_extents(monkeypatch, tmp_path):
     assert json.loads((tmp_path / "extents.json").read_text("utf-8")) == EXTENTS
 
 
-def test_liftcheck_cli_takes_tables(monkeypatch, tmp_path, sample_psid):
+def test_liftcheck_cli_takes_tables(monkeypatch, tmp_path, counter_psid):
     """``liftcheck --tables`` lifts with that layout; the table and its verdict follow."""
     got = []
     ok = {
@@ -138,7 +156,7 @@ def test_liftcheck_cli_takes_tables(monkeypatch, tmp_path, sample_psid):
 
     monkeypatch.setattr(liftcheck, "check", check)
     psid = tmp_path / "t.sid"
-    psid.write_bytes(sample_psid)
+    psid.write_bytes(counter_psid)
     args = [str(psid), str(tmp_path / "o"), "--frames", "5", "--tables", "none"]
     assert liftcheck.main(args) == 0
     assert got == [(5, "none", liftcheck.ORBIT_CALLS)]
@@ -226,6 +244,7 @@ def test_readability_weighs_opacity(monkeypatch, tmp_path):
     assert (tmp_path / "t.c").read_text("utf-8") == c
 
 
+@pytest.mark.local_library
 def test_main_compares_each_mode(monkeypatch, tmp_path, capsys):
     """Each tune is lifted once per mode, the report printed and every measure written."""
     seen = []

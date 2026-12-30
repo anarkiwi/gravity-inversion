@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 import pytest
-from cloudchaymber.isa import OPCODES
+from deity_informant_6502.isa import OPCODES
 from pypsid import write_psid
 from vagrant_moses.machine import Machine
 
@@ -139,6 +139,7 @@ def test_unsupported_scope(tmp_path):
 
 
 @pytest.mark.slow
+@pytest.mark.local_library
 def test_soundmonitor(tmp_path):
     """Run the documented Soundmonitor tune through both execution engines."""
     if not os.getenv("HVSC_ROOT"):

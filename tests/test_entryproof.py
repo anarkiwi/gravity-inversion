@@ -1,6 +1,6 @@
 """Tests for tools/entryproof.py: which calls are proved to leave the driver's entry alone."""
 
-from awhbitahl import runfacts
+from deity_informant_evidence import runfacts
 from pypsid import write_psid
 import pytest
 

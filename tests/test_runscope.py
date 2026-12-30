@@ -106,7 +106,7 @@ def test_an_undocumented_length_is_forever_and_says_so(psid, tmp_path, capsys):
 
 
 def test_certify_plays_the_calls_or_proves_every_call(monkeypatch):
-    """The calls reach awhbitahl only where the scope has them."""
+    """The calls reach deity_informant_evidence only where the scope has them."""
     seen = []
     monkeypatch.setattr(
         runscope.runfacts, "certify", lambda *a, **kw: seen.append((a, kw))

@@ -2,7 +2,7 @@
 
 import json
 
-from awhbitahl import trace
+from deity_informant_evidence import trace
 from pypsid import write_psid
 import zstandard
 

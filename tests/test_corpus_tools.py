@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from levytayshun.oracle import core
+from c64host.oracle import core
 
 import calldiff
 import smclabel

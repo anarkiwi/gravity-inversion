@@ -48,7 +48,14 @@ def build(image=IMAGE):
 
 def docker_cmd(args, mounts=(), env=None, image=IMAGE, interactive=False):
     """The ``docker run`` argv for ``args`` with ``(host, container, ro)`` ``mounts``."""
-    cmd = ["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}"]
+    cmd = [
+        "docker",
+        "run",
+        "--rm",
+        "--network=none",
+        "--user",
+        f"{os.getuid()}:{os.getgid()}",
+    ]
     cmd += ["-i"] if interactive else []
     for host, cont, ro in mounts:
         cmd += ["-v", f"{Path(host).resolve()}:{cont}" + (":ro" if ro else "")]

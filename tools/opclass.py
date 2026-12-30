@@ -1,13 +1,14 @@
-"""Roles of every 6502/6510 opcode in the lift procedure, from cloudchaymber's opcode roles.
+"""Roles of every 6502/6510 opcode in the lift procedure, from deity_informant_6502's opcode roles.
 
-`roles` reads each opcode's :func:`cloudchaymber.flow.semantics.role` for memory and stack
+`roles` reads each opcode's :func:`deity_informant_analysis.flow.semantics.role` for memory and
+stack
 accesses, registers and flags written and read, and control; `facts` maps those roles to the
 T1-T7 steps (docs/constructs.md) whose facts the opcode can produce."""
 
 import argparse
 
-from cloudchaymber.flow.semantics import role
-from cloudchaymber.isa import ILLEGAL_OPCODES, MODE_LEN
+from deity_informant_analysis.flow.semantics import role
+from deity_informant_6502.isa import ILLEGAL_OPCODES, MODE_LEN
 
 FLAGS = frozenset("CZIDVN")
 UNSTABLE = frozenset(("ANE", "LXA", "SHA", "SHX", "SHY", "TAS"))

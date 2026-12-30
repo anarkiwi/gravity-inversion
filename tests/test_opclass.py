@@ -1,8 +1,9 @@
-"""tools/opclass.py: opcode roles from P-code agree with cloudchaymber.isa's mnemonic tables."""
+"""tools/opclass.py: opcode roles from P-code agree with deity_informant_6502.isa's mnemonic
+tables."""
 
 import functools
 
-from cloudchaymber.isa import MEM_MODES, OPCODES, RMW_MNEMONICS, STORE_MNEMONICS
+from deity_informant_6502.isa import MEM_MODES, OPCODES, RMW_MNEMONICS, STORE_MNEMONICS
 
 import opclass
 

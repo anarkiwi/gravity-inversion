@@ -13,8 +13,10 @@ This writes `OUT/events.jsonl` and `OUT/summary.json`.
 
 1. **Song data.** `tools/transliterate.py` runs init on the host and lifts play from the state it
    leaves (the `.h` holds that state, the `.c` the code); init is translated where exact, else
-   replayed from tables (`info["init"]`). Compact output retains the device offset tables
-   used by the C64 build, including reads the typed lift can express as arithmetic. Song data
+   replayed from tables (`info["init"]`). Event instrumentation requests
+   `preserve_loads=True` so an array read remains on its source path even when
+   its value is used only in a conditional helper. The deployable C64 build
+   can recompute immutable reads in those helpers. Song data
    is every byte the PSID loads that is in no instruction the lift translates
    (`info["starts"]`) and that the original's run
    (init and the play calls) never writes: `eventlog.song_mask`, `eventlog.reference`. The bytes
@@ -25,7 +27,11 @@ This writes `OUT/events.jsonl` and `OUT/summary.json`.
    site of the call that entered it. A byte the lift proves constant is named in the `.h`
    (`X_K<offset>`, the byte at `X_ORG` + offset) and read by name in the `.c`; the IR is lowered
    with each name defined as a load of that original address from one array (`eventlog.unfold`),
-   so its uses are sites too.
+   so its uses are sites too. For native instrumentation, `visible_bytes`
+   exposes constant scalar loads before Clang folds their initializers.
+   Each packed array index is mapped to the original address using the
+   certified stride, explicit address list or selected song window. Shared
+   state members use their byte offsets in declaration order.
 3. **Kinds.** `irflow.classify` labels each site from the IR's value flow (`tools/irflow.py`,
    shared with `tools/flowgraph.py`). A cell (a global and constant offset, its index dropped) is
    a *position* when play stores to it a value derived from its own load and may load it before

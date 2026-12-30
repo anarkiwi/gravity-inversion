@@ -2,8 +2,10 @@
 manifest (tests/residue_manifest.json, `python3 tools/residue.py --write-manifest`), and each
 detector finds exactly the sites of a small synthetic lift."""
 
+from collections import Counter
 import ctypes
 import json
+import re
 
 import pytest
 from deity_informant.cgen import harness
@@ -12,6 +14,7 @@ from jennings.acme import assemble
 import cflow
 import costs
 import fuzzplayer
+import emitmetrics
 import residue
 from _lifts import TUNES, case
 
@@ -47,8 +50,7 @@ def test_mapped_gotos_generated(census):
     C's other gotos are goto sites); the runs are play's certified facts joined with its
     synthetic facts, as the lift joins them."""
     c = census
-    prov = c.info["provenance"]
-    placed = {tuple(e) for e in prov["gotos"] + prov.get("reduced", [])}
+    placed = set(emitmetrics.control_evidence(c.lf.text, c.info)["gotos"])
     unrun = {(t[2], t[1]) for t in c.info["traps"].values() if t[0] == "unrun"}
     ran = {tuple(e) for e in c.info["paths"]["edges"]}
     lost = c._mapped_gotos() - placed  # pylint: disable=protected-access
@@ -490,7 +492,9 @@ def test_report_and_manifest(tmp_path, monkeypatch, capsys):
     path = tmp_path / "m.json"
     monkeypatch.setattr(residue, "MANIFEST", path)
     monkeypatch.setattr(
-        residue, "run_all", lambda names, jobs, out, cells: {"commando": [site]}
+        residue,
+        "run_all",
+        lambda names, jobs, out, cells, storage: {"commando": [site]},
     )
     assert residue.main(["--write-manifest"]) == 0
     assert json.loads(path.read_text())["sites"] == {
@@ -502,7 +506,7 @@ def test_report_and_manifest(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(
         residue,
         "run_all",
-        lambda names, jobs, out, cells: {"t": [(cell, "address-dispatch")]},
+        lambda names, jobs, out, cells, storage: {"t": [(cell, "address-dispatch")]},
     )
     assert residue.main(["t", "--cells"]) == 0
     assert (
@@ -772,7 +776,8 @@ def test_block_sites(block):
     ]
 
 
-def test_sparse_table(tmp_path):
+@pytest.mark.parametrize("dense", [False, True])
+def test_sparse_table(tmp_path, dense):
     """An indexed read uses the even bytes of a contiguous held table."""
     body = """init: rts
 play: ldx #6
@@ -785,12 +790,33 @@ loop: lda tab,x
 tab:  !byte 2, 6, 12, 17, 23, 27, 31
 }
 """
+    if dense:
+        body = body.replace(
+            "play: ldx #6",
+            """play: ldx #6
+all:  lda tab,x
+      sta $d401
+      dex
+      bpl all
+      ldx #6""",
+        )
     psid, labels = assemble(fuzzplayer.HEADER + body)
     lift = residue.generate(psid, tmp_path)
     census = residue.Census(lift)
-    (gap,) = [site for site in census.held_bytes() if site.kind == "hull-gap"]
+    (gap,) = census.logical_gaps()
     assert gap.pc == labels["loop"]
-    assert gap.detail == "table-read table0 $100F, $1011, $1013 (3 B)"
+    (name,) = [
+        k
+        for k, (lo, hi) in lift.info["memory"].items()
+        if lo == labels["tab"] and hi == lo + 6
+    ]
+    gaps = ", ".join(f"${labels['tab']+offset:04X}" for offset in (1, 3, 5))
+    assert gap.detail == f"table-read {name} {gaps} (3 B)"
+    assert lift.info["strides"].get(name, 1) == (1 if dense else 2)
+    assert f"{name}[{7 if dense else 4}]" in lift.header
+    assert [s for s in census.held_bytes() if s.kind == "hull-gap"] == (
+        [gap] if dense else []
+    )
     assert not census.constant_voices()
 
 
@@ -879,3 +905,67 @@ send:   sta ${base:04x},x
     assert census.replayed_init() == [
         residue.Site("replayed-init", labels["init"], "1 I/O writes")
     ]
+
+
+def test_stride_and_scalar_storage(lift):
+    """Packed indices address original lane elements, and scalar SMC stays visible as cells."""
+    info = {
+        **lift.info,
+        "memory": {"even": (0x5000, 0x500E), "S_0": (0x1006, 0x1006)},
+        "strides": {"even": 7},
+    }
+    inspected = residue.Census(lift._replace(info=info))
+    masks = inspected._held_mask()  # pylint: disable=protected-access
+    assert "S_0" not in masks
+    assert "S_0" in {cell.lv for cell in inspected.cells()}
+    assert masks["even"].nonzero()[0].tolist() == [0x5000, 0x5007, 0x500E]
+
+
+def test_object_evidence_remains_addressable(lift):
+    """The storage report includes per-state windows, fields and their original gaps."""
+    info = {
+        **lift.info,
+        "memory": {"rows": (0x1000, 0x1008), "channels": (0x3000, 0x3010)},
+        "windows": {"rows": {0: (0x1000, 0x1002), 1: (0x1005, 0x1008)}},
+        "padding": {"rows": ((0x1001, 0x1001),)},
+        "state": {"fields": {"channels": (0x3000, 0x3008, 0x3010)}},
+    }
+    c = residue.Census(lift._replace(info=info))
+    ordinary = c._held_mask()  # pylint: disable=protected-access
+    extended = c._held_mask(True)  # pylint: disable=protected-access
+    assert "rows" not in ordinary and "channels" not in ordinary
+    assert extended["rows"].nonzero()[0].tolist() == [
+        0x1000,
+        0x1002,
+        0x1005,
+        0x1006,
+        0x1007,
+        0x1008,
+    ]
+    assert extended["channels"].nonzero()[0].tolist() == [0x3000, 0x3008, 0x3010]
+    assert any(s.detail.startswith("rows ") for s in c.held_bytes(include_objects=True))
+
+
+def test_migration_residue_limits():
+    """Apply the previous census limits as well as checking individual sites."""
+    prior = residue.read_manifest(residue.MANIFEST.with_name("legacy_residue.json"))
+    assert set(MANIFEST["sites"]) == set(prior["sites"])
+
+    def totals(manifest):
+        return Counter(
+            kind
+            for group in manifest["sites"].values()
+            for kind, sites in group.items()
+            for _ in sites
+        )
+
+    def overlap_bytes(manifest, kind):
+        return sum(
+            int(re.search(r"\((\d+) B\)", detail)[1])
+            for group in manifest["sites"].values()
+            for _, detail in group.get(kind, ())
+        )
+
+    assert totals(MANIFEST) <= totals(prior)
+    for kind in ("hull-gap", "code-as-data"):
+        assert overlap_bytes(MANIFEST, kind) <= overlap_bytes(prior, kind)

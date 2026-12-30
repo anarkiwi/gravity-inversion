@@ -49,6 +49,7 @@ def test_sweep_assigns_independent_streams_per_step():
     ]
 
 
+@pytest.mark.local_library
 def test_fixed_features_share_one_playroutine():
     """Songs of one fixed feature set have byte-identical playroutines; another set's
     playroutine differs."""
@@ -62,6 +63,7 @@ def test_fixed_features_share_one_playroutine():
     assert len(one) == 1 and other.playroutine() not in one
 
 
+@pytest.mark.local_library
 def test_full_build_is_one_playroutine_over_sizes():
     """The full build holds the playroutine constant whatever the song uses."""
     codes = {
@@ -72,6 +74,7 @@ def test_full_build_is_one_playroutine_over_sizes():
     assert len(codes) == 1
 
 
+@pytest.mark.local_library
 def test_tailored_removes_code():
     """A plain song's tailored playroutine is smaller than the full build's, and a
     feature's define comes back when a song uses it."""
@@ -85,6 +88,7 @@ def test_tailored_removes_code():
 
 
 @pytest.mark.parametrize("build", ["tailored", "full"])
+@pytest.mark.local_library
 def test_6502_plays_as_the_spec(build):
     """The packed 6502 image's SID writes equal pygoattracker's playspec of the song after
     the first frame, for every subtune, sweep step by step."""
@@ -104,6 +108,7 @@ def _song_and_layout(spec):
     return song, packed, gtpack.layout(packed)
 
 
+@pytest.mark.local_library
 def test_layout_holds_the_song():
     """The bytes at each layout address read back as the song's data."""
     spec = gensongs.specs(2, 1, "medium", "fixed")[0]
@@ -145,6 +150,7 @@ def test_layout_holds_the_song():
     assert lo <= lay["init"] < hi and lo <= lay["play"] < hi
 
 
+@pytest.mark.local_library
 def test_play_reads_only_the_layout():
     """Every load play makes outside zero page, the stack, I/O and its own code is of a
     layout table, orderlist or pattern; every orderlist and pattern is read."""
@@ -168,6 +174,7 @@ def test_play_reads_only_the_layout():
         assert read[t["address"]], t["name"]
 
 
+@pytest.mark.local_library
 def test_psid_header():
     """The PSID declares one song per subtune and the playroutine's entries."""
     spec = gensongs.specs(0, 1, "tiny", "fixed", features=("multisong",))[0]
@@ -177,6 +184,7 @@ def test_psid_header():
     assert (head.init_address, head.play_address) == (packed.init, packed.play)
 
 
+@pytest.mark.local_library
 def test_noeffects_packs_no_commands():
     """A NOEFFECTS build's patterns hold no commands, and its layout says so."""
     spec = gensongs.specs(0, 1, "tiny", "fixed", features=("vibrato",))[0]
@@ -186,6 +194,7 @@ def test_noeffects_packs_no_commands():
     assert bare["patterns"][0]["length"] < full["patterns"][0]["length"]
 
 
+@pytest.mark.local_library
 def test_nowavedelay_packs_waveforms():
     """A build without wave delays packs waveforms below $10 as greloc does."""
     song = gensongs.specs(0, 1, "tiny", "fixed", features=())[0].song()
@@ -196,6 +205,7 @@ def test_nowavedelay_packs_waveforms():
     assert one.image[at : at + n] != two.image[at : at + n]
 
 
+@pytest.mark.local_library
 def test_certify_scopes():
     """The facts of a count of calls are played and say so; those of every call are a
     certificate's."""
@@ -219,6 +229,7 @@ def test_cpu_limit():
                 np.random.default_rng(0).random(1000).sort()
 
 
+@pytest.mark.local_library
 def test_compare_finds_a_missing_edge():
     """An edge the orbit takes and the facts lack is a difference."""
     spec = gensongs.specs(0, 1, "tiny", "fixed", features=("vibrato",))[0]
@@ -232,6 +243,7 @@ def test_compare_finds_a_missing_edge():
     assert len(diff["certificate_accesses"]) == 1
 
 
+@pytest.mark.local_library
 def test_check_a_of_calls_played(smoke):
     """Check A with a count of calls: the facts of those calls are the plain orbit's over
     the same calls, short of the whole state's repeat."""
@@ -242,6 +254,7 @@ def test_check_a_of_calls_played(smoke):
     assert (rec["orbit"], rec["calls"], rec["orbit_calls"]) == ("open", 40, 40)
 
 
+@pytest.mark.local_library
 def test_smoke_check_a(smoke):
     """Check A on the smoke songs: every state certified, verified and equal to its orbit."""
     out, res = smoke
@@ -259,6 +272,7 @@ _SYNTH_GAP = (
 )
 
 
+@pytest.mark.local_library
 def test_smoke_check_b(smoke):
     """Check B on the smoke sweep: one playroutine, the synthetic facts holding the certified
     ones, and the songs reaching code the plain song's certified facts do not."""
@@ -271,7 +285,8 @@ def test_smoke_check_b(smoke):
     assert all(isinstance(name, str) for _, name in v["tools_only"] + v["songs_only"])
 
 
-@pytest.mark.xfail(strict=True, reason=_SYNTH_GAP)
+@pytest.mark.local_library
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=_SYNTH_GAP)
 def test_smoke_check_b_closes(smoke):
     """Check B on the smoke sweep: every song closes and the facts reach the code each runs."""
     _, res = smoke
@@ -281,7 +296,8 @@ def test_smoke_check_b_closes(smoke):
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(strict=True, reason=_SYNTH_GAP)
+@pytest.mark.local_library
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=_SYNTH_GAP)
 def test_check_b_full_build(tmp_path):
     """Check B on a small full-build sweep: certified and synthetic facts of the plain song
     reach exactly the instructions the sweep's songs run, none inside another."""
@@ -293,6 +309,7 @@ def test_check_b_full_build(tmp_path):
     assert v["instructions"]["synthetic"] == v["instructions"]["union"]
 
 
+@pytest.mark.local_library
 def test_cli(tmp_path, capsys):
     """generate, check-a, certify and summary from the command line, with --json."""
     d = tmp_path / "songs"
@@ -359,6 +376,7 @@ def test_labelled():
     assert got == [[0x8005, "mt_a+5"], [0x7000, "?"]]
 
 
+@pytest.mark.local_library
 def test_layout_shape():
     """The layout names every table play reads, its orderlists and its patterns."""
     spec = gensongs.specs(1, 1, "small", "fixed", features=("multisong", "filter"))[0]
@@ -380,6 +398,7 @@ def test_orderlist_shapes():
         assert kinds[:2] == [Transpose, Repeat] and len(kinds) == 3
 
 
+@pytest.mark.local_library
 def test_check_a_and_song_code(smoke):
     """Check A of one smoke song in this process, its plain orbit's code, and a
     certificate cut short by its CPU limit."""

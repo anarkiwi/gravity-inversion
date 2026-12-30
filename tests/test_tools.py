@@ -118,6 +118,7 @@ def test_mutate_apply():
         mutate.apply("a = 1;", [["1", "a"], ["a", "b"]])
 
 
+@pytest.mark.local_library
 def test_sizes(tmp_path, capsys):
     """An empty player's code is the runtime alone; the CLI reports a built PRG beside its
     original's instruction bytes, which lie inside its image."""
@@ -175,6 +176,7 @@ def test_lifter_stamp(tmp_path):
     tools.mkdir()
     shutil.copy(constructs.ROOT / "common.mk", tmp_path)
     shutil.copy(constructs.ROOT / "tools" / "lifterstamp.py", tools)
+    shutil.copytree(constructs.ROOT / "tools" / "c64host", tools / "c64host")
     (tools / "reading.py").touch()
     (tools / "transliterate.py").write_text(
         "import os, sys\n"
@@ -257,6 +259,7 @@ def test_opclass():
     assert {op: owners.opclass(op) for op in cases} == cases
 
 
+@pytest.mark.local_library
 def test_ownership(tmp_path, capsys):
     """Every byte of a translation is an instruction class's or an artifact's; the CLI prints
     a row."""

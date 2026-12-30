@@ -13,13 +13,13 @@ import ctypes
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
 
 import numpy as np
-from cloudchaymber.flow.graph import instruction_bytes
-from deity_informant.cgen import inventory
+from deity_informant_analysis.flow.graph import instruction_bytes
 from pysidtracker.emu import observe_data_access
 from tqdm import tqdm
 from vagrant_moses import memmap
@@ -135,10 +135,35 @@ def cell_offset(ref, recs):
     return name, k * len(fields) + fields.index(member)
 
 
-def promoted_cells(info):
+def _backing_runs(info, song):
+    """Project array indices to address runs, concatenating state members in ABI order."""
+    memory = info["memory"]
+    members = info.get("state", {}).get("members", ())
+    offset, out = 0, {}
+    for name in dict.fromkeys((*members, *memory)):
+        lo, hi = memory[name]
+        if windows := info.get("windows", {}).get(name):
+            lo, hi = next(iter(windows.values())) if song is None else windows[song]
+        addresses = info.get("indices", {}).get(name)
+        if not addresses:
+            addresses = range(lo, hi + 1, info.get("strides", {}).get(name, 1))
+        grouped = name in members
+        symbol = "mlir_state" if grouped else name
+        start = offset if grouped else 0
+        out.update(
+            ((symbol, start + i), addr) for i, addr in element_runs(addresses).items()
+        )
+        if grouped:
+            offset += len(addresses)
+    return out
+
+
+def promoted_cells(info, song=None):
     """Map each promoted byte to its physical global and offset in the LLVM module."""
+    if "memory" in info:
+        return _backing_runs(info, song)
     if "inventory" not in info:
-        return info["state"].get("vars")
+        return info.get("state", {}).get("vars")
     storage = info["inventory"]["layouts"][0]["storage"]
     return {
         (name, offset): address
@@ -199,15 +224,23 @@ def unfold(h_text):
     return head + decl + end + tail
 
 
+def visible_bytes(text):
+    """Make named scalar bytes observable at -O0 without shifting source locations."""
+    return re.sub(
+        r"^(extern )?const(?= uint8_t \w+\s*[=;])", r"\g<1>     ", text, flags=re.M
+    )
+
+
 def unfolded(c_path, out, *, view=None):
     """Lower one source with named constant reads unfolded for native site tracking."""
     h_text = c_path.with_suffix(".h").read_text(encoding="utf-8")
     c_text = c_path.read_text(encoding="utf-8")
     src = out / "unfolded" / c_path.name
     src.parent.mkdir(exist_ok=True)
-    src.write_text(c_text, encoding="utf-8")
+    src.write_text(visible_bytes(c_text), encoding="utf-8")
     src.with_suffix(".h").write_text(
-        unfold(h_text if view is None else view(h_text)), encoding="utf-8"
+        visible_bytes(unfold(h_text if view is None else view(h_text))),
+        encoding="utf-8",
     )
     text = irmodule.lower(src, [c_path.parent, DRIVER], ["CGEN_HOST"], passes=True)
     return text, h_text, c_text
@@ -230,12 +263,14 @@ class Player:  # pylint: disable=too-few-public-methods
         *,
         outputs=None,
         driver=False,
+        memory=None,
     ):  # pylint: disable=too-many-arguments,too-many-positional-arguments
         c_path = pathlib.Path(c_path).resolve()
         out = pathlib.Path(out_dir).resolve()
         text, h_text, c_text = unfolded(c_path, out)
         helpers = irmodule.read_helpers(text)
         self.origins = origins(h_text)
+        self.origins.update((name, lo) for name, (lo, _) in (memory or {}).items())
         text, self.sites = irmodule.instrument(
             text,
             regions_of(self.origins, h_text + c_text, cells, tables),
@@ -427,7 +462,11 @@ class Log:
         self.same = rec["value"] == rec["old"]
         self.same[sid] = same_values(rec["addr"][sid], rec["value"][sid])
         self.spans = sorted(
-            ((org, name) for name, org in origins_.items() if name[0] == "C"),
+            (
+                (org, name)
+                for name, org in origins_.items()
+                if name.startswith(("C", "memory_", "data_"))
+            ),
             key=lambda s: (s[0], s[1] != "CODE"),
         )
         self.kinds = np.array([k for *_, k in sites] or [""])[self.reads["site"]]
@@ -497,8 +536,7 @@ class Log:
 
 def run_tune(psid, frames, song=None, *, lifted=None):
     """``(log, summary, reads, mask)`` of a PSID over init and `frames` play calls,
-    translated in compact mode to retain device offset table reads, or supplied as a
-    gen.h result in ``lifted`` with the storage inventory collected.
+    translated with the C64 driver or supplied as a gen.h result in ``lifted``.
     The ``reads`` and song data ``mask`` are
     :func:`reference`'s under the translation's overrun rule, of the loaded bytes of no
     instruction the lift translates."""
@@ -507,17 +545,20 @@ def run_tune(psid, frames, song=None, *, lifted=None):
     song = sidtrace.default_song(psid) if song is None else song
     with tempfile.TemporaryDirectory() as tmp:
         if not lifted:
-            with inventory.collect():
-                c, _, info = transliterate.transliterate(
-                    psid, "gen.h", song=song, compact=True
-                )
+            c, _, info = transliterate.transliterate(
+                psid, "gen.h", song=song, preserve_loads=True
+            )
             lifted = c, info["headers"][song], info
         c, h, info = lifted
         c_path = pathlib.Path(tmp) / "gen.c"
         c_path.write_text(c, encoding="utf-8")
         c_path.with_suffix(".h").write_text(h, encoding="utf-8")
         ref, io, orig, mask = reference(
-            psid, frames, song, song_mask(psid, info["starts"]), info["overruns"]
+            psid,
+            frames,
+            song,
+            song_mask(psid, info["starts"]),
+            info.get("overruns", ()),
         )
         copies = [f for f, v in info["provenance"]["functions"].items() if v["index"]]
         player = Player(
@@ -525,8 +566,10 @@ def run_tune(psid, frames, song=None, *, lifted=None):
             tmp,
             mask,
             copies,
-            promoted_cells(info),
+            promoted_cells(info, song),
             tables=pointer_tables(info.get("ptr_tables"), psid),
+            driver="memory" in info,
+            memory=info.get("memory"),
         )
         rec = player.run(song, frames, io)
     log = Log(rec, player.sites, player.origins)
@@ -540,7 +583,7 @@ def run_tune(psid, frames, song=None, *, lifted=None):
         "cell_writes": int(kinds[CELL]),
         "sid_writes": int(kinds[SIDW]),
         "song_bytes": int(mask.sum()),
-        "code_cells": info["provenance"]["cells"],
+        "code_cells": info["provenance"].get("cells"),
         "sites": [list(s) for s in player.sites],
     }
     return log, summary, orig, mask

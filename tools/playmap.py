@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from awhbitahl.coverage import CoverageMap
+from deity_informant_evidence.coverage import CoverageMap
 from jennings_handler import playcoverage
 
 

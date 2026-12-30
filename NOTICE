@@ -1,0 +1,17 @@
+Gravity Inversion
+
+tools/c64host and tests/test_c64host_* adapt the C64 host, device model,
+oracle, frame replay and synthetic tests from levytayshun at
+b45f2e77812ea2d573c49b9e32957e98f09a3008.
+https://github.com/anarkiwi/levytayshun
+Josh Bailey and levytayshun contributors, Apache License 2.0.
+
+The host uses the Deity Informant providers for execution evidence and
+instruction semantics. Only the driver interface and read effects are
+included from the C generator.
+
+tools/archive_access.py and the table descriptors in tools/playerlayout.py
+adapt the accessor definitions and array descriptors from deity-informant
+at 1be622dfcde61a932e4444d83b4b88ccbe459191.
+https://github.com/anarkiwi/deity-informant
+Josh Bailey and deity-informant contributors, Apache License 2.0.

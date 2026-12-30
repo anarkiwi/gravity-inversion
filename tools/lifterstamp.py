@@ -15,15 +15,18 @@ import pathlib
 
 #: The packages the lift runs on: ``(distribution, module)``.
 PACKAGES = (
+    ("deity-informant-emitc", "deity_informant_emitc"),
     ("deity-informant", "deity_informant"),
     ("wayward-eagle", "wayward_eagle"),
     ("jennings", "jennings"),
     ("jennings-handler", "jennings_handler"),
-    ("cloudchaymber", "cloudchaymber"),
-    ("awhbitahl", "awhbitahl"),
-    ("darc-cyty", "darc_cyty"),
+    ("deity-informant-ir", "deity_informant_ir"),
+    ("deity-informant-analysis", "deity_informant_analysis"),
+    ("deity-informant-6502", "deity_informant_6502"),
+    ("deity-informant-evidence", "deity_informant_evidence"),
+    ("deity-informant-memory", "deity_informant_memory"),
     ("vagrant-moses", "vagrant_moses"),
-    ("levytayshun", "levytayshun"),
+    (None, "c64host"),
     ("pysidtracker", "pysidtracker"),
 )
 #: The files of a package its identity covers.
@@ -49,7 +52,15 @@ def identity(packages=PACKAGES):
     lines = []
     for dist, module in packages:
         root, sha = digest(module)
-        lines.append(f"{dist} {importlib.metadata.version(dist)} {root} {sha}")
+        try:
+            package = importlib.metadata.distribution(dist) if dist else None
+        except importlib.metadata.PackageNotFoundError:
+            package = None
+        version = "source"
+        if package and pathlib.Path(package.locate_file(module)).resolve() == root:
+            version = package.version
+        name = f"{dist or module} {version}"
+        lines.append(f"{name} {root} {sha}")
     return "".join(f"{line}\n" for line in lines)
 
 

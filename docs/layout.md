@@ -1,8 +1,8 @@
 # Memory layout recovery of a PSID
 
-darc-cyty's `Layout` recovers a program's data layout (tables, records, struct-of-arrays types,
+deity-informant-memory's `Layout` recovers a program's data layout (tables, records, struct-of-arrays types,
 pointers and split address tables) from certified run facts
-([its docs](https://github.com/anarkiwi/darc-cyty/blob/main/docs/extents.md)). The tools here
+([its docs](https://github.com/anarkiwi/deity-informant-memory/blob/main/docs/extents.md)). The tools here
 apply it to a PSID, score it and export the map to Ghidra.
 
 ```bash
@@ -10,8 +10,8 @@ python tools/layout.py SIDFILE [--song N] [--max-cycles C] [--json OUT]
 ```
 
 runs a PSID's init on the reference (`wpcorpus.flat_init`), certifies play's run facts from
-the state it leaves (awhbitahl's `runfacts.certify`, over the calls of its [scope](scope.md)) with the device window (and extra SIDs)
-volatile (`wpcorpus.volatile_of`), takes darc-cyty's layout of them, and prints one line per
+the state it leaves (deity-informant-evidence's `runfacts.certify`, over the calls of its [scope](scope.md)) with the device window (and extra SIDs)
+volatile (`wpcorpus.volatile_of`), takes deity-informant-memory's layout of them, and prints one line per
 region, the conflicts and the region counts by kind (`*` and `(io)`: in a volatile range).
 `tools/layout.song_layout(data, song)` returns the map.
 
@@ -20,9 +20,9 @@ region, the conflicts and the region counts by kind (`*` and `(io)`: in a volati
 `{"regions": [...], "conflicts": []}` (JSON) with `tune` (`init`, `play`, `songs`, `song`),
 `init_halt`, `starts` (the instructions play's certified runs execute) and `accessed` (`[lo, hi]`
 runs of the addresses their accesses reach). Addresses and offsets are integers. Each region
-is darc-cyty's:
+is deity-informant-memory's:
 
-| `kind` | From darc-cyty | Fields |
+| `kind` | From deity-informant-memory | Fields |
 |---|---|---|
 | `pointer` | `pointers`, one per pair | `base`, `size` 2, `targets` (every value its runs take), `index` (`[least, greatest]` index added) |
 | `address_table` | `address_tables` | `base`, `words` (`[[lo, hi]]` offsets of the halves), `pointers`, `stride`, `count`, `extent` and `targets` (the image's entries, where play stores none; else `written`) |

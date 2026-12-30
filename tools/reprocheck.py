@@ -1,6 +1,6 @@
 """Ask every question of a reproduction set, each of its reduced tune, on one or more stacks.
 
-reprocheck.py CONFIG [--stack [LABEL=]CMD | --awhbitahl DIR]...: one line per property and
+reprocheck.py CONFIG [--stack [LABEL=]CMD | --evidence DIR]...: one line per property and
 stack, ``present``, ``absent`` or ``unasked`` with the seconds taken; exits 0 only where every
 property not marked informational is absent on every stack (docs/reduce.md).
 """
@@ -13,7 +13,7 @@ import shlex
 import subprocess
 import sys
 
-#: The command that runs Python on an awhbitahl checkout, as ``--stack`` takes it.
+#: The command that runs Python on an evidence checkout, as ``--stack`` takes it.
 AWSTACK = f"sh {pathlib.Path(__file__).with_name('awstack.sh')} {{}} python3"
 
 
@@ -59,10 +59,10 @@ def main(argv=None):
     p.add_argument(
         "--stack", action="append", default=[], help="[LABEL=]command running python"
     )
-    p.add_argument("--awhbitahl", action="append", default=[], type=pathlib.Path)
+    p.add_argument("--evidence", action="append", default=[], type=pathlib.Path)
     p.add_argument("--label", default="", help="prefix of each line")
     args = p.parse_args(argv)
-    for build in args.awhbitahl:
+    for build in args.evidence:
         build = build.resolve()
         args.stack.append(f"{build.name}={AWSTACK.format(shlex.quote(str(build)))}")
     if not args.stack:

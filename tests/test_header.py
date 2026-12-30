@@ -9,6 +9,7 @@ TUNES = sorted(p.parent.name for p in (constructs.ROOT / "tunes").glob("*/gen_*.
 
 
 @pytest.mark.parametrize("tune", TUNES)
+@pytest.mark.local_library
 def test_generator_cli(tune, tmp_path):
     """The CLI writes the header generated from the tune's PSID, with the build's ACME labels
     where it assembles them."""

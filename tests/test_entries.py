@@ -4,7 +4,7 @@ that looks like a jump into an instruction.
 """
 
 import pytest
-from awhbitahl import runfacts
+from deity_informant_evidence import runfacts
 from jennings.acme import assemble
 from vagrant_moses.memmap import VOLATILE
 

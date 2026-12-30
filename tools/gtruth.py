@@ -15,7 +15,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from cloudchaymber.isa import OPCODES
+from deity_informant_6502.isa import OPCODES
 from tqdm import tqdm
 
 # pylint: disable=wrong-import-position

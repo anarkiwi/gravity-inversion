@@ -15,6 +15,8 @@ import gtruth
 import sidreloc
 import vtools
 
+pytestmark = pytest.mark.local_library
+
 SONGS = [f"{gtruth.EXAMPLES}/{s}.sng" for s in ("consultant", "dojo")]
 
 

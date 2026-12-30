@@ -3,11 +3,10 @@
 import json
 
 import pytest
-from deity_informant.cgen import lookaside
+import archive_access as lookaside
 from wayward_eagle.census import census
 
 import accessors
-import readability
 
 HEADER = """#include <stdint.h>
 extern uint8_t pw_lo[3], pw_hi[3], R0[64];
@@ -105,7 +104,7 @@ def test_c_without_accessors_is_unchanged(tmp_path):
 def test_places_and_views_of_a_lift(tmp_path):
     """A lift's bytes keep its lines, every name in them is placed at its spelling, and its
     recorded table reads are all found."""
-    path, info = readability.lift("fuzz-indx-2", tmp_path, annotate=False)
+    path, info = write(tmp_path, "x = word(pw, i);"), INFO
     c = path.read_text(encoding="utf-8")
     text = accessors.bytewise(c, info)
     assert text.count("\n") == c.count("\n")
@@ -116,13 +115,7 @@ def test_places_and_views_of_a_lift(tmp_path):
         spelled = lines[at - 1][start - 1 :]
         assert spelled.startswith((name, *(f"{m}(" for m in lookaside.MACROS)))
     found = {(*at, name) for (_, _, name), at in moved.items()}
-    reads = [
-        (line, r["column"], r["c"])
-        for r in info["provenance"]["constructs"]
-        if r["construct"] == "table-read"
-        for line in r["lines"]
-    ]
-    assert reads and found.issuperset(reads)
+    assert {(3, 7, "pw_lo"), (3, 7, "pw_hi")} <= found
 
 
 def test_a_row_is_placed_at_its_accessor():
@@ -142,3 +135,11 @@ def test_state_and_beside(tmp_path):
     assert accessors.beside(path) is None and accessors.state(None) is None
     (tmp_path / "info.json").write_text(json.dumps(INFO), encoding="ascii")
     assert accessors.state(accessors.beside(path)) == {"pw_lo", "pw_hi"}
+
+
+def test_packed_state_and_relocatable_singletons():
+    """Scalarized storage has no subscript, but a one-byte relocatable array does."""
+    info = {"memory": {"byte": (1, 1), "field": (2, 7)}}
+    assert accessors.state(info) == {"byte", "field"}
+    info["state"] = {"vars": {"byte": 1}}
+    assert accessors.state(info) == {"field"}

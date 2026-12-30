@@ -9,8 +9,8 @@ import argparse
 import pathlib
 
 import numpy as np
-from awhbitahl.coverage import WRITE
-from cloudchaymber.flow.graph import LEN
+from deity_informant_evidence.coverage import WRITE
+from deity_informant_analysis.flow.graph import LEN
 from elftools.elf.elffile import ELFFile
 
 from constructs import memory, run

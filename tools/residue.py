@@ -17,10 +17,9 @@ from collections import Counter
 from typing import NamedTuple
 
 import numpy as np
-from awhbitahl.coverage import EXEC, WRITE
-from cloudchaymber.flow.graph import LEN, instruction_bytes
-from cloudchaymber.isa import OPCODES
-from cloudchaymber.masks import runs
+from deity_informant_evidence.coverage import EXEC, WRITE
+from deity_informant_6502.isa import OPCODES
+from deity_informant_analysis.flow.graph import LEN, instruction_bytes
 from jennings.acme import assemble
 from wayward_eagle.census import COMPARE
 from pypsid import parse_sid_header
@@ -57,22 +56,20 @@ OUT = ROOT / "out" / "residue"
 MANIFEST = ROOT / "tests" / "residue_manifest.json"
 PINS = (
     "deity-informant",
+    "deity-informant-emitc",
     "jennings-handler",
     "vagrant-moses",
-    "levytayshun",
     "jennings",
-    "cloudchaymber",
-    "awhbitahl",
+    "deity-informant-6502",
+    "deity-informant-analysis",
+    "deity-informant-memory",
+    "deity-informant-ir",
+    "deity-informant-evidence",
     "pysidtracker",
 )
 DISPATCH = frozenset(("rd", "wr", "oob_rd", "oob_wr", "codechk", "cgen_rd"))
 MACHINE_ORGS = ("CODE_ORG", "IMG_ORG")
 IO = (memmap.IO_BASE, memmap.IO_LAST + 1)
-INIT_TABLES = {
-    "CGEN_IO_N": "I/O writes",
-    "CGEN_LIT_N": "literal bytes",
-    "CGEN_CP_N": "block copies",
-}
 BRANCHES = frozenset(op for op, (_, mode) in OPCODES.items() if mode == "rel")
 RTS = OPCODE["RTS", "impl"]
 ADDRESS_OPS = frozenset(("+", "-", "|", "&", ">>", "<<"))
@@ -133,6 +130,8 @@ class Lift(NamedTuple):
     unit: cflow.Unit
     defs: dict
     voice_stores: frozenset = frozenset()
+    held_sites: tuple = ()
+    init_writes: int = 0
 
 
 def generate(psid, out):
@@ -145,6 +144,7 @@ def generate(psid, out):
     (out / "gen.c").write_text(c, encoding="utf-8")
     (out / "gen.h").write_text(h, encoding="utf-8")
     defs, _ = cflow.parse_header(h)
+    defs.update(emission.bounds(info))
     tree = costs.ast(out / "gen.c", [out, DRIVER])
     return Lift(
         psid,
@@ -155,6 +155,8 @@ def generate(psid, out):
         cflow.Unit(c, tree, cflow.regions(defs)),
         defs,
         emission.voice_stores(keep),
+        tuple(emission.held_sites(keep["facts"], info)),
+        emission.io_writes(keep, info),
     )
 
 
@@ -174,7 +176,9 @@ class Census:  # pylint: disable=too-many-instance-attributes
     def __init__(self, lf, tune=None):
         self.lf, self.tune, self.info = lf, tune, lf.info
         self.unit, self.defs = lf.unit, lf.defs
-        self.constructs = lf.info["provenance"].get("constructs", ())
+        self.constructs = (
+            tuple(lf.info["provenance"].get("constructs", ())) + lf.held_sites
+        )
         self.load, self.init, self.play, image = psid_parts(lf.psid)
         self.image = memory(lf.psid)
         self.inside = np.zeros(0x10000, bool)
@@ -190,10 +194,7 @@ class Census:  # pylint: disable=too-many-instance-attributes
             for n, d in costs.functions(lf.tree)
             if n in self.entry
         }
-        self.held = [
-            (a, self.defs[f"{a}_ORG"], self.defs[f"{a}_LEN"])
-            for a in cflow.header_list(lf.header, "CGEN_ARRAYS")
-        ]
+        self.held = emission.held_arrays(self.info, lf.header, self.defs)
         self.blocks = {
             f"B{b}": (k["org"], k["len"], k["padding"])
             for b, k in self.info.get("blocks", {}).items()
@@ -213,7 +214,11 @@ class Census:  # pylint: disable=too-many-instance-attributes
         node = cflow.strip(node, WRAPS)
         kind = node.get("kind")
         if kind == "DeclRefExpr":
-            org = self.defs.get(f"{node['referencedDecl']['name']}_ORG")
+            name = node["referencedDecl"]["name"]
+            if name in self.info.get("memory", {}):
+                org = self.info["memory"][name][0]
+            else:
+                org = self.defs.get(f"{name}_ORG")
             return None if org is None else (org, org)
         if kind == "BinaryOperator" and node["opcode"] in ("+", "-"):
             a, b = node["inner"]
@@ -251,8 +256,18 @@ class Census:  # pylint: disable=too-many-instance-attributes
         if p is None:
             return []
         i = cflow.interval(node["inner"][1])
-        lo, hi = self._within(p[0], p[0] + i[0], p[1] + i[1])
         what = cflow.norm(self.unit.src(node["inner"][0])).strip("()")
+        if what in self.info.get("memory", {}):
+            org, end = self.info["memory"][what]
+            step = self.info.get("strides", {}).get(what, 1)
+            lo, hi = max(org, p[0] + i[0] * step), min(end, p[1] + i[1] * step)
+            if points := self.info.get("indices", {}).get(what):
+                start, stop = max(0, i[0]), min(len(points) - 1, i[1])
+                if start > stop:
+                    return []
+                lo, hi = points[start], points[stop]
+        else:
+            lo, hi = self._within(p[0], p[0] + i[0], p[1] + i[1])
         par = self.unit.parent.get(node["id"], {})
         lhs = par.get("inner", [{}])[0].get("id") == node["id"]
         store = lhs and (
@@ -273,6 +288,8 @@ class Census:  # pylint: disable=too-many-instance-attributes
     def _call(self, fn, node):
         name = costs.callee(node)
         args = node["inner"][1:]
+        if helper := emission.indexed(name, args, self.info):
+            return [Access(fn, name, *helper)]
         if csyntax.numbered(name or "", costs.CHECKED) and len(args) == 2:
             p, y = cflow.interval(args[0]), cflow.interval(args[1])
             span = self.defs[f"{name[2:]}_ORG"], self.defs[f"{name[2:]}_LEN"]
@@ -312,28 +329,13 @@ class Census:  # pylint: disable=too-many-instance-attributes
         )
         return ", ".join(who) or "no access"
 
-    def _held_mask(self):
+    def _held_mask(self, include_objects=False):
         """{array: bool mask of its bytes}."""
-        out = {}
-        for name, org, n in self.held:
-            m = np.zeros(0x10000, bool)
-            m[org : org + n] = True
-            for _, _, padding in self.blocks.values():
-                for lo, hi in padding:
-                    m[lo : hi + 1] = False
-            out[name] = m
-        return out
+        return emission.held_masks(self.info, self.held, self.blocks, include_objects)
 
     def _table_regions(self):
         """Physical bounds for arrays and aliases, and row spans from their first row."""
-        out = self.unit.regs.copy()
-        for name, view in self.info.get("access_aliases", {}).items():
-            if view["indexed"] and view["region"] in self.unit.regs:
-                out[name] = self.unit.regs[view["region"]]
-        for name, row in self.info.get("rows", {}).items():
-            org = self.unit.regs[row["array"]][0] + row["offset"]
-            out[name] = org, 0x10000 - org
-        return out
+        return emission.table_regions(self.info, self.held, self.unit.regs)
 
     @functools.cached_property
     def post_init(self):
@@ -353,7 +355,17 @@ class Census:  # pylint: disable=too-many-instance-attributes
             self.image, (cov.flags & EXEC) != 0
         )
 
-    def held_bytes(self):
+    def logical_gaps(self):
+        """Original address skips including fields packed without physical gaps."""
+        return emission.hull_gaps(
+            self.constructs,
+            self._table_regions(),
+            self._held_mask(),
+            Site,
+            logical=True,
+        )
+
+    def held_bytes(self, include_objects=False):
         """code-as-data: instruction bytes held in a data array; unwritten-held: bytes held
         outside the image that init does not write and no store of the C may reach."""
         cov = self._init_cov()
@@ -364,35 +376,19 @@ class Census:  # pylint: disable=too-many-instance-attributes
                 stored[a.lo : a.hi + 1] = True
         unwritten = ~self.inside & ~((cov.flags & WRITE) != 0) & ~stored
         unwritten[IO[0] : IO[1]] = False
-        out = []
-        masks = self._held_mask()
-        for name, m in masks.items():
-            for kind, mask in (
-                ("code-as-data", m & code),
-                ("unwritten-held", m & unwritten),
-            ):
-                cause = {}
-                for lo, n in runs(mask):
-                    hi = lo + n - 1
-                    cause.setdefault(self._readers(lo, hi), []).append((lo, hi))
-                for who, rs in cause.items():
-                    n = sum(hi - lo + 1 for lo, hi in rs)
-                    spans = ", ".join(
-                        f"${lo:04X}" if lo == hi else f"${lo:04X}-${hi:04X}"
-                        for lo, hi in rs
-                    )
-                    out.append(Site(kind, rs[0][0], f"{name} {spans} ({n} B): {who}"))
-        return out + emission.hull_gaps(
-            self.constructs, self._table_regions(), masks, Site
+        masks = self._held_mask(include_objects)
+        out = emission.overlaps(masks, code, unwritten, self._readers, Site)
+        projected = set(self.info.get("windows", {})) | set(
+            self.info.get("state", {}).get("fields", {})
         )
+        records = (
+            r for r in self.constructs if include_objects or r.get("c") not in projected
+        )
+        return out + emission.hull_gaps(records, self._table_regions(), masks, Site)
 
     def replayed_init(self):
         """Init's effect replayed from tables instead of translated."""
-        return [
-            Site("replayed-init", self.init, f"{self.defs[k]} {what}")
-            for k, what in INIT_TABLES.items()
-            if self.defs.get(k)
-        ]
+        return emission.replayed_init(self.lf, self.init, Site)
 
     def cells(self):
         """[Cell] of each promoted variable on a byte of one of the lift's instructions."""
@@ -404,7 +400,11 @@ class Census:  # pylint: disable=too-many-instance-attributes
                     owner[a] = s
             reached = self._var_cases()
             out = []
-            for lv, a in sorted(self.info["state"]["vars"].items(), key=lambda x: x[1]):
+            state = self.info.get("state", {})
+            addresses = dict(state.get("vars", {}))
+            for name, points in state.get("fields", {}).items():
+                addresses.update((f"{name}[{i}]", a) for i, a in enumerate(points))
+            for lv, a in sorted(addresses.items(), key=lambda x: x[1]):
                 if a in owner:
                     s = owner[a]
                     role = cell_role(a, s, *OPCODES[int(mem[s])])
@@ -582,7 +582,7 @@ class Census:  # pylint: disable=too-many-instance-attributes
         jumps = {int(k): set(v) for k, v in self.info["jumps"].items()}
         cand = [
             p
-            for p in self.info["provenance"]["switches"]
+            for p in self.info["provenance"].get("switches", jumps)
             if p in jumps and cases <= jumps[p]
         ]
         if not cand:
@@ -674,21 +674,8 @@ class Census:  # pylint: disable=too-many-instance-attributes
         return list(out.values())
 
     def gotos(self):
-        """Gotos beyond the construct map's, by their machine-code edges (an edge neither end
-        of which is an original instruction is none; one with no source is at its target).
-        """
-        gotos = {
-            tuple(e) for e in self.info["provenance"]["gotos"] if e != [None, None]
-        }
-        out = [
-            (
-                Site("goto", b, f"goto ${b:04X} from no instruction")
-                if a is None
-                else Site("goto", a, f"goto ${b:04X}")
-            )
-            for a, b in gotos - self._mapped_gotos()
-        ]
-        return sorted(out)
+        """Machine edges and source-labelled transfers beyond the construct map."""
+        return emission.gotos(self.info["provenance"], self._mapped_gotos(), Site)
 
     def stray_functions(self):
         """Functions for no procedure nor shared tail of the original."""
@@ -755,7 +742,9 @@ class Census:  # pylint: disable=too-many-instance-attributes
         bounds test before a dispatcher as address-dispatch)."""
         starts = set(self.info["starts"])
         opcode_cells = {
-            lv for lv, a in self.info["state"]["vars"].items() if a in starts
+            lv
+            for lv, a in self.info.get("state", {}).get("vars", {}).items()
+            if a in starts
         }
         flags = self._flag_cells()
         prov = self.info["provenance"]["functions"]
@@ -769,7 +758,7 @@ class Census:  # pylint: disable=too-many-instance-attributes
                     cells = sorted(names & opcode_cells)
                     if cells and not set(cells) <= flags:
                         cell = next(c for c in cells if c not in flags)
-                        a = self.info["state"]["vars"][cell]
+                        a = self.info.get("state", {}).get("vars", {})[cell]
                         out.append(
                             Site("extra-decisions", a, f"opcode cell {cell} tested")
                         )
@@ -799,7 +788,7 @@ class Census:  # pylint: disable=too-many-instance-attributes
         the C takes as the program's, a trap the rest."""
         valued = {
             int(a)
-            for a, o in self.info["state"].get("opcodes", {}).items()
+            for a, o in self.info.get("state", {}).get("opcodes", {}).items()
             if o.get("values")
         }
         guarded = [
@@ -810,7 +799,7 @@ class Census:  # pylint: disable=too-many-instance-attributes
         ]
         return {
             lv
-            for lv, a in self.info["state"]["vars"].items()
+            for lv, a in self.info.get("state", {}).get("vars", {}).items()
             if a in valued or any(lo <= a <= hi for lo, hi in guarded)
         }
 
@@ -856,10 +845,12 @@ def target(name, out=OUT):
     return pathlib.Path(name).read_bytes(), None, out
 
 
-def census(name, out=OUT, cells=False):
+def census(name, out=OUT, cells=False, storage=False):
     """Sorted residue sites of a target (`cells`: its instruction-byte cells, counted)."""
     psid, tune, where = target(name, out)
     c = Census(generate(psid, where), tune)
+    if storage:
+        return c.held_bytes(include_objects=True)
     return c.counted() if cells else c.sites()
 
 
@@ -878,17 +869,18 @@ def by_kind(sites):
     return out
 
 
-def run_all(names, jobs, out=OUT, cells=False):
+def run_all(names, jobs, out=OUT, cells=False, storage=False):
     """{name: census(name, out, cells)} of targets, `jobs` at a time."""
     if jobs <= 1 or len(names) == 1:
         return {
-            n: census(n, out, cells) for n in tqdm(names, desc="residue", unit="lift")
+            n: census(n, out, cells, storage)
+            for n in tqdm(names, desc="residue", unit="lift")
         }
     found = {}
     with concurrent.futures.ProcessPoolExecutor(
         jobs, multiprocessing.get_context("forkserver")
     ) as ex, tqdm(total=len(names), desc="residue", unit="lift") as progress:
-        futs = {ex.submit(census, n, out, cells): n for n in names}
+        futs = {ex.submit(census, n, out, cells, storage): n for n in names}
         for f in concurrent.futures.as_completed(futs):
             found[futs[f]] = f.result()
             progress.update()
@@ -954,6 +946,11 @@ def main(argv=None):
     ap.add_argument("targets", nargs="*", help="tune, fuzz-<style>-<seed> or PSID")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--kind", action="append", choices=KINDS + (GUARD,), default=[])
+    ap.add_argument(
+        "--storage",
+        action="store_true",
+        help="include instance fields and per-state objects in storage checks",
+    )
     ap.add_argument("--write-manifest", action="store_true", help="every tune and fuzz")
     ap.add_argument(
         "--cells", action="store_true", help="instruction-byte cells and their kind"
@@ -964,7 +961,11 @@ def main(argv=None):
     names = args.targets or (list(TUNES + FUZZ) if args.write_manifest else [])
     if not names:
         ap.error("no targets")
-    found = run_all(names, args.jobs, args.out, args.cells and not args.write_manifest)
+    if args.storage and (args.write_manifest or args.cells):
+        ap.error("--storage needs a standalone report")
+    found = run_all(
+        names, args.jobs, args.out, args.cells and not args.write_manifest, args.storage
+    )
     if args.cells and not args.write_manifest:
         for n, rows in found.items():
             print(f"{n}:", Counter(w for _, w in rows))

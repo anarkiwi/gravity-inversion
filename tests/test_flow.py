@@ -146,6 +146,19 @@ KINDS = {
 }
 
 
+def test_feedback_layout_keeps_parallel_dependencies(tmp_path):
+    """A feedback loop cannot have a consistent left-to-right node ranking."""
+    g = _g([("a", "b", "value"), ("a", "b", "address")], KINDS)
+    assert "rankdir=LR;" in flowgraph.dot(g)
+    g.add_edge("b", "a", kind="control", weight=1)
+    text = flowgraph.dot(g)
+    assert "layout=sfdp" in text
+    flowgraph.render(tmp_path / "feedback.dot", text, "svg")
+    svg = (tmp_path / "feedback.svg").read_text(encoding="utf-8")
+    assert svg.count('class="edge"') == 3
+    assert svg.count('class="node"') == len(KINDS)
+
+
 def test_classes_merge_voice_copies():
     """Copies feeding the same register of different voices share a class; a copy feeding
     another register does not."""
@@ -202,12 +215,14 @@ def test_contractions():
     assert [flowsegment.role(regs, n) for n in regs] == ["sid+15", "voice+0", "sid"]
 
 
+@pytest.mark.local_library
 def test_tune_path():
     """A fixture name resolves under fixtures/, anything else under HVSC."""
     assert condition.tune_path("Emomyst.sid").parent.name == "fixtures"
     assert condition.tune_path("DEMOS/x.sid") == condition.HVSC / "DEMOS/x.sid"
 
 
+@pytest.mark.local_library
 def test_main(tmp_path, capsys):
     """Lift SID-Wizard without residual dispatch and render both graph views."""
     out = tmp_path / "condition"

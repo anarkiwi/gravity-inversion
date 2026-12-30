@@ -17,7 +17,7 @@ from tqdm import tqdm
 
 import corpusequiv
 import wpcorpus
-from awhbitahl import trace
+from deity_informant_evidence import trace
 from deity_informant import wholeprog
 
 

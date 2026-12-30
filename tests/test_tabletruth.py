@@ -9,7 +9,8 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from darc_cyty import extents
+from deity_informant_memory.extents import label
+from deity_informant.memory_adapter import extents
 
 import tablesources
 import tabletruth
@@ -81,6 +82,7 @@ def test_truth_is_the_image(tune):
 
 
 @pytest.mark.parametrize("tune", [t for t in TUNES if t in tabletruth.SOURCES])
+@pytest.mark.local_library
 def test_truth_rebuilds(tune):
     """The committed truth is what its source gives."""
     assert tabletruth.build(tune) == _truth(tune)
@@ -88,6 +90,7 @@ def test_truth_rebuilds(tune):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("tune,start", _tables())
+@pytest.mark.local_library
 def test_table_extent(tune, start):
     """A table play's indexed accesses reach is one object spanning exactly it."""
     v = tabletruth.verdicts(_truth(tune), _layout(tune))
@@ -100,12 +103,12 @@ def test_table_extent(tune, start):
     "tune",
     [pytest.param(t, marks=pytest.mark.xdist_group(f"layout-{t}")) for t in TUNES],
 )
+@pytest.mark.local_library
 def test_overruns(tune, kind, request):
     """No overrun inside its true table, no unreported read past one, and every overrun's
     reach covering the bytes it reads, their kinds the truth's."""
     if (tune, kind) in KNOWN_OVERRUNS:
         request.applymarker(pytest.mark.xfail(strict=True))
-    from darc_cyty.extents import label  # pylint: disable=import-outside-toplevel
 
     got = dict(
         zip(
@@ -257,6 +260,7 @@ def _ghouls_psid():
     return bytearray(path.read_bytes())
 
 
+@pytest.mark.local_library
 def test_follin_checks_refute_a_changed_image():
     """The ghouls declaration's checks fail where the image no longer bears it out: a note
     off the equal-tempered scale, a command handler on a BRK, an effect list naming no voice
@@ -279,6 +283,7 @@ def test_follin_checks_refute_a_changed_image():
     assert {notes + 40, lo + 3, first, lo} <= bad
 
 
+@pytest.mark.local_library
 def test_finish_compares_all_but_state():
     """A byte the library holds otherwise than the image is a mismatch unless it is a
     variable's, and explicit groups replace the adjacency guess."""
@@ -309,6 +314,7 @@ def _main_ghouls(cmd, out):
     return json.loads((out / "ghouls.json").read_text(encoding="utf-8"))
 
 
+@pytest.mark.local_library
 def test_main_builds_into_a_directory(tmp_path):
     """``build --out`` writes the truth the committed one is."""
     _ghouls_psid()

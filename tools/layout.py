@@ -1,7 +1,9 @@
-"""The memory layout of a PSID tune's play routine, from darc-cyty (see ``docs/layout.md``).
+"""The memory layout of a PSID tune's play routine, from deity-informant-memory (see
+``docs/layout.md``).
 
 ``python tools/layout.py SIDFILE [--song N] [--max-cycles C] [--json OUT]``: init on the
-reference, play's run facts certified from the state it leaves (awhbitahl), darc-cyty's
+reference, play's run facts certified from the state it leaves (deity_informant_evidence),
+deity-informant-memory's
 layout of them, and the map of its regions.
 """
 
@@ -17,8 +19,8 @@ import sys  # noqa: E402
 from collections import Counter  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from cloudchaymber.masks import mask, runs, within  # noqa: E402
-from darc_cyty import extents  # noqa: E402
+from deity_informant_analysis.masks import mask, runs, within  # noqa: E402
+from deity_informant.memory_adapter import extents  # noqa: E402
 
 import runscope  # noqa: E402
 from smclabel import sidfile  # noqa: E402
@@ -26,7 +28,7 @@ from wpcorpus import flat_init, header, volatile_of  # noqa: E402
 
 
 def _site_pc(label):
-    """The instruction address of a darc-cyty site label (``R$100C``, ``W$101A``)."""
+    """The instruction address of a deity-informant-memory site label (``R$100C``, ``W$101A``)."""
     return int(label.split("$")[1], 16)
 
 
@@ -35,7 +37,8 @@ def _evidence(pcs, kind="ea"):
 
 
 def _sites(dc):
-    """``{base: {pc}}``: the instructions of the sites of darc-cyty's tables, by base."""
+    """``{base: {pc}}``: the instructions of the sites of deity-informant-memory's tables, by
+    base."""
     out = {}
     for o in dc["objects"]:
         for t in o["tables"]:
@@ -44,7 +47,8 @@ def _sites(dc):
 
 
 def pointers(dc):
-    """``pointer`` regions of darc-cyty's ``pointers``: one per pointer pair, the targets its
+    """``pointer`` regions of deity-informant-memory's ``pointers``: one per pointer pair, the
+    targets its
     certified runs take over every access through it and the index range they add."""
     by = {}
     for p in dc["pointers"]:
@@ -75,7 +79,8 @@ def pointers(dc):
 
 
 def address_tables(dc, image, stored):
-    """``address_table`` regions of darc-cyty's ``address_tables``: the entries at the index
+    """``address_table`` regions of deity-informant-memory's ``address_tables``: the entries at
+    the index
     values the certified runs take at the low half, the image's ``targets`` where play stores
     no entry byte."""
     out, sites = [], _sites(dc)
@@ -103,7 +108,7 @@ def address_tables(dc, image, stored):
 
 
 def tables(dc):
-    """``record`` (several fields) or ``array`` regions of darc-cyty's tables."""
+    """``record`` (several fields) or ``array`` regions of deity-informant-memory's tables."""
     out = []
     for o in dc["objects"]:
         for t in o["tables"]:
@@ -125,7 +130,8 @@ def tables(dc):
 
 
 def parallel(dc):
-    """``parallel_array`` regions of darc-cyty's ``types`` of several fields: arrays one index
+    """``parallel_array`` regions of deity-informant-memory's ``types`` of several fields: arrays
+    one index
     reaches together (a struct of arrays), with the word pairs among them."""
     out, sites = [], _sites(dc)
     for t in dc["types"]:
@@ -150,7 +156,7 @@ def parallel(dc):
 
 
 def regions(dc, image, stored, volatile):
-    """The map's regions of darc-cyty layout JSON ``dc``, those in a ``volatile`` range
+    """The map's regions of deity-informant-memory layout JSON ``dc``, those in a ``volatile`` range
     marked ``io``."""
     out = address_tables(dc, image, stored) + pointers(dc) + parallel(dc) + tables(dc)
     for r in out:
@@ -160,7 +166,8 @@ def regions(dc, image, stored, volatile):
 
 
 def song_layout(data, song=1, max_cycles=2_000_000, scope=None):
-    """The layout map of a PSID file's play routine for ``song``: darc-cyty's layout of play's
+    """The layout map of a PSID file's play routine for ``song``: deity-informant-memory's layout
+    of play's
     certified run facts from the state init leaves over ``scope`` (a
     :class:`runscope.Asked`), as ``regions``, with the ``tune`` header fields, the ``scope``
     held, the init's ``init_halt``, and play's executed ``starts`` and ``accessed`` addresses.
@@ -174,7 +181,9 @@ def song_layout(data, song=1, max_cycles=2_000_000, scope=None):
     held = runscope.held(scope, [(data, song - 1)])
     facts = runscope.certify([mem], play, vol, held)
     dc = extents.layout(facts, [mem], [play], vol, None, {}).json()
-    stored = mask(at=[a for (_, st), at in facts.accesses.items() if st for a in at])
+    stored = mask(
+        at=[a for (_, st), at in facts.accesses.items() if st for a in at], size=65536
+    )
     tune = {k: hdr[k] for k in ("init", "play", "songs")} | {"song": song}
     return {
         "regions": regions(dc, mem, stored, vol),
@@ -189,7 +198,7 @@ def song_layout(data, song=1, max_cycles=2_000_000, scope=None):
 
 def accessed(facts):
     """Maximal ``[lo, hi]`` runs of the addresses play's certified accesses reach."""
-    at = mask(at=[a for at in facts.accesses.values() for a in at])
+    at = mask(at=[a for at in facts.accesses.values() for a in at], size=65536)
     return [[lo, lo + n - 1] for lo, n in runs(at)]
 
 

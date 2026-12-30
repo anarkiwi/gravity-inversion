@@ -9,12 +9,12 @@ import argparse
 import sys
 from pathlib import Path
 
-from awhbitahl import provenance, runfacts
-from deity_informant.cgen import harness
+from deity_informant_evidence import provenance, runfacts
+from deity_informant.cgen import Translation, harness
 from deity_informant.cgen.__main__ import addr_range
 from pysidtracker.image import SidImage
 from vagrant_moses.memmap import VOLATILE
-from levytayshun.devices import MODEL
+from c64host.devices import MODEL
 
 
 def program(data):
@@ -29,7 +29,8 @@ def program(data):
 
 
 def start_states(image, entries, volatile, calls):
-    """The :class:`~awhbitahl.provenance.State` init (the first of `entries`) leaves on
+    """The :class:`~deity_informant_evidence.provenance.State` init (the first of `entries`)
+    leaves on
     `image` for the one argument `calls` give it (0 where they give none)."""
     accs = sorted({a for name, a in calls if name == "init"})
     if len(accs) > 1:
@@ -76,16 +77,20 @@ def main(argv=None):
             volatile,
             calls,
             out / Path(args.file).stem,
-            init="init",
             sensitive=args.sensitive,
-            loaded=loaded,
-            states=states,
-            proof=(
-                runfacts.certify([s.memory for s in states], entries[1][0], volatile)
-                if args.proof
-                else None
+            translation=Translation(
+                prologue="init",
+                loaded=loaded,
+                states=states,
+                proof=(
+                    runfacts.certify(
+                        [s.memory for s in states], entries[1][0], volatile
+                    )
+                    if args.proof
+                    else None
+                ),
+                devices=MODEL,
             ),
-            devices=MODEL,
         )
     except ValueError as e:
         raise SystemExit(str(e)) from e

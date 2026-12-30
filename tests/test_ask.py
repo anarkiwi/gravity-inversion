@@ -1,5 +1,6 @@
 """Tests for tools/ask.py and tools/reprocheck.py on test_reduce's synthetic sequencer, and on
-stand-in synth results for the questions that read what the installed awhbitahl lacks.
+stand-in synth results for the questions that read what the installed deity_informant_evidence
+lacks.
 """
 
 import json
@@ -9,7 +10,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-from awhbitahl import runfacts, synth
+from deity_informant_evidence import runfacts, synth
 
 import ask
 import reprocheck
