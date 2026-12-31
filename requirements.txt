@@ -13,9 +13,9 @@ pylibresidfp==0.6.2
 pysidtracker[survey]==0.81.0
 pyfixturecache==0.1.0
 pygoattracker==0.16.0
-deity-informant-emitc==0.2.10
+deity-informant-emitc==0.2.11
 pycparser==3.12
-deity-informant==0.105.0
+deity-informant==0.105.1
 vagrant-moses[cpu]==0.71.0
 tqdm==4.70.2
 pebble==5.2.3
