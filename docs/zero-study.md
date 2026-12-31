@@ -8,7 +8,7 @@ from the same catalog. Both manifests use seed 1, fold 0 of 5, detected
 tables, 100 calls and a 300-second timeout. Only the deity-informant digest
 differs between the lifter stamps.
 
-For declarations that the printer would zero, query Wayward Eagle's
+For declarations that the printer would zero, query c-clearly's
 statement-list CFG for liveness immediately after the declaration. Skip
 the synthetic initializer when the local is dead there. Keep conservative
 initialization for qualified, addressed, storage-class and non-scalar
@@ -59,7 +59,7 @@ python tools/attribute.py /prior/lift-F out/base.json -j 16
 python tools/attribute.py out/U out/candidate.json -j 16
 ```
 
-The original graph reports used a prerelease of wayward-eagle 0.8.0.
+The original graph reports used a prerelease of [c-clearly v0.8.0](https://github.com/anarkiwi/c-clearly/tree/v0.8.0).
 Lifting and Stoneburner scoring used the pinned 0.7.5 release.
 
 The additional host GCC check with `-DCGEN_HOST -O1 -Wall -Wextra -Werror`

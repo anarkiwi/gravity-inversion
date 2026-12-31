@@ -12,7 +12,7 @@ Its test set is fold 0, previously used for development in the
 and family names for overlap. It includes empty cases and fails on missing
 lifts.
 
-Wayward Eagle 0.9.0 follows reaching definitions from indexed reads to
+[c-clearly v0.9.0](https://github.com/anarkiwi/c-clearly/tree/v0.9.0) follows reaching definitions from indexed reads to
 candidate persistent storage. Group witnesses within each function by
 declaration and stable subscript. Each witness records load, lookup,
 advance, stride and any sentinel branches. Several lookups can share

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey).
+# Adapted from anarkiwi/c-clearly (Josh Bailey).
 """Command line for the SID analyses of generated C."""
 
 import argparse
@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 
 from sidanalysis import recurrences, sidstate, sidtaint
 

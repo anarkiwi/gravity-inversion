@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey) for the recovery pipeline.
+# Adapted from anarkiwi/c-clearly (Josh Bailey) for the recovery pipeline.
 """Opt-in C reductions grounded in cursor inventory and local liveness."""
 
 from pycparser import c_ast as c
 
-from wayward_eagle.c import query as q
-from wayward_eagle.cursors import source_span as _span, source_text, constant_value
+from c_clearly.c import query as q
+from c_clearly.cursors import source_span as _span, source_text, constant_value
 from recovery.inventory import inventory
 
 

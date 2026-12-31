@@ -18,7 +18,7 @@ import sys
 
 from packaging.requirements import Requirement
 from tqdm import tqdm
-from wayward_eagle.census import COGNITIVE, census
+from c_clearly.census import COGNITIVE, census
 
 import accessors
 import ghidra_types

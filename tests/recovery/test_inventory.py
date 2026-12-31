@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey) for the recovery pipeline.
+# Adapted from anarkiwi/c-clearly (Josh Bailey) for the recovery pipeline.
 """Cross-function cursor inventory over independently constructed C examples."""
 
 import pytest
 
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 from recovery.inventory import inventory
 
 

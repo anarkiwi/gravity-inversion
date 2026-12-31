@@ -3,8 +3,8 @@
 from collections import Counter, defaultdict, deque
 
 from pycparser import c_ast as c
-from wayward_eagle.c import query as q
-from wayward_eagle.cursors import (
+from c_clearly.c import query as q
+from c_clearly.cursors import (
     CursorIndex,
     constant_value,
     has_path,

@@ -12,7 +12,7 @@ import tomllib
 
 from tqdm import tqdm
 
-from wayward_eagle.adapter import adapter
+from c_clearly.adapter import adapter
 
 
 def metrics(gi):

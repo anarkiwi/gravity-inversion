@@ -4,7 +4,7 @@ from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from wayward_eagle.census import census
+from c_clearly.census import census
 
 import accessors
 from recovery import (

@@ -5,7 +5,7 @@ reading a stream or table. A loop index can look similar while lasting
 only one call. These counts refer to update sites, keyed by case,
 function, cell and original line in the frozen math16-test lifts.
 
-The experimental Wayward Eagle inventory retained all 30 advance sites
+The experimental c-clearly inventory retained all 30 advance sites
 from the [initial study](cursor-study.md). It classified 26 as indexed
 and four as split words. It added 47 sites involving stored state, giving
 77 across 36 lifts. The other 118 of its 195 sites were local iterators.

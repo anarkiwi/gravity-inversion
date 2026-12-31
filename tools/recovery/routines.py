@@ -1,6 +1,6 @@
 """Name generated static helpers by direct SID writes and state stores."""
 
-from wayward_eagle.legible import opaque
+from c_clearly.legible import opaque
 
 from csyntax import defines, names as mentioned, numbered
 from recovery.cellflow import Unit, group

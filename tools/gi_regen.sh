@@ -1,8 +1,8 @@
 #!/bin/sh
-# Regenerate a gravity-inversion checkout's readability C with the wayward-eagle checkout WE's:
+# Regenerate a gravity-inversion checkout's readability C with the c-clearly checkout WE's:
 # gi_regen.sh GI_CHECKOUT OUT_DIR [TARGET...]  (python from $PY, default $WE/out/venv/bin/python)
 set -e
-we=${WE:?WE: a wayward-eagle checkout}
+we=${WE:?WE: a c-clearly checkout}
 gi=$(cd "$1" && pwd); out=$(mkdir -p "$2" && cd "$2" && pwd); shift 2
 py=${PY:-$we/out/venv/bin/python}
 cd "$gi"

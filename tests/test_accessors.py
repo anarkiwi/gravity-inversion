@@ -4,7 +4,7 @@ import json
 
 import pytest
 import archive_access as lookaside
-from wayward_eagle.census import census
+from c_clearly.census import census
 
 import accessors
 

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from tqdm import tqdm
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 
 import csyntax
 from recovery.cells import machines

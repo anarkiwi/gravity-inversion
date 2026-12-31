@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey) for the recovery pipeline.
+# Adapted from anarkiwi/c-clearly (Josh Bailey) for the recovery pipeline.
 """Bounded cursor traversals within a function or driven by a helper return."""
 
 from typing import NamedTuple
 
 from pycparser import c_ast as c
 
-from wayward_eagle.c import ints, query as q
-from wayward_eagle.cursors import constant_value, first_stops, has_path, source_text
+from c_clearly.c import ints, query as q
+from c_clearly.cursors import constant_value, first_stops, has_path, source_text
 
 from recovery.cross import _bind, _storage, _stops
 

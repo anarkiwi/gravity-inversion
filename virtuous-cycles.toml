@@ -1,6 +1,6 @@
 [[metric]]
 name = "readability"
-adapter = "wayward-census"
+adapter = "c-clearly-census"
 budget = "budgets/readability.json"
 accepted = "budgets/readability.accepted.json"
 [metric.options]
@@ -18,7 +18,7 @@ combine = {opacity = {opaque-name = 1, raw-memory = 2}, size = {statements = 1}}
 
 [[metric]]
 name = "bytewise"
-adapter = "wayward-census"
+adapter = "c-clearly-census"
 budget = "budgets/bytewise.json"
 accepted = "budgets/bytewise.accepted.json"
 [metric.options]

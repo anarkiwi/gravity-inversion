@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey).
+# Adapted from anarkiwi/c-clearly (Josh Bailey).
 """Register-attributed arithmetic feedback across successive play invocations."""
 
 from collections import defaultdict
@@ -9,10 +9,10 @@ from typing import NamedTuple
 
 from pycparser import c_ast as c
 
-from wayward_eagle.c import query as q
-from wayward_eagle.c.flow import parameters
-from wayward_eagle.cursors import source_text, constant_value, has_path
-from wayward_eagle.streamguards import Guards
+from c_clearly.c import query as q
+from c_clearly.c.flow import parameters
+from c_clearly.cursors import source_text, constant_value, has_path
+from c_clearly.streamguards import Guards
 from recovery.traversal import reachable
 from sidanalysis.sidtaint import (
     Dependencies,

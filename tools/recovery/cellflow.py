@@ -6,7 +6,7 @@ from functools import cached_property
 import string
 from typing import NamedTuple
 
-from wayward_eagle.legible import opaque
+from c_clearly.legible import opaque
 
 from csyntax import blocks, defines, integer, macros, numbered, numbers
 from recovery.global_roles import voice_registers

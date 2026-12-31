@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey) for the recovery pipeline.
+# Adapted from anarkiwi/c-clearly (Josh Bailey) for the recovery pipeline.
 """Match persistent subscript uses to advances through direct call sites."""
 
 from collections import defaultdict, deque
@@ -7,9 +7,9 @@ from typing import NamedTuple
 
 from pycparser import c_ast as c
 
-from wayward_eagle.c import ints, query as q
-from wayward_eagle.c.flow import parameters
-from wayward_eagle.cursors import is_static_array, constant_value, has_path, source_text
+from c_clearly.c import ints, query as q
+from c_clearly.c.flow import parameters
+from c_clearly.cursors import is_static_array, constant_value, has_path, source_text
 
 
 class Site(NamedTuple):

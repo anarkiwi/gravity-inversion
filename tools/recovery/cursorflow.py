@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey) for the recovery pipeline.
+# Adapted from anarkiwi/c-clearly (Josh Bailey) for the recovery pipeline.
 """Follow saved positions, returned advances and writes through parameter bindings."""
 
 from collections import defaultdict
 
 from pycparser import c_ast as c
 
-from wayward_eagle.c import query as q
-from wayward_eagle.c.flow import bits, parameters
-from wayward_eagle.cursors import constant_value, has_path, source_text
+from c_clearly.c import query as q
+from c_clearly.c.flow import bits, parameters
+from c_clearly.cursors import constant_value, has_path, source_text
 
 from recovery.cross import _bind, _direct, _storage, _stops
 

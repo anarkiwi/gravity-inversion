@@ -140,12 +140,12 @@ at each site. The edge alone misses this evidence.
 In deity-informant 0.85.1, Emomyst's `f10` and `f11` each contain only a
 call to `trap`. Four call sites still emit a second trap after the
 call. The printer passes only `trap` in the nonreturning set to
-wayward-eagle's `reduce_function`. Start with internal functions whose
+c-clearly's `reduce_function`. Start with internal functions whose
 only statement calls `trap`, and pass their names in that set too.
 Use the function bodies as proof, independent of which songs ran.
 Keep functions with a returning branch out of the set.
 
-An isolated check with wayward-eagle 0.7.4 reduced the same C twice,
+An isolated check with [c-clearly v0.7.4](https://github.com/anarkiwi/c-clearly/tree/v0.7.4) reduced the same C twice,
 adding the `noreturn` attribute only to those two helper definitions
 in the second input. The census counted 691 statements in the control
 and 687 in the annotated output, with unchanged cognitive complexity.
@@ -218,7 +218,7 @@ were held over different scopes, then per stage:
 | S2 | the joined facts the same way, and each side whose outcome changed |
 | S3 | objects by start (end and proof kind), overrun sites, each byte's class and kind (`because.json`), mirrors |
 | S4 | constructs added, removed or decided by another rule (a variable by its addresses, a check, deopt or goto by its instructions), bytes that became or stopped being constant, and the sets of copies whose fold state changed with their `why` (deity-informant's `cgen.folds.diff`) |
-| S5 | where `lift.c` differs, each C function whose census moved (`wayward-eagle census`, as the readability ratchet runs it): complexity, lines, locals, statements and sites by class as `[a, b]`, with the S4 constructs on its lines and their pcs |
+| S5 | where `lift.c` differs, each C function whose census moved (`c-clearly census`, as the readability ratchet runs it): complexity, lines, locals, statements and sites by class as `[a, b]`, with the S4 constructs on its lines and their pcs |
 
 Functions are matched by the entry of the lifted function where deity-informant's provenance
 names them, else by C name; a piece of a lifted function (`cgen_play_update`) reports its

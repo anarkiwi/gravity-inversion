@@ -2,7 +2,7 @@
 
 `tools/recovery/benchmark.py` recovers every lift of one or more cohort directories and
 decides, per lift, whether its reading copy may replace the lift it was made from. Run it in
-the image that has gcc, mos-c64-clang, clang-format, wayward-eagle and the pinned jennings
+the image that has gcc, mos-c64-clang, clang-format, c-clearly and the pinned jennings
 stack (the Docker discovery stage):
 
     export PYTHONPATH=tools

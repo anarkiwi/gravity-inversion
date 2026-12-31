@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey) for the recovery pipeline.
+# Adapted from anarkiwi/c-clearly (Josh Bailey) for the recovery pipeline.
 """Source reductions on typed, inventory-backed C cursor sites."""
 
 import subprocess
 
 import pytest
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 from recovery.cursorrewrite import rewrite
 
 PLAYER = """typedef unsigned char byte;

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey) for the recovery pipeline.
+# Adapted from anarkiwi/c-clearly (Josh Bailey) for the recovery pipeline.
 """Inventory cursor updates with their typed access and control evidence."""
 
 from collections import defaultdict
 
-from wayward_eagle.cursors import CursorIndex, source_text
+from c_clearly.cursors import CursorIndex, source_text
 
 from recovery import localcursors
 from recovery.cross import call_effects

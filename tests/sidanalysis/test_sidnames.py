@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey).
+# Adapted from anarkiwi/c-clearly (Josh Bailey).
 """Check the scope, meaning and safety of reverse-use names."""
 
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 from sidanalysis.sidnames import preview
 
 

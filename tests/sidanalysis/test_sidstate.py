@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey).
+# Adapted from anarkiwi/c-clearly (Josh Bailey).
 """State evidence across repeated play calls and split translation units."""
 
 import json
@@ -7,7 +7,7 @@ import re
 
 import pytest
 
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 from sidanalysis.__main__ import main
 from sidanalysis.sidstate import recover
 

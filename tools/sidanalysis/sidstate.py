@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey).
+# Adapted from anarkiwi/c-clearly (Josh Bailey).
 """Group persistent player state using register demand and recurring C data flow."""
 
 from collections import Counter, defaultdict
@@ -7,9 +7,9 @@ from dataclasses import dataclass, field
 
 from pycparser import c_ast as c
 
-from wayward_eagle import legible
-from wayward_eagle.c import query as q
-from wayward_eagle.cursors import has_path, source_text
+from c_clearly import legible
+from c_clearly.c import query as q
+from c_clearly.cursors import has_path, source_text
 from recovery.traversal import reachable
 from sidanalysis import recurrences, sidnames, sidtaint
 from sidanalysis.sidsinks import register_mask

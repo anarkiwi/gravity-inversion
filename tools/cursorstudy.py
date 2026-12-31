@@ -6,8 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from tqdm import tqdm
-from wayward_eagle.census import Unit
-from wayward_eagle.cursors import CursorIndex, indexed, source_text
+from c_clearly.census import Unit
+from c_clearly.cursors import CursorIndex, indexed, source_text
 
 import accessors
 

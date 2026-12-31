@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey) for the recovery pipeline.
+# Adapted from anarkiwi/c-clearly (Josh Bailey) for the recovery pipeline.
 """Cross-function cursor witnesses from repeated C entry points."""
 
 import pytest
 
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 from recovery.machines import analyze
 
 HEADER = """typedef unsigned char byte;

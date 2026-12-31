@@ -1,6 +1,6 @@
 # Attributing lift readability to C graphs
 
-Install the pinned dependencies, including wayward-eagle 0.8.0.
+Install the dependencies pinned in `requirements.txt`.
 Set `RUN` to the directory containing `sample.json` and one directory per
 lift digest.
 
@@ -21,7 +21,7 @@ to the exported function. Source offsets refer to the archived C.
 
 Each cognitive site contributes its nesting-aware cost. Each temporary site
 contributes one definition, including repeated assignments to the same local.
-Wayward Eagle groups these by construct or reason and local graph shape as
+c-clearly groups these by construct or reason and local graph shape as
 described in its census documentation. Repeated occurrences in a tune count
 toward sites and cost. Each tune and each identified SIDId family counts
 once per row. The unidentified bucket contributes no family breadth.

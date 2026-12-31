@@ -3,7 +3,7 @@
 from collections import Counter, defaultdict
 from functools import cache
 
-from wayward_eagle.legible import opaque
+from c_clearly.legible import opaque
 
 from csyntax import names as mentioned, numbered
 from recovery.cellflow import (

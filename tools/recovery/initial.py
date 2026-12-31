@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 
 from recovery import command_cases, cursorrewrite, decoders, share_records, stream_pass
 

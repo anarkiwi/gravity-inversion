@@ -4,7 +4,7 @@ import subprocess
 import tomllib
 
 import pytest
-from wayward_eagle.adapter import adapter
+from c_clearly.adapter import adapter
 
 import readability
 import reading
@@ -31,7 +31,7 @@ def test_ratchet_config_counts_the_generated_c(tmp_path, name, view):
     assert not (tmp_path / "reading").exists()
     cfg = tomllib.loads((ROOT / "virtuous-cycles.toml").read_text(encoding="utf-8"))
     metric = next(m for m in cfg["metric"] if m["name"] == name)
-    assert metric["adapter"] == "wayward-census"
+    assert metric["adapter"] == "c-clearly-census"
     assert metric["options"]["files"] == [f"out/readability/{view}/*.c"]
     options = dict(metric["options"], files=[str(tmp_path / view / "*.c")])
     options["include"] = [str(tmp_path / view), str(ROOT / "c64")]

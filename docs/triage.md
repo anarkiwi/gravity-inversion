@@ -23,7 +23,7 @@ A symptom is attributed to one stage. The owner of the stage owns the fix
 | S2 frontier and synthetic facts | S1's facts, S3's bounds of them (`cells.synth_bounds`) | `synth.Synthesized` (`transliterate.play_synthetic`): `facts`, `sides` (closed, unreachable, unread, open), `runs`, `time`; the lift's paths `synth.join`, and the synthetic stores the join leaves out | deity-informant-evidence | [synth](https://github.com/anarkiwi/deity-informant-evidence/blob/main/docs/synth.md) |
 | S3 memory model | S1's facts (never S2's), the images, the code's index ranges, a declared layout (`TABLES=PATH`) | `extents.Layout` (objects, each end with its proof, overrun entries by kind, disagreements, contradictions), `cells.Cells` (scalars, structs, `why`, mirrors) | deity-informant-memory | [extents](https://github.com/anarkiwi/deity-informant-memory/blob/main/docs/extents.md), [cells](https://github.com/anarkiwi/deity-informant-memory/blob/main/docs/cells.md) |
 | S4 lift | S1's facts as proof, S2's join as paths, S3's model | the `.c`, a `.h` per state, `info` | deity-informant (`wholeprog`, `cgen`) | [certified](https://github.com/anarkiwi/deity-informant/blob/main/docs/certified.md), [cgen](https://github.com/anarkiwi/deity-informant/blob/main/docs/cgen.md) |
-| S5 readability | S4's C | the census | wayward-eagle | [census](https://github.com/anarkiwi/wayward-eagle/blob/main/docs/census.md) |
+| S5 readability | S4's C | the census | c-clearly | [census](https://github.com/anarkiwi/c-clearly/blob/main/docs/census.md) |
 | S6 build and gates | the C, the headers, `c64/driver.c` | `build/gen.prg`, the gate's verdicts | gravity-inversion, virtuous-cycles, llvm-mos | [readability.md](readability.md), `tools/gate.sh` |
 
 The stack a run used is `out/gate-lifter.log` (`tools/lifterstamp.py`): each lifting package's
@@ -120,7 +120,7 @@ only a whole tune shows the symptom that is a finding ([Fixture gaps](#fixture-g
 ### Y5 readability over budget
 
 1. `python3 tools/readability.py <tune> --report`: each key's value against its budget.
-2. Sites: `wayward-eagle census --json -I out/readability/typed -I c64 out/readability/typed/<tune>.c`
+2. Sites: `c-clearly census --json -I out/readability/typed -I c64 out/readability/typed/<tune>.c`
    (`(class, function, line, detail)` per site); complexity by function and construct:
    `python3 tools/fcomplex.py out/readability/<tune>.c --top 10`.
 3. Function to code: `info["provenance"]["functions"][name]["pcs"]`, `gotos` (`[from, to]`),
@@ -438,7 +438,7 @@ question under another install (`docker run ... IMAGE`), and `A != B` compares t
 `unbounded`, `unmirrored`, `mismatch`, `constant`, `variable`, `census`, `complexity`, `prg`,
 `deopt`, `goto`, `side` and `refused` read what the stack gives today; the others wait on G2,
 G3, G4 and G7. Builds on `transliterate.transliterate`, `liftcheck.lift` and `measure`,
-`sidtrace.compare`, `wayward-eagle census --json`, `fcomplex.score`. Test: on a fuzz player each
+`sidtrace.compare`, `c-clearly census --json`, `fcomplex.score`. Test: on a fuzz player each
 question answers as its `info` says and its negation the opposite; a `.sid` whose init does
 not return exits 2.
 
@@ -616,7 +616,7 @@ emomyst lifted with an deity-informant-evidence release candidate in place of th
 | Step | Command or gap | Result |
 |---|---|---|
 | 1 symptom | `make gate AGAINST=origin/main` | `read FAIL`, `prg FAIL`: `emomyst:cognitive-complexity` 241 over 235, `emomyst:copy-variable` 9 over 5, `emomyst` PRG 11,042 over 9,251 |
-| 2 sites | `wayward-eagle census --json ...`, `tools/fcomplex.py` | the functions and lines of the new sites |
+| 2 sites | `c-clearly census --json ...`, `tools/fcomplex.py` | the functions and lines of the new sites |
 | 3 what changed | `python3 tools/stagediff.py A B` of the two stacks' snapshots (then by hand: the facts pickled and compared) | `first S2`; joined facts: `$1A60` (`STA $1209`) is in `executed`, its store's addresses are not in `accesses` |
 | 4 construct | `python3 tools/why.py B 0x1209` | `$1209` is a region byte, was a constant |
 | 5 fact | the same command's fact lines | the store is made only by a synthetic run; the join left it out; the lift lowered it from the instruction |

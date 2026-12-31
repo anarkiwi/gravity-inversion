@@ -27,7 +27,7 @@ COLUMNS = (
 
 def census(path, includes):
     """``(gotos, summed cognitive complexity)`` of C file ``path``."""
-    exe = pathlib.Path(sys.executable).with_name("wayward-eagle")
+    exe = pathlib.Path(sys.executable).with_name("c-clearly")
     args = [str(exe), "census", "--json", str(path)]
     args += [x for d in includes for x in ("-I", str(d))]
     run = subprocess.run(args, capture_output=True, text=True, check=True)

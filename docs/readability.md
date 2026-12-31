@@ -1,6 +1,6 @@
 # Readability ratchet
 
-[wayward-eagle's census](https://github.com/anarkiwi/wayward-eagle/blob/main/docs/census.md)
+[c-clearly's census](https://github.com/anarkiwi/c-clearly/blob/main/docs/census.md)
 lists each readability defect of C by class: clang-tidy's checks and checks over clang's
 AST, keyed to a decompiler-fidelity taxonomy. [virtuous-cycles](https://github.com/anarkiwi/virtuous-cycles)
 holds its counts, per generated file and class, and each file's total cognitive complexity,
@@ -15,12 +15,12 @@ changes no count.
 `tools/readability.py [TARGET...]` writes the translation of each tune and fuzz player
 (`fuzz-<style>-<seed>`, the residue census' targets) to `out/readability/<name>.c` and
 `.h`, and two [views](#accessors) of it to `typed/` and `bytes/` there; `virtuous-cycles.toml`
-runs the `wayward-census` adapter over each view. Keys are
+runs the `c-clearly-census` adapter over each view. Keys are
 `<name>:<class>`, every class of every file held (zero where it has no site), and
 `<name>:cognitive-complexity`, `<name>:locals`, `<name>:locals:<reason>` (definitions of
 local variables by why they exist: `single-use`, the removable temporaries, `multi-use`,
-`clobbered`, `check-only`, `merged`, `unused`; wayward-eagle's
-[locals by reason](https://github.com/anarkiwi/wayward-eagle/blob/main/docs/census.md#locals-by-reason)),
+`clobbered`, `check-only`, `merged`, `unused`; c-clearly's
+[locals by reason](https://github.com/anarkiwi/c-clearly/blob/main/docs/census.md#locals-by-reason)),
 and `<name>:statements` (the file's largest function), as held below; `<name>:lines` is not
 held (`lines = ""`), since it follows clang-format's wrapping.
 `opaque-name` and `raw-memory` are held as one key, `<name>:opacity`: their sites weighted
@@ -112,7 +112,7 @@ file to `{}`. Budget files merge by keeping the stricter value per key:
 
 ## Measuring a reducer change
 
-The wayward-eagle harness measures a wayward-eagle checkout (`WE=DIR`, required) against a
+The c-clearly harness measures a c-clearly checkout (`WE=DIR`, required) against a
 gravity-inversion checkout in its deps image: `tools/gi_measure.sh GI_DIR OUT [TUNE...]` builds,
 checks and ratchets each tune; `tools/gi_keys.py GI_DIR BASE NEW...` compares runs by the ratchet
 keys and `tools/gi_table.py GI_DIR LABEL=OUT...` tabulates them. `tools/gi_lift.sh`,
@@ -120,7 +120,7 @@ keys and `tools/gi_table.py GI_DIR LABEL=OUT...` tabulates them. `tools/gi_lift.
 `tools/gi_check.sh` runs the per-tune SID-write checks, `tools/gi_combos.sh` lifts once per
 combination of its optional rewrites and `tools/gi_census.sh` takes the census of an output.
 `tools/sid_gate.sh` checks a tune built from given C, `tools/reduce_bench.sh` times the reducer
-on captured calls (wayward-eagle's `tools/reduce_bench.py`), and `tools/translate.py` reruns one
+on captured calls (c-clearly's `tools/reduce_bench.py`), and `tools/translate.py` reruns one
 `cgen.translate` from a saved-inputs pickle.
 
 ## Reading generated players

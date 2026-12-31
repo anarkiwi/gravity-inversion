@@ -1,5 +1,5 @@
 #!/bin/sh
-# Measure a gravity-inversion checkout (GI_DIR, a worktree under /scratch) with the wayward-eagle checkout WE
+# Measure a gravity-inversion checkout (GI_DIR, a worktree under /scratch) with the c-clearly checkout WE
 # first on PYTHONPATH (WE=- the image's own), in its deps image
 # (IMAGE): each tune built from clean and checked (make check), its PRG bytes, tools/liftcheck.py
 # (gotos, cognitive complexity, orbit, overruns), then make readability and make prg against
@@ -8,7 +8,7 @@
 # gi_measure.sh GI_DIR OUT [TUNE...]
 set -e
 GI=$(realpath "$1"); OUT=$(realpath -m "$2"); shift 2
-WE=${WE:?WE: a wayward-eagle checkout}
+WE=${WE:?WE: a c-clearly checkout}
 GITDIR=$(sed -n 's/^gitdir: //p' "$GI/.git" 2>/dev/null | sed 's,/worktrees/.*,,')
 mkdir -p "$OUT"
 docker run --rm --init -u "$(id -u):$(id -g)" -e HOME=/tmp -e OMP_NUM_THREADS=2 \
@@ -19,7 +19,7 @@ docker run --rm --init -u "$(id -u):$(id -g)" -e HOME=/tmp -e OMP_NUM_THREADS=2 
   -w "$GI" "${IMAGE:-gi-we-deps:latest}" bash -c '
   set -e
   export PYTHONPATH=$WEPATH
-  python3 -c "import wayward_eagle; print(\"wayward-eagle from\", wayward_eagle.__file__)" | tee "$OUT/we.txt"
+  python3 -c "import c_clearly; print(\"c-clearly from\", c_clearly.__file__)" | tee "$OUT/we.txt"
   tunes=${*:-$(ls tunes)}
   for t in $tunes; do
     echo "$t"

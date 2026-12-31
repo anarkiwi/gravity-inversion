@@ -1,4 +1,4 @@
-"""Group wayward-eagle graph contributions across an archived lift sample."""
+"""Group c-clearly graph contributions across an archived lift sample."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -8,8 +8,8 @@ import json
 import sys
 
 from tqdm import tqdm
-from wayward_eagle.attribution import charges, graph
-from wayward_eagle.census import Unit
+from c_clearly.attribution import charges, graph
+from c_clearly.census import Unit
 
 import accessors
 

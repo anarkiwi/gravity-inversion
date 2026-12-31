@@ -62,7 +62,7 @@ these rewrites so they parse; `<target>/<entry>.c` keeps Ghidra's text:
 
     python3 tools/ghidra_ref.py --compare [targets...] [--ours LABEL=DIR]...
 
-runs wayward-eagle's readability census (`wayward_eagle.census`, docs in wayward-eagle's
+runs c-clearly's readability census (`c_clearly.census`, docs in c-clearly's
 `docs/census.md`) on Ghidra's `<target>.c` and on ours, and writes `compare.json` under
 `--out`. Each `DIR` (`{target}` expands to the target's name) holds `<target>.c` with its
 headers and `<target>.provenance.json`, `{function: {"entry", "pcs"}}` of the lift that made
