@@ -15,7 +15,7 @@ pyfixturecache==0.1.0
 pygoattracker==0.16.0
 deity-informant-emitc==0.2.11
 pycparser==3.12
-deity-informant==0.105.1
+deity-informant==0.105.3
 vagrant-moses[cpu]==0.71.0
 tqdm==4.70.2
 pebble==5.2.3
