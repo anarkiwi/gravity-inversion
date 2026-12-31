@@ -299,3 +299,16 @@ def test_names_are_the_register_tables_canonical_registers():
     assert (
         C.named(0xD060) is None and C.named(0xD02F) is None and C.named(0x1000) is None
     )
+
+
+def test_sid_value_parts():
+    """Preserve the significant bits and byte position for every SID voice and cutoff."""
+    for voice in range(3):
+        base = C.SID + 7 * voice
+        assert C.named(base).part == ("SID_V_FREQ", 16, 0, 0xFF)
+        assert C.named(base + 1).part == ("SID_V_FREQ", 16, 8, 0xFF)
+        assert C.named(base + 2).part == ("SID_V_PW", 12, 0, 0xFF)
+        assert C.named(base + 3).part == ("SID_V_PW", 12, 8, 0x0F)
+    assert C.named(0xD415).part == ("SID_FC", 11, 0, 0x07)
+    assert C.named(0xD416).part == ("SID_FC", 11, 3, 0xFF)
+    assert C.named(0xD420) is None

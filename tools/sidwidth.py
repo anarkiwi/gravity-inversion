@@ -3,7 +3,6 @@
 from collections import defaultdict
 from typing import NamedTuple
 
-from pysidtracker import registers
 from vagrant_moses import memmap, regnames
 
 import cflow
@@ -19,10 +18,10 @@ class Word(NamedTuple):
     shift: int
 
 
-WORDS = {
-    registers.FREQ_LO: Word("frequency", 16, 8),
-    registers.PW_LO: Word("pulse-width", 12, 8),
-    registers.FC_LO: Word("filter-cutoff", 11, 3),
+_LABELS = {
+    "SID_V_FREQ": "frequency",
+    "SID_V_PW": "pulse-width",
+    "SID_FC": "filter-cutoff",
 }
 VOICE = regnames.SID.groups[0]
 
@@ -37,11 +36,11 @@ def _offset(address):
 
 def field(address):
     """Return the logical word and lane at a physical address."""
-    offset = _offset(address)
-    for low, word in WORDS.items():
-        if offset in (low, low + 1):
-            return word, offset - low
-    return None
+    part = regnames.value_part(address)
+    if part is None or part.name not in _LABELS:
+        return None
+    boundary = part.shift or part.mask.bit_count()
+    return Word(_LABELS[part.name], part.width, boundary), int(part.shift > 0)
 
 
 def writes(body, form):

@@ -135,10 +135,11 @@ ranges. `info["layout"]["storage"]` maps original allocation names to their
 tracker names and `info["layout"]["views"]` gives each view's machine address.
 For SID, VIC-II and CIA registers, `c64host.devices.MODEL` supplies the backend
 with the canonical names and indices from `vagrant_moses.regnames`. Only fields
-listed in `SID_VOICE_FIELDS` use the selector name `voice`.
-The generated
-`io_bus_read` and `io_bus_write` macros route bus cycles through the same
-host callbacks as ordinary I/O.
+listed in `SID_VOICE_FIELDS` use the selector name `voice`. Both the C backend
+and the SID discovery reports use `regnames.value_part` for frequency, pulse
+width and filter cutoff. Each byte carries the logical width, bit position
+and register mask. The generated `io_bus_read` and `io_bus_write` macros
+route bus cycles through the same host callbacks as ordinary I/O.
 
 `python tools/tabletruth.py score TUNE...` prints deity-informant's verdicts against the truth:
 each table play indexes (the table holding a site's lowest access) is `exact` when one object
