@@ -1,10 +1,10 @@
 #!/bin/sh
 # Write gravity-inversion's readability C (tools/readability.py) to OUT in its deps image, with
-# the wayward-eagle checkout WE installed (DI=DIR a deity-informant checkout's Python over the image's; IMAGE the image):
+# the c-clearly checkout WE installed (DI=DIR a deity-informant checkout's Python over the image's; IMAGE the image):
 # gi_lift.sh GI_DIR OUT [TARGET...]
 set -e
 GI=$1; OUT=$(realpath -m "$2"); shift 2
-WE=${WE:?WE: a wayward-eagle checkout}
+WE=${WE:?WE: a c-clearly checkout}
 mkdir -p "$OUT"
 docker run --rm -v "$GI":/src:ro -v "$WE":/we:ro -v "${DI:-$WE}":/di:ro -e DI="${DI:-}" -v "$OUT":/out -e HOME=/tmp \
   "${IMAGE:-gi-deps-main:latest}" bash -c '

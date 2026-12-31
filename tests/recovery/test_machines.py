@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey) for the recovery pipeline.
+# Adapted from anarkiwi/c-clearly (Josh Bailey) for the recovery pipeline.
 """Corpus machine evidence on typed, named and indirect C streams."""
 
 import pytest
 
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 from recovery.machines import analyze
 
 

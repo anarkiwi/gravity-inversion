@@ -4,8 +4,8 @@ from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from wayward_eagle.c import regions
-from wayward_eagle.census import COGNITIVE, Unit, census
+from c_clearly.c import regions
+from c_clearly.census import COGNITIVE, Unit, census
 
 import branchroles
 from recovery.pipeline import recover

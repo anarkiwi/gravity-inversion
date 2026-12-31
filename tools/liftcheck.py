@@ -71,9 +71,9 @@ def play_units(paths):
 
 
 def census(paths, includes):
-    """{class: count} summed over the census of `paths` (wayward-eagle), and the most lines
+    """{class: count} summed over the census of `paths` (c-clearly), and the most lines
     and statements of one of their functions."""
-    args = ["wayward-eagle", "census", "--json"]
+    args = ["c-clearly", "census", "--json"]
     args += [x for d in includes for x in ("-I", str(d))]
     with accessors.counted(paths) as copies:
         r = subprocess.run(

@@ -17,7 +17,7 @@ import pathlib
 PACKAGES = (
     ("deity-informant-emitc", "deity_informant_emitc"),
     ("deity-informant", "deity_informant"),
-    ("wayward-eagle", "wayward_eagle"),
+    ("c-clearly", "c_clearly"),
     ("jennings", "jennings"),
     ("jennings-handler", "jennings_handler"),
     ("deity-informant-ir", "deity_informant_ir"),

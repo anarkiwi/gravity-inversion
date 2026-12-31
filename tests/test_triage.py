@@ -653,7 +653,7 @@ def test_stagediff_refuses_what_it_cannot_compare(snaps, tmp_path, monkeypatch, 
     assert capsys.readouterr().err.startswith("stagediff.py: ")
     monkeypatch.setattr(shutil, "which", lambda name: None)
     assert stagediff.main([out, str(snaps["plain"][1])]) == 2
-    assert "wayward-eagle is not installed" in capsys.readouterr().err
+    assert "c-clearly is not installed" in capsys.readouterr().err
 
 
 def test_lifted_keeps_what_ask_reads(snaps, tmp_path):

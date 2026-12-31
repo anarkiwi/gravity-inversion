@@ -4,7 +4,7 @@ from collections import defaultdict
 from functools import cache
 
 from pycparser import c_parser
-from wayward_eagle.c import ints
+from c_clearly.c import ints
 
 from csyntax import names as mentioned, rename
 from recovery.traversal import arguments, field, terminal, text, walk

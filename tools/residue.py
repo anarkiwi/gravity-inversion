@@ -21,7 +21,7 @@ from deity_informant_evidence.coverage import EXEC, WRITE
 from deity_informant_6502.isa import OPCODES
 from deity_informant_analysis.flow.graph import LEN, instruction_bytes
 from jennings.acme import assemble
-from wayward_eagle.census import COMPARE
+from c_clearly.census import COMPARE
 from pypsid import parse_sid_header
 from tqdm import tqdm
 from vagrant_moses import memmap

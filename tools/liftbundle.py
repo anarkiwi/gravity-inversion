@@ -7,7 +7,7 @@ from pathlib import Path
 from jsonpointer import JsonPointer
 from stoneburner import Ledger, decode, digest, encode, exact_bundle
 from tqdm import tqdm
-from wayward_eagle.census import CLASSES, COGNITIVE
+from c_clearly.census import CLASSES, COGNITIVE
 
 import liftstudy
 import stagediff

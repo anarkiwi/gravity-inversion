@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from wayward_eagle import legible
+from c_clearly import legible
 
 from csyntax import macros, names as mentioned
 from recovery.arithmetic_roles import constant

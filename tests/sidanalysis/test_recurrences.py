@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey).
+# Adapted from anarkiwi/c-clearly (Josh Bailey).
 """Evidence of feedback visible across successive play calls."""
 
 import json
 
 import pytest
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 from sidanalysis.__main__ import main
 from sidanalysis.recurrences import analyze
 

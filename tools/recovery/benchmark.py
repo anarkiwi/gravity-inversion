@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 import traceback
 
 from tqdm import tqdm
-from wayward_eagle.census import COGNITIVE, census
+from c_clearly.census import COGNITIVE, census
 
 import csyntax
 from recovery import c64run, irqrun

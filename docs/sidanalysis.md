@@ -1,6 +1,6 @@
 # Reading SID dependencies
 
-`tools/sidanalysis` reads generated C through wayward-eagle's C layer. Run it from the
+`tools/sidanalysis` reads generated C through c-clearly's C layer. Run it from the
 repository root:
 
 ## Quick start
@@ -20,7 +20,7 @@ the source evidence for the names.
 
 For a single translation unit omit `--state`. Save the JSON on the original
 source to preserve evidence for state that can move across function boundaries.
-For a reduced, annotated copy, run `wayward-eagle regions` on the original source and then
+For a reduced, annotated copy, run `c-clearly regions` on the original source and then
 `python -m sidanalysis state --format c` on its output with the same headers. Inserting comments
 first can prevent source-sensitive rewrites from matching. Keep each report
 with the exact source it describes. The annotations alone do not reduce
@@ -29,7 +29,7 @@ control complexity.
 ## Register aliases
 
 ```python
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 from sidanalysis.sidnames import preview
 
 display, evidence = preview(Unit("player.c", args=["-Ic64"]))

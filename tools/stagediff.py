@@ -26,7 +26,7 @@ from stages import Bad
 
 #: The stages compared, in the order a difference is first looked for.
 STAGES = ("S1", "S2", "S3", "S4", "S5")
-#: The per-function measures of wayward-eagle's census.
+#: The per-function measures of c-clearly's census.
 MEASURES = ("complexity", "lines", "locals", "statements")
 #: The changes of one group printed as text; ``--json`` holds them all.
 SHOWN = 12
@@ -116,10 +116,10 @@ def lift_diff(a, b):
 
 
 def census(snap):
-    """wayward-eagle's census of a snapshot's C as the readability ratchet takes it."""
-    exe = shutil.which("wayward-eagle")
+    """c-clearly's census of a snapshot's C as the readability ratchet takes it."""
+    exe = shutil.which("c-clearly")
     if exe is None:
-        raise Bad("wayward-eagle is not installed")
+        raise Bad("c-clearly is not installed")
     c = snap.path / stages.C
     args = [exe, "census", "--json", "-I", str(snap.path), "-I", str(ROOT / "c64")]
     with accessors.counted([c]) as copies:

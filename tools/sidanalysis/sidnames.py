@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey).
+# Adapted from anarkiwi/c-clearly (Josh Bailey).
 """SID display names from register consumers across play calls."""
 
 from collections import defaultdict
 import re
 from pycparser import c_ast as c
 
-from wayward_eagle import legible
-from wayward_eagle.c import query as q
-from wayward_eagle.c.flow import parameters
+from c_clearly import legible
+from c_clearly.c import query as q
+from c_clearly.c.flow import parameters
 from sidanalysis import sidtaint
 
 _FIELDS = (

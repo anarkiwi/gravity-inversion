@@ -93,7 +93,7 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `tools/eventlog.py` | every song data read of generated C, each an event, lookup, machine or table read by value flow (`tools/irflow.py`), with the state and SID writes after it: read sites in its LLVM IR (`tools/irmodule.py`, needs `clang`), logged natively ([docs/eventlog.md](docs/eventlog.md)) |
 | `tools/flowgraph.py`, `tools/flowsegment.py`, `tools/condition.py` | value-flow graph of generated C (`tools/irflow.py`), its state machines, and per player family the lift and trace check ([docs/flowgraph.md](docs/flowgraph.md)) |
 | `tools/residue.py` | residue census: each site where generated C keeps the 6502's machine model, against `tests/residue_manifest.json` ([docs/residue.md](docs/residue.md)) |
-| `tools/readability.py` | the generated C whose readability defects (wayward-eagle's census) `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md)) |
+| `tools/readability.py` | the generated C whose readability defects (c-clearly's census) `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md)) |
 | `tools/sidanalysis/`, `tools/reading.py` | SID register taint, player state and recurring arithmetic of generated C (`python -m sidanalysis`); the annotated reading copy ([docs/sidanalysis.md](docs/sidanalysis.md)) |
 | `tools/wordmath.py` | 16-bit arithmetic the generated C still does in bytes, the `wordmath` metric `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md#word-arithmetic)) |
 | `tools/prgsize.py` | each generated tune's PRG bytes, the `prg` metric `virtuous-cycles.toml` ratchets ([docs/readability.md](docs/readability.md#prg-bytes)) |

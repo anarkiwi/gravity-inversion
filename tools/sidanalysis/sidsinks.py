@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey).
+# Adapted from anarkiwi/c-clearly (Josh Bailey).
 """Identify SID register writes, distinguishing initial and runtime lanes."""
 
 from pycparser import c_ast as c
 
-from wayward_eagle.c import query as q
-from wayward_eagle.cursors import constant_value, source_text
+from c_clearly.c import query as q
+from c_clearly.cursors import constant_value, source_text
 
 _BASE = 0xD400
 _STRIDE = 7

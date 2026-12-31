@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey).
+# Adapted from anarkiwi/c-clearly (Josh Bailey).
 """Register-specific backward flow across calls, joins and play invocations."""
 
 import json
 import pytest
 
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 from sidanalysis.__main__ import main
 from sidanalysis.sidtaint import analyze, describe
 

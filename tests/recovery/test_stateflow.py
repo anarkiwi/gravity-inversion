@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 
 import stategraph
 from recovery.stateflow import recover

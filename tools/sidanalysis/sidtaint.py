@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey).
+# Adapted from anarkiwi/c-clearly (Josh Bailey).
 """Backwards SID register dependencies over a repeated play invocation."""
 
 from collections import Counter, defaultdict, deque
 
 from pycparser import c_ast as c
 
-from wayward_eagle.c import query as q
-from wayward_eagle.c.flow import CFG, bits, parameters, solve
-from wayward_eagle.cursors import (
+from c_clearly.c import query as q
+from c_clearly.c.flow import CFG, bits, parameters, solve
+from c_clearly.cursors import (
     CursorIndex,
     is_static_array,
     constant_value,

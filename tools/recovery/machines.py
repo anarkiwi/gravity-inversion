@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey) for the recovery pipeline.
+# Adapted from anarkiwi/c-clearly (Josh Bailey) for the recovery pipeline.
 """Cursor transition evidence and unclassified persistent subscript uses."""
 
 from collections import defaultdict, deque
 
 from pycparser import c_ast as c
 
-from wayward_eagle.c import query as q
-from wayward_eagle.cursors import (
+from c_clearly.c import query as q
+from c_clearly.cursors import (
     CursorIndex,
     indexed,
     source_text,

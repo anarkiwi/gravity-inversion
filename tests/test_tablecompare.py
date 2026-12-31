@@ -226,7 +226,7 @@ def test_tables_of_a_mode(monkeypatch):
     assert tablecompare.tables_of("t", "detected") is None
 
 
-@pytest.mark.skipif(shutil.which("wayward-eagle") is None, reason="needs wayward-eagle")
+@pytest.mark.skipif(shutil.which("c-clearly") is None, reason="needs c-clearly")
 def test_readability_weighs_opacity(monkeypatch, tmp_path):
     """The census of the one-file lift counts raw-memory and opaque names, opacity their sum
     weighted as the ratchet weighs it."""

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey).
+# Adapted from anarkiwi/c-clearly (Josh Bailey).
 """SID register sinks with explicit evidence for lane selection."""
 
-from wayward_eagle.census import Unit
-from wayward_eagle.cursors import CursorIndex
+from c_clearly.census import Unit
+from c_clearly.cursors import CursorIndex
 from sidanalysis.sidsinks import register_mask, resolve
 
 

@@ -1,12 +1,12 @@
 #!/bin/sh
-# Run gravity-inversion's per-tune SID-write check in its deps image, with the wayward-eagle checkout WE
+# Run gravity-inversion's per-tune SID-write check in its deps image, with the c-clearly checkout WE
 # installed (DI=DIR a deity-informant checkout's Python over the
 # image's; PYPATH=DIR:.. after GI's tools on PYTHONPATH, /scratch mounted; BASE=1 the image's
-# own wayward-eagle; IMAGE the image):
+# own c-clearly; IMAGE the image):
 # gi_check.sh GI_DIR [TUNE...]
 set -e
 GI=$1; shift
-WE=${WE:?WE: a wayward-eagle checkout}
+WE=${WE:?WE: a c-clearly checkout}
 docker run --rm -v "$GI":/src:ro -v "$WE":/we:ro -v "${DI:-$WE}":/di:ro -e DI="${DI:-}" -e HOME=/tmp -e BASE="${BASE:-}" \
   ${PYPATH:+-v /scratch:/scratch:ro -e PYTHONPATH=/work/tools:$PYPATH} \
   "${IMAGE:-gi-deps-main:latest}" bash -c '
@@ -20,7 +20,7 @@ docker run --rm -v "$GI":/src:ro -v "$WE":/we:ro -v "${DI:-$WE}":/di:ro -e DI="$
     site=$(python3 -c "import deity_informant, os; print(os.path.dirname(deity_informant.__path__[0]))")
     (cd /di && find deity_informant -name "*.py" -print0 | tar --null -T - -cf -) | tar -xf - -C "$site"
   fi
-  python3 -c "import wayward_eagle, importlib.metadata as m; print(\"wayward-eagle\", m.version(\"wayward-eagle\"))"
+  python3 -c "import c_clearly, importlib.metadata as m; print(\"c-clearly\", m.version(\"c-clearly\"))"
   cd /work
   for t in ${*:-$(ls tunes)}; do
     printf "%s: " "$t"; make -s -C tunes/$t check 2>&1 | grep -E "OK|MISMATCH|rror" | tr "\n" " "

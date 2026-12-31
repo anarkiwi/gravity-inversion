@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey) for the recovery pipeline.
+# Adapted from anarkiwi/c-clearly (Josh Bailey) for the recovery pipeline.
 """Recovery of bounded cursor loops and their exit decisions."""
 
 import pytest
 from pycparser import c_ast as c
 
-from wayward_eagle.census import Unit
+from c_clearly.census import Unit
 from recovery.machines import analyze
 
 HEADER = """static unsigned char pos, other;

@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from anarkiwi/wayward-eagle (Josh Bailey) for the recovery pipeline.
+# Adapted from anarkiwi/c-clearly (Josh Bailey) for the recovery pipeline.
 """Loop-carried local indices and persistent streams indexed by those locals."""
 
 from collections import defaultdict
 
 from pycparser import c_ast as c
 
-from wayward_eagle.c import query as q
-from wayward_eagle.c.flow import UNEVALUATED, parameters
-from wayward_eagle.c.model import INTEGERS
-from wayward_eagle.cursors import (
+from c_clearly.c import query as q
+from c_clearly.c.flow import UNEVALUATED, parameters
+from c_clearly.c.model import INTEGERS
+from c_clearly.cursors import (
     CursorIndex,
     is_static_array,
     constant_value,

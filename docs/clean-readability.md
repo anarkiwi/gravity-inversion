@@ -1,6 +1,6 @@
 # Pointer reuse and conditional stores on the production printer
 
-Use Gravity Inversion 9f8496f and the released Wayward Eagle 0.8.0 for
+Use Gravity Inversion 9f8496f and the released [c-clearly v0.8.0](https://github.com/anarkiwi/c-clearly/tree/v0.8.0) for
 both arms. Compare the pinned deity-informant 0.92.1 (62348a4) with
 the 0.93.0 printer (experiment 153a7dc) built directly on it.
 The candidate applies only the final
