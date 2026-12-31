@@ -11,24 +11,42 @@ _DECL = re.compile(
 _LINE = re.compile(r'^#line \d+ "[^"]+"\n', re.M)
 
 
-def _view(match, origin, members=()):
+def _body(code, declaration):
+    """The parameter names and single statement of a matching typed definition."""
+    head, params = declaration[:-2].split("(")
+    args = ", ".join(typ + r" (\w+)" for typ in params.split(", "))
+    match = re.search(rf"^({head}\({args}\) \{{)\n    (.+)\n\}}$", code, re.M)
+    if match:
+        return match[1], match.groups()[1:-1], match.groups()[-1]
+    return None
+
+
+def _view(plain, match, origin, members=()):
     name, action, array = match.groups()
+    body = _body(plain, match[0])
+    if not body:
+        return None
+    signature, params, statement = body
+    if len(params) != 2 + (action == "store"):
+        return None
     if array in members:
         array = f"mlir_state.{array}"
-    params = "uint16_t mlir_arg0, uint16_t mlir_arg1"
-    index = f"((uint16_t)(((unsigned)mlir_arg0 + mlir_arg1) - {origin}u))"
-    expr = f"{array}[{index}]"
+    address = f"(unsigned){params[0]} + {params[1]}"
+    indices = (
+        f"(uint16_t)({address} - {origin}u)",
+        f"((uint16_t)(({address}) - {origin}u))",
+    )
     base = f"(uintptr_t)({array}) - {origin}u + (uint16_t)(a)"
     if action == "store":
-        definition = f"static void {name}({params}, uint8_t mlir_arg2)"
-        statement = f"{expr} = mlir_arg2;"
+        if statement not in (f"{array}[{i}] = {params[2]};" for i in indices):
+            return None
         target = f"*(uint8_t *)(uintptr_t)({base} + (uint16_t)(i))"
         macro = f"#define {name}(a,i,v) ({target} = (uint8_t)(v))"
     else:
-        definition = f"static uint8_t {name}({params})"
-        statement = f"return {expr};"
+        if statement not in (f"return {array}[{i}];" for i in indices):
+            return None
         macro = f"#define {name}(a,i) (((const uint8_t *)({base}))[(uint16_t)(i)])"
-    return definition + " {", statement, macro
+    return signature, statement, macro
 
 
 _SHARED = re.compile(r"^static \w+ (mlir_\w+_part\d+)\([^\n]*\{(.*?\n\})", re.M | re.S)
@@ -64,9 +82,11 @@ def _helpers(code, maps):
 
 def _word_join(plain, before, after):
     join = "static uint16_t word_join(uint8_t, uint8_t);"
-    signature = "static uint16_t word_join(uint8_t mlir_arg0, uint8_t mlir_arg1) {"
-    body = "    return ((((uint16_t)((unsigned)mlir_arg1 << 8))) | mlir_arg0);"
-    if join in plain and f"{signature}\n{body}\n}}" in plain:
+    if join not in plain or not (body := _body(plain, join)):
+        return
+    signature, (low, high), statement = body
+    page = f"(uint16_t)((unsigned){high} << 8)"
+    if statement in (f"return {page} | {low};", f"return ((({page})) | {low});"):
         before[join] = (
             "#ifdef __mos__\n"
             "#define word_join(l,h) ((uint16_t)((uint8_t)(l)|((uint16_t)(uint8_t)(h)<<8)))\n"
@@ -91,13 +111,15 @@ def apply(units, info, header=None):
             array = match[3]
             if array not in info["memory"] or array in ("a", "i", "v"):
                 continue
-            signature, stmt, macro = _view(
+            view = _view(
+                plain,
                 match,
                 info["memory"][array][0],
                 info.get("state", {}).get("members", ()),
             )
-            if f"{signature}\n    {stmt}\n}}" not in plain:
+            if not view:
                 continue
+            signature, stmt, macro = view
             if header:
                 symbol = f"GI_ORIGIN_{array}"
                 origins[symbol] = info["memory"][array][0]

@@ -62,7 +62,7 @@ SONG_PRGS = $$(sed 's,.*,$(B)/song&/gen.prg,' $(B)/songs 2>/dev/null)
 $(B)/lifter.stamp: FORCE
 	$(PY) $(ROOT)/tools/lifterstamp.py $@
 
-LIFT_TOOLS := transliterate reading playernames wordstores fieldnames playerlayout \
+LIFT_TOOLS := transliterate reading playernames wordstores playerlayout tablesources \
               archive_access emitmetrics mosviews moswindows mosio
 
 # The translation units of one lift a player from the start state of every song it plays: the

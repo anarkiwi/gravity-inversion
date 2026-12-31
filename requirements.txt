@@ -1,7 +1,7 @@
 jennings==0.59.0
 deity-informant-evidence[coverage]==0.1.0
-deity-informant-6502==0.2.0
-deity-informant-analysis[nmos]==0.2.0
+deity-informant-6502==0.2.1
+deity-informant-analysis[nmos]==0.2.1
 deity-informant-memory==0.1.0
 dejennings==0.15.0
 jennings-handler[sid]==0.52.0
@@ -13,10 +13,10 @@ pylibresidfp==0.6.2
 pysidtracker[survey]==0.81.0
 pyfixturecache==0.1.0
 pygoattracker==0.16.0
-deity-informant-emitc==0.2.5
+deity-informant-emitc==0.2.10
 pycparser==3.12
-deity-informant==0.103.1
-vagrant-moses[cpu]==0.70.0
+deity-informant==0.105.0
+vagrant-moses[cpu]==0.71.0
 tqdm==4.70.2
 pebble==5.2.3
 zstandard==0.26.0

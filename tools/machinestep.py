@@ -366,7 +366,10 @@ def _emit(unit, steps, changes):
         decl, body = step.render()
         before.extend(decl)
         after.extend(body)
-    first = min(unit.span(unit.fns[fn])[0] for fn in unit.reach("cgen_play"))
+    spans = [unit.span(unit.fns[fn]) for fn in unit.reach("cgen_play")]
+    first = min(b for b, _ in spans)
+    last = max(e for _, e in spans)
     line = unit.text.count("\n", 0, first) + 1
     changes = changes + [(first, first, "\n".join(before + [f"#line {line}", ""]))]
-    return cflow.rewrite(unit.text, changes) + "\n".join(["", *after, ""])
+    changes.append((last, last, "\n".join(["", *after, ""])))
+    return cflow.rewrite(unit.text, changes)

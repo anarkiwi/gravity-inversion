@@ -13,6 +13,7 @@ from jennings.acme import assemble
 
 import cflow
 import costs
+import emission
 import fuzzplayer
 import emitmetrics
 import residue
@@ -58,15 +59,18 @@ def test_mapped_gotos_generated(census):
 
 
 def test_manifest_causes():
-    """Every kind a group has residue or informational sites of has its cause written, and
-    only those; informational sites are invalid-input-guard alone."""
+    """Each group documents the causes of its residue and informational sites."""
     present = {}
     for name in MANIFEST["sites"]:
         present.setdefault(residue.group(name), set()).update(
             residue.recorded(MANIFEST, name)
         )
-    assert all(set(k) == {residue.GUARD} for k in MANIFEST["informational"].values())
-    assert not any(residue.GUARD in k for k in MANIFEST["sites"].values())
+    assert all(
+        set(k) <= set(residue.INFORMATIONAL) for k in MANIFEST["informational"].values()
+    )
+    assert all(
+        set(k).isdisjoint(residue.INFORMATIONAL) for k in MANIFEST["sites"].values()
+    )
     causes = {g: set(c) for g, c in MANIFEST["causes"].items()}
     assert causes == present
     assert all(v for c in MANIFEST["causes"].values() for v in c.values())
@@ -295,7 +299,7 @@ def test_init_tables(found):
         (0x1000, "1 block copies"),
         (0x1000, "2 I/O writes"),
     ]
-    assert set(found) <= {*residue.KINDS, residue.GUARD}
+    assert set(found) <= {*residue.KINDS, *residue.INFORMATIONAL}
 
 
 def test_cells(lift):
@@ -423,17 +427,16 @@ def test_guard_after_leaving_arm():
     trap = {"kind": "CallExpr", "inner": [_ref("trap")]}
     leave = {"kind": "CompoundStmt", "inner": [{"kind": "ContinueStmt"}]}
     fall = {"kind": "CompoundStmt", "inner": [{"kind": "NullStmt"}]}
-    decide = residue.Census._decisions  # pylint: disable=protected-access
 
     def decided(n, *rest):
-        return len(decide(None, n, {"kind": "CompoundStmt", "inner": [n, *rest]}))
+        return len(emission.decisions(n, {"kind": "CompoundStmt", "inner": [n, *rest]}))
 
     assert decided(_if(leave), trap) == 0
     assert decided(_if(fall), trap) == 1
     assert decided(_if(leave), fall) == 1
     assert decided(_if(leave)) == 1
     assert decided(_if(leave, fall), trap) == 1
-    assert len(decide(None, _if(leave), None)) == 1
+    assert len(emission.decisions(_if(leave), None)) == 1
 
 
 def test_control(found):
@@ -452,6 +455,27 @@ def test_control(found):
         (0x1006, "opcode cell S_0 tested"),
     ]
     assert not set(found) & set(costs.KINDS)
+
+
+def test_value_selects(lift, tmp_path):
+    """A constant choice is a value operation. A guarded read still affects control."""
+    source = SOURCE.replace(
+        "R0[0] = v1;",
+        """R0[0] = v1 ? 2u : 7u;
+        R0[0] += (v1 != 0) * 6u;
+        R0[0] += v1 ? 6u : 0u;
+        R0[0] += v1 ? R0[1] : 0u;""",
+    )
+    (tmp_path / "gen.c").write_text(source, encoding="ascii")
+    (tmp_path / "gen.h").write_text(HEADER, encoding="ascii")
+    tree = costs.ast(tmp_path / "gen.c", [tmp_path])
+    unit = cflow.Unit(source, tree, cflow.regions(lift.defs))
+    got = _found(lift._replace(text=source, tree=tree, unit=unit))
+    assert got["value-select"] == [(0x1006, "decision points 5, constant selections 2")]
+    assert got["extra-decisions"] == [
+        (0x1006, "3 decision points, 1 original branches"),
+        (0x1006, "opcode cell S_0 tested"),
+    ]
 
 
 def test_intervals(lift):

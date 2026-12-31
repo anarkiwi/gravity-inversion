@@ -169,6 +169,66 @@ def test_code_of_generated_c():
     assert transliterate.code(c) != transliterate.code(c.replace("0x10", "0x11"))
 
 
+def test_code_relocated_state():
+    """Only the addresses of state aliases may change during relocation."""
+    code = transliterate.code
+    source = (
+        "#define counter_1000 (mlir_state.memory_0)\n"
+        "#define counter_1001 (mlir_state.memory_1)\n"
+        "#define limit_1000 5\n"
+        "counter_1000 += counter_1001 + limit_1000;\n"
+    )
+    moved = source.replace("counter_1000", "counter_ffff").replace(
+        "counter_1001", "counter_0000"
+    )
+    assert code(source) == code(moved)
+    assert code(source) != code(moved.replace("memory_1", "memory_0"))
+    assert code(source) != code(moved.replace("limit_1000", "limit_ffff"))
+
+
+def test_code_relocated_registers():
+    """A relocated register keeps its role, relative PC and distinct uses."""
+    code = transliterate.code
+    source = """uint8_t reg_x_1000;
+#define reg_a_2000 (mlir_state.memory_0)
+void f(void) {
+    extern uint8_t reg_x_2001;
+    uint8_t reg_y_1002, reg_fake_1003;
+    uint8_t reg_a_1005_1 = reg_x_1000;
+    reg_y_1002 = reg_a_1005_1 + 0x1002;
+}
+"""
+    moved = source.replace("reg_y_1002", "reg_y_fffe").replace("reg_a_1005", "reg_a_1")
+    assert code(source) == code(moved)
+    for old, new in (
+        ("reg_x_1000", "reg_x_2000"),
+        ("reg_x_2001", "reg_x_3001"),
+        ("reg_a_2000", "reg_a_3000"),
+        ("reg_fake_1003", "reg_fake_2003"),
+        ("reg_y_fffe", "reg_x_fffe"),
+        ("reg_a_1_1", "reg_a_2_1"),
+        ("reg_a_1_1", "reg_a_1_2"),
+        ("0x1002", "0x2002"),
+    ):
+        assert code(source) != code(moved.replace(old, new))
+
+
+def test_code_relocated_view_locals():
+    """Views and their local temporaries move together unless a caller named them."""
+    source = """#define cursor_1234 (mlir_state.memory_0)
+void f(void) {
+    uint8_t cursor_1234_1 = cursor_1234;
+    uint8_t next_cursor_1234 = ++cursor_1234;
+}
+"""
+    moved = source.replace("1234", "2345")
+    assert transliterate.code(source) == transliterate.code(moved)
+    assert transliterate.code(source) != transliterate.code(moved.replace("++", "--"))
+    layout = {"views": {"cursor_1234": 1}, "storage": {"memory_1": "table_4321"}}
+    source += "const uint8_t table_4321[] = {5};\n"
+    assert transliterate.code(source, layout=layout) == source
+
+
 def test_lifter_stamp(tmp_path):
     """common.mk regenerates a tune's C when the lifter's identity changes, not otherwise."""
     assert lifterstamp.identity((("jennings", "jennings"),)).startswith("jennings ")

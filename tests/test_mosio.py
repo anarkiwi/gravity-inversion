@@ -89,3 +89,20 @@ def test_only_direct_byte_parameters():
     assert "GI_IO_WRITE_AT(54272u, (b), 0u)" in code
     assert "io_write(word + 54273u, 0u)" in code
     assert "io_write(local + 54274u, 0u)" in code
+
+
+def test_named_register_and_bus_cycle():
+    """A provider-defined address remains a symbol and the bus alias stays visible."""
+    source = """#define SID_V_FREQ_LO0 0xd400u
+#define io_bus_write io_write
+void play(uint8_t offset) {
+    io_bus_write(SID_V_FREQ_LO0 + offset, 0u);
+    io_write(SID_V_FREQ_LO0 + offset, 1u);
+    io_write(variable + offset, 2u);
+}
+"""
+    units = {"play": source}
+    mosio.apply(units, {"source_maps": {"play": {}}})
+    assert "GI_IO_WRITE_AT(SID_V_FREQ_LO0, (offset), 1u)" in units["play"]
+    assert "io_bus_write(SID_V_FREQ_LO0 + offset, 0u)" in units["play"]
+    assert "io_write(variable + offset, 2u)" in units["play"]

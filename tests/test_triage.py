@@ -831,7 +831,7 @@ def test_portable_source_map_and_allocation(tmp_path):
     line = next(
         i
         for i, s in enumerate(snap.text(stages.C).splitlines(), 1)
-        if "io_write(SID_V_FREQ_LO_0," in s
+        if "io_write(SID_V_FREQ_LO0," in s
     )
     record = why.Why(snap).answer(f"line:{line}")
     assert record["origin"] == "song" and not record["needs"]

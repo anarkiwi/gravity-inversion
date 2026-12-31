@@ -28,6 +28,9 @@ PACKAGES = (
     ("vagrant-moses", "vagrant_moses"),
     (None, "c64host"),
     ("pysidtracker", "pysidtracker"),
+    ("pygoattracker", "pygoattracker"),
+    ("pydefmon", "pydefmon"),
+    ("pysidwizard", "pysidwizard"),
 )
 #: The files of a package its identity covers.
 SOURCES = (".py", ".so", ".pyd")

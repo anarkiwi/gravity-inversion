@@ -123,13 +123,23 @@ emomyst's ADSR_EXPTB is one table with EXPTABH, FREQTBH and the slope bytes up t
 (player.asm: ADSR_EXPTB "must be right before EXPTABH", and its index adds up to 24), with
 views EXPTABH and FREQTBH.
 
-Only the table analysis uses tracker-specific names. `tools/playerlayout.py` resolves
+`tools/playerlayout.py` resolves
 the format through pysidtracker's registry and identifies variables, tables and
 pointer pairs in defMON, GoatTracker 1 and 2, and SID-Wizard programs. A missing
-player component leaves the other components available. The portable C backend
-identifies each allocation by its generated symbol and inclusive address range
-in `info["memory"]`. The tracker naming check still requires field and pointer
-names in C and remains a release gate.
+player component leaves the other components available. Gravity Inversion
+passes these tables to the C backend through `cgen.Output(layout=..., outline=True)`.
+Outlining keeps shared player logic in helper functions.
+The backend names whole allocations and verified views while preserving the
+physical storage. `info["memory"]` maps C storage names to inclusive address
+ranges. `info["layout"]["storage"]` maps original allocation names to their
+tracker names and `info["layout"]["views"]` gives each view's machine address.
+For SID, VIC-II and CIA registers, `c64host.devices.MODEL` supplies the backend
+with the canonical names and indices from `vagrant_moses.regnames`. Only fields
+listed in `SID_VOICE_FIELDS` use the selector name `voice`. Both the C backend
+and the SID discovery reports use `regnames.value_part` for frequency, pulse
+width and filter cutoff. Each byte carries the logical width, bit position
+and register mask. The generated `io_bus_read` and `io_bus_write` macros
+route bus cycles through the same host callbacks as ordinary I/O.
 
 `python tools/tabletruth.py score TUNE...` prints deity-informant's verdicts against the truth:
 each table play indexes (the table holding a site's lowest access) is `exact` when one object

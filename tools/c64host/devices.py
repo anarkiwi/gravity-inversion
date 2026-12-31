@@ -46,9 +46,11 @@ def named(addr):
     r = regnames.lookup(addr)
     if r is None or r.canonical != addr:
         return None
+    part = regnames.value_part(addr)
     if r.index is None:
-        return Named(r.name, None, addr)
-    return Named(r.name, r.index, *_FIELDS[r.name])
+        return Named(r.name, None, addr, part=part)
+    selector = "voice" if r.name in regnames.SID_VOICE_FIELDS else "index"
+    return Named(r.name, r.index, *_FIELDS[r.name], selector=selector, part=part)
 
 
 #: Fewest raster lines of a frame (NTSC 6567R56A): a compare line below it recurs.

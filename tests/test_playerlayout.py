@@ -7,6 +7,7 @@ from pygoattracker import gt1, gt1spec
 import pytest
 
 import playerlayout
+import runscope
 import tabletruth
 import transliterate
 
@@ -114,5 +115,27 @@ def test_a_lift_goes_by_its_trackers_names():
     c, h, info = transliterate.transliterate(_psid("automatas"), "gen.h")
     assert "uint8_t freq_lo[3]" in h and "freq_lo[" in c
     assert "data_at(pattern, " in c and "word(ptr, " in c
-    used = {r["name"] for r in info["layout"] if r["used"]}
+    used = set(info["layout"]["storage"].values()) | set(info["layout"]["views"])
     assert {"column1", "trigger", "note_base", "rows_lo"} <= used
+
+
+@pytest.mark.local_library
+@pytest.mark.parametrize("packed", [False, True])
+def test_goattracker_names_reach_the_lift(packed):
+    """Use the player's frequency lanes and pointer tables in executable C."""
+    psid = _psid("incoherent")
+    options = {} if packed else {"scope": runscope.Asked(calls=256), "synthetic": False}
+    code, _, info = transliterate.transliterate(psid, "gen.h", **options)
+    storage = set(info["layout"]["storage"].values())
+    lanes = set(info["layout"]["views"]) if packed else storage
+    assert {"chnfreq_lo", "chnfreq_hi"} <= lanes
+    assert {"patttbl_lo", "patttbl_hi"} <= storage
+    assert "word(patttbl, " in code
+    for reg, table in (("PW", "chnpulse"), ("FREQ", "chnfreq")):
+        helper = f"write_sid_v_{reg.lower()}_from_state_lo_hi"
+        assert f"{helper}(voice, record_index);" in code
+        low, high = (
+            f"io_write(SID_V_{reg}_{half}(voice), {table}_{half.lower()}[record_index]);"
+            for half in ("LO", "HI")
+        )
+        assert code.index(low) < code.index(high)

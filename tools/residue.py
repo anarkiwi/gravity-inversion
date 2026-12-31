@@ -44,10 +44,7 @@ KINDS = tuple(
     "flags-value deopt implied-guard goto stray-function constant-voice extra-decisions "
     "duplicate-code duplicate-check".split()
 )
-#: The child holding a statement's condition, by statement kind.
-CONDITION = dict.fromkeys(("IfStmt", "WhileStmt", "ConditionalOperator"), 0)
-CONDITION.update(DoStmt=1, ForStmt=2)
-#: Statements after which control does not reach the next.
+INFORMATIONAL = (GUARD, "value-select")
 TUNES = ("commando", "incoherent", "automatas", "ghouls", "emomyst")
 SEEDS = range(3)
 FUZZ = tuple(f"fuzz-{s}-{n}" for s in fuzzplayer.STYLES for n in SEEDS)
@@ -751,11 +748,10 @@ class Census:  # pylint: disable=too-many-instance-attributes
         jumps = {int(k) for k in self.info["jumps"]}
         out = []
         for fn, nodes in self.nodes.items():
-            atoms = tested = 0
+            atoms = tested = selects = 0
             for n, up in nodes:
-                for atom in self._decisions(n, up):
-                    names = costs.refs(atom, "name")
-                    cells = sorted(names & opcode_cells)
+                for atom in emission.decisions(n, up):
+                    cells = sorted(costs.refs(atom, "name") & opcode_cells)
                     if cells and not set(cells) <= flags:
                         cell = next(c for c in cells if c not in flags)
                         a = self.info.get("state", {}).get("vars", {})[cell]
@@ -764,8 +760,18 @@ class Census:  # pylint: disable=too-many-instance-attributes
                         )
                     elif cells:
                         atoms, tested = atoms + 1, tested + 1
+                    elif emission.constant_select(n):
+                        selects += 1
                     elif not cflow.arm_calls(n, DISPATCH):
                         atoms += 1
+            if selects:
+                out.append(
+                    Site(
+                        "value-select",
+                        self._at(fn),
+                        f"decision points {atoms + selects}, constant selections {selects}",
+                    )
+                )
             if fn not in prov:
                 continue
             pcs = prov[fn]["pcs"]
@@ -803,29 +809,13 @@ class Census:  # pylint: disable=too-many-instance-attributes
             if a in valued or any(lo <= a <= hi for lo, hi in guarded)
         }
 
-    def _decisions(self, n, up=None):
-        """The atoms of the condition a statement or expression decides; none for a test
-        with an arm that traps, the statement after an `if` whose arm leaves its arm too.
-        """
-        kind, inner = n.get("kind"), n.get("inner", ())
-        if kind == "SwitchStmt":
-            return [inner[0]]
-        if kind == "IfStmt" and any(
-            cflow.calls(s, ("trap",)) for s in inner[1:] + cflow.after_if(n, up)
-        ):
-            return []
-        at = CONDITION.get(kind)
-        if at is None or at >= len(inner) or not inner[at]:
-            return []
-        return [a for a in cflow.atoms(inner[at]) if cflow.constant(a) is None]
-
     def sites(self):
         """Every residue site of the lift, sorted."""
         found = self.held_bytes() + self.replayed_init() + self.address_dispatch()
         found += self.address_value() + self.flags_value() + self.traps()
         found += self.gotos() + self.stray_functions() + self.constant_voices()
         found += self.extra_decisions() + emission.sites(self.info, Site)
-        order = KINDS + (GUARD,)
+        order = KINDS + INFORMATIONAL
         return sorted(found, key=lambda s: (order.index(s.kind), s.pc, s.detail))
 
 
@@ -900,11 +890,16 @@ def recorded(m, name):
 
 
 def manifest(found, old):
-    """A manifest of `found` sites, residue (`sites`) apart from the informational guards,
+    """A manifest of `found` sites, residue (`sites`) apart from the informational sites,
     keeping `old` causes of each (group, kind) still present; a new one's cause is empty
     until written."""
-    sites = {n: by_kind(x for x in s if x.kind != GUARD) for n, s in found.items()}
-    info = {n: by_kind(x for x in s if x.kind == GUARD) for n, s in found.items()}
+    sites = {
+        n: by_kind(x for x in s if x.kind not in INFORMATIONAL)
+        for n, s in found.items()
+    }
+    info = {
+        n: by_kind(x for x in s if x.kind in INFORMATIONAL) for n, s in found.items()
+    }
     causes = {}
     for n in found:
         g = group(n)
@@ -930,11 +925,11 @@ def report(name, sites, kinds):
     """Text lines of a target's sites grouped by kind."""
     lines = [f"{name}:"]
     per = by_kind(s for s in sites if not kinds or s.kind in kinds)
-    for k in KINDS + (GUARD,):
+    for k in KINDS + INFORMATIONAL:
         if kinds and k not in kinds:
             continue
         rows = per.get(k, [])
-        note = " (informational, not residue)" if k == GUARD else ""
+        note = " (informational, not residue)" if k in INFORMATIONAL else ""
         lines.append(f"  {k}: {len(rows)}{note}")
         lines += [f"    {pc} {d}" for pc, d in rows]
     return lines
@@ -945,7 +940,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("targets", nargs="*", help="tune, fuzz-<style>-<seed> or PSID")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--kind", action="append", choices=KINDS + (GUARD,), default=[])
+    ap.add_argument(
+        "--kind", action="append", choices=KINDS + INFORMATIONAL, default=[]
+    )
     ap.add_argument(
         "--storage",
         action="store_true",

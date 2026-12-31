@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from itertools import accumulate
+import re
 import string
 from typing import NamedTuple
 
@@ -28,6 +29,16 @@ ARRAYS = Query(
 )
 INCLUDES = Query(C, "(preproc_include path: (string_literal) @path)")
 STRUCTS = Query(C, "(struct_specifier name: (_) @name body: (_) @body)")
+_BYTE_LOCALS = Query(
+    C,
+    """(compound_statement
+         (declaration . type: (_) @type
+            declarator: [(identifier) @name
+                         (init_declarator declarator: (identifier) @name)])
+         (#eq? @type "uint8_t"))""",
+)
+_REGISTER = re.compile(r"reg_([a-z]+)_([0-9a-f]{1,4})(_\d+)?")
+_VIEW_LOCAL = re.compile(r"(next_)?(\w+_[0-9a-fA-F]{4})(_\d+)?")
 HEX = frozenset(string.hexdigits)
 
 
@@ -280,3 +291,51 @@ def state_array(name, arrays=None):
     """Whether ``name`` is a state array: one of ``arrays`` (:func:`accessors.state`), or by
     its spelling in lifts that list none."""
     return numbered(name, "array") if arrays is None else name in arrays
+
+
+def _local_names(code, registers, views, external):
+    """Keep register identity and the distance between producer PCs across relocation."""
+    root = PARSER.parse(_data(code)).root_node
+    matches = QueryCursor(_BYTE_LOCALS).captures(root).get("name", ())
+    result = {}
+    origin = None
+    for node in sorted(matches, key=lambda n: n.start_byte):
+        name = text(node)
+        if name in external:
+            continue
+        if match := _REGISTER.fullmatch(name):
+            reg, address, suffix = match.groups("")
+            if reg in registers and f"reg_{reg}_{address}" not in external:
+                pc = int(address, 16)
+                if origin is None:
+                    origin = pc
+                result[name] = f"reg_{reg}_pc{(pc - origin) & 0xffff:04x}{suffix}"
+        elif match := _VIEW_LOCAL.fullmatch(name):
+            step, alias, suffix = match.groups("")
+            if alias in views:
+                result[name] = step + views[alias] + suffix
+    return result
+
+
+def relocated(code, registers, layout):
+    """Normalize address-based names while preserving caller-defined storage and views."""
+    external = set(layout.get("storage", {}).values()) | set(layout.get("views", {}))
+    code = undefined(code, lambda n: n not in external and address_table(n))
+    definitions = defines(code)
+    tables, views = {}, {}
+    for name in dict.fromkeys(t.name for t in tokens(code)):
+        if name in external:
+            continue
+        if address_table(name):
+            tables[name] = f"table{len(tables)}"
+        elif name in definitions and not _REGISTER.fullmatch(name):
+            prefix, _, suffix = name.rpartition("_")
+            if (
+                prefix
+                and len(suffix) == 4
+                and HEX.issuperset(suffix)
+                and "mlir_state" in names(definitions[name])
+            ):
+                views[name] = f"{prefix}_view{len(views)}"
+    local = _local_names(code, registers, views, external | definitions.keys())
+    return rename(code, tables | views | local)
