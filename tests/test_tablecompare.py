@@ -95,6 +95,7 @@ def test_transliterate_passes_the_layout(monkeypatch, counter_psid):
     calls = _translate_spy(monkeypatch)
     transliterate.transliterate(counter_psid, "t.h", split=True)
     transliterate.transliterate(counter_psid, "t.h", split=True, tables="none")
+    assert all(c.iterator for c in calls)
     assert [c.tables for c in calls] == [None, "none"]
     assert all(c.proof == "facts" and c.synthetic == "synthetic" for c in calls)
 

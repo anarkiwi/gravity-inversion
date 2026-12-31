@@ -79,6 +79,7 @@ def main(argv=None):
             out / Path(args.file).stem,
             sensitive=args.sensitive,
             translation=Translation(
+                iterator=True,
                 prologue="init",
                 loaded=loaded,
                 states=states,

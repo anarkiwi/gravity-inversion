@@ -51,6 +51,7 @@ def test_the_player_is_lifted_and_replays(tmp_path, songs):
     calls = (6, 4)[:songs]
     row.update(hvsc_batch.measure(tmp_path, out, row, runscope.Asked(calls=calls)))
     assert "failure" not in row and not row["interrupt"]
+    assert json.loads((out / "info.json").read_text(encoding="utf-8"))["iterator"]
     assert row["scope"]["calls"] == list(calls) and row["unbounded"] == 0
     got = hvsc_replay.replay(tmp_path, out, row, 100)
     assert got["outcome"] == hvsc_replay.OK
@@ -139,6 +140,7 @@ def test_other_tunes_keep_the_interrupt_route(raw):
     """A silent tune has no player, and one that loads a device is refused."""
     _, _, info = transliterate.transliterate(raw, "t.h", scope=runscope.Asked(calls=3))
     assert "cycles" in info
+    assert not info.get("iterator")
 
 
 def test_a_rule_that_changes_the_player_is_refused(monkeypatch):
@@ -151,6 +153,7 @@ def test_a_rule_that_changes_the_player_is_refused(monkeypatch):
     monkeypatch.setattr(interrupt_play, "same", lambda *_: False)
     _, _, info = transliterate.transliterate(raw, "t.h", scope=runscope.Asked(calls=3))
     assert "cycles" in info
+    assert not info.get("iterator")
 
 
 def test_a_player_that_stops_being_the_machines_is_refused(monkeypatch):
