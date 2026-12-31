@@ -10,7 +10,7 @@ from deity_informant import NATIVE, wholeprog
 from deity_informant import devices as D
 from deity_informant.smc.asm import assemble
 
-from vagrant_moses import machine as vm
+from vagrant_moses import machine as vm, regnames
 from c64host import devices as C
 from c64host import host as c64
 
@@ -292,13 +292,31 @@ def test_names_are_the_register_tables_canonical_registers():
     first item's address and the items' stride; a mirror and an unnamed address are not.
     """
     assert C.named(0xD020) == D.Named("VIC_EXTCOL", None, 0xD020)
-    assert C.named(0xD412) == D.Named("SID_V_CTRL", 2, 0xD404, 7, selector="voice")
+    ctrl = C.named(0xD412)
+    assert (ctrl.name, ctrl.index, ctrl.base, ctrl.stride) == (
+        "SID_V_CTRL",
+        2,
+        0xD404,
+        7,
+    )
     assert all(C.named(0xD400 + i).selector == "voice" for i in range(21))
     assert C.named(0xD418).selector == "index"
     assert C.named(0xDC0D) == D.Named("CIA1_ICR", None, 0xDC0D)
     assert (
         C.named(0xD060) is None and C.named(0xD02F) is None and C.named(0x1000) is None
     )
+
+
+def test_static_registers():
+    """Expose fixed CPU cells and packed SID fields without naming ordinary RAM."""
+    assert C.named(0) == D.Named("CPU_DDR", None, 0, fixed=True)
+    assert C.named(1) == D.Named("CPU_PORT", None, 1, fixed=True)
+    assert C.named(0x0314) is None
+    for addr in regnames.symbols().values():
+        assert dict(C.named(addr).fields) == dict(regnames.bit_fields(addr))
+    extra = C.MODEL.with_banks(C.SID, 32, (0xD500,))
+    assert dict(extra.names(0xD518).fields)["SID2_VOLUME"] == 0x0F
+    assert extra.canon(0xD538) == 0xD418
 
 
 def test_sid_value_parts():
