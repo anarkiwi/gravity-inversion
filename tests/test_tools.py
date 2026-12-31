@@ -284,18 +284,24 @@ def test_lifter_stamp(tmp_path):
 
 
 def test_lifter_stamp_follows_sources(tmp_path, monkeypatch):
-    """A package first on the path is the one stamped, and editing one of its Python files
-    alone changes the identity."""
+    """Changing the imported package's code or a machine profile changes its identity."""
     pkg = tmp_path / "lifterpkg"
     pkg.mkdir()
     (pkg / "__init__.py").write_text("X = 1\n", encoding="ascii")
+    profile = pkg / "data" / "c64.json"
+    profile.parent.mkdir()
+    profile.write_text('{"fixed": []}', encoding="ascii")
     monkeypatch.syspath_prepend(str(tmp_path))
-    before = lifterstamp.digest("lifterpkg")
-    assert before[0] == pkg.resolve()
+    root, original = lifterstamp.digest("lifterpkg")
+    assert root == pkg.resolve()
     (pkg / "__init__.py").write_text("X = 2\n", encoding="ascii")
-    assert lifterstamp.digest("lifterpkg")[1] != before[1]
+    _, code = lifterstamp.digest("lifterpkg")
+    assert code != original
+    profile.write_text('{"fixed": ["CPU_PORT"]}', encoding="ascii")
+    _, changed = lifterstamp.digest("lifterpkg")
+    assert changed != code
     (pkg / "notes.txt").write_text("x", encoding="ascii")
-    assert lifterstamp.digest("lifterpkg")[1] != before[1]
+    assert lifterstamp.digest("lifterpkg")[1] == changed
 
 
 def test_opclass():

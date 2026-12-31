@@ -1,7 +1,7 @@
 """Identity of the lifter: the generated C's dependency on it (common.mk).
 
 Each package `tools/transliterate.py` lifts with, as imported (the path PYTHONPATH gives it
-first), its version and a digest of its Python sources and native modules.
+first), its version and a digest of its Python sources, native modules and JSON data.
 `lifterstamp.py STAMP` rewrites STAMP only when the identity differs, so make regenerates
 after a pin, wheel or source change and not otherwise.
 """
@@ -33,11 +33,11 @@ PACKAGES = (
     ("pysidwizard", "pysidwizard"),
 )
 #: The files of a package its identity covers.
-SOURCES = (".py", ".so", ".pyd")
+SOURCES = (".py", ".so", ".pyd", ".json")
 
 
 def digest(module):
-    """``(directory, sha256)`` of the Python sources and native modules of the package
+    """``(directory, sha256)`` of the sources and data of the package
     ``module`` resolves to."""
     spec = importlib.util.find_spec(module)
     root = pathlib.Path(next(iter(spec.submodule_search_locations))).resolve()

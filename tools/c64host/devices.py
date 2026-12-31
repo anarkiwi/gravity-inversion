@@ -9,7 +9,6 @@ from __future__ import annotations
 from deity_informant.devices import (
     ALL,
     Model,
-    Named,
     counter,
     derived,
     latch,
@@ -17,9 +16,8 @@ from deity_informant.devices import (
     submasks,
     write_only,
 )
-
+from deity_informant.profiles import builtin
 from vagrant_moses import memmap as mm
-from vagrant_moses import regnames
 
 __all__ = ["MODEL", "named", "VIC", "SID", "CIA1", "CIA2", "COLOUR", "osc3"]
 
@@ -31,26 +29,12 @@ FREQ3, CTRL3 = SID + 0x0E, SID + 0x12
 SYNC, RING, TEST = 0x02, 0x04, 0x08
 TRI, SAW, PULSE = 0x10, 0x20, 0x40
 
-#: First address and stride per field of each register group.
-_FIELDS = {
-    f: (g.base + i, g.stride)
-    for d in regnames.DEVICES.values()
-    for g in d.groups
-    for i, f in enumerate(g.fields)
-}
+_REGISTERS = builtin("c64").spaces["memory"].model
 
 
 def named(addr):
-    """The register named at ``addr``,
-    or None: unnamed, or a mirror of a named register."""
-    r = regnames.lookup(addr)
-    if r is None or r.canonical != addr:
-        return None
-    part = regnames.value_part(addr)
-    if r.index is None:
-        return Named(r.name, None, addr, part=part)
-    selector = "voice" if r.name in regnames.SID_VOICE_FIELDS else "index"
-    return Named(r.name, r.index, *_FIELDS[r.name], selector=selector, part=part)
+    """Canonical register metadata for the addresses this device model serves."""
+    return _REGISTERS.names(addr) if addr in MODEL.regs else None
 
 
 #: Fewest raster lines of a frame (NTSC 6567R56A): a compare line below it recurs.
@@ -208,12 +192,7 @@ MODEL = Model(
         **_cia(CIA1),
         **_cia(CIA2),
     },
-    mirrors=(
-        (VIC, SID, 0x40),
-        (SID, COLOUR, 0x20),
-        (CIA1, CIA2, 0x10),
-        (CIA2, mm.IO1_BASE, 0x10),
-    ),
+    mirrors=_REGISTERS.mirrors,
     names=named,
     elapsed=_span,
 )

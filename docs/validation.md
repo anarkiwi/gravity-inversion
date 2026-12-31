@@ -133,12 +133,14 @@ The backend names whole allocations and verified views while preserving the
 physical storage. `info["memory"]` maps C storage names to inclusive address
 ranges. `info["layout"]["storage"]` maps original allocation names to their
 tracker names and `info["layout"]["views"]` gives each view's machine address.
-For SID, VIC-II and CIA registers, `c64host.devices.MODEL` supplies the backend
-with the canonical names and indices from `vagrant_moses.regnames`. Only fields
-listed in `SID_VOICE_FIELDS` use the selector name `voice`. Both the C backend
-and the SID discovery reports use `regnames.value_part` for frequency, pulse
-width and filter cutoff. Each byte carries the logical width, bit position
-and register mask. The generated `io_bus_read` and `io_bus_write` macros
+The C64 device model combines Gravity Inversion's read and timing behavior
+with the canonical register metadata and mirrors from Deity Informant's
+`c64` profile. That profile records Vagrant Moses register names, including
+the CPU port and direction register, and the masks of packed SID fields.
+SID voice groups use the selector name `voice`. The profile and the SID
+discovery reports share the `regnames.value_part` definitions for frequency,
+pulse width and filter cutoff. Each byte carries the logical width, bit
+position and register mask. The generated `io_bus_read` and `io_bus_write` macros
 route bus cycles through the same host callbacks as ordinary I/O.
 
 `python tools/tabletruth.py score TUNE...` prints deity-informant's verdicts against the truth:
