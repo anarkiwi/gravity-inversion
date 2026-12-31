@@ -131,11 +131,14 @@ def test_goattracker_names_reach_the_lift(packed):
     assert {"chnfreq_lo", "chnfreq_hi"} <= lanes
     assert {"patttbl_lo", "patttbl_hi"} <= storage
     assert "word(patttbl, " in code
+    if packed:
+        assert "uint16_t chnfreq = word(chnfreq, voice_offset)" in code
+    row = "voice_offset" if packed else "record_index"
     for reg, table in (("PW", "chnpulse"), ("FREQ", "chnfreq")):
         helper = f"write_sid_v_{reg.lower()}_from_state_lo_hi"
-        assert f"{helper}(voice, record_index);" in code
+        assert f"{helper}(voice, {row});" in code
         low, high = (
-            f"io_write(SID_V_{reg}_{half}(voice), {table}_{half.lower()}[record_index]);"
+            f"io_write(SID_V_{reg}_{half}(voice), {table}_{half.lower()}[{row}]);"
             for half in ("LO", "HI")
         )
         assert code.index(low) < code.index(high)
