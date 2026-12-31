@@ -425,6 +425,7 @@ def tune_layout(tune):
         boot_ram(psid),
         [(play, ENTRIES[1])],
         transliterate.VOLATILE,
+        iterator=True,
         loaded=(start, start + len(image)),
         sensitive=SENSITIVE,
         states=states,

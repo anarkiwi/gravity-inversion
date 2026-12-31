@@ -675,6 +675,7 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
         keep.update(states=states, facts=facts, scope=one.held)
         paths = play_synthetic(states, play, facts, keep, synthetic)
     options = cgen.Translation(
+        iterator=True,
         loaded=loaded,
         states=states,
         prologue=ENTRIES[0],

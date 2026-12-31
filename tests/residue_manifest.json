@@ -1,6 +1,6 @@
 {
  "pins": {
-  "deity-informant": "0.105.3",
+  "deity-informant": "0.106.0",
   "deity-informant-emitc": "0.2.11",
   "jennings-handler": "0.52.0",
   "vagrant-moses": "0.71.0",

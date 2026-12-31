@@ -51,7 +51,11 @@ def translate(data, volatile, base=None):
         entries[1:],
         volatile,
         translation=cgen.Translation(
-            loaded=loaded, states=states, prologue=entries[0][1], devices=MODEL
+            iterator=True,
+            loaded=loaded,
+            states=states,
+            prologue=entries[0][1],
+            devices=MODEL,
         ),
         output=cgen.Output(header="t.h"),
     )

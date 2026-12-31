@@ -99,6 +99,7 @@ def _lift(psid, frames):
         transliterate.VOLATILE,
         transliterate.SENSITIVE,
         translation=transliterate.cgen.Translation(
+            iterator=True,
             loaded=(load, load + len(image)),
             states=states,
             prologue=transliterate.ENTRIES[0],

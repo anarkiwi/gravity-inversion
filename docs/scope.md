@@ -108,6 +108,19 @@ to the driver, its vectors, or what times its interrupts, and init leaves no NMI
 each call is followed by one entered alike. Where the facts do not show it, every call of the
 scope is played on the machine.
 
+## Repeated play calls
+
+Gravity Inversion enables Deity Informant's iterator mode for tune lifts and
+table analysis. Init establishes the starting state for each song. Each play
+call carries its memory changes into the next call. This applies to a declared
+play routine and to a player recovered from an interrupt handler. The call
+scope still determines how far the evidence holds.
+
+The Python API uses `cgen.Translation(iterator=True)` or
+`cgen.lift(..., iterator=True)`. To select the same model with
+`python -m deity_informant.cgen`, pass `--playroutine-iterator`. Deity Informant leaves
+the option off by default.
+
 ## Interrupt-driven SIDs
 
 A tune is interrupt-driven where the PSID driver does not call a play of it again and again
