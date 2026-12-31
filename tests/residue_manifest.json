@@ -1,12 +1,12 @@
 {
  "pins": {
-  "deity-informant": "0.103.1",
-  "deity-informant-emitc": "0.2.5",
+  "deity-informant": "0.104.3",
+  "deity-informant-emitc": "0.2.10",
   "jennings-handler": "0.52.0",
   "vagrant-moses": "0.70.0",
   "jennings": "0.59.0",
-  "deity-informant-6502": "0.2.0",
-  "deity-informant-analysis": "0.2.0",
+  "deity-informant-6502": "0.2.1",
+  "deity-informant-analysis": "0.2.1",
   "deity-informant-memory": "0.1.0",
   "deity-informant-ir": "0.1.0",
   "deity-informant-evidence": "0.1.0",
@@ -33,7 +33,9 @@
    "replayed-init": "init runs on the host once per song and is not translated: the prologue cgen_init replays the I/O writes its run leaves (CGEN_IO), its RAM effect being the song's header"
   },
   "fuzz-brk": {},
-  "fuzz-decimal": {},
+  "fuzz-decimal": {
+   "value-select": "Decimal addition selects a correction to each nibble from the carry and digit tests."
+  },
   "fuzz-fallthrough": {},
   "fuzz-indx": {},
   "fuzz-inlineargs": {
@@ -46,7 +48,9 @@
   "fuzz-loop": {},
   "fuzz-rmw": {},
   "fuzz-rti": {},
-  "fuzz-skip": {},
+  "fuzz-skip": {
+   "value-select": "The BIT skip idiom selects between two immediate loads."
+  },
   "fuzz-smc": {},
   "fuzz-stackswitch": {
    "deopt": "trap unrun: a branch side the runs never took; the player returns through an address it puts on the stack itself, so the side is not proven unreachable and is kept as a deopt"
@@ -58,7 +62,8 @@
   "ghouls": {
    "deopt": "$6368, $6555 and $6744 (trap ind): each voice's command dispatch reads its target from the command tables at $6C37/$6C4C/$6C61; a computed jump keeps the targets its runs took, so a command byte within the index's bound whose target no song ran traps",
    "invalid-input-guard": "$6368 a song command byte outside $80-$94 indexing the command table past its extent (the next object); $6AC3 and $6ACA the pointer reads whose addresses the machine model bounds to the loaded object they point into (objchk, def machine), trapping an address outside it",
-   "replayed-init": "init runs on the host once per song and is not translated: the prologue cgen_init replays the I/O writes its run leaves (CGEN_IO), its RAM effect being the song's header"
+   "replayed-init": "init runs on the host once per song and is not translated: the prologue cgen_init replays the I/O writes its run leaves (CGEN_IO), its RAM effect being the song's header",
+   "value-select": "A direction bit selects a signed step. A counter test selects a Boolean."
   },
   "incoherent": {
    "duplicate-code": "Instructions held by more than one C function (code init's lift and play's lift both print, or a procedure's fall-through held per procedure) and instructions the structuring prints in more than one place in one function (a shared tail or tail call printed in place per edge into it). The instruction at $0C49 supplies the inlined dispatch and its caller's default return. The census counts distinct original lift nodes at a shared PC separately.",
@@ -671,7 +676,7 @@
    "code-as-data": [
     [
      "$168C",
-     "memory_53 $168C-$168E, $1697-$1698, $169D, $16A2, $16A8, $16BC (9 B): memory_53@$12BE, memory_53_at00c0@$12BE, rate_hi@$12BE"
+     "memory_53 $168C-$168E, $1697-$1698, $169D, $16A2, $16A8, $16BC (9 B): rate_hi@$12BE, rate_lo@$12BE, table_1614@$12BE"
     ]
    ],
    "hull-gap": [
@@ -735,11 +740,11 @@
    "code-as-data": [
     [
      "$1946",
-     "memory_48 $1946 (1 B): memory_48@$124D, memory_48@$1802, memory_48_at0004@$124D, memory_48_at0005@$124D, memory_48_at0005@$1802, memory_48_at0005@$258C, memory_48_at000d@$1802, memory_48_at0010@$124D, memory_48_at0078@$124D, read_memory_48_at@$124D"
+     "memory_48 $1946 (1 B): exptabh_less1@$124D, freqtb_at23_hi@$124D, memory_48@$124D, memory_48@$1802, read_memory_48_at@$124D, sid_v_freq_hi_1869@$124D, table_185e@$124D, table_185e@$1802, table_185e@$258C, table_1866@$1802, table_18d1@$124D"
     ],
     [
      "$1953",
-     "memory_48 $1953 (1 B): memory_48@$124D, memory_48@$1802, memory_48_at0004@$124D, memory_48_at0005@$124D, memory_48_at0005@$1802, memory_48_at0005@$258C, memory_48_at000d@$1802, memory_48_at0010@$124D, memory_48_at0078@$124D"
+     "memory_48 $1953 (1 B): exptabh_less1@$124D, freqtb_at23_hi@$124D, memory_48@$124D, memory_48@$1802, sid_v_freq_hi_1869@$124D, table_185e@$124D, table_185e@$1802, table_185e@$258C, table_1866@$1802, table_18d1@$124D"
     ]
    ],
    "hull-gap": [
@@ -981,6 +986,16 @@
      "$6368",
      "trap(1) index"
     ]
+   ],
+   "value-select": [
+    [
+     "$6234",
+     "decision points 1, constant selections 1"
+    ],
+    [
+     "$6234",
+     "decision points 5, constant selections 1"
+    ]
    ]
   },
   "emomyst": {
@@ -988,6 +1003,54 @@
     [
      "$1947",
      "trap(0) index"
+    ]
+   ]
+  },
+  "fuzz-skip-0": {
+   "value-select": [
+    [
+     "$103D",
+     "decision points 3, constant selections 1"
+    ]
+   ]
+  },
+  "fuzz-skip-1": {
+   "value-select": [
+    [
+     "$103D",
+     "decision points 5, constant selections 1"
+    ]
+   ]
+  },
+  "fuzz-skip-2": {
+   "value-select": [
+    [
+     "$103D",
+     "decision points 4, constant selections 1"
+    ]
+   ]
+  },
+  "fuzz-decimal-0": {
+   "value-select": [
+    [
+     "$10A9",
+     "decision points 6, constant selections 2"
+    ]
+   ]
+  },
+  "fuzz-decimal-1": {
+   "value-select": [
+    [
+     "$1093",
+     "decision points 5, constant selections 1"
+    ]
+   ]
+  },
+  "fuzz-decimal-2": {
+   "value-select": [
+    [
+     "$1098",
+     "decision points 4, constant selections 1"
     ]
    ]
   },

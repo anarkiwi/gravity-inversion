@@ -14,6 +14,10 @@ import csyntax
 import costs
 import emitmetrics
 
+#: The child holding a statement's condition, by statement kind.
+CONDITION = dict.fromkeys(("IfStmt", "WhileStmt", "ConditionalOperator"), 0)
+CONDITION.update(DoStmt=1, ForStmt=2)
+
 #: The residue kind of each of deity-informant's cost site kinds.
 KIND = {"E1": "duplicate-code", "E2": "duplicate-check"}
 
@@ -31,6 +35,15 @@ def bounds(info):
     for name, (lo, hi) in info.get("memory", {}).items():
         out[f"{name}_ORG"] = lo
         out[f"{name}_LEN"] = hi - lo + 1
+    for name, base in info.get("layout", {}).get("views", {}).items():
+        ends = [
+            hi
+            for key, (_, hi) in info["memory"].items()
+            if emitmetrics.contains(info, key, base)
+        ]
+        if len(ends) == 1:
+            out[f"{name}_ORG"] = base
+            out[f"{name}_LEN"] = ends[0] - base + 1
     for name, (array, offset) in info.get("field_aliases", {}).items():
         out[f"{name}_ORG"] = out[f"{array}_ORG"] + offset
         out[f"{name}_LEN"] = out[f"{array}_LEN"] - offset
@@ -343,3 +356,27 @@ def held_arrays(info, header, defs):
         and name not in info.get("state", {}).get("fields", {})
     ]
     return held
+
+
+def decisions(n, up):
+    """The atoms of the condition a statement or expression decides; none for a test
+    with an arm that traps, the statement after an `if` whose arm leaves its arm too.
+    """
+    kind, inner = n.get("kind"), n.get("inner", ())
+    if kind == "SwitchStmt":
+        return [inner[0]]
+    if kind == "IfStmt" and any(
+        cflow.calls(s, ("trap",)) for s in inner[1:] + cflow.after_if(n, up)
+    ):
+        return []
+    at = CONDITION.get(kind)
+    if at is None or at >= len(inner) or not inner[at]:
+        return []
+    return [a for a in cflow.atoms(inner[at]) if cflow.constant(a) is None]
+
+
+def constant_select(n):
+    """Whether a ternary expression chooses between two constant integer values."""
+    return n.get("kind") == "ConditionalOperator" and all(
+        cflow.constant(arm) is not None for arm in n["inner"][1:]
+    )

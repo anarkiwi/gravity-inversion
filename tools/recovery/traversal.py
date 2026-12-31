@@ -37,7 +37,7 @@ def offset(expr, var):
         value = field(expr, "right")
         op = text(field(expr, "operator"))
         if op in ("+", "-") and value.type == "number_literal":
-            return int(text(value), 0) * (1 if op == "+" else -1)
+            return int(text(value).rstrip("uUlL"), 0) * (1 if op == "+" else -1)
     return None
 
 
@@ -291,7 +291,7 @@ class Function:
                     or field(n, "left").type != "subscript_expression"
                 ):
                     continue
-                size = int(text(mask), 0) + 1
+                size = int(text(mask).rstrip("uUlL"), 0) + 1
                 if (
                     size <= 1
                     or size & (size - 1)

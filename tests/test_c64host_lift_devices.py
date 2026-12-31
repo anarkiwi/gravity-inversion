@@ -292,7 +292,9 @@ def test_names_are_the_register_tables_canonical_registers():
     first item's address and the items' stride; a mirror and an unnamed address are not.
     """
     assert C.named(0xD020) == D.Named("VIC_EXTCOL", None, 0xD020)
-    assert C.named(0xD412) == D.Named("SID_V_CTRL", 2, 0xD404, 7)
+    assert C.named(0xD412) == D.Named("SID_V_CTRL", 2, 0xD404, 7, selector="voice")
+    assert all(C.named(0xD400 + i).selector == "voice" for i in range(21))
+    assert C.named(0xD418).selector == "index"
     assert C.named(0xDC0D) == D.Named("CIA1_ICR", None, 0xDC0D)
     assert (
         C.named(0xD060) is None and C.named(0xD02F) is None and C.named(0x1000) is None

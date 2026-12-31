@@ -41,8 +41,8 @@ physical element through `strides` or `indices`. A state field additionally
 requires all its accesses to select elements by constant, instance
 projection or aligned induction. Immutable objects in `windows` have
 per-state origins and bounds. The compiler zero-fills any unreachable
-`padding` in the backing bytes. Named pointer aliases retain the same
-storage and report their offsets in `field_aliases`.
+`padding` in the backing bytes. Tracker views share the underlying
+storage and report their machine addresses in `info["layout"]["views"]`.
 
 Use `--storage` for a separate check of all arrays including the packed
 state fields and per-state objects. It reports instruction overlaps even
@@ -84,7 +84,8 @@ program's meaning: the accesses through it count where they are printed as resid
 | `goto`: unstructured control | a goto edge of `info["provenance"]["gotos"]` that is no edge of the tune's construct map (`tunes/<tune>/constructs.json` `goto` entries from lifted code; any goto for a PSID or fuzz player) | the edge's source | `goto` target |
 | `stray-function`: unstructured control | a function of no procedure nor shared tail of the original (below) | the function's entry | function |
 | `constant-voice`: unstructured control | an `io_write` at a constant SID address belonging to a proven voice family at that PC | instruction PC | register |
-| `extra-decisions`: lift complexity | decision points that are no original branch: an atom of a condition naming an opcode cell that is no flag; and per function, the atoms beyond its original branches | the cell; function entry | the cell; `n decision points, m original branches` |
+| `extra-decisions`: lift complexity | a condition testing an opcode cell that is no flag, plus each function's control decisions beyond its original branches | the cell or function entry | the cell or `n decision points, m original branches` |
+| `value-select` (informational) | a function containing a conditional expression with two constant integer arms | function entry | number of condition atoms selecting constants and total decision points |
 | `duplicate-code`: duplicate emission | each printed copy of an original instruction past its first (`info["emission"]["copies"]`: a tail the structuring prints in place, a callee inlined at several sites, an instruction several lift nodes hold); separate instructions of the original are no copies | the instruction | `copy i of n` |
 | `duplicate-check`: redundant check | each trap path past one per check (`cost.sites` over `info["emission"]`) | the check's instruction | the trap and which path |
 | `invalid-input-guard`: guard on invalid input (informational) | a trap every guard of which traps input the original's meaning does not define, or that only the entry guard implies (below) | the trap's pc (for a check hoisted to a pointer's definition, the store completing the pointer, `Program.slack`) | `trap(k)` and its kind |
@@ -149,6 +150,12 @@ branches and computed jumps (`info["jumps"]`) among its `pcs`; each atom stands 
 one of them (a folded function's atom for each copy's or a shared one), so a function with
 more atoms than branches has at least the difference of its own.
 
+A `?:` with two constant integer arms contributes to the total decision count
+as a value selection. The control count excludes those atoms. For example,
+`carry ? 6u : 0u` computes the same adjustment as `carry * 6u` for a boolean
+carry. A conditional guarding a load, call or other nonconstant arm contributes
+to control. The opcode-cell and dispatcher rules still apply.
+
 cgen's traps take only `k`: no C restores machine state, so every address-value and flags-value construct
 counts.
 
@@ -187,7 +194,7 @@ Each trap `k` of the C is one site (however many `trap(k)` calls print), classif
 ## Manifest
 
 `tests/residue_manifest.json` holds every tune's and fuzz player's residue sites by kind
-(`sites`), its invalid-input-guard sites (`informational`, outside the residue total), a cause per group and
+(`sites`), its invalid-input guards and value selections (`informational`, outside the residue total), a cause per group and
 kind (`causes`: the tune, or `fuzz-<style>` over its seeds) and the pins it was made on.
 `tests/test_residue.py` requires each target's detected sites to equal its manifest entries:
 a new site fails as a regression, a removed one until the manifest records the improvement.

@@ -42,6 +42,7 @@ import interrupt_lift
 import interrupt_play
 import mos
 import moswindows
+import playerlayout
 import playernames
 import runscope
 from answers import io_mapped
@@ -585,6 +586,7 @@ def lifts(  # pylint: disable=too-many-arguments,too-many-locals
     start = default_song(psid)
     load, _, play, image = psid_parts(psid)
     options = {"lines": lines, "split": split, "tables": tables}
+    options["layout"] = tuple(playerlayout.layout(psid) or ())
     options.update(
         variants=variants, synthetic=synthetic, keep=keep, preserve_loads=preserve_loads
     )
@@ -653,14 +655,13 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
     lines,
     split,
     tables,
+    layout,
     variants,
     synthetic,
     keep,
     preserve_loads,
 ):
-    """(c, h, info) of the :class:`Player` `one`, `path` the keywords of where the lift writes
-    its info and the others as `lifts` takes them; None where the tune's interrupts call it
-    and its lift is no translation of what they run."""
+    """Translate one player, returning None for an unsupported interrupt driver."""
     play, states, facts = one.play, one.states, one.facts
     if one.got:
         ram, loaded = states[0].memory, interrupt_play.program(facts, states)
@@ -694,10 +695,12 @@ def _lift(  # pylint: disable=too-many-arguments,too-many-positional-arguments,t
             lines=lines,
             split=split,
             compact=False,
+            outline=True,
+            layout=layout,
             preserve_loads=preserve_loads,
         ),
     )
-    c = playernames.apply(psid, c, info, header=header)
+    c = playernames.apply(layout, c, info, header=header)
     emitmetrics.annotate(c, info)
     if keep is not None and keep.get("layout") is not None:
         info["extents"] = keep["layout"].json()
@@ -770,14 +773,11 @@ def write(  # pylint: disable=too-many-arguments
     return [out / name for name in units]
 
 
-def code(c):
-    """Compare player code after dropping placed data and renaming tables by use order."""
+def code(c, *, layout=None):
+    """Compare relocated player code while preserving names in the lift's layout."""
     text = "".join(c[k] for k in sorted(c)) if isinstance(c, dict) else c
-    text = csyntax.undefined(text, csyntax.address_table)
-    order = dict.fromkeys(
-        filter(csyntax.address_table, (t.name for t in csyntax.tokens(text)))
-    )
-    return csyntax.rename(text, {name: f"table{i}" for i, name in enumerate(order)})
+    registers = {name.lower() for name in isa.REGISTER_NAMES.values()}
+    return csyntax.relocated(text, registers, layout or {})
 
 
 def compiler_inputs(psid, header, song, variants):

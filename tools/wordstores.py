@@ -50,28 +50,23 @@ def pairs(code):
         yield nodes
 
 
-def inferred(code, info, names, taken):
-    """Name otherwise unnamed interleaved byte lanes proven to hold word stores."""
-    for nodes in pairs(code):
-        lo, hi = map(csyntax.text, (nodes["low"], nodes["high"]))
-        if (
-            lo in names
-            or hi in names
-            or lo not in info["memory"]
-            or hi not in info["memory"]
-        ):
-            continue
-        start, end = info["memory"][lo]
-        if tuple(info["memory"][hi]) != (start + 1, end + 1):
-            continue
-        strides = info.get("strides", {})
-        if strides.get(lo) != 2 or strides.get(hi) != 2:
-            continue
-        base = f"word_{start:04x}"
-        low, high = base + "_lo", base + "_hi"
-        if taken.isdisjoint((base, low, high)):
-            names.update({lo: low, hi: high})
-            taken.update((base, low, high))
+def _word(low, high, info, taken):
+    """Keep named pairs or give matching anonymous byte lanes an accessor."""
+    base = low.removesuffix("_lo")
+    if low != base and high == base + "_hi":
+        return base
+    memory = info.get("memory", {})
+    strides = info.get("strides", {})
+    named = info.get("layout", {}).get("storage", {}).values()
+    if any(n not in memory or n in named or strides.get(n) != 2 for n in (low, high)):
+        return None
+    start, end = memory[low]
+    if tuple(memory[high]) != (start + 1, end + 1):
+        return None
+    base = f"word_{start:04x}"
+    if taken.isdisjoint((base, base + "_lo", base + "_hi")):
+        return base
+    return None
 
 
 def _initializer(first, value, index, scratch):
@@ -91,17 +86,24 @@ def _initializer(first, value, index, scratch):
 
 
 def _declare(info, words, members):
-    info.setdefault("words", {}).update(words)
-    aliases = sorted(
-        members.intersection(name for pair in info["words"].values() for name in pair)
-    )
-    declarations = "".join(
-        f"static uint8_t *const {name} = mlir_state.{name};\n" for name in aliases
-    )
+    aliases = info.setdefault("words", {})
+    declarations = ""
+    for base, pair in sorted((aliases | words).items()):
+        aliases[base] = [base + s for s in archive_access.HALVES]
+        for suffix, physical in zip(archive_access.HALVES, pair, strict=True):
+            name = base + suffix
+            target = f"mlir_state.{physical}" if physical in members else physical
+            if target != name:
+                declarations += f"static uint8_t *const {name} = {target};\n"
     if words:
         declarations += archive_access.MACROS[archive_access.WRITE] + "\n"
     for key in info["headers"]:
         info["headers"][key] += declarations
+
+
+def _move(mapping, source, target):
+    if source != target and source in mapping:
+        mapping[target] = (*mapping.get(target, ()), *mapping.pop(source))
 
 
 def apply(code, info):
@@ -110,10 +112,10 @@ def apply(code, info):
     mapping = info.get("source_maps", {}).get(None, {})
     words = {}
     members = set(info.get("state", {}).get("members", ()))
+    taken = csyntax.names(code, *info["headers"].values())
     for nodes in pairs(code):
         low, high = map(csyntax.text, (nodes["low"], nodes["high"]))
-        base = low.removesuffix("_lo")
-        if base == low or high != base + "_hi":
+        if not (base := _word(low, high, info, taken)):
             continue
         if (low in members) != ("low_owner" in nodes) or (high in members) != (
             "high_owner" in nodes
@@ -127,10 +129,8 @@ def apply(code, info):
         init = _initializer(start, value, index, base + "_x")
         if init and init[0].start_byte >= pos:
             start, value = init
-            line = start.start_point.row + 1
-            if line != i and i in mapping:
-                mapping[line] = (*mapping.get(line, ()), *mapping.pop(i))
-            i = line
+            _move(mapping, i, start.start_point.row + 1)
+            i = start.start_point.row + 1
         out.extend(
             (
                 data[pos : start.start_byte],
@@ -138,8 +138,7 @@ def apply(code, info):
                 b"\n" * (j - i),
             )
         )
-        if i != j and j in mapping:
-            mapping[i] = (*mapping.get(i, ()), *mapping.pop(j))
+        _move(mapping, j, i)
         pos = end.end_byte
         words[base] = [low, high]
     if words or info.get("words"):

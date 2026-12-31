@@ -48,7 +48,8 @@ def named(addr):
         return None
     if r.index is None:
         return Named(r.name, None, addr)
-    return Named(r.name, r.index, *_FIELDS[r.name])
+    selector = "voice" if r.name in regnames.SID_VOICE_FIELDS else "index"
+    return Named(r.name, r.index, *_FIELDS[r.name], selector=selector)
 
 
 #: Fewest raster lines of a frame (NTSC 6567R56A): a compare line below it recurs.

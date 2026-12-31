@@ -1,12 +1,22 @@
 """Tracker names preserve the identity of each generated allocation."""
 
+import ctypes
+import subprocess
+
+import pytest
+from deity_informant.cgen import harness
+from jennings import dasm
+from pypsid import write_psid
+
 import accessors
+import runscope
+import transliterate
 import mosviews
 from playerlayout import Table
 import playernames
 
 
-def test_packed_lanes(monkeypatch):
+def test_packed_lanes():
     """Only matching low/high elements with the same index form a word."""
     tables = [
         Table(1, 3, "ptr_lo", 4, points="stream"),
@@ -14,18 +24,23 @@ def test_packed_lanes(monkeypatch):
         Table(100, 20, "stream"),
         Table(150, 2, "i"),
     ]
-    monkeypatch.setattr(playernames.playerlayout, "layout", lambda _: tables)
     info = {
-        "memory": {"a": (1, 9), "b": (2, 10), "c": (100, 119), "d": (150, 151)},
-        "strides": {"a": 4, "b": 4},
-        "headers": {0: "uint8_t a[3], b[3], c[20], d[2];\n"},
-        "state": {"fields": {"a": [1, 5, 9]}},
+        "memory": {
+            "ptr_lo": (1, 9),
+            "ptr_hi": (2, 10),
+            "stream": (100, 119),
+            "d": (150, 151),
+        },
+        "strides": {"ptr_lo": 4, "ptr_hi": 4},
+        "headers": {0: "uint8_t ptr_lo[3], ptr_hi[3], stream[20], d[2];\n"},
+        "state": {"fields": {"ptr_lo": [1, 5, 9]}},
     }
     code = """int play(int i, int j) {
-return word_join(a[i], b[i]) + word_join(a[i], b[j]) + c[(uint16_t)(j - 100u)] + d[i];
+return word_join(ptr_lo[i], ptr_hi[i]) + word_join(ptr_lo[i], ptr_hi[j])
+    + stream[(uint16_t)(j - 100u)] + d[i];
 }
 """
-    result = playernames.apply(b"", code, info)
+    result = playernames.apply(tables, code, info)
     assert "word(ptr, i)" in result and "word_join(ptr_lo[i], ptr_hi[j])" in result
     assert "data_at(stream, j)" in result and "d[i]" in result
     assert result.count("\n") == code.count("\n")
@@ -34,39 +49,119 @@ return word_join(a[i], b[i]) + word_join(a[i], b[j]) + c[(uint16_t)(j - 100u)] +
     assert "word_of" in accessors.typed(info["headers"][0])
 
 
-def test_split_storage(monkeypatch):
-    """A sparse allocation and a state-specific window cannot borrow a dense name."""
+def _player(source):
+    program = dasm.assemble(source, origin=0x1000)
+    return (
+        write_psid(
+            load=program.origin,
+            init=program.labels["init"],
+            play=program.labels["play"],
+            image=bytes(program.code),
+        ),
+        program.labels,
+    )
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_provider_names_and_bus_cycles(tmp_path, split, monkeypatch):
+    """Keep DI's register macros and issue both writes of a read-modify-write."""
+    psid, labels = _player("""
+        init: RTS
+        play: INC marker
+        LDA marker
+        STA $D400
+        LDX #0
+        STA $DC0D,X
+        INC $D404
+        RTS
+        marker: .byte 1
+        """)
+    marker = labels["marker"]
     monkeypatch.setattr(
-        playernames.playerlayout, "layout", lambda _: [Table(1, 10, "buf")]
+        transliterate.playerlayout, "layout", lambda _: [Table(marker, 1, "stage")]
     )
-    info = {
-        "memory": {"a": (1, 10), "b": (1, 8), "c": (1, 4)},
-        "indices": {"a": (1, 10)},
-        "windows": {"b": {0: (1, 8)}},
-        "headers": {0: "extern unsigned c[4];"},
-    }
-    code = playernames.apply(
-        b"", {"unit.c": "void f(void) { a[0] = b[1] + c[2]; }"}, info
+    code, header, info = transliterate.transliterate(
+        psid, "gen.h", split=split, synthetic=False, scope=runscope.Asked(calls=3)
     )
-    assert "a[0] = b[1] + buf[2]" in code["unit.c"]
-    assert "buf[4]" in info["headers"][0]
+    assert info["memory"] == {"stage": (marker, marker)}
+    assert set(info["layout"]["storage"].values()) == {"stage"}
+    play = code["gen_play.c"] if split else code
+    assert "#define io_bus_read io_read" in play
+    assert "io_bus_read(CIA1_ICR)" in play
+    assert "#define io_bus_write io_write" in play
+    assert "io_bus_write(SID_V_CTRL0," in play
+    assert "io_write(SID_V_FREQ_LO0," in play
+    paths = transliterate.write(tmp_path, code, header, "gen.h", annotate=False)
+    driver = tmp_path / "test.c"
+    driver.write_text(
+        """
+        #include <assert.h>
+        #include "driver.h"
+        static unsigned n;
+        uint8_t io_read(uint16_t a) {
+            assert((n == 1 && a == 0xdc0d) || (n == 3 && a == 0xd404));
+            ++n;
+            return 6;
+        }
+        void io_write(uint16_t a, uint8_t v) {
+            static const int expected[] = {2, -1, 2, -1, 6, 7};
+            assert(n < 6 && v == expected[n]);
+            assert(a == (n == 0 ? 0xd400 : n == 2 ? 0xdc0d : 0xd404));
+            ++n;
+        }
+        int main(void) { tune_init(0); tune_play(); assert(n == 6); }
+        """,
+        encoding="utf8",
+    )
+    exe = tmp_path / "run"
+    subprocess.run(
+        ["gcc", "-DCGEN_HOST", "-Ic64", *paths, driver, "-o", exe], check=True
+    )
+    subprocess.run([exe], check=True)
 
 
-def test_bus_addresses(monkeypatch):
-    """Only device operands have register semantics."""
-    monkeypatch.setattr(playernames.playerlayout, "layout", lambda _: None)
-    info = {"headers": {1: "", 2: ""}}
-    code = "void f(void) { io_write(54277u, 54277u); io_write(i + 54272u, io_read(54299u)); }"
-    result = playernames.apply(b"", code, info)
-    assert "io_write(SID_V_AD_0, 54277u)" in result
-    assert "i + SID_V_FREQ_LO_0" in result
-    assert info["headers"][1] == info["headers"][2]
-    assert "#define SID_V_AD_0 0xD405u" in info["headers"][1]
+@pytest.mark.parametrize("middle", [7, 8])
+def test_sid_voice_arguments_keep_the_offset(tmp_path, middle):
+    """A byte offset can select a SID voice and also supply the data being written."""
+    psid, _ = _player(f"""init: rts
+play:   ldx #0
+        jsr send
+        ldx #{middle}
+        jsr send
+        ldx #14
+        jsr send
+        rts
+send:   txa
+        sta $d400,x
+        eor #15
+        sta $d401,x
+        rts
+""")
+    code, header, _ = transliterate.transliterate(
+        psid, "gen.h", synthetic=False, scope=runscope.Asked(calls=3)
+    )
+    for half in ("LO", "HI"):
+        assert (f"io_write(SID_V_FREQ_{half}(voice)," in code) == (middle == 7)
+    lib = harness.build(
+        transliterate.write(tmp_path, code, header, "gen.h", annotate=False),
+        tmp_path / "player.so",
+        flags=(*harness.CFLAGS, "-DCGEN_HOST", f"-I{transliterate.DRIVER}"),
+    )
+    lib.tune_init(0)
+    lib.tune_play()
+    assert ctypes.c_uint32.in_dll(lib, "logn").value == 6
+    addresses = (ctypes.c_uint16 * 6).in_dll(lib, "loga")
+    values = (ctypes.c_uint8 * 6).in_dll(lib, "logv")
+    expected = [
+        (0xD400 + offset + lane, offset ^ (15 * lane))
+        for offset in (0, middle, 14)
+        for lane in (0, 1)
+    ]
+    assert list(zip(addresses, values, strict=True)) == expected
 
 
-def test_interleaved_word_store(monkeypatch):
+def test_interleaved_word_store():
     """The physical word and both source PCs remain available to the byte view."""
-    monkeypatch.setattr(playernames.playerlayout, "layout", lambda _: None)
     info = {
         "headers": {0: "uint8_t a[3], b[3];\n"},
         "source_maps": {None: {2: ("low",), 3: ("high",)}},
@@ -80,10 +175,10 @@ def test_interleaved_word_store(monkeypatch):
     b[i+1] = x >> 8;
 }
 """
-    code = playernames.apply(b"", source, info)
+    code = playernames.apply((), source, info)
     assert "word_set(word_0014, i, x);" in code
     assert code.count("\n") == source.count("\n")
-    assert "word_0014_hi[i+1] = x >> 8" in code
+    assert "b[i+1] = x >> 8" in code
     assert info["source_maps"][None] == {2: ("low", "high")}
     assert "word_0014_hi[i] = x >> 8" in accessors.bytewise(code, info)
 
@@ -114,6 +209,40 @@ static void store_buffer_at(uint16_t mlir_arg0, uint16_t mlir_arg1, uint8_t mlir
     assert [units["a"].splitlines()[n - 1] for n in maps["a"]] == [
         code.splitlines()[i] for i in (4, 7)
     ]
+
+
+def test_named_mos_helpers():
+    """Bind the parameters of generated word and memory helpers, including suffixes."""
+    code = """static uint16_t word_join(uint8_t, uint8_t);
+static uint8_t read_buffer_at(uint16_t, uint16_t);
+static void store_buffer_at(uint16_t, uint16_t, uint8_t);
+static uint16_t word_join(uint8_t low, uint8_t high) {
+    return (uint16_t)((unsigned)high << 8) | low;
+}
+static uint8_t read_buffer_at(uint16_t base, uint16_t position) {
+    return mlir_state.buffer[(uint16_t)((unsigned)base + position - 932u)];
+}
+static void store_buffer_at(uint16_t base_1, uint16_t position, uint8_t value) {
+    mlir_state.buffer[(uint16_t)((unsigned)base_1 + position - 932u)] = value;
+}
+"""
+    info = {
+        "memory": {"buffer": (932, 1024)},
+        "state": {"members": ["buffer"]},
+        "source_maps": {"a": {}},
+        "headers": {0: ""},
+    }
+    altered = code.replace("<< 8", "<< 7").replace("+ position", "+ 1")
+    units = {"a": altered}
+    mosviews.apply(units, info)
+    assert units["a"] == altered
+    units["a"] = code
+    mosviews.apply(units, info, header="gen.h")
+    assert "#define word_join(l,h)" in units["a"]
+    assert "#define read_buffer_at(a,i)" in units["a"]
+    assert "#define store_buffer_at(a,i,v)" in units["a"]
+    assert "(uintptr_t)(mlir_state.buffer) - GI_ORIGIN_buffer" in units["a"]
+    assert "#define GI_ORIGIN_buffer 932u" in info["headers"][0]
 
 
 def test_single_evaluation_of_word_update():
@@ -166,9 +295,8 @@ static void mlir_f1_part3(uint16_t addr) {
     )
 
 
-def test_grouped_state_word_store(monkeypatch):
+def test_grouped_state_word_store():
     """The word macro must write both backing state arrays through their aliases."""
-    monkeypatch.setattr(playernames.playerlayout, "layout", lambda _: ())
     info = {
         "memory": {"a": (40, 44), "b": (41, 45)},
         "strides": {"a": 2, "b": 2},
@@ -181,18 +309,15 @@ def test_grouped_state_word_store(monkeypatch):
     mlir_state.b[i] = x >> 8;
 }
 """
-    out = playernames.apply(None, source, info)
+    out = playernames.apply((), source, info)
     assert "word_set(word_0028, i, x)" in out
-    for half in ("lo", "hi"):
-        assert (
-            f"*const word_0028_{half} = mlir_state.word_0028_{half};"
-            in info["headers"][0]
-        )
+    assert "word_0028_hi[i] = x >> 8" in accessors.bytewise(out, info)
+    for half, physical in (("lo", "a"), ("hi", "b")):
+        assert f"*const word_0028_{half} = mlir_state.{physical};" in info["headers"][0]
 
 
-def test_grouped_read_only_word(monkeypatch):
+def test_grouped_read_only_word():
     """Only stable selectors on the certified owner can borrow the word alias."""
-    monkeypatch.setattr(playernames.playerlayout, "layout", lambda _: ())
     info = {
         "memory": {"ptr_lo": (1, 3), "ptr_hi": (4, 6)},
         "headers": {0: "struct { uint8_t ptr_lo[3], ptr_hi[3]; } mlir_state;\n"},
@@ -203,7 +328,7 @@ def test_grouped_read_only_word(monkeypatch):
     read(word_join(other.ptr_lo[i], mlir_state.ptr_hi[i]));
 }
 """
-    out = playernames.apply(None, source, info)
+    out = playernames.apply((), source, info)
     assert "read(word(ptr, i));" in out
     assert "word_join(other.ptr_lo[i], mlir_state.ptr_hi[i])" in out
     assert "word_set" not in info["headers"][0]

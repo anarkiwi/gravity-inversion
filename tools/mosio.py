@@ -10,11 +10,15 @@ _INDEXED = Query(
          (call_expression
             function: (identifier) @name
             arguments: (argument_list .
-                (binary_expression
+                [(binary_expression
                     left: [(parenthesized_expression (subscript_expression) @index)
                            (identifier) @index]
                     operator: "+"
-                    right: (number_literal) @base) @address
+                    right: (number_literal) @base)
+                 (binary_expression
+                    left: (identifier) @base
+                    operator: "+"
+                    right: [(identifier) @index (subscript_expression) @index])] @address
                 . (_) .)) @call
          (#eq? @name "io_write"))""",
 )
@@ -50,10 +54,12 @@ def apply(units, info):
             continue
         data = code.encode()
         tree = csyntax.PARSER.parse(data)
+        defines = csyntax.defines(code)
         pieces, last = [], 0
         for _, match in QueryCursor(_INDEXED).matches(tree.root_node):
             base = csyntax.text(match["base"][0])
-            if not base.endswith("u") or not base[:-1].isdecimal():
+            literal = defines.get(base, base)
+            if not literal.endswith("u") or csyntax.integer(literal[:-1]) is None:
                 continue
             if QueryCursor(_MUTATION).captures(match["call"][0]):
                 continue
