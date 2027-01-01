@@ -1,4 +1,4 @@
-FROM ghcr.io/anarkiwi/docker-mos-llvm-sdk:v23.4.0 AS llvm
+FROM ghcr.io/anarkiwi/docker-mos-llvm-sdk:23.5.0 AS llvm
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && curl -fsSL -o /etc/apt/keyrings/llvm.asc https://apt.llvm.org/llvm-snapshot.gpg.key \
     && . /etc/os-release \
