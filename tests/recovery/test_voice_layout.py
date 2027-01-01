@@ -1,8 +1,8 @@
 """Synthetic state and independent wraparound checks."""
 
 import subprocess
-from recovery import direct_voice
-from recovery import voice_layout
+from sidlifter.recovery import direct_voice
+from sidlifter.recovery import voice_layout
 
 HEADER = """#define O0_1 ((const uint8_t *)(B0 + 0))
 #define O0_1_ORG 0

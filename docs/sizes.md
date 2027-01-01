@@ -1,10 +1,10 @@
 # Sizes
 
-`tools/sizes.py` reports a compiled PRG's sizes beside the original 6502 player's, as
+`sidlifter/sizes.py` reports a compiled PRG's sizes beside the original 6502 player's, as
 information; lift quality is measured as residue ([residue.md](residue.md)), not against a byte
 count.
 
-    python3 tools/sizes.py commando tunes/commando/build/gen.prg.elf --runtime N
+    python3 -m sidlifter.sizes commando tunes/commando/build/gen.prg.elf --runtime N
 
 | Measure | Definition |
 |---|---|
@@ -30,12 +30,12 @@ information, redundancy and lift bytes per executed instruction are in
 
 ## Byte ownership
 
-`tools/owners.py` translates each tune with deity-informant's `#line` markers (its cgen.md,
+`sidlifter/owners.py` translates each tune with deity-informant's `#line` markers (its cgen.md,
 *Translation cost*), builds it with `-g` and gives each `.text` byte of the translation to
 what the DWARF line table names for it (over every unit, as link-time optimization moves code
 between them): an original instruction, or an artifact of the lift.
 
-    python3 tools/owners.py commando incoherent automatas ghouls emomyst [--json]
+    python3 -m sidlifter.owners commando incoherent automatas ghouls emomyst [--json]
 
 | Measure | Definition |
 |---|---|

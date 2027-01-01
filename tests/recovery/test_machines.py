@@ -5,7 +5,7 @@
 import pytest
 
 from c_clearly.census import Unit
-from recovery.machines import analyze
+from sidlifter.recovery.machines import analyze
 
 
 def scan(tmp_path, body):

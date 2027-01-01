@@ -7,15 +7,18 @@ from types import SimpleNamespace
 import pytest
 from pypsid import write_psid
 
-import hvsc_discovery as survey
-import hvsc_pair as pair
-import hvsc_pairstage as stage
+from sidlifter import (
+    hvsc_discovery as survey,
+    hvsc_pair as pair,
+    hvsc_pairstage as stage,
+)
 
 STORE = "*(volatile uint8_t *)a = v;"
 #: A stack whose lifts store another value than the original's.
-WRONG = f"""import importlib.util, sys
+WRONG = f"""import importlib.util
+import sidlifter
 from pathlib import Path
-at = next(p for p in map(Path, sys.path) if (p / "hvsc_pairstage.py").is_file())
+at = next(p for p in map(Path, sidlifter.__path__) if (p / "hvsc_pairstage.py").is_file())
 spec = importlib.util.spec_from_file_location("real_discovery", at / "hvsc_discovery.py")
 real = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(real)
@@ -228,8 +231,8 @@ def test_sweep(hvsc, tmp_path, capsys):
     """
     root, catalog, _ = hvsc
     wrong = tmp_path / "wrong"
-    wrong.mkdir()
-    (wrong / "hvsc_discovery.py").write_text(WRONG, encoding="utf-8")
+    (wrong / "sidlifter").mkdir(parents=True)
+    (wrong / "sidlifter" / "hvsc_discovery.py").write_text(WRONG, encoding="utf-8")
     args = [str(root), "--catalog", str(catalog), "--tunes", "2", "--seconds", "0.1"]
     args += ["--timeout", "100", "--jobs", "2", "--keep", "B", "--stack", "A="]
     out = tmp_path / "same"

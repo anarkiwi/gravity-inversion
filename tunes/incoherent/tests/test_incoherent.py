@@ -5,9 +5,9 @@ from pysidtracker.reglog import first_divergence
 
 from incoherent_support import BUILD, FIX, SID, VARIANTS, build_prg, gen_prg
 import gen_incoherent
-import sidtrace
-from sidtrace import patched
-import tunetest
+from sidlifter import sidtrace
+from sidlifter.sidtrace import patched
+from sidlifter import tunetest
 
 PRG = BUILD / "incoherent.prg"
 PRGS = {"hand": PRG, "generated": BUILD / "gen.prg"}

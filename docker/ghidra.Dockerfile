@@ -1,4 +1,4 @@
-# Ghidra headless with deity-informant's 6510 SLEIGH module (tools/ghidra_ref.py).
+# Ghidra headless with deity-informant's 6510 SLEIGH module (sidlifter/ghidra_ref.py).
 # The Ghidra download is its own cached stage; the run stage installs deity-informant
 # at DEITY_INFORMANT (GI's pin) and emits the 6510 language into Ghidra, world-readable
 # so a non-root --user can load it.

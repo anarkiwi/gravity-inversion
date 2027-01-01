@@ -1,9 +1,11 @@
-"""Tests for tools/header.py: each tune's data generator CLI."""
+"""Tests for sidlifter/header.py: each tune's data generator CLI."""
 
 import pytest
 
-import constructs
-import footprint
+from sidlifter import (
+    constructs,
+    footprint,
+)
 
 TUNES = sorted(p.parent.name for p in (constructs.ROOT / "tunes").glob("*/gen_*.py"))
 

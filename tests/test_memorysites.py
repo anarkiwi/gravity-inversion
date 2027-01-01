@@ -2,12 +2,14 @@
 
 import json
 
-import discovery
-import lifttriage
-import memorysites
-import residue
-import stages
-import why
+from sidlifter import (
+    discovery,
+    lifttriage,
+    memorysites,
+    residue,
+    stages,
+    why,
+)
 
 
 def test_indexed_voice_load(tmp_path):

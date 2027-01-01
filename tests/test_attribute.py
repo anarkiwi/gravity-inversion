@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-import attribute
+from sidlifter import attribute
 
 
 def test_archive(tmp_path, monkeypatch):

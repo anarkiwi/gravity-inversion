@@ -12,9 +12,11 @@ from deity_informant_6502.isa import OPCODES
 from pypsid import write_psid
 from vagrant_moses.machine import Machine
 
-import interrupt_lift
-import runscope
-import transliterate
+from sidlifter import (
+    interrupt_lift,
+    runscope,
+    transliterate,
+)
 
 
 def _tune(kind="RSID", songs=1, setup="", more=""):
@@ -159,11 +161,11 @@ def test_a_lift_and_its_replay_start_from_one_cache(tmp_path):
     tune.write_bytes(_tune())
     code = """
 import pathlib, sys
-import interrupt_lift, transliterate
+from sidlifter import interrupt_lift, transliterate
 from jennings_handler import interrupt
 from pysidtracker.testing import default_cache
 lift = default_cache()
-from recovery import irqrun
+from sidlifter.recovery import irqrun
 seen = []
 interrupt.verify_translation = lambda *_: seen.append(default_cache()) or 0
 irqrun.run("a.so", sys.argv[1], {1: 1})

@@ -1,9 +1,9 @@
-"""tools/cgenplay.py: a PSID's play translated and replayed against the reference."""
+"""sidlifter/cgenplay.py: a PSID's play translated and replayed against the reference."""
 
 import pytest
 from pypsid import write_psid
 
-import cgenplay
+from sidlifter import cgenplay
 
 # init $1000: STA $2000; RTS; play $1004: LDA $2000; STA $D400; INC $2000; RTS
 CODE = bytes.fromhex("8d0020 60 ad0020 8d00d4 ee0020 60")

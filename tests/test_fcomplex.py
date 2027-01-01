@@ -1,4 +1,4 @@
-"""Tests for tools/fcomplex.py: clang-tidy's cognitive complexity of C, per increment and per
+"""Tests for sidlifter/fcomplex.py: clang-tidy's cognitive complexity of C, per increment and per
 function."""
 
 import json
@@ -6,8 +6,10 @@ import shutil
 
 import pytest
 
-import fcomplex
-import tunetest
+from sidlifter import (
+    fcomplex,
+    tunetest,
+)
 
 pytestmark = pytest.mark.skipif(
     not shutil.which("clang-tidy"), reason="needs clang-tidy"

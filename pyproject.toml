@@ -1,6 +1,42 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sidlifter"
+version = "0.2.0"
+description = "Lifts C64 SID playroutines from 6502 machine code to C."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Josh Bailey" }]
+keywords = ["6502", "c64", "sid", "decompiler", "lifter"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Software Development :: Disassemblers",
+]
+dynamic = ["dependencies"]
+
+[project.scripts]
+sidlifter = "sidlifter.transliterate:main"
+
+[project.urls]
+Homepage = "https://github.com/anarkiwi/sidlifter"
+
+[tool.setuptools.packages.find]
+include = ["sidlifter*"]
+
+[tool.setuptools.package-data]
+sidlifter = ["*.c", "*.sh", "c64/*", "ghidra/*.java"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
 [tool.pylint.main]
-source-roots = ["tools", "tunes/commando", "tunes/automatas", "tunes/ghouls", "tunes/incoherent"]
-init-hook = "import glob, sys; sys.path[:0] = ['tools'] + sorted(glob.glob('tunes/*/'))"
+source-roots = ["tests", "tunes/commando", "tunes/automatas", "tunes/ghouls", "tunes/incoherent", "."]
+init-hook = "import glob, sys; sys.path[:0] = ['.', 'tests'] + sorted(glob.glob('tunes/*/'))"
 
 [tool.pylint.design]
 max-locals = 20
@@ -12,7 +48,7 @@ generated-members = ["run_to_rts", "run_until"]
 [tool.pytest.ini_options]
 addopts = "-p no:cacheprovider --import-mode=importlib"
 testpaths = ["tests", "tunes"]
-pythonpath = ["tools", "tests"]
+pythonpath = [".", "tests"]
 markers = [
     "slow: whole-tune and permutation traces of generated C",
     "local_library: uses private fixture files or the local validation tools image",
@@ -21,8 +57,10 @@ markers = [
 filterwarnings = ["error:.* is deprecated. override :DeprecationWarning"]
 
 [tool.pysayme]
+# The lifter is matched at the thresholds of tool code.
+test-paths = ["tests/*", "*/tests/*", "sidlifter/*"]
 behaviour = true
-roots = ["tools", "tunes", "tests"]
+roots = ["sidlifter", "tunes", "tests"]
 requirements = "requirements.txt"
 strict-roots = true
 strict-reasons = true

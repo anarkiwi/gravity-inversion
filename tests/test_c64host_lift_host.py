@@ -18,10 +18,11 @@ from vagrant_moses import memmap as mm
 from vagrant_moses.roms import ROMS, rom_less
 from vagrant_moses.bus import port_read
 from vagrant_moses.c64 import poweron_ram, psid_iomap
-from c64host import host as c64
-from c64host import oracle as machine
-from c64host.oracle import CALLS, MachineOracle, Queue, core
 from _corpus import SONG_POKE, live
+
+from sidlifter.c64host import host as c64
+from sidlifter.c64host import oracle as machine
+from sidlifter.c64host.oracle import CALLS, MachineOracle, Queue, core
 
 native = pytest.mark.skipif(not core(), reason="needs vagrant-moses' native machine")
 

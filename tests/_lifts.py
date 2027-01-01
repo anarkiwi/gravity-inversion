@@ -2,7 +2,7 @@
 
 import pytest
 
-import residue
+from sidlifter import residue
 
 
 def case(name, *args, marks=(), **kwargs):

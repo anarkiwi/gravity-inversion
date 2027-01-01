@@ -9,9 +9,9 @@ from deity_informant import NATIVE, wholeprog
 from pysidtracker.poweron import ram_pattern
 from vagrant_moses import memmap
 
-from c64host import frames
-from c64host import host as c64
-from c64host.oracle import core
+from sidlifter.c64host import frames
+from sidlifter.c64host import host as c64
+from sidlifter.c64host.oracle import core
 
 pytestmark = pytest.mark.skipif(
     not (NATIVE and core() and c64.TRACE_NATIVE),

@@ -4,16 +4,16 @@ import pathlib
 import subprocess
 
 from gen_ghouls import BLOCK_DST, BLOCK_LEN, BLOCK_SRC, generate
-import mos
-from sidtrace import patched, psid_parts
-from transliterate import build
+from sidlifter import mos
+from sidlifter.sidtrace import patched, psid_parts
+from sidlifter.transliterate import build
 
 ROOT = pathlib.Path(__file__).resolve().parent
 BUILD = ROOT / "build"
 FIXTURES = ROOT.parent.parent / "fixtures"
 PSID = FIXTURES / "Ghouls_n_Ghosts.sid"
 HVSC = FIXTURES
-DRIVER = ROOT.parent.parent / "c64"
+DRIVER = ROOT.parent.parent / "sidlifter" / "c64"
 
 SONG_PTRS_SRC = 0x2A44  # block 0, copied to the song pointer tables at $730e
 SONG_INDEX, SONG_BLOCK_B = 0x2A0F, 0x2A25

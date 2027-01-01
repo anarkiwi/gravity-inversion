@@ -8,9 +8,11 @@ from jennings.assembler import Assembler
 from jennings.devices.mpu6502 import MPU
 from pypsid import write_psid
 
-import liftcheck
-import sidtrace
-import transliterate
+from sidlifter import (
+    liftcheck,
+    sidtrace,
+    transliterate,
+)
 
 INIT, FRAMES = 0x1000, 200
 #: A read stored, one kept to the next call, one picking a side and one of no use.

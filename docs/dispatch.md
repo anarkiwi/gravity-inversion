@@ -3,7 +3,7 @@
 This [paired lift study](liftstudy.md) uses pystoneburner 0.2.0, seed 1, fold 0
 of 5, 16 SIDId families, 100 calls for discovery and 100 header-song play
 calls for replay. Each case requires a lift and an exact SID write stream.
-All arms use the dependency pins in gravity-inversion eefb1e7 with the
+All arms use the dependency pins in sidlifter eefb1e7 with the
 printer changes below applied to deity-informant 62348a4.
 
 ## Results

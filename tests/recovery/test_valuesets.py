@@ -1,7 +1,7 @@
 """Value sets of byte variables that hold one definition."""
 
-from recovery.traversal import field, parse, text
-from recovery.valuesets import EVERY, ValueSets
+from sidlifter.recovery.traversal import field, parse, text
+from sidlifter.recovery.valuesets import EVERY, ValueSets
 
 SOURCE = b"""
 static void voice(uint8_t x, uint8_t y) {

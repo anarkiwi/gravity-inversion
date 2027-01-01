@@ -1,6 +1,6 @@
 # Data footprint
 
-A hand translation holds exactly the original's data: `tools/footprint.py` checks it per byte
+A hand translation holds exactly the original's data: `sidlifter/footprint.py` checks it per byte
 against jennings coverage of the original. Each tune's generator (`tunes/<tune>/gen_*.py`) maps
 the hand C back to original addresses:
 
@@ -28,12 +28,12 @@ Coverage runs init and play over a list of runs (PSID, play calls per song, song
 Each tune's `test_data_footprint` checks its hand C over the runs of its tests (songs to their
 lengths, patched variants). The CLI checks every song for the construct map's frames:
 
-    python3 tools/footprint.py commando incoherent automatas ghouls emomyst
+    python3 -m sidlifter.footprint commando incoherent automatas ghouls emomyst
 
 Where the original's behaviour depends on addresses (absolute pointers in its data, reads past a
 table's end), the hand C resolves an original address to the array holding it. An access to an
-address it does not hold traps: `trap(k)` in `c64/driver.c` (the generated C's, `cgen_trap`
-set to the site's code `k`, then a JAM), which `tools/sidtrace.py` reports. The generated C
+address it does not hold traps: `trap(k)` in `sidlifter/c64/driver.c` (the generated C's, `cgen_trap`
+set to the site's code `k`, then a JAM), which `sidlifter/sidtrace.py` reports. The generated C
 traps only on guards other than the memory map's: an access the map bounds reads 0 outside
 its object, and a store there writes nothing (deity-informant's `overrun="zero"`). Each tune's
 `test_outside_data_traps` drives its traps from patched data.
@@ -45,7 +45,7 @@ one exact PSID byte sequence, ordered song selection and play count per song,
 with separate entries for playback alone and playback including init. Every
 footprint run rebuilds the instruction mask and checks the current translation
 against the map. CI separates caches by suite, Python version, installed
-packages and `tools/playmap.py`.
+packages and `sidlifter/playmap.py`.
 
 For local comparisons, use a fresh directory for each emulator environment.
 Run the same command twice to compare cold and warm runs. Unset the variable

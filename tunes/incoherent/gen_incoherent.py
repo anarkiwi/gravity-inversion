@@ -1,8 +1,8 @@
 """Generate incoherent_data.h from the original PSID: the data image and the player
 state the original keeps in its image."""
 
-from header import c_bytes, cli, defines, image_tail
-from sidtrace import psid_parts
+from sidlifter.header import c_bytes, cli, defines, image_tail
+from sidlifter.sidtrace import psid_parts
 
 DATA_ORG = 0x0CCF
 VOICE_STRIDE = 7

@@ -1,8 +1,8 @@
 """Synthetic checks of structurally justified names."""
 
-from recovery.index_flow import Flow
-from recovery.layout_types import infer
-from recovery.layout_locals import local_names
+from sidlifter.recovery.index_flow import Flow
+from sidlifter.recovery.layout_types import infer
+from sidlifter.recovery.layout_locals import local_names
 
 GLOBALS = """
 uint8_t cursor[8];

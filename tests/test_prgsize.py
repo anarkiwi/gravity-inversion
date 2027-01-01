@@ -1,4 +1,4 @@
-"""Tests for tools/prgsize.py: each generated tune's PRG bytes, the `prg` metric."""
+"""Tests for sidlifter/prgsize.py: each generated tune's PRG bytes, the `prg` metric."""
 
 import json
 import tomllib
@@ -6,8 +6,8 @@ import tomllib
 import pytest
 from virtuous_cycles.adapters import get_adapter
 
-import prgsize
-from constructs import ROOT
+from sidlifter import prgsize
+from sidlifter.constructs import ROOT
 
 
 def tune(tunes, name, gen, size=None):

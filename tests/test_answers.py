@@ -1,14 +1,16 @@
-"""Tests for tools/answers.py and the RAM below the C64's devices (tools/transliterate.py)."""
+"""sidlifter/answers.py and the RAM below the C64's devices (sidlifter/transliterate.py)."""
 
 import pytest
 from deity_informant import underlay
 from pypsid import write_psid
 from vagrant_moses.memmap import VOLATILE
 
-import runscope
-import sidtrace
-import transliterate
-from answers import Answers
+from sidlifter import (
+    runscope,
+    sidtrace,
+    transliterate,
+)
+from sidlifter.answers import Answers
 
 PLAY = 0x1001
 CALLS = 6
@@ -70,7 +72,7 @@ def test_reads_are_compared_in_order(monkeypatch):
 @pytest.mark.parametrize("name", OTHERWISE)
 def test_other_reads_differ_whatever_they_answer(monkeypatch, name):
     """A player reading otherwise, though every read answers 0 and the writes are the same."""
-    monkeypatch.setattr("answers.zlib.crc32", lambda _: 0)
+    monkeypatch.setattr("sidlifter.answers.zlib.crc32", lambda _: 0)
     other = bytes.fromhex(OTHERWISE[name])
     assert _compared(monkeypatch, ORDER, other)[2] is not None
 

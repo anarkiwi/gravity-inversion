@@ -1,17 +1,17 @@
 # Function complexity
 
-`tools/fcomplex.py C...` scores generated C by clang-tidy's
+`sidlifter/fcomplex.py C...` scores generated C by clang-tidy's
 `readability-function-cognitive-complexity` (SonarSource's cognitive complexity, threshold 0), the lifter's accessors counted as
 [single accesses](readability.md#accessors):
 per file its total, nesting penalty, gotos and number of functions scoring above 0, and its most complex functions.
 
-    python tools/fcomplex.py tunes/*/build/gen/*.c --top 5
-    python tools/fcomplex.py tunes/commando/build/gen/commando_*.c --units  # one translation
+    python -m sidlifter.fcomplex tunes/*/build/gen/*.c --top 5
+    python -m sidlifter.fcomplex tunes/commando/build/gen/commando_*.c --units  # one translation
 
 `fcomplex.score(path)` (or `score([units])`) gives the same per function: points, nesting penalty, gotos and points
 by construct (`if`, `else`, loop, `switch`, `goto`, `&&`, `||`, `?`).
 
-C is parsed for the C64 with the file's directory, `c64/` and the llvm-mos SDK's headers,
+C is parsed for the C64 with the file's directory, `sidlifter/c64/` and the llvm-mos SDK's headers,
 copied once from the SDK image into `out/mos-sdk`:
 
 ```
@@ -19,9 +19,9 @@ mkdir -p out/mos-sdk && docker run --rm -u $(id -u):$(id -g) -v /scratch:/scratc
   sh -c 'for d in c64 commodore common; do cp -r /usr/local/llvm-mos/mos-platform/$d/include out/mos-sdk/$d; done'
 ```
 
-`tools/flowcmp.py` compares the value-flow graphs and state machines
+`sidlifter/flowcmp.py` compares the value-flow graphs and state machines
 ([flowgraph.md](flowgraph.md)) of structured and labelled code from
 deity-informant-emitc. It lists differing edges and each form's PRG size.
 `--against split` compares separate translation units with one C file.
 
-    python tools/flowcmp.py OUT TUNE ... [--edges] [--against split]
+    python -m sidlifter.flowcmp OUT TUNE ... [--edges] [--against split]

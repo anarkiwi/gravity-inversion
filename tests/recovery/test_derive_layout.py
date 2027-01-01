@@ -3,8 +3,8 @@
 from hashlib import sha256
 import json
 import pytest
-from recovery import layout_eval
-from recovery.derive_layout import derive, run
+from sidlifter.recovery import layout_eval
+from sidlifter.recovery.derive_layout import derive, run
 
 BASIC = """
 uint8_t index_cell;

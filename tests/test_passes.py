@@ -1,12 +1,14 @@
-"""tools/passes.py: the facts docs/passes.md's proof rests on, measured on the five tunes."""
+"""sidlifter/passes.py: the facts docs/passes.md's proof rests on, measured on the five tunes."""
 
 import functools
 
 import networkx as nx
 import pytest
 
-import constructs
-import passes
+from sidlifter import (
+    constructs,
+    passes,
+)
 
 TUNES = ("commando", "incoherent", "automatas", "ghouls", "emomyst")
 

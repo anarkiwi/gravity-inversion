@@ -9,13 +9,15 @@ from deity_informant_evidence.runfacts import Unproven
 from jennings_handler import player
 from pypsid import write_psid
 
-import hvsc_batch
-import hvsc_discovery as survey
-import hvsc_replay
-import interrupt_play
-import runscope
-import sidtrace
-import transliterate
+from sidlifter import (
+    hvsc_batch,
+    hvsc_discovery as survey,
+    hvsc_replay,
+    interrupt_play,
+    runscope,
+    sidtrace,
+    transliterate,
+)
 
 #: Install a CINV handler and return with interrupts on.
 INSTALL = "78 a9408d1403 a9108d1503 {setup} 58 60"

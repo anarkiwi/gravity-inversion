@@ -1,4 +1,4 @@
-"""Tests for tools/footprint.py: the per-byte check of held data against coverage."""
+"""Tests for sidlifter/footprint.py: the per-byte check of held data against coverage."""
 
 from unittest.mock import patch
 
@@ -7,9 +7,11 @@ import pytest
 from deity_informant_evidence.coverage import EXEC, READ, WRITE
 from deity_informant_analysis.masks import mask
 
-import footprint
-import playmap
-import sidtrace
+from sidlifter import (
+    footprint,
+    playmap,
+    sidtrace,
+)
 
 
 def _original(code=(), image=(), flags=None):

@@ -1,4 +1,4 @@
-"""Tests for tools/readability.py: the generated C the readability census ratchets."""
+"""Tests for sidlifter/readability.py: the generated C the readability census ratchets."""
 
 import subprocess
 import tomllib
@@ -6,10 +6,12 @@ import tomllib
 import pytest
 from c_clearly.adapter import adapter
 
-import readability
-import reading
-from transliterate import write
-from constructs import ROOT
+from sidlifter import (
+    readability,
+    reading,
+)
+from sidlifter.transliterate import write
+from sidlifter.constructs import ROOT
 
 
 def test_generate_writes_c_and_header(tmp_path):
@@ -34,7 +36,7 @@ def test_ratchet_config_counts_the_generated_c(tmp_path, name, view):
     assert metric["adapter"] == "c-clearly-census"
     assert metric["options"]["files"] == [f"out/readability/{view}/*.c"]
     options = dict(metric["options"], files=[str(tmp_path / view / "*.c")])
-    options["include"] = [str(tmp_path / view), str(ROOT / "c64")]
+    options["include"] = [str(tmp_path / view), str(ROOT / "sidlifter" / "c64")]
     got = adapter(options)
     assert got["fuzz-loop-0:goto"] == 0
     assert got["fuzz-jsr3-0:cognitive-complexity"] > 0

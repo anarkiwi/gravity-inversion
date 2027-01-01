@@ -2,7 +2,7 @@
 
 import pytest
 from expanded_c import assert_expansion
-from recovery.record_fields import rewrite
+from sidlifter.recovery.record_fields import rewrite
 
 HEADER = """#include <stdint.h>
 #define c0_record(a,i) data[(a)+(i)]

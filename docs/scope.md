@@ -1,7 +1,7 @@
 # Scope of the run facts
 
 Play's run facts (deity-informant-evidence's `runfacts.certify`) are held over a scope: the calls of play
-they describe. `tools/runscope.py` decides it for every tool that certifies, from what the
+they describe. `sidlifter/runscope.py` decides it for every tool that certifies, from what the
 caller asks:
 
 | Asked | Scope held | deity-informant-evidence |
@@ -24,27 +24,27 @@ words as the scope's reason wherever it is recorded. A reduced tune, a variant o
 song has no entry: give `--calls`. Calls given win over `--scope`.
 
 A lift from variants (`transliterate(..., variants=)`) takes each variant state's length from
-the variant's own file. Tools that certify distinct images (`tools/ledger.py`,
-`tools/proofsurvey.py`) hold an image several songs start from over the most calls of them.
+the variant's own file. Tools that certify distinct images (`sidlifter/ledger.py`,
+`sidlifter/proofsurvey.py`) hold an image several songs start from over the most calls of them.
 
 ## Where the scope shows
 
 | Tool | Shows |
 |---|---|
-| `tools/transliterate.py` | `scope ...` in its summary line, one a [player](players.md); `info["scope"]` |
-| `tools/stages.py` | a `scope ...` line; `scope` in `stamp.json` and `facts.json`, and each certificate record's `form`, `kind`, `calls` and `scope` |
-| `tools/why.py` | a `scope ...` line after `origin`; `scope` in `--json` |
-| `tools/stagediff.py` | `scope A -> B` where the two snapshots' scopes differ |
-| `tools/ask.py`, `tools/reprocheck.py` | `; scope ...` ending the answer's line; a reproduction set's entry may hold `"scope"` and `"calls"` |
-| `tools/ledger.py`, `tools/layout.py` | `scope` in the JSON and the printed line |
-| `tools/proofsurvey.py` | `scope` in the `certificate` stage; the summary counts tunes by scope |
+| `sidlifter/transliterate.py` | `scope ...` in its summary line, one a [player](players.md); `info["scope"]` |
+| `sidlifter/stages.py` | a `scope ...` line; `scope` in `stamp.json` and `facts.json`, and each certificate record's `form`, `kind`, `calls` and `scope` |
+| `sidlifter/why.py` | a `scope ...` line after `origin`; `scope` in `--json` |
+| `sidlifter/stagediff.py` | `scope A -> B` where the two snapshots' scopes differ |
+| `sidlifter/ask.py`, `sidlifter/reprocheck.py` | `; scope ...` ending the answer's line; a reproduction set's entry may hold `"scope"` and `"calls"` |
+| `sidlifter/ledger.py`, `sidlifter/layout.py` | `scope` in the JSON and the printed line |
+| `sidlifter/proofsurvey.py` | `scope` in the `certificate` stage; the summary counts tunes by scope |
 
 A scope reads `MODE [CALLS... calls] (WHY)`: `length 5564 calls (Songlengths.md5 under
 fixtures)`, `forever (default)`, `calls 300 300 calls (given)`.
 
 ## Cost of a tune's facts
 
-    python3 tools/playfacts.py SID... [--scope S] [--calls N] [--hvsc ROOT] [--json PATH]
+    python3 -m sidlifter.playfacts SID... [--scope S] [--calls N] [--hvsc ROOT] [--json PATH]
 
 One line per tune: the scope held, the seconds `transliterate.play_facts` took, the states,
 the calls summed over them, the records' forms and the facts' instruction and access counts,
@@ -53,9 +53,9 @@ or `refused` with the reason (exit 1). `--json` writes each tune's record with e
 
 ## Stack images
 
-`tools/stackimage.sh EVIDENCE TAG` builds the image `TAG`: this repository's pinned
+`sidlifter/stackimage.sh EVIDENCE TAG` builds the image `TAG`: this repository's pinned
 dependencies with the deity-informant-evidence checkout `EVIDENCE` built and installed over the pinned one
-(`docker/stack.Dockerfile`). `IMAGE=TAG tools/awstack.sh - CMD...` runs `CMD` in it
+(`docker/stack.Dockerfile`). `IMAGE=TAG sidlifter/awstack.sh - CMD...` runs `CMD` in it
 ([reduce.md](reduce.md#questions)).
 
 ## Reads of voice 3
@@ -67,7 +67,7 @@ decides an address or a transfer other than a branch, or leads to more states th
 limit. What is claimed is the same reads and SID writes in the same order where the reads give the
 same bytes. It is not that they do on a C64: the C reaches a read at another cycle than the
 original, and an oscillator or envelope read there may have moved on. `info["reads"]` holds the
-claim and the reads the C does not make, and `tools/sidtrace.py` checks it
+claim and the reads the C does not make, and `sidlifter/sidtrace.py` checks it
 ([diagnostics.md](diagnostics.md)).
 
 ## RAM below the devices
@@ -101,7 +101,7 @@ interrupt route.
 
 The PSID driver enters play with the registers and flags its interrupt found in its idle loop,
 which it restores after every call. `sidtrace.play_entry` plays a song's first calls on the
-machine and refuses registers that vary. For the rest of the scope `tools/entryproof.py` shows
+machine and refuses registers that vary. For the rest of the scope `sidlifter/entryproof.py` shows
 from the certified facts that no call may change them: none reads or moves the stack pointer,
 lets an interrupt in (flags are pulled only as play pushed them), pulls past its return address, takes the stack page by address, or stores
 to the driver, its vectors, or what times its interrupts, and init leaves no NMI enabled. Then
@@ -110,7 +110,7 @@ scope is played on the machine.
 
 ## Repeated play calls
 
-Gravity Inversion enables Deity Informant's iterator mode for tune lifts and
+sidlifter enables Deity Informant's iterator mode for tune lifts and
 table analysis. Init establishes the starting state for each song. Each play
 call carries its memory changes into the next call. This applies to a declared
 play routine and to a player recovered from an interrupt handler. The call
@@ -128,10 +128,10 @@ A tune is interrupt-driven where the PSID driver does not call a play of it agai
 interrupt over, or its play never returns.
 
 Where jennings-handler's `player.find` gives every song a player at one entry
-(`tools/interrupt_play.py`), the lift is that player's, as a declared play routine's: from the
+(`sidlifter/interrupt_play.py`), the lift is that player's, as a declared play routine's: from the
 RAM of its first call, over the documented length in calls at the player's own period, or over
 `--calls` calls of it. The player has to make the machine's SID writes in every call of the
-scope, and `tools/sidtrace.py` judges the build by those writes. Songs are taken one at a time,
+scope, and `sidlifter/sidtrace.py` judges the build by those writes. Songs are taken one at a time,
 the start song first, each compared over its whole scope before the next is run, so the first
 one refused ends the search. Any other tune takes the interrupt route below, as does one whose player the certifier refuses for loading a device, or
 whose lift has an unbounded access or an overrun rule that changes its writes. The lift of a player found this
@@ -142,7 +142,7 @@ translate Soundmonitor's foreground sample loop and raster handler together,
 set `HVSC_ROOT` to the local `C64Music` directory and run
 
 ```sh
-python tools/transliterate.py "$HVSC_ROOT/DEMOS/0-9/3_Oversample.sid" \
+python -m sidlifter.transliterate "$HVSC_ROOT/DEMOS/0-9/3_Oversample.sid" \
     out/oversample --header player.h --verify-interrupts
 ```
 
@@ -154,7 +154,7 @@ at the pace the machine is measured to play the song at, and requires a
 finite scope. The manifest `interrupts.json` records the scope and cycle
 endpoints indexed by one-based song number.
 
-Gravity Inversion uses jennings-handler to collect observed instruction
+sidlifter uses jennings-handler to collect observed instruction
 sites under the SID driver, each song run once and the songs side by side. It emits C from deity-informant-6502 instruction
 templates for those sites. The program reads live operands and shares
 registers, the hardware stack and banked memory between handlers and

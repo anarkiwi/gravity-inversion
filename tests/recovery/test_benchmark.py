@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import mos
-from recovery import benchmark, c64run, objects, pipeline
+from sidlifter import mos
+from sidlifter.recovery import benchmark, c64run, objects, pipeline
 
 HEADER = "#include <stdint.h>\nextern uint8_t notes[8], sink;\n"
 LIFT = """#include "lift.h"

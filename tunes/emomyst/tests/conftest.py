@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 
 import emomyst_swp  # pylint: disable=C0413
 import gen_emomyst  # pylint: disable=C0413
-import sidtrace  # pylint: disable=C0413
+from sidlifter import sidtrace  # pylint: disable=C0413
 
 PSID = ROOT.parent.parent / "fixtures" / "Emomyst.sid"
 

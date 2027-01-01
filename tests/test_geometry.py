@@ -1,8 +1,10 @@
 """Strided access discovery over generated C and macro views."""
 
-import cflow
-import costs
-import geometry
+from sidlifter import (
+    cflow,
+    costs,
+    geometry,
+)
 
 
 def test_views(tmp_path):

@@ -1,4 +1,4 @@
-"""Ablation of generated C (tools/ablate.py): each rewrite removes its construct and compiles;
+"""Ablation of generated C (sidlifter/ablate.py): each rewrite removes its construct and compiles;
 exact steps keep a player's SID writes; the data accounting matches the jennings listing.
 """
 
@@ -7,13 +7,16 @@ import json
 import pytest
 from jennings.acme import assemble
 
-import ablate
-import cflow
-import csyntax
-import fuzzplayer
-from costs import refs
 from jennings_handler.playcoverage import coverage, listing
-from transliterate import transliterate
+
+from sidlifter import (
+    ablate,
+    cflow,
+    csyntax,
+    fuzzplayer,
+)
+from sidlifter.costs import refs
+from sidlifter.transliterate import transliterate
 
 HEADER = """#define R0_ORG 0x0002
 #define R0_LEN 2

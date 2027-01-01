@@ -2,8 +2,8 @@
 
 import json
 import pytest
-from recovery import freeze_layout
-from recovery.layout_oracle import (
+from sidlifter.recovery import freeze_layout
+from sidlifter.recovery.layout_oracle import (
     declarations,
     inventory,
     load,

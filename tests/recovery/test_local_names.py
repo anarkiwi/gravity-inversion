@@ -2,7 +2,7 @@
 
 import pytest
 
-from recovery import local_names, objects
+from sidlifter.recovery import local_names, objects
 
 PLAYER = """#include <stdint.h>
 void io_write(uint16_t a, uint8_t v);

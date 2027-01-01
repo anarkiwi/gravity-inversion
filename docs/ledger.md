@@ -1,10 +1,10 @@
 # Ledger
 
-`tools/ledger.py PSID... [--json PATH] [--layout JSON] [--no-synth]` accounts for every byte of
+`sidlifter/ledger.py PSID... [--json PATH] [--layout JSON] [--no-synth]` accounts for every byte of
 the PSID image, per song state and in union over them. It composes library calls only:
 deity-informant-evidence's certified facts of play from every song state (`runfacts.certify`, over the calls of its [scope](scope.md)), the synthetic
 facts of play's frontier (`synth.synth`, skipped with `--no-synth`), their `footprint` and
-`song_data`, the entries `tools/entries.py` certifies, and init's runs. A byte takes the first
+`song_data`, the entries `sidlifter/entries.py` certifies, and init's runs. A byte takes the first
 class that holds:
 
 | Class | Byte |
@@ -29,6 +29,6 @@ range and tables, init's bytes inside a table play reads, and play's bytes outsi
 
 ## Entries
 
-`tools/entries.py` finds the `JMP abs` slots at the load address beside init and play (dejennings'
+`sidlifter/entries.py` finds the `JMP abs` slots at the load address beside init and play (dejennings'
 `load_bytes` entries of kind `slot`) and certifies each from every song state with `A = 0`. A slot
 whose orbit has no verified certificate is reported unproven.

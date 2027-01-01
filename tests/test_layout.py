@@ -1,4 +1,4 @@
-"""tools/layout.py: the layout map of a PSID's play routine."""
+"""sidlifter/layout.py: the layout map of a PSID's play routine."""
 
 import json
 
@@ -6,7 +6,7 @@ import pytest
 from deity_informant.smc.asm import assemble
 from pypsid import write_psid
 
-import layout as layout_tool
+from sidlifter import layout as layout_tool
 
 # A split address table indexed by X feeding the pointer at $FB; parallel arrays $1A00/$1A80.
 SPLIT = """

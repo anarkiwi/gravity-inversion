@@ -1,4 +1,4 @@
-"""Tests for tools/eventlog.py and tools/irmodule.py: read sites of synthetic C, fuzz players
+"""sidlifter/eventlog.py and sidlifter/irmodule.py: read sites of synthetic C, fuzz players
 against their originals, and the five tunes against their hand C's reads of the same data.
 """
 
@@ -11,13 +11,17 @@ import pytest
 from jennings.acme import assemble
 
 from _lifts import TUNES
-import fuzzplayer
-import irflow
-import irmodule
-import sidtrace
+from sidlifter import (
+    fuzzplayer,
+    irflow,
+    irmodule,
+    sidtrace,
+)
 
-import eventlog
-import footprint
+from sidlifter import (
+    eventlog,
+    footprint,
+)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIX = ROOT / "fixtures"

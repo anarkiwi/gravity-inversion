@@ -1,6 +1,6 @@
 """Names, macros and arrays read from generated C's syntax."""
 
-import csyntax
+from sidlifter import csyntax
 
 CODE = """#include "lift.h"
 /* v1 stays */

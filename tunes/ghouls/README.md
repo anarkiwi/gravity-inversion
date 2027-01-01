@@ -63,20 +63,20 @@ The voice routine is unrolled three times, at `$6234`/`$6421`/`$6610` chained by
 copies are identical up to operand strides (+1 zero-page bytes, +2 words, +7 SID, +`$1ED`/`$1EF`
 own operands) and a `CMP #v` voice 0 omits. Command handlers `$6858-$6C75` are per-voice copies
 too, and effect init patches the copies' operands through the table at `$622E`/`$6231`. The C
-runs `play_voice(v)` per voice. `tools/copies.py` lists the copies; `tools/residue.py` (kind C2) checks the generated C recovers it.
+runs `play_voice(v)` per voice. `tools/copies.py` lists the copies; `sidlifter/residue.py` (kind C2) checks the generated C recovers it.
 
 ## Verification
 
 `make check` compares every SID write of all 32 subtunes, from init to each
-HVSC song length, against the original (`tools/sidtrace.py`).
+HVSC song length, against the original (`sidlifter/sidtrace.py`).
 
 `tests/test_ghouls.py` also patches song 4 to play one pattern, at the start of its second
 copy block, on all three
 voices that drives the paths no subtune takes (listed with the pattern), and
-asserts with `tools/survey.py` that the subtunes and that variant take every
+asserts with `sidlifter/survey.py` that the subtunes and that variant take every
 branch outcome of the original except those no input can reach: the second
 branch of each `BCS`/`BCC` pair and the hard-gate test after a hard restart.
-`tools/mutate.py` runs edits of the C against these tests; the only survivors
+`sidlifter/mutate.py` runs edits of the C against these tests; the only survivors
 are mutations of state no input observes (the music init filter limits, which
 every filter command overwrites before the sweep moves).
 
@@ -91,7 +91,7 @@ second exit (`$630B` → `$6338`; `return` from `pulse_sweep()`).
 ## Generated translation
 
 `make` also builds `build/gen.prg` from the translation units `build/gen/ghouls_*.c` and `.h`, generated from the PSID by
-`tools/transliterate.py`; `make check` compares every subtune, and the tests the patched song.
+`sidlifter/transliterate.py`; `make check` compares every subtune, and the tests the patched song.
 
 ## Residue
 

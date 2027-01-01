@@ -1,4 +1,4 @@
-"""tools/sidcmp.py: machine SID register changes against a sidplayfp trace."""
+"""sidlifter/sidcmp.py: machine SID register changes against a sidplayfp trace."""
 
 import csv
 import io
@@ -7,10 +7,11 @@ from pathlib import Path
 import pytest
 import zstandard
 from pysidtracker import oracle
-from c64host.oracle import core
 
-import sidcmp
 from test_wpcorpus_tool import sid
+
+from sidlifter import sidcmp
+from sidlifter.c64host.oracle import core
 
 pytestmark = pytest.mark.skipif(
     not core(), reason="needs vagrant-moses' native machine"

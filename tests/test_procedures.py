@@ -1,8 +1,8 @@
-"""Tests for tools/procedures.py: how one instruction enters another."""
+"""Tests for sidlifter/procedures.py: how one instruction enters another."""
 
 import numpy as np
 
-from procedures import enters
+from sidlifter.procedures import enters
 
 
 def _mem(at, code):

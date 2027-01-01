@@ -1,4 +1,4 @@
-"""Tests for tools/proofsurvey.py on hand-assembled PSIDs, one per outcome: init does not
+"""Tests for sidlifter/proofsurvey.py on hand-assembled PSIDs, one per outcome: init does not
 return, play address zero, play does not return, a play that loads hardware, one whose state
 does not repeat, one refused for a call not returning, certified; the facts of a count of
 calls; contained runs and resuming."""
@@ -11,10 +11,12 @@ from unittest.mock import patch
 import pytest
 from jennings.acme import assemble
 
-import fuzzplayer
-import ledger
-import proofsummary
-import proofsurvey as S
+from sidlifter import (
+    fuzzplayer,
+    ledger,
+    proofsummary,
+    proofsurvey as S,
+)
 
 PLAYERS = {
     "loop_init": "init:\n-   jmp -\nplay:\n    rts\n",

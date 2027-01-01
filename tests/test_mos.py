@@ -1,9 +1,9 @@
-"""The flags of the C64 builds (c64/mos.cfg, tools/mos.py)."""
+"""The flags of the C64 builds (sidlifter/c64/mos.cfg, sidlifter/mos.py)."""
 
 import subprocess
 
-import mos
-from sidtrace import load_elf
+from sidlifter import mos
+from sidlifter.sidtrace import load_elf
 
 SUM = """#include <stdint.h>
 volatile uint8_t out, n;

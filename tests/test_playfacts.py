@@ -1,13 +1,16 @@
-"""Tests for tools/playfacts.py on test_reduce's synthetic player."""
+"""Tests for sidlifter/playfacts.py on test_reduce's synthetic player."""
 
 import json
 
 import pytest
 from pypsid import write_psid
 
-import playfacts
-import runscope
 from test_reduce import player
+
+from sidlifter import (
+    playfacts,
+    runscope,
+)
 
 #: Play loads the raster line: no facts hold for its answers.
 RASTER = bytes.fromhex("ad12d08d00d460")

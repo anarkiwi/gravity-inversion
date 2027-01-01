@@ -1,7 +1,7 @@
 """Generate emomyst_data.h from the original SID-Wizard PSID."""
 
-from header import c_bytes, cli, defines
-from sidtrace import psid_parts
+from sidlifter.header import c_bytes, cli, defines
+from sidlifter.sidtrace import psid_parts
 
 #: The opcode of ``JMP abs``.
 JMP = 0x4C

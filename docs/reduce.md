@@ -1,8 +1,8 @@
 # Reduction
 
 Use `jennings-handler reduce` to minimize a PSID while keeping a particular
-property of the gravity-inversion lift. `tools/ask.py` tests that property
-and `tools/reprocheck.py` runs a set of questions against their reduced tunes.
+property of the sidlifter lift. `sidlifter/ask.py` tests that property
+and `sidlifter/reprocheck.py` runs a set of questions against their reduced tunes.
 Keep the outputs under the ignored `out/` directory because they contain tune data.
 
 ## Use
@@ -12,10 +12,10 @@ For example, to preserve a lift with at least one unbounded access, run
 
 ```sh
 mkdir -p out/reduce
-python3 tools/ask.py INPUT.sid 'unbounded>=1'
+python3 -m sidlifter.ask INPUT.sid 'unbounded>=1'
 jennings-handler reduce INPUT.sid out/reduce/small.sid \
-  --test 'python3 tools/ask.py {} unbounded>=1' --calls 2000
-python3 tools/ask.py out/reduce/small.sid 'unbounded>=1'
+  --test 'python3 -m sidlifter.ask {} unbounded>=1' --calls 2000
+python3 -m sidlifter.ask out/reduce/small.sid 'unbounded>=1'
 jennings-handler reduce INPUT.sid out/reduce/replay.sid --replay out/reduce/small.json
 ```
 
@@ -39,11 +39,11 @@ cycle limits and search options see the
 
 ## Questions
 
-`tools/ask.py` delegates orbit, certificate, fact and side queries to
+`sidlifter/ask.py` delegates orbit, certificate, fact and side queries to
 `jennings_handler.predicates`. It supplies the lift's own song facts, synth
 result and scope. The `open` question runs the reducer's C64 measurement.
 
-    python3 tools/ask.py SID QUESTION [--stack CMD] [--cost] [--scope S] [--calls N[,N...]]
+    python3 -m sidlifter.ask SID QUESTION [--stack CMD] [--cost] [--scope S] [--calls N[,N...]]
 
 The command exits 0 for yes, 1 for no and 2 where the question could not be asked (init or the lift
 fails, the stack lacks what the question reads), and prints one line with what it found,
@@ -52,9 +52,9 @@ has no documented length: `--calls` gives its count, and reaches the other stack
 `--cost` adds a number as `reduce-cost`: the count a counting question found, the calls of
 `open`, and for the synth questions the frontier sides synth worked on. `--stack CMD` runs the question under another
 install: `CMD` is a command prefix that runs Python there with this repository at the same
-path. `tools/awstack.sh EVIDENCE CMD...` is one: the stack image (`$IMAGE`) with an
+path. `sidlifter/awstack.sh EVIDENCE CMD...` is one: the stack image (`$IMAGE`) with an
 evidence checkout, first on `PYTHONPATH`, or with `-` for the
-checkout an image of `tools/stackimage.sh` with its own deity-informant-evidence ([scope.md](scope.md#stack-images)).
+checkout an image of `sidlifter/stackimage.sh` with its own deity-informant-evidence ([scope.md](scope.md#stack-images)).
 
 `--unlike CMD` asks again under the stack `CMD` and answers yes only where that stack says no:
 the test of a reduction for a defect one build has and another has fixed, which keeps the
@@ -62,7 +62,7 @@ reduced tune from showing something the fix does not touch.
 
 `--snapshot DIR` also writes the stages the stack's own tools read: `facts.pkl` (the certified
 `Facts`), `synth.pkl` (the `Synthesized`) and, where deity-informant has `cgen.info_json`,
-the lift's `info.json`. `tools/stages.py` writes the same files from one lift with every
+the lift's `info.json`. `sidlifter/stages.py` writes the same files from one lift with every
 other stage's product ([triage-tools.md](triage-tools.md)).
 
 | Question | Yes where |
@@ -89,18 +89,18 @@ its own run, and also `origin:QUERY=KIND`. Its exit statuses mean the same, and 
 `--stack`, `--unlike`, `--cost` and `--calls`; a documented length comes from
 `--songlengths FILE`. A bare `fact:` queries certified facts. The handler's
 `@synthetic` checks for membership in the synthetic facts. The lift tool's
-`@synthetic` also checks that the song facts omit it. Use `tools/ask.py` for
+`@synthetic` also checks that the song facts omit it. Use `sidlifter/ask.py` for
 `varied-unproven`, `stray-read`, `copy-asymmetry`, `unbounded` and `unmirrored`.
 
 ## Reproduction sets
 
-    python3 tools/reprocheck.py out/repro/repro.json [--stack [LABEL=]CMD | --evidence DIR]...
+    python3 -m sidlifter.reprocheck out/repro/repro.json [--stack [LABEL=]CMD | --evidence DIR]...
 
 The set is a JSON list of `{"name", "sid", "question"}`, `sid` relative to the file; an entry
 with `"informational": true` is reported and not judged, and one with `"calls"` (a count, or
 a list of one per start state) or `"scope"` is asked over that scope. Each entry prints
 `[LABEL] NAME: present|absent|unasked (SECONDS) QUESTION: finding; scope ...`, per stack where several
 are given; tunes shared between entries are lifted once. It exits 0 only where every judged
-property is absent on every stack. `--evidence DIR` is the stack `tools/awstack.sh DIR python3`,
+property is absent on every stack. `--evidence DIR` is the stack `sidlifter/awstack.sh DIR python3`,
 labelled by the checkout's directory name; with a stack given, the calling Python needs no
 dependency.

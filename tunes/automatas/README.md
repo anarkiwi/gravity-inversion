@@ -48,11 +48,11 @@ SID writes at `$1022`/`$1053`/`$1084` (`$31` apart, chained by `JMP`), the patte
 `$112A`/`$11B2`/`$123A` (`$88` apart, fall-through), and six sidTAB copies from `$12BE`
 (`$31` apart, each calling `$168C`). Pitch and pulse is a real loop over X = `$62`, `$31`, 0
 (`SBX #$31`). The C loops over `struct voice`. `tools/copies.py` lists the copies;
-`tools/residue.py` (kind C2) checks the generated C recovers it.
+`sidlifter/residue.py` (kind C2) checks the generated C recovers it.
 
 ## Verification
 
-`make check` traces the PSID and the C64 PRG on `tools/sidtrace.py`'s emulated C64 (so
+`make check` traces the PSID and the C64 PRG on `sidlifter/sidtrace.py`'s emulated C64 (so
 init's raster wait runs) and compares every SID write per play call over the HVSC length, converted
 to play calls at the CIA rate. The tests also compare through the arranger loop twice, and
 patched songs: semitone pitch mode, a plain routing byte, high semitone offsets reading
@@ -61,7 +61,7 @@ far past the table, a large detune whose carry is dropped, and an 8580 SID model
 ## Generated translation
 
 `make` also builds `build/gen.prg` from the translation units `build/gen/automatas_*.c` and `.h`, generated from the PSID by
-`tools/transliterate.py`; `make check` compares it over the HVSC length (built with `FRAME_CIA`), and
+`sidlifter/transliterate.py`; `make check` compares it over the HVSC length (built with `FRAME_CIA`), and
 the tests through the arranger loop twice, on the patched songs and on both SID models. Init's
 SID model probe is answered once, at lift time, on the chip the PSID's header names: the generated
 C reads no `$d41b` and plays as the original does on that chip.

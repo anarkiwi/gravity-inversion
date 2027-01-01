@@ -1,4 +1,4 @@
-"""tools/wpcorpus.py: planning, flat/banked/IRQ rows, resumption and the summary."""
+"""sidlifter/wpcorpus.py: planning, flat/banked/IRQ rows, resumption and the summary."""
 
 # pylint: disable=protected-access,implicit-str-concat
 
@@ -11,11 +11,12 @@ import pytest
 from pypsid import write_psid
 
 from deity_informant import NATIVE
-from c64host import oracle as machine
-from c64host.oracle import core
 
-import wpcorpus
 import _corpus as H
+
+from sidlifter import wpcorpus
+from sidlifter.c64host import oracle as machine
+from sidlifter.c64host.oracle import core
 
 pytestmark = pytest.mark.skipif(
     not (NATIVE and core()), reason="needs the native machines"

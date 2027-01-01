@@ -1,4 +1,4 @@
-"""Tests for tools/runscope.py and the scope the lift, ask and stages hold: documented
+"""Tests for sidlifter/runscope.py and the scope the lift, ask and stages hold: documented
 lengths, calls given, forever, and the fall back from a length no file documents."""
 
 import argparse
@@ -10,13 +10,16 @@ from types import SimpleNamespace
 import pytest
 from pysidtracker.songlength import calls_per_second
 
-import ask
-import reprocheck
-import runscope
-import sidtrace
-import stagediff
-import transliterate
 from test_reduce import player
+
+from sidlifter import (
+    ask,
+    reprocheck,
+    runscope,
+    sidtrace,
+    stagediff,
+    transliterate,
+)
 
 
 def hvsc(root, lengths):

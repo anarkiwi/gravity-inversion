@@ -6,10 +6,12 @@ import json
 import pytest
 from stoneburner import Ledger, bundle as write_bundle
 
-import liftbundle
-import liftplan
-import liftrepair
-import liftstudy
+from sidlifter import (
+    liftbundle,
+    liftplan,
+    liftrepair,
+    liftstudy,
+)
 
 
 @pytest.fixture(name="report")
@@ -293,8 +295,9 @@ def test_censored_repair(report, tmp_path):
     report["manifests"][1]["lifted"] -= 1
     del report["scores"][1]["b"]
     study = liftbundle.archive(report, tmp_path / "archive", 2)
-    with Ledger(tmp_path / "archive/study.sqlite") as ledger, pytest.raises(
-        ValueError, match="complete lift"
+    with (
+        Ledger(tmp_path / "archive/study.sqlite") as ledger,
+        pytest.raises(ValueError, match="complete lift"),
     ):
         liftrepair.schedule(ledger, study, [], 60)
 

@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 
 import pytest
 from vagrant_moses import roms
-from c64host import host
+from sidlifter.c64host import host
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -38,7 +38,7 @@ def fixture_real():
 @pytest.fixture(scope="session", name="translation")
 def fixture_translation(request, tmp_path_factory):
     """One read-only generated translation per tune for header, construct and census tests."""
-    import residue  # pylint: disable=import-outside-toplevel
+    from sidlifter import residue  # pylint: disable=import-outside-toplevel
 
     name = request.param
     psid, _, _ = residue.target(name)

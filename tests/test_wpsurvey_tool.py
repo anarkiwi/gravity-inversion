@@ -1,4 +1,4 @@
-"""tools/wpsurvey.py: PSID loading, per-tune stats and the summary."""
+"""sidlifter/wpsurvey.py: PSID loading, per-tune stats and the summary."""
 
 # pylint: disable=protected-access
 
@@ -10,7 +10,7 @@ import pytest
 from deity_informant import NATIVE
 from pypsid import write_psid
 
-import wpsurvey
+from sidlifter import wpsurvey
 
 pytestmark = pytest.mark.skipif(not NATIVE, reason="needs the native extension")
 

@@ -8,7 +8,7 @@ import pytest
 import deity_informant_emitc as emitc
 from deity_informant_emitc import function
 
-import flowcmp
+from sidlifter import flowcmp
 
 
 def test_rewrites_swap_and_restore_the_reducer():

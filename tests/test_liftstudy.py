@@ -4,9 +4,11 @@ import json
 
 import pytest
 
-import hvsc_discovery
-import liftstudy
-import residue
+from sidlifter import (
+    hvsc_discovery,
+    liftstudy,
+    residue,
+)
 
 
 def arm(**metrics):

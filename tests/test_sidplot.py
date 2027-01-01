@@ -1,9 +1,9 @@
-"""Tests for tools/sidplot.py."""
+"""Tests for sidlifter/sidplot.py."""
 
 import numpy as np
 import pytest
 
-import sidplot
+from sidlifter import sidplot
 
 
 def grid():

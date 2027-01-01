@@ -16,17 +16,17 @@ A snapshot holds tune data: write it under `out/`, never commit it.
 
 ## Stage snapshot
 
-    python3 tools/stages.py SID --out DIR [--song N] [--no-synth] [--tables T]
+    python3 -m sidlifter.stages SID --out DIR [--song N] [--no-synth] [--tables T]
                             [--scope length|forever] [--calls N[,N...]] [--hvsc ROOT]
 
-One lift, as `tools/transliterate.py` does it (`transliterate.transliterate` with its
+One lift, as `sidlifter/transliterate.py` does it (`transliterate.transliterate` with its
 `info_path` and `keep`), and every stage's product in `DIR`:
 
 | File | Content |
 |---|---|
-| `stamp.json` | the PSID's SHA-256, the options, the scope held ([scope.md](scope.md)), each lifting package's version and source digest (`tools/lifterstamp.py`) |
+| `stamp.json` | the PSID's SHA-256, the options, the scope held ([scope.md](scope.md)), each lifting package's version and source digest (`sidlifter/lifterstamp.py`) |
 | `states.json` | each start state in the facts' order: index, label (the song), digest of its RAM |
-| `facts.pkl`, `synth.pkl` | the certified `Facts` and the `Synthesized`, as `tools/ask.py --snapshot` writes them and the evidence tools read them |
+| `facts.pkl`, `synth.pkl` | the certified `Facts` and the `Synthesized`, as `sidlifter/ask.py --snapshot` writes them and the evidence tools read them |
 | `facts.json` | `song`, `synthetic` and `joined`: the element keys by kind (deity-informant-evidence docs/factsources.md) of the song set's facts, of the synthetic runs' and of `synth.join`; the `scope` held; each certificate record's `entry`, `form`, `kind`, `closed`, `calls`, `scope`, `claim`, `cost`, `exact` where the stack gives them; synth's `sides` (`[branch, target, outcome, why]`); `left_out`, the stores the join drops (`synth.unproven`, deity-informant-evidence 0.1.0); `dispatch`, the dispatch tables synth was given (deity-informant-memory's `Layout.dispatch`: `pc`, `operands`, `loads` as `[pc, base, start, end]`, `entries`, `targets`) |
 | `layout.json`, `cells.json` | deity-informant-memory's `Layout.json()` as the lift took it, and `Cells.json()` of `cells.cells(layout)`: its decision from the facts alone, over the bytes the runs store |
 | `because.json` | deity-informant-memory's `because` record of each byte of the image and each address a certified access takes |
@@ -46,14 +46,14 @@ instruction on a line. An inlined operation uses its own address, excluding its 
 Function records count the distinct mapped instructions, which can exclude eliminated
 instructions. A goto with an ambiguous endpoint keeps its C line and target label.
 
-`because.json` explains the certified memory analysis. `tools/mirrors.py` lists the
+`because.json` explains the certified memory analysis. `sidlifter/mirrors.py` lists the
 overlap between stores and read views and identifies reads past the address space.
 References below to construct records and `info.prov.json` describe archived snapshots.
 Only these snapshots have the original printer's variable promotions and accessor rules.
 
 ## Why
 
-    python3 tools/why.py DIR QUERY [--json] [--expect song|synthetic|none]
+    python3 -m sidlifter.why DIR QUERY [--json] [--expect song|synthetic|none]
 
 | Query | Answers |
 |---|---|
@@ -92,16 +92,16 @@ fields and its `text`), `origin`, `scope`, `needs`, and `expected` with `--expec
 answered, 1 where `--expect` names another origin kind than the chain ends in, 2 with one
 line where the query names nothing or the directory is no snapshot. As a reducer test:
 
-    python3 tools/stages.py {} --out out/t && python3 tools/why.py out/t 0x1209 --expect synthetic
+    python3 -m sidlifter.stages {} --out out/t && python3 -m sidlifter.why out/t 0x1209 --expect synthetic
 
 ### Strided state and signed updates
 
     make psid
-    python3 tools/stages.py fixtures/Emomyst.sid --out out/emomyst
-    python3 tools/why.py out/emomyst stride:0x1026
-    python3 tools/why.py out/emomyst stride:0x1050
-    python3 tools/why.py out/emomyst f1_write_sid_v_pw_hi
-    python3 tools/why.py out/emomyst 0x185E
+    python3 -m sidlifter.stages fixtures/Emomyst.sid --out out/emomyst
+    python3 -m sidlifter.why out/emomyst stride:0x1026
+    python3 -m sidlifter.why out/emomyst stride:0x1050
+    python3 -m sidlifter.why out/emomyst f1_write_sid_v_pw_hi
+    python3 -m sidlifter.why out/emomyst 0x185E
 
 The first query follows the pulse-width low byte through the three voices.
 The addresses are `$1026`, `$102D` and `$1034`. Their seven-byte spacing
@@ -126,9 +126,9 @@ Why does Emomyst have a deopt at a function entry with no recorded incoming
 edge from the reported source?
 
     make psid
-    python3 tools/stages.py fixtures/Emomyst.sid --out out/emomyst
-    python3 tools/why.py out/emomyst pc:0x19EB --expect synthetic
-    python3 tools/why.py out/emomyst pc:0x1B2D --expect synthetic
+    python3 -m sidlifter.stages fixtures/Emomyst.sid --out out/emomyst
+    python3 -m sidlifter.why out/emomyst pc:0x19EB --expect synthetic
+    python3 -m sidlifter.why out/emomyst pc:0x1B2D --expect synthetic
 
 The synthetic paths reach stores at `$19EB` and `$1B2D`. The first writes
 `$19F0`, the second writes `$2439` or `$243B`. The certified songs never
@@ -206,7 +206,7 @@ which entry it is (`0x0C54`):
 
 ## Stage diff
 
-    python3 tools/stagediff.py DIR_A DIR_B [--json]
+    python3 -m sidlifter.stagediff DIR_A DIR_B [--json]
 
 Two snapshots of one tune (two stacks, two commits, with and without `--no-synth`). It
 prints `first STAGE`, the first stage whose product differs, `scope A -> B` where the two
@@ -233,9 +233,9 @@ The generic queries also run in jennings-handler, which works from its own run o
 
 | Here | jennings-handler |
 |---|---|
-| `tools/stages.py SID --out DIR` (S1 to S3) | `jennings-handler dis SID --run --synth --save DIR`: certified facts, synth's sides, deity-informant-memory's layout, cells and `because` records, the listing |
-| `tools/why.py DIR ADDR`, `end:ADDR`, `pc:PC` | `jennings-handler why DIR\|SID ADDR`, `end:ADDR`, `pc:PC`, and `side:B-T`, `sides`, `cell:ADDR[@PC]`, `repeat` |
-| `tools/stagediff.py A B` (S1 to S3) | `jennings-handler diff A B` (facts, sides, layout, listing) |
+| `sidlifter/stages.py SID --out DIR` (S1 to S3) | `jennings-handler dis SID --run --synth --save DIR`: certified facts, synth's sides, deity-informant-memory's layout, cells and `because` records, the listing |
+| `sidlifter/why.py DIR ADDR`, `end:ADDR`, `pc:PC` | `jennings-handler why DIR\|SID ADDR`, `end:ADDR`, `pc:PC`, and `side:B-T`, `sides`, `cell:ADDR[@PC]`, `repeat` |
+| `sidlifter/stagediff.py A B` (S1 to S3) | `jennings-handler diff A B` (facts, sides, layout, listing) |
 
 Use the handler's own snapshot directory for the commands in the right column.
 The handler boots a C64 for init, including tunes that wait on the raster.
@@ -260,9 +260,9 @@ do not prove the reads use the same pointer at the same time.
 `out/discovery.json`. `make readability` includes this step. Findings are
 advisory. Compare two stacks over the same targets, keeping their names stable.
 
-    python3 tools/discovery.py old/*/lift.c --json out/base.json
-    python3 tools/discovery.py new/*/lift.c --against out/base.json --json out/new.json
-    python3 tools/discovery.py new/Emomyst --expect SHAPE_ID
+    python3 -m sidlifter.discovery old/*/lift.c --json out/base.json
+    python3 -m sidlifter.discovery new/*/lift.c --against out/base.json --json out/new.json
+    python3 -m sidlifter.discovery new/Emomyst --expect SHAPE_ID
 
 Inputs can be stage directories or individual generated C files. The target
 is the parent directory of a `lift.c` or the stem of another C file. The last
@@ -310,10 +310,10 @@ example, the implementation to inspect and a command listing all sites.
 The partitions add up to the raw count for that metric. Run the following
 from the checkout that generated the report.
 
-    python3 tools/lifttriage.py out/discovery.json --metric split-word
-    python3 tools/lifttriage.py out/discovery.json --reason frequency/ambiguous-low-half
-    python3 tools/lifttriage.py out/discovery.json --metric sid-word --target emomyst
-    python3 tools/hvsc_discovery.py --out out/base --rescan
+    python3 -m sidlifter.lifttriage out/discovery.json --metric split-word
+    python3 -m sidlifter.lifttriage out/discovery.json --reason frequency/ambiguous-low-half
+    python3 -m sidlifter.lifttriage out/discovery.json --metric sid-word --target emomyst
+    python3 -m sidlifter.hvsc_discovery --out out/base --rescan
 
 `--rescan` reuses successful HVSC C and header files. Rescan both versions
 before comparing if the metrics have changed. For full fact chains, use
@@ -393,8 +393,8 @@ test, resonance, routing, filter mode, volume and voice 3 mute have
 independent producers. A single register write may contribute several
 fields. These counts describe coverage and expression structure.
 
-    python3 tools/lifttriage.py out/discovery.json --metric sid-field
-    python3 tools/lifttriage.py out/discovery.json --reason sustain/arithmetic
+    python3 -m sidlifter.lifttriage out/discovery.json --metric sid-field
+    python3 -m sidlifter.lifttriage out/discovery.json --reason sustain/arithmetic
 
 The analyzer follows immutable locals and tracks the low eight bits through
 constant shifts and bitwise masks. It reports a field constant, a scalar,
@@ -438,6 +438,6 @@ the same reason at one C access count once. A C access may have multiple
 reasons. A shared index requires the same reaching definitions and index set.
 It does not establish a temporal pairing or a safe rewrite.
 
-    python3 tools/lifttriage.py DIR/discovery.json --metric semantic-read --reason load/shared-voice-index
-    python3 tools/why.py DIR load:LINE:COLUMN --json
-    python3 tools/why.py DIR addr:ADDRESS --json
+    python3 -m sidlifter.lifttriage DIR/discovery.json --metric semantic-read --reason load/shared-voice-index
+    python3 -m sidlifter.why DIR load:LINE:COLUMN --json
+    python3 -m sidlifter.why DIR addr:ADDRESS --json

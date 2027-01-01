@@ -2,7 +2,7 @@
 
 `tunes/<tune>/constructs.json` maps each machine-code construct the hand translation deals with
 deliberately to the C form it takes, so translation decisions can be read rather than asked. Each
-map is checked against the original by `tools/constructs.py` (jennings' static listing and its run
+map is checked against the original by `sidlifter/constructs.py` (jennings' static listing and its run
 coverage of init and play, and of play alone) and against the generated C by
 `tests/test_constructs.py`. Every tune's init is translated, so a construct only init runs takes
 its form in the generated C too.
@@ -70,14 +70,14 @@ repeated inline code) and are not lifted. Twenty-one entries record where the ha
 the procedure (`hand_differs`): a loop back edge written as a goto, nested copy loops written as
 one, a shared suffix outlined as a helper, gotos into a subroutine, gotos at joins with a
 structured form, and flags or outlined helpers where an edge has none. There the rule wins: the
-generated C must take the rule's form (`tools/residue.py` lists its gotos beyond the map's
+generated C must take the rule's form (`sidlifter/residue.py` lists its gotos beyond the map's
 `goto` entries), and the hand C's form is a readability choice that costs size.
 
 The number of passes the facts need is proved in [passes.md](passes.md).
 
 ## Opcodes
 
-`tools/opclass.py` lifts each of the 256 opcodes alone and reads its P-code for the facts the
+`sidlifter/opclass.py` lifts each of the 256 opcodes alone and reads its P-code for the facts the
 steps consume; `tests/test_opclass.py` checks the result against deity_informant_6502.isa's mnemonic tables. The
 rules cover every opcode by role, not by name:
 
@@ -95,7 +95,7 @@ rules cover every opcode by role, not by name:
 | `JAM` | 12 | trap |
 
 The five tunes and the Commando permutations execute 104 opcodes. For the roles only unobserved
-opcodes fill, `tools/fuzzplayer.py` adds players (`tests/test_fuzz.py`): RTI dispatch through a
+opcodes fill, `sidlifter/fuzzplayer.py` adds players (`tests/test_fuzz.py`): RTI dispatch through a
 table, BRK through a written vector, a TXS non-local exit, a JSR with an inline argument the
 callee skips by adjusting its return address, a BIT skip into an instruction's operand, decimal
 arithmetic, ISC/DCP on cells and counters, BIT with BVC/BMI chains, per-voice (zp,X) pointers, and

@@ -13,7 +13,7 @@ $(CHECKS): | tune-fixtures
 tune-fixtures:
 	for t in $(TUNES); do $(MAKE) -C $$t fixture || exit 1; done
 
-TEST = python3 -m pytest -p no:pysayme -n auto --dist loadgroup --durations=25 --cov=tools --cov=tunes
+TEST = python3 -m pytest -p no:pysayme -n auto --dist loadgroup --durations=25 --cov=sidlifter --cov=tunes
 AUDIT_DIR ?= out/strain
 REPLAY_SECONDS ?= 300
 
@@ -23,11 +23,11 @@ test: all
 .PHONY: test-public test-library
 test-public:
 	FIXTURECACHE_OFFLINE=1 python3 -m pytest -p no:pysayme -n auto --dist=worksteal \
-		--cov=tools --cov=tunes --cov-fail-under=86 --durations=25 -m "not local_library" tests
+		--cov=sidlifter --cov=tunes --cov-fail-under=86 --durations=25 -m "not local_library" tests
 
 test-library: export FIXTURECACHE_OFFLINE=1
 test-library:
-	python3 tools/vtools.py check
+	python3 -m sidlifter.vtools check
 	for t in $(TUNES); do $(MAKE) -C $$t verify-fixture || exit 1; done
 	$(MAKE) gt2 check
 	$(MAKE) test
@@ -51,20 +51,20 @@ fixture: tune-fixtures
 fixture songs-smoke: gt2
 
 gt2:
-	python3 tools/gtfixture.py
+	python3 -m sidlifter.gtfixture
 
 songs-smoke:
-	PYTHONPATH=tools python3 tools/gensongs.py smoke out/songs-smoke
+	python3 -m sidlifter.gensongs smoke out/songs-smoke
 
 discovery: psid
-	python3 tools/readability.py $(READING_ARGS)
-	python3 tools/discovery.py out/readability/*.c --json out/discovery.json
+	python3 -m sidlifter.readability $(READING_ARGS)
+	python3 -m sidlifter.discovery out/readability/*.c --json out/discovery.json
 
 readability: discovery
 	virtuous-cycles -m readability -m bytewise -m wordmath check $(if $(AGAINST),--against $(AGAINST))
 
 gate:
-	sh tools/gate.sh $(AGAINST)
+	sh sidlifter/gate.sh $(AGAINST)
 
 prg: all
 	virtuous-cycles -m prg check $(if $(AGAINST),--against $(AGAINST))
@@ -74,8 +74,8 @@ codemetrics: psid
 
 lint:
 	clang-format --style=LLVM --dry-run -Werror $(wildcard tunes/*/src/*.[ch])
-	black --check tools tests tunes
-	pylint tools tests tunes
+	black --check sidlifter tests tunes
+	pylint sidlifter tests tunes
 	pysayme check --behaviour
 
 .PHONY: discovery gt2 all check fixture clean psid liftcheck test test-audit lint readability prg codemetrics songs-smoke gate

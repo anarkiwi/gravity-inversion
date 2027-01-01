@@ -1,4 +1,4 @@
-"""tools/ghidra_ref.py: seeds, the headless argv, the combined C and JSON index, the image,
+"""sidlifter/ghidra_ref.py: seeds, the headless argv, the combined C and JSON index, the image,
 and the real pipeline on one fuzz target (needs docker and the image)."""
 
 import json
@@ -11,10 +11,12 @@ from types import SimpleNamespace
 
 import pytest
 
-import ghidra_ref
-import ghidra_types
-from residue import target
-from sidtrace import psid_parts
+from sidlifter import (
+    ghidra_ref,
+    ghidra_types,
+)
+from sidlifter.residue import target
+from sidlifter.sidtrace import psid_parts
 
 FUZZ = "fuzz-jsr3-0"
 CLANG = os.environ.get("CLANG", "clang")

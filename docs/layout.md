@@ -6,14 +6,14 @@ pointers and split address tables) from certified run facts
 apply it to a PSID, score it and export the map to Ghidra.
 
 ```bash
-python tools/layout.py SIDFILE [--song N] [--max-cycles C] [--json OUT]
+python -m sidlifter.layout SIDFILE [--song N] [--max-cycles C] [--json OUT]
 ```
 
 runs a PSID's init on the reference (`wpcorpus.flat_init`), certifies play's run facts from
 the state it leaves (deity-informant-evidence's `runfacts.certify`, over the calls of its [scope](scope.md)) with the device window (and extra SIDs)
 volatile (`wpcorpus.volatile_of`), takes deity-informant-memory's layout of them, and prints one line per
 region, the conflicts and the region counts by kind (`*` and `(io)`: in a volatile range).
-`tools/layout.song_layout(data, song)` returns the map.
+`sidlifter.layout.song_layout(data, song)` returns the map.
 
 ## Map
 
@@ -35,15 +35,15 @@ starts and implied address bytes. Scalar 16-bit words outside tables are not rec
 
 ## Ghidra export
 
-`tools/ghidra_layout.py` applies a map to a Ghidra program and reads back what Ghidra holds:
+`sidlifter/ghidra_layout.py` applies a map to a Ghidra program and reads back what Ghidra holds:
 
 ```bash
-python tools/ghidra_layout.py SIDFILE LAYOUT.json [--out DUMP.json] [--image gi-ghidra]
-python tools/ghidra_layout.py --selftest
+python -m sidlifter.ghidra_layout SIDFILE LAYOUT.json [--out DUMP.json] [--image gi-ghidra]
+python -m sidlifter.ghidra_layout --selftest
 ```
 
 imports the tune's loaded body as Raw Binary (`6510:LE:16:default`, no analysis) at its load
-address, runs `tools/ghidra/ApplyLayout.java` on the map's plan, prints the counts of
+address, runs `sidlifter/ghidra/ApplyLayout.java` on the map's plan, prints the counts of
 planned and skipped items, each skip and every mismatch of `check(plan, dump)`, and exits
 nonzero on a mismatch. Ghidra runs in place when `$GHIDRA_INSTALL_DIR` holds it (the
 `gi-ghidra` image), else in the `gi-ghidra` image of deity-informant's pin

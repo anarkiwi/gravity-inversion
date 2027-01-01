@@ -1,6 +1,6 @@
 # Pointer reuse and conditional stores on the production printer
 
-Use Gravity Inversion 9f8496f and the released [c-clearly v0.8.0](https://github.com/anarkiwi/c-clearly/tree/v0.8.0) for
+Use sidlifter 9f8496f and the released [c-clearly v0.8.0](https://github.com/anarkiwi/c-clearly/tree/v0.8.0) for
 both arms. Compare the pinned deity-informant 0.92.1 (62348a4) with
 the 0.93.0 printer (experiment 153a7dc) built directly on it.
 The candidate applies only the final
@@ -18,10 +18,10 @@ of 5, 16 discovery workers, detected tables, a 300-second timeout and
 the C and header bytes for all 78 previously successful translations.
 
 For the 62 previously exact replays, compare the fresh snapshots with
-`tools/liftstudy.py` using 24 workers, 100 calls and the same HVSC root.
-Import the comparison with `tools/liftbundle.py --budget 1`. The ledger
+`sidlifter/liftstudy.py` using 24 workers, 100 calls and the same HVSC root.
+Import the comparison with `sidlifter/liftbundle.py --budget 1`. The ledger
 uses the standard metric inventory and replay gate. For the 34 other
-files, use `tools/studyscreen.py` independently on each arm and compare
+files, use `sidlifter/studyscreen.py` independently on each arm and compare
 outcomes by digest. Timeouts stay unresolved.
 
 This is a development comparison. The families have already contributed
@@ -59,7 +59,7 @@ budgets and the PRG size check.
 The separate code-metrics gate rejected Automatas redundancy. For this
 metric a byte counts if its instruction belongs to a repeated sequence
 of eight opcodes. The 0.2511 budget allows 2% relative growth. Repeat
-`python tools/codemetrics.py automatas --out DIR` on each intervention
+`python -m sidlifter.codemetrics automatas --out DIR` on each intervention
 with a separate build directory, retaining the same compiler and pins.
 
 | Printer | Redundancy | Compressed bytes |

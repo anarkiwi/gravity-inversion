@@ -1,5 +1,5 @@
-"""The table layout option of tools/transliterate.py, tools/liftcheck.py and common.mk, and
-tools/tablecompare.py's comparison of a tune's lifts by layout."""
+"""The table layout option of sidlifter/transliterate.py, sidlifter/liftcheck.py and common.mk, and
+sidlifter/tablecompare.py's comparison of a tune's lifts by layout."""
 
 import json
 import pathlib
@@ -9,12 +9,14 @@ import subprocess
 import pytest
 from pypsid import write_psid
 
-import constructs
-import liftcheck
-import runscope
-import tablecompare
-import transliterate
-import tunetest
+from sidlifter import (
+    constructs,
+    liftcheck,
+    runscope,
+    tablecompare,
+    transliterate,
+    tunetest,
+)
 
 #: An overrun site as deity-informant's ``Overrun.json`` gives it.
 SITE = {
@@ -167,9 +169,9 @@ def test_liftcheck_cli_takes_tables(monkeypatch, tmp_path, counter_psid):
 def _fake_tune(tmp_path):
     """A tune directory including a copy of common.mk, its PSID and lifter present."""
     shutil.copy(constructs.ROOT / "common.mk", tmp_path)
-    (tmp_path / "tools").mkdir()
-    (tmp_path / "tools" / "transliterate.py").write_text("", encoding="ascii")
-    (tmp_path / "tools" / "reading.py").touch()
+    (tmp_path / "sidlifter").mkdir()
+    (tmp_path / "sidlifter" / "transliterate.py").write_text("", encoding="ascii")
+    (tmp_path / "sidlifter" / "reading.py").touch()
     tune = tunetest.fake_tune(tmp_path)
     return tune
 
@@ -185,7 +187,9 @@ def test_make_passes_tables_to_the_lift(tmp_path):
             cmd, cwd=tune, capture_output=True, text=True, check=True
         ).stdout
         lines = out.replace("\\\n", " ").splitlines()
-        return next(line for line in lines if "transliterate.py" in line).rstrip()
+        return next(
+            line for line in lines if "-m sidlifter.transliterate" in line
+        ).rstrip()
 
     assert lift("TABLES=decl.json").endswith("--tables decl.json")
     assert "--tables" not in lift()

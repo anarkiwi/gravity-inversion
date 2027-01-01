@@ -2,10 +2,10 @@
 
 import subprocess
 import pytest
-from recovery.check_layout_c import fingerprint, check
-from recovery.layout_rewrite import rewrite, run, rename, unique, scoped
-from recovery.index_flow import Flow
-from recovery.layout_types import infer
+from sidlifter.recovery.check_layout_c import fingerprint, check
+from sidlifter.recovery.layout_rewrite import rewrite, run, rename, unique, scoped
+from sidlifter.recovery.index_flow import Flow
+from sidlifter.recovery.layout_types import infer
 
 HEADER = """#ifndef LIFT_H
 #define LIFT_H

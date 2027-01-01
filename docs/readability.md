@@ -12,7 +12,7 @@ changes no count.
     make readability AGAINST=origin/main   # also fail if a budget loosened
     virtuous-cycles tighten   # after an improvement; commit budgets/*.json
 
-`tools/readability.py [TARGET...]` writes the translation of each tune and fuzz player
+`sidlifter/readability.py [TARGET...]` writes the translation of each tune and fuzz player
 (`fuzz-<style>-<seed>`, the residue census' targets) to `out/readability/<name>.c` and
 `.h`, and two [views](#accessors) of it to `typed/` and `bytes/` there; `virtuous-cycles.toml`
 runs the `c-clearly-census` adapter over each view. Keys are
@@ -29,7 +29,7 @@ by the adapter's `combine` option in `virtuous-cycles.toml` (`opacity = opaque-n
 `statements` is held as `<name>:size` (the statements of the file's largest function), and
 locals by their total alone (`reasons = ""`): a rewrite trading one kind of local for
 another moves no key, while `virtuous-cycles report` without the option still lists each.
-`tools/liftcheck.py` reads the same weights and shows opacity beside its components.
+`sidlifter/liftcheck.py` reads the same weights and shows opacity beside its components.
 
 The magnitude keys `*:size`, `*:locals` and `*:opacity` have a tolerance of 0.05
 (`[metric.tolerance]`): `check` fails only on a value over its budget × 1.05, while `tighten`
@@ -45,7 +45,7 @@ elements `i` and `i + 1` of `a`, and `data_at(o, a)` is the byte of `o` at the p
 `a`. A reader learns them once. The census counts C after macro expansion, so it would charge
 each use the accessor's body again: `word_set` a loop, a local and four statements.
 
-`tools/accessors.py` gives two views of a lift, each held by its own metric:
+`sidlifter/accessors.py` gives two views of a lift, each held by its own metric:
 
 | metric | counts | a word written is |
 | --- | --- | --- |
@@ -62,13 +62,13 @@ for every lift and for hand-written C:
   outside.
 - C without accessors is the same in both views, and no class is weighted or left out.
 
-`tools/fcomplex.py`, `tools/liftcheck.py`, `tools/attribute.py` and `tools/stagediff.py` count
+`sidlifter/fcomplex.py`, `sidlifter/liftcheck.py`, `sidlifter/attribute.py` and `sidlifter/stagediff.py` count
 the typed view. Tools that look for patterns in the source read the bytes.
 
 ## Word arithmetic
 
 The census counts statements, locals and nesting, so a word put together from bytes inside an
-expression costs it nothing. The `wordmath` metric (`tools/wordmath.py`, through the `command`
+expression costs it nothing. The `wordmath` metric (`sidlifter/wordmath.py`, through the `command`
 adapter) counts what 16-bit arithmetic the C still does in bytes, from its syntax tree, and holds
 it to `budgets/wordmath.json`:
 
@@ -85,7 +85,7 @@ A shift by another count is not a byte's, and a carry tested by an `if` is not c
 
 The `prg` metric holds the bytes of each generated tune's `build/gen.prg` (tunes setting
 `GEN := 1`) to `budgets/prg.json`, through the `command` adapter running
-`tools/prgsize.py` (`{tune: bytes}` as JSON; a tune not built is an error). Bytes are
+`sidlifter/prgsize.py` (`{tune: bytes}` as JSON; a tune not built is an error). Bytes are
 compiler output and are information only: the merge gate holds the code metrics instead.
 
     make prg                  # build, then virtuous-cycles -m prg check
@@ -113,14 +113,14 @@ file to `{}`. Budget files merge by keeping the stricter value per key:
 ## Measuring a reducer change
 
 The c-clearly harness measures a c-clearly checkout (`WE=DIR`, required) against a
-gravity-inversion checkout in its deps image: `tools/gi_measure.sh GI_DIR OUT [TUNE...]` builds,
-checks and ratchets each tune; `tools/gi_keys.py GI_DIR BASE NEW...` compares runs by the ratchet
-keys and `tools/gi_table.py GI_DIR LABEL=OUT...` tabulates them. `tools/gi_lift.sh`,
-`tools/gi_lift_path.sh` and `tools/gi_regen.sh` write the readability C with it,
-`tools/gi_check.sh` runs the per-tune SID-write checks, `tools/gi_combos.sh` lifts once per
-combination of its optional rewrites and `tools/gi_census.sh` takes the census of an output.
-`tools/sid_gate.sh` checks a tune built from given C, `tools/reduce_bench.sh` times the reducer
-on captured calls (c-clearly's `tools/reduce_bench.py`), and `tools/translate.py` reruns one
+sidlifter checkout in its deps image: `sidlifter/gi_measure.sh GI_DIR OUT [TUNE...]` builds,
+checks and ratchets each tune; `sidlifter/gi_keys.py GI_DIR BASE NEW...` compares runs by the ratchet
+keys and `sidlifter/gi_table.py GI_DIR LABEL=OUT...` tabulates them. `sidlifter/gi_lift.sh`,
+`sidlifter/gi_lift_path.sh` and `sidlifter/gi_regen.sh` write the readability C with it,
+`sidlifter/gi_check.sh` runs the per-tune SID-write checks, `sidlifter/gi_combos.sh` lifts once per
+combination of its optional rewrites and `sidlifter/gi_census.sh` takes the census of an output.
+`sidlifter/sid_gate.sh` checks a tune built from given C, `sidlifter/reduce_bench.sh` times the reducer
+on captured calls (c-clearly's `tools/reduce_bench.py`), and `sidlifter/translate.py` reruns one
 `cgen.translate` from a saved-inputs pickle.
 
 ## Reading generated players

@@ -5,8 +5,8 @@ import re
 import pytest
 
 import gen_automatas
-import sidtrace
-from tunetest import array, define
+from sidlifter import sidtrace
+from sidlifter.tunetest import array, define
 
 
 def test_data_is_byte_identical(psid):

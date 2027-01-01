@@ -1,6 +1,6 @@
-"""Tests for tools/accbisect.py: the fewest certified access sites whose use breaks a lift."""
+"""Tests for sidlifter/accbisect.py: the fewest certified access sites whose use breaks a lift."""
 
-import accbisect
+from sidlifter import accbisect
 
 
 def test_fewest_finds_the_one_site_whose_leaving_out_matches():

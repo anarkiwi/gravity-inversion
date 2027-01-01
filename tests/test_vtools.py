@@ -1,4 +1,4 @@
-"""tools/vtools.py, sidreloc.py, gtruth.py: parsing and derivation without Docker."""
+"""sidlifter/vtools.py, sidreloc.py, gtruth.py: parsing and derivation without Docker."""
 
 import json
 import subprocess
@@ -9,9 +9,11 @@ from pypsid import SidFormatError
 from pypsid import write_psid
 
 
-import gtruth
-import sidreloc
-import vtools
+from sidlifter import (
+    gtruth,
+    sidreloc,
+    vtools,
+)
 
 BASE = 0x1000
 LABELS = {

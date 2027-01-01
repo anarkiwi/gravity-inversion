@@ -1,8 +1,8 @@
 """Canonical shapes and consumption sites for synthetic generated records."""
 
 import json
-from recovery.record_grammar import report, describe
-from recovery.traversal import parse
+from sidlifter.recovery.record_grammar import report, describe
+from sidlifter.recovery.traversal import parse
 
 CODE = b"""
 static uint8_t decode_x(uint8_t cursor) {

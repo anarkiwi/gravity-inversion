@@ -1,9 +1,10 @@
 """Synthetic switch dispatch and persistent selector tests."""
 
 import pytest
-import csyntax
 from expanded_c import assert_expansion
-from recovery.modes import rewrite
+
+from sidlifter import csyntax
+from sidlifter.recovery.modes import rewrite
 
 HEADER = """#include <stdint.h>
 #define C0_LEN 256

@@ -3,8 +3,10 @@
 import json
 from types import SimpleNamespace
 
-import stages
-import studyedges
+from sidlifter import (
+    stages,
+    studyedges,
+)
 
 
 def test_edges(tmp_path, monkeypatch):

@@ -2,7 +2,7 @@
 
 import pytest
 from expanded_c import assert_expansion
-from recovery.registers import rewrite
+from sidlifter.recovery.registers import rewrite
 
 HEADER = """#include <stdint.h>
 void io_write(uint16_t, uint8_t);

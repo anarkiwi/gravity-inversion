@@ -1,9 +1,9 @@
-"""Tests for tools/proofsummary.py: the funnel, strata, distributions, reasons, I/O and
+"""Tests for sidlifter/proofsummary.py: the funnel, strata, distributions, reasons, I/O and
 error tables of hand-made survey records."""
 
 import json
 
-import proofsummary as P
+from sidlifter import proofsummary as P
 
 
 def rec(path, reached, outcome, **kw):

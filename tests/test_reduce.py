@@ -3,13 +3,14 @@
 import json
 import shlex
 import sys
-from pathlib import Path
 
 from jennings.acme import assemble
 from jennings_handler import cli
 
-import ask
-import fuzzplayer
+from sidlifter import (
+    ask,
+    fuzzplayer,
+)
 
 PLAYER = """
 init:
@@ -87,7 +88,7 @@ def test_reduce_and_replay_under_question(tmp_path):
     src.write_bytes(psid)
     out = tmp_path / "small tune.sid"
     question = f"fact:load:{syms['fetch']}:{syms['seq']}@song"
-    command = shlex.join([sys.executable, str(Path(ask.__file__)), "{}", question])
+    command = shlex.join([sys.executable, "-m", "sidlifter.ask", "{}", question])
     args = ["reduce", str(src), str(out)]
     assert (
         cli.main(

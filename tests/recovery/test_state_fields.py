@@ -2,7 +2,7 @@
 
 import pytest
 from expanded_c import assert_expansion
-from recovery.state_fields import rewrite
+from sidlifter.recovery.state_fields import rewrite
 
 HEADER = """#include <stdint.h>
 #define C0_LEN 256

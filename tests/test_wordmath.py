@@ -1,13 +1,15 @@
-"""Tests for tools/wordmath.py: 16-bit arithmetic left in bytes."""
+"""Tests for sidlifter/wordmath.py: 16-bit arithmetic left in bytes."""
 
 import json
 import tomllib
 
 import pytest
 
-import readability
-import wordmath
-from constructs import ROOT
+from sidlifter import (
+    readability,
+    wordmath,
+)
+from sidlifter.constructs import ROOT
 
 BODY = "void f(uint8_t i, uint8_t c) {{ uint8_t v = a[i]; uint16_t w; {} }}"
 

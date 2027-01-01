@@ -5,7 +5,7 @@
 import pytest
 
 from c_clearly.census import Unit
-from recovery.inventory import inventory
+from sidlifter.recovery.inventory import inventory
 
 
 def source(tmp_path, body):

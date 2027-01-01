@@ -23,7 +23,7 @@ COPY --from=analyzer /di-state /usr/local/bin/
 
 FROM deps AS discovery
 WORKDIR /src
-ENV PYTHONPATH=/src/tools
+ENV PYTHONPATH=/src
 
 FROM deps AS test
 WORKDIR /src

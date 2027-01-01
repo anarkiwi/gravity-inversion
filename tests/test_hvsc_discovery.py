@@ -9,13 +9,15 @@ import time
 import pytest
 from jennings_handler import triage
 
-import discovery
-import hvsc_batch
-import hvsc_errors
-import hvsc_replay
-import hvsc_discovery as survey
-import residue
-import runscope
+from sidlifter import (
+    discovery,
+    hvsc_batch,
+    hvsc_errors,
+    hvsc_replay,
+    hvsc_discovery as survey,
+    residue,
+    runscope,
+)
 
 
 def test_balance():

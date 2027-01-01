@@ -1,4 +1,4 @@
-"""tools/corpusequiv.py and factsequiv.py: run equivalence."""
+"""sidlifter/corpusequiv.py and factsequiv.py: run equivalence."""
 
 import json
 
@@ -6,8 +6,10 @@ from deity_informant_evidence import trace
 from pypsid import write_psid
 import zstandard
 
-import corpusequiv
-import factsequiv
+from sidlifter import (
+    corpusequiv,
+    factsequiv,
+)
 
 
 def _run(path, rows, facts=()):

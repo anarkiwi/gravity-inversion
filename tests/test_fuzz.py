@@ -1,4 +1,4 @@
-"""Fuzz the transliteration with synthetic players from tools/fuzzplayer.py.
+"""Fuzz the transliteration with synthetic players from sidlifter/fuzzplayer.py.
 
 Each player dispatches one voice routine as a loop, by JSR, by fall-through, or as unrolled and
 self-modifying copies. The generated C must match its SID writes exactly, and should recover the
@@ -10,14 +10,17 @@ import subprocess
 import pytest
 from jennings.acme import assemble
 
-import cflow
-import costs
-import fuzzplayer
-import emitmetrics
-import mos
-import sidtrace
 from _lifts import FUZZ
-from transliterate import code, trap_source, transliterate
+
+from sidlifter import (
+    cflow,
+    costs,
+    fuzzplayer,
+    emitmetrics,
+    mos,
+    sidtrace,
+)
+from sidlifter.transliterate import code, trap_source, transliterate
 
 DRIVER = mos.C64
 FRAMES = 200

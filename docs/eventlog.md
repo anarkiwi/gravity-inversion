@@ -1,17 +1,17 @@
 # Event log
 
-`tools/eventlog.py` logs every read of song data by a translated player's play calls, in order,
+`sidlifter/eventlog.py` logs every read of song data by a translated player's play calls, in order,
 each with its kind, the state cell stores and the SID writes that follow it up to the next read.
 It needs no knowledge of the player: song data and the kinds of its reads come from the original's
 run and the generated C's value flow.
 
-    python3 tools/eventlog.py PSID OUT (--frames N | --hvsc HVSC_ROOT) [--song S]
+    python3 -m sidlifter.eventlog PSID OUT (--frames N | --hvsc HVSC_ROOT) [--song S]
 
 This writes `OUT/events.jsonl` and `OUT/summary.json`.
 
 ## Method
 
-1. **Song data.** `tools/transliterate.py` runs init on the host and lifts play from the state it
+1. **Song data.** `sidlifter/transliterate.py` runs init on the host and lifts play from the state it
    leaves (the `.h` holds that state, the `.c` the code); init is translated where exact, else
    replayed from tables (`info["init"]`). Event instrumentation requests
    `preserve_loads=True` so an array read remains on its source path even when
@@ -21,7 +21,7 @@ This writes `OUT/events.jsonl` and `OUT/summary.json`.
    (`info["starts"]`) and that the original's run
    (init and the play calls) never writes: `eventlog.song_mask`, `eventlog.reference`. The bytes
    init sets are `.h` variables, not song data.
-2. **Sites.** `tools/irmodule.py` lowers the `.c` to LLVM IR with clang, so each C array read is
+2. **Sites.** `sidlifter/irmodule.py` lowers the `.c` to LLVM IR with clang, so each C array read is
    one `load` with its source location. A site is a load from a region or held span (`Rk`, `Cj`)
    or through a pointer value; a load inside the read helpers `rd`/`rdCj`/`oob_rd` reports the
    site of the call that entered it. A byte the lift proves constant is named in the `.h`
@@ -32,8 +32,8 @@ This writes `OUT/events.jsonl` and `OUT/summary.json`.
    Each packed array index is mapped to the original address using the
    certified stride, explicit address list or selected song window. Shared
    state members use their byte offsets in declaration order.
-3. **Kinds.** `irflow.classify` labels each site from the IR's value flow (`tools/irflow.py`,
-   shared with `tools/flowgraph.py`). A cell (a global and constant offset, its index dropped) is
+3. **Kinds.** `irflow.classify` labels each site from the IR's value flow (`sidlifter/irflow.py`,
+   shared with `sidlifter/flowgraph.py`). A cell (a global and constant offset, its index dropped) is
    a *position* when play stores to it a value derived from its own load and may load it before
    storing it: state the player advances across calls, starting from the value init left. A
    position some store restarts from another position's event or lookup is a *machine*'s (an
@@ -41,7 +41,7 @@ This writes `OUT/events.jsonl` and `OUT/summary.json`.
    position, a `machine` read at one derived only from machine positions; a `lookup`, or a
    `machine` read, at one derived from their values, directly or through the cells they are
    stored to. Any other site is a `table` (a player table indexed by a loop counter, or state).
-4. **Native run.** The instrumented IR, linked with `tools/eventlog.c`, runs init and the play
+4. **Native run.** The instrumented IR, linked with `sidlifter/eventlog.c`, runs init and the play
    calls. It logs each site's read of a song data byte (the original address from the array and
    the `.h` origin) and each store to a region, span or promoted variable (the cell's original
    address, value and old value), each with the copy index. The lift's storage inventory maps each
@@ -93,7 +93,7 @@ built on demand (`log[g]`, iteration), so a long song never holds per-read objec
   of pointers' element read as its two bytes and a read through a pointer parameter.
 - **Song data.** The loaded bytes of no instruction the original never writes: not the operands
   play patches.
-- **Fuzz players** (`tools/fuzzplayer.py`, every style, sequencer SID writes direct or through a
+- **Fuzz players** (`sidlifter/fuzzplayer.py`, every style, sequencer SID writes direct or through a
   shadow buffer copied after the voices or at the next call). The generated C reads exactly the
   song bytes the original's play calls read, as (call, address) with the value: the score's as
   events, the frequency table's as lookups. The log rebuilds the writes.

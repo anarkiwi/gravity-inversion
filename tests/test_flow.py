@@ -1,4 +1,4 @@
-"""Tests for tools/irflow.py, tools/flowgraph.py, tools/flowsegment.py and tools/condition.py:
+"""sidlifter/irflow.py, sidlifter/flowgraph.py, sidlifter/flowsegment.py and sidlifter/condition.py:
 value flow and def-use webs of a small C player, the segmentation's contractions and classes,
 and the per-family runs."""
 
@@ -9,11 +9,13 @@ import llvmlite.binding as llvm
 import networkx as nx
 import pytest
 
-import condition
-import irflow
-import tunetest
-import flowgraph
-import flowsegment
+from sidlifter import (
+    condition,
+    irflow,
+    tunetest,
+    flowgraph,
+    flowsegment,
+)
 
 PLAYER = """#include <stdint.h>
 void io_write(uint16_t a, uint8_t v);

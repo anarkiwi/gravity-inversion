@@ -38,20 +38,20 @@ dependency image with HVSC at `/hvsc`. Mount the arm's installed
 `deity_informant/cgen` sources for `printer.py`, `pointers.py` and
 `footprints.py` so the manifest records their exact digests.
 
-    python3 tools/hvsc_discovery.py /hvsc --catalog out/catalog.json \
+    python3 -m sidlifter.hvsc_discovery /hvsc --catalog out/catalog.json \
         --sample 96 --seed 1 --folds 5 --fold 0 --jobs 16 --calls 100 --out out/screen
-    python3 tools/studyscreen.py out/screen /hvsc --jobs 16 --out out/dev
-    python3 tools/liftplan.py out/dev/sample.json out/dev-plan.json --calls 100 --budget 3
+    python3 -m sidlifter.studyscreen out/screen /hvsc --jobs 16 --out out/dev
+    python3 -m sidlifter.liftplan out/dev/sample.json out/dev-plan.json --calls 100 --budget 3
 
 Use the same discovery command for each challenger, substituting
 `--catalog out/dev/catalog.json` and `--out out/lift-$arm` for S, W and WS.
 Keep the screening directory beside the frozen cohort. Its relative links
 refer to the original snapshots. The complete screen is in `out/dev/screen.json`.
 
-    python3 tools/liftstudy.py out/dev out/lift-S out/lift-W out/lift-WS \
+    python3 -m sidlifter.liftstudy out/dev out/lift-S out/lift-W out/lift-WS \
         --jobs 24 --replay /hvsc --calls 100 --json out/study.json
-    python3 tools/liftbundle.py out/study.json out/ledger --budget 3
-    python3 tools/studyimpact.py out/study.json >out/impact.json
+    python3 -m sidlifter.liftbundle out/study.json out/ledger --budget 3
+    python3 -m sidlifter.studyimpact out/study.json >out/impact.json
 
 The impact report lists each challenger's replay outcomes, lost and gained
 digests, and paired family changes against arm zero. Counts of families

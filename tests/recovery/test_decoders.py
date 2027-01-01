@@ -2,7 +2,7 @@
 
 import subprocess
 import pytest
-from recovery.decoders import transform
+from sidlifter.recovery.decoders import transform
 
 SOURCE = b"""#include <stdint.h>
 uint8_t stream_pos_7[1], data[257], output;

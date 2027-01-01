@@ -6,7 +6,7 @@ import pytest
 from pycparser import c_ast as c
 
 from c_clearly.census import Unit
-from recovery.machines import analyze
+from sidlifter.recovery.machines import analyze
 
 HEADER = """static unsigned char pos, other;
 static const unsigned char data[3];

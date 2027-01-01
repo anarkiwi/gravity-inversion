@@ -1,7 +1,7 @@
 # Players of a tune
 
 A SID file may hold several players, a song or more each: init unpacks one to an address the
-others use too, or play jumps to the song's own. `tools/transliterate.py` lifts each player
+others use too, or play jumps to the song's own. `sidlifter/transliterate.py` lifts each player
 apart, from the start states of its songs with the run facts certified from those states alone
 (`transliterate.lifts`). A player has one C for all its songs and a header per song; a tune of
 one player, as most are, has one C.
@@ -37,8 +37,8 @@ every player in every song's program, and takes the lift longer than the parts.
 | `transliterate.transliterate` | `(c, h, info)` | the player of `song=K` |
 | `transliterate.lifts` | the only item | the next items; ``info["players"]`` lists every player's songs |
 | `make` | `build/gen`, `build/songK/gen` a song | its units in the `build/songK/gen` of its songs with `overruns.json` and `song_data.json`, those songs listed in `build/players` |
-| `tools/hvsc_batch.py`, `tools/hvsc_discovery.py` | the lift's directory | `songK/` in it, `K` the player's first song: `lift.c`, `lift.h`, `info.json` |
+| `sidlifter/hvsc_batch.py`, `sidlifter/hvsc_discovery.py` | the lift's directory | `songK/` in it, `K` the player's first song: `lift.c`, `lift.h`, `info.json` |
 
-`tools/hvsc_replay.py` and `make check` play each song from its player's C. `tools/stages.py
+`sidlifter/hvsc_replay.py` and `make check` play each song from its player's C. `sidlifter/stages.py
 --song K` writes the stages of the player of song `K`. The other tools of one lift read the
 start song's player.

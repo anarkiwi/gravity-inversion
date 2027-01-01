@@ -2,9 +2,9 @@
 
 import pytest
 
-from recovery import spelling
-from recovery.global_roles import anonymous, role_of
-from recovery.routines import generated
+from sidlifter.recovery import spelling
+from sidlifter.recovery.global_roles import anonymous, role_of
+from sidlifter.recovery.routines import generated
 
 
 def test_member():

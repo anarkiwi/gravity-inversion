@@ -1,4 +1,4 @@
-"""Tests for tools/codemetrics.py: information, redundancy and lift bytes per instruction."""
+"""Tests for sidlifter/codemetrics.py: information, redundancy and lift bytes per instruction."""
 
 from argparse import Namespace
 from functools import cache
@@ -10,9 +10,11 @@ import numpy as np
 import pytest
 from virtuous_cycles.adapters import get_adapter
 
-import codemetrics as cm
-import owners
-from constructs import ROOT
+from sidlifter import (
+    codemetrics as cm,
+    owners,
+)
+from sidlifter.constructs import ROOT
 
 LDA_IMM, STA_ABS, RTS, INX = 0xA9, 0x8D, 0x60, 0xE8
 
@@ -217,6 +219,6 @@ def test_ratchet_config_runs_the_tool():
     """The `codemetrics` metric runs the tool, with per-key tolerances for its keys."""
     cfg = tomllib.loads((ROOT / "virtuous-cycles.toml").read_text(encoding="utf-8"))
     metric = next(m for m in cfg["metric"] if m["name"] == "codemetrics")
-    assert metric["options"]["run"].startswith("python3 tools/codemetrics.py")
+    assert metric["options"]["run"].startswith("python3 -m sidlifter.codemetrics")
     assert get_adapter(metric["adapter"]) is not None
     assert all(":" in k and v >= 0 for k, v in metric["tolerance"].items())

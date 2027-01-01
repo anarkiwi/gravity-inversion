@@ -10,9 +10,11 @@ from automatas_support import BUILD, FIX, SID, build_prg, gen_prg
 from vagrant_moses.memmap import PAL
 
 import gen_automatas
-import sidtrace
-import tunetest
-from transliterate import transliterate
+from sidlifter import (
+    sidtrace,
+    tunetest,
+)
+from sidlifter.transliterate import transliterate
 
 ARRANGER_POS = range(0x10EB, 0x10EC)
 VARIANT_CALLS = 30000

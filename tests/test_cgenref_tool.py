@@ -1,4 +1,4 @@
-"""tools/cgenref.py: generated-output references of the tunes and fuzz players, and their diff."""
+"""sidlifter/cgenref.py: output references of the tunes and fuzz players, and their diff."""
 
 import json
 import sys
@@ -6,7 +6,7 @@ import sys
 import numpy as np
 import pytest
 
-import cgenref
+from sidlifter import cgenref
 
 
 def test_acme_is_the_interpreters_own(tmp_path, monkeypatch):

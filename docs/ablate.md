@@ -1,7 +1,7 @@
 # Ablation
 
-`tools/ablate.py` measures where a generated translation's PRG bytes go. Each step rewrites one
-mechanism of the generated C through clang's AST source ranges (`tools/cflow.py` models the
+`sidlifter/ablate.py` measures where a generated translation's PRG bytes go. Each step rewrites one
+mechanism of the generated C through clang's AST source ranges (`sidlifter/cflow.py` models the
 AST: integer evaluation, regions from the header, the call graph, a must-equal value flow);
 the steps apply cumulatively and the PRG's `.text` is measured after each. A step the tune
 does not have changes nothing.
@@ -9,11 +9,11 @@ does not have changes nothing.
     make -C tunes/<tune>
 
 Each tune is lifted as one C file (its single-text form) into the work directory.
-    python3 tools/ablate.py commando incoherent automatas ghouls emomyst --verify [--json]
+    python3 -m sidlifter.ablate commando incoherent automatas ghouls emomyst --verify [--json]
 
 An **exact** step keeps the run's semantics: the default song over its HVSC length.
 `--verify` builds the chain of exact steps alone, from the baseline, and compares each build's
-SID writes with the PSID's (`tools/sidtrace.py`). A **representative** step gives the hand C's
+SID writes with the PSID's (`sidlifter/sidtrace.py`). A **representative** step gives the hand C's
 addressing cost without its semantics; it is measured, never run.
 
 | Step | Kind | Rewrite | Evidence |
@@ -40,7 +40,7 @@ hand-equivalent needs the accessed bytes: operands accessed plus data accessed.
 `.text` bytes after each step, cumulative, with its delta; every exact step verified on every
 tune (`--verify`, default song over its HVSC length). deity-informant 0.19.0, llvm-mos SDK
 v23.4.0, `-Os`. Init runs on the host and play is lifted from the state it leaves
-([transliterate.py](../tools/transliterate.py)), so no init loop is in the generated C.
+([transliterate.py](../sidlifter/transliterate.py)), so no init loop is in the generated C.
 
 | Step | Kind | Commando | Incoherent | Automatas | Ghouls | Emomyst |
 |---|---|---|---|---|---|---|

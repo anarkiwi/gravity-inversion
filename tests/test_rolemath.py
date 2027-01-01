@@ -1,9 +1,10 @@
 """Arithmetic roles require a recurrence on the same storage and row."""
 
 import pytest
-import branchroles
-from recovery.arithmetic_roles import rewrite
 from expanded_c import BYTE_ARRAYS, assert_expansion
+
+from sidlifter import branchroles
+from sidlifter.recovery.arithmetic_roles import rewrite
 
 HEADER = BYTE_ARRAYS + """extern uint8_t voice_frequency_lo[8];
 """

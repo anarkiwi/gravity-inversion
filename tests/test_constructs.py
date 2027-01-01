@@ -6,12 +6,15 @@ import pytest
 from deity_informant_evidence import runfacts
 from vagrant_moses.memmap import VOLATILE
 
-from sidtrace import default_song, psid_parts
-from transliterate import song_states
 from _lifts import case
-from residue import TUNES
-import constructs
-import emitmetrics
+
+from sidlifter import (
+    constructs,
+    emitmetrics,
+)
+from sidlifter.sidtrace import default_song, psid_parts
+from sidlifter.transliterate import song_states
+from sidlifter.residue import TUNES
 
 pytestmark = pytest.mark.local_library
 

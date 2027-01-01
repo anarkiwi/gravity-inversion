@@ -1,7 +1,7 @@
 # Proof survey
 
-`tools/proofsurvey.py` runs GI's proof and coverage tools over a sample of the HVSC and
-records how far each tune gets; `tools/proofsummary.py` summarises a run.
+`sidlifter/proofsurvey.py` runs GI's proof and coverage tools over a sample of the HVSC and
+records how far each tune gets; `sidlifter/proofsummary.py` summarises a run.
 
     proofsurvey.py run OUT [--hvsc ROOT] [-n N | --all | --only FILE] [--seed S] [--songs default|all]
                            [--jobs J] [--cpu S] [--cpu-after S] [--memory GB] [--wall S]

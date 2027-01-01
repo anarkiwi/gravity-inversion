@@ -12,11 +12,11 @@ out/ because snapshots and reports contain tune data. Use a fresh arm directory
 per configuration. This example isolates table detection.
 
     for tables in none detected; do
-        python3 tools/hvsc_discovery.py /hvsc --catalog out/catalog.json \
+        python3 -m sidlifter.hvsc_discovery /hvsc --catalog out/catalog.json \
             --sample 16 --seed 1 --folds 5 --fold 0 --jobs 8 --calls 100 \
             --stages "$tables" --out "out/$tables" || exit 1
     done
-    python3 tools/liftstudy.py out/none out/detected --jobs 8 \
+    python3 -m sidlifter.liftstudy out/none out/detected --jobs 8 \
         --replay /hvsc --calls 100 --json out/study.json
 
 The sampler rotates across SIDId families and then variants within families.
@@ -62,7 +62,7 @@ and conflicting recorded timeouts.
 ## Validate
 
 In a clean checkout of each candidate with its dependencies, run
-`sh tools/studygate.sh out/ARM` before scoring. This runs the repository gate
+`sh sidlifter/studygate.sh out/ARM` before scoring. This runs the repository gate
 including SID comparison, variant tests, table checks, liftcheck and readability,
 plus the PRG ratchet. A successful run attaches the curated PRG sizes and
 code metrics under the matching lifter stamp. Use fresh builds when changing
@@ -79,9 +79,9 @@ its installed stack image in study order. The common source checkout must
 support all images. Use --source DIR for an alternate discovery checkout.
 Keep the HVSC and checkout paths visible to the Docker daemon.
 
-    python3 tools/studyretry.py "$HVSC" --arm out/base "$BASE_IMAGE" \
+    python3 -m sidlifter.studyretry "$HVSC" --arm out/base "$BASE_IMAGE" \
         --arm out/new "$NEW_IMAGE" --out out/retries --jobs 4 --timeout 300
-    python3 tools/liftstudy.py out/base out/new --retries out/retries \
+    python3 -m sidlifter.liftstudy out/base out/new --retries out/retries \
         --json out/matched.json
 
 The union of timeouts is run on every stack, including any opposite successes.
@@ -120,7 +120,7 @@ including tune data. For the table experiment above, import the saved report
 and inspect its replay verdict.
 
     dest=out/ledger
-    python3 tools/liftbundle.py out/study.json "$dest" --budget 4
+    python3 -m sidlifter.liftbundle out/study.json "$dest" --budget 4
     study=$(jq -er .study "$dest/summary.json")
     arm=$(jq -er '.arms_by_index[1]' "$dest/summary.json")
     stoneburner --db "$dest/study.sqlite" show "$study"
@@ -157,12 +157,12 @@ It provides the `stoneburner` command. Use one private database per campaign.
 Generate the two manifests with discovery's planning mode first.
 
     for tables in none detected; do
-        python3 tools/hvsc_discovery.py /hvsc --catalog out/catalog.json \
+        python3 -m sidlifter.hvsc_discovery /hvsc --catalog out/catalog.json \
             --sample 16 --seed 1 --folds 5 --fold 0 --calls 100 --plan \
             --stages "$tables" --out "out/design-$tables" || exit 1
     done
-    base=$(python3 tools/liftplan.py out/design-none/sample.json out/dev.json --calls 100 --budget 4)
-    arm=$(python3 tools/liftplan.py out/design-detected/sample.json)
+    base=$(python3 -m sidlifter.liftplan out/design-none/sample.json out/dev.json --calls 100 --budget 4)
+    arm=$(python3 -m sidlifter.liftplan out/design-detected/sample.json)
     campaign() { stoneburner --db out/campaign.sqlite "$@"; }
     study=$(campaign register out/dev.json "$base" | jq -er .)
     jq -n --arg arm "$arm" '[{arm:$arm,source:"explore"}]' > out/proposals.json
@@ -176,7 +176,7 @@ Use `liftplan.py --gates PATH` to include the baseline curated metric names
 when scoring both arms with curated gates. The plan's --calls sets replay
 length. Discovery records the proof scope separately.
 
-    python3 tools/liftbundle.py out/study.json out/pair --plan out/dev.json
+    python3 -m sidlifter.liftbundle out/study.json out/pair --plan out/dev.json
     campaign import out/pair --token "$token"
     campaign show "$study"
 
@@ -185,13 +185,13 @@ For a nomination, choose a primary gain and generate a baseline manifest
 with the same discovery options on fold 1 in out/holdout-design. Lock
 before evaluating either arm on that fold.
 
-    python3 tools/liftplan.py out/holdout-design/sample.json out/confirm.json --calls 100 --confirmation
+    python3 -m sidlifter.liftplan out/holdout-design/sample.json out/confirm.json --calls 100 --confirmation
     campaign lock "$study" "$arm" statements out/confirm.json
 
 Repeat Collect on fold 1 in fresh directories, writing out/holdout.json.
 Stoneburner checks family separation and permits one confirmation read.
 
-    python3 tools/liftbundle.py out/holdout.json out/sealed --plan out/confirm.json
+    python3 -m sidlifter.liftbundle out/holdout.json out/sealed --plan out/confirm.json
     campaign confirm out/sealed
 
 Review any recommendation and curated build gates before explicit acceptance.
@@ -211,7 +211,7 @@ With pystoneburner 0.5.0, inspect an imported development study before
 choosing interventions. Use a fresh export of older replay reports to
 include the paired case evidence. Keep the original ledger for its history.
 
-    python3 tools/liftrepair.py out/campaign.sqlite "$study" > out/losses.json
+    python3 -m sidlifter.liftrepair out/campaign.sqlite "$study" > out/losses.json
     jq '.unresolved' out/losses.json
 
 A case is a SID digest clustered by player family. Success requires both
@@ -227,19 +227,19 @@ liftplan.py, an observed parent, an intervention and the parent's lost
 SID digests it addresses. For example, given a modified stack at
 out/fix-design and a specific regression in `$sid`:
 
-    child=$(python3 tools/liftplan.py out/fix-design/sample.json)
+    child=$(python3 -m sidlifter.liftplan out/fix-design/sample.json)
     jq -n --arg arm "$child" --arg parent "$arm" --arg sid "$sid" \
         '[{arm:$arm,parent:$parent,intervention:"dispatch",targets:[$sid]}]' > out/options.json
-    python3 tools/liftrepair.py out/campaign.sqlite "$study" --options out/options.json > out/next.json
+    python3 -m sidlifter.liftrepair out/campaign.sqlite "$study" --options out/options.json > out/next.json
     jq -e .lease out/next.json > out/fix-lease.json || exit 1
 
 The planner reconstructs the intervention history from the current
 revision and reserves one proposal through Stoneburner. Check the selected
 arm and baseline before collecting out/fix.json. Keep the token private.
 
-    python3 tools/liftbundle.py out/fix.json out/fix-pair --plan out/dev.json --lease out/fix-lease.json
+    python3 -m sidlifter.liftbundle out/fix.json out/fix-pair --plan out/dev.json --lease out/fix-lease.json
     campaign import out/fix-pair --token "$(jq -er .token out/fix-lease.json)"
-    python3 tools/liftrepair.py out/campaign.sqlite "$study" > out/history.json
+    python3 -m sidlifter.liftrepair out/campaign.sqlite "$study" > out/history.json
 
 The bundle records the proposal without its lease token. Stoneburner credits
 a repair only if it restores a target and retains every parent success.

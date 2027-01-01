@@ -11,8 +11,9 @@ from deity_informant.smc.asm import assemble
 from pypsid import write_psid
 from pysidtracker import sidid
 
-import layoutscore as ls
 from test_layout import SPLIT
+
+from sidlifter import layoutscore as ls
 
 native = pytest.mark.skipif(not NATIVE, reason="needs the native extension")
 
@@ -22,7 +23,7 @@ def _psid(code, load, play):
 
 
 def _truth(lab, load, size):
-    """The truth record of SPLIT assembled at ``load``, as tools/gtruth.py writes it."""
+    """The truth record of SPLIT assembled at ``load``, as sidlifter/gtruth.py writes it."""
     d = [lab["d0"], lab["d1"], lab["d2"]]
     tab = {
         "kind": "addr_table",

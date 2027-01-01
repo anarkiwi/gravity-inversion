@@ -1,4 +1,4 @@
-"""Tests for tools/entries.py on a synthetic player with an entry table at its load address:
+"""Tests for sidlifter/entries.py on a synthetic player with an entry table at its load address:
 entries that set a mode play acts on later, take a parameter in A, never return, or are data
 that looks like a jump into an instruction.
 """
@@ -8,11 +8,13 @@ from deity_informant_evidence import runfacts
 from jennings.acme import assemble
 from vagrant_moses.memmap import VOLATILE
 
-import entries
-import fuzzplayer
-import ledger
-import liftcheck
-import runscope
+from sidlifter import (
+    entries,
+    fuzzplayer,
+    ledger,
+    liftcheck,
+    runscope,
+)
 
 PLAYER = """
     jmp init

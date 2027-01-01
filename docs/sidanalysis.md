@@ -1,15 +1,15 @@
 # Reading SID dependencies
 
-`tools/sidanalysis` reads generated C through c-clearly's C layer. Run it from the
+`sidlifter/sidanalysis` reads generated C through c-clearly's C layer. Run it from the
 repository root:
 
 ## Quick start
 
 ```sh
-export PYTHONPATH=tools
-python -m sidanalysis state play.c --state state.c -I include --format c > annotated.c
-python -m sidanalysis state play.c --state state.c -I include --format preview > reading.c
-python -m sidanalysis state play.c --state state.c -I include > state.json
+export PYTHONPATH=.
+python -m sidlifter.sidanalysis state play.c --state state.c -I include --format c > annotated.c
+python -m sidlifter.sidanalysis state play.c --state state.c -I include --format preview > reading.c
+python -m sidlifter.sidanalysis state play.c --state state.c -I include > state.json
 ```
 
 Use `--format c` for a copy with alias comments on the first occurrence of
@@ -21,7 +21,7 @@ the source evidence for the names.
 For a single translation unit omit `--state`. Save the JSON on the original
 source to preserve evidence for state that can move across function boundaries.
 For a reduced, annotated copy, run `c-clearly regions` on the original source and then
-`python -m sidanalysis state --format c` on its output with the same headers. Inserting comments
+`python -m sidlifter.sidanalysis state --format c` on its output with the same headers. Inserting comments
 first can prevent source-sensitive rewrites from matching. Keep each report
 with the exact source it describes. The annotations alone do not reduce
 control complexity.
@@ -30,7 +30,7 @@ control complexity.
 
 ```python
 from c_clearly.census import Unit
-from sidanalysis.sidnames import preview
+from sidlifter.sidanalysis.sidnames import preview
 
 display, evidence = preview(Unit("player.c", args=["-Ic64"]))
 ```
@@ -91,9 +91,9 @@ other files or macro definitions and must never replace build inputs.
 
 ## Reverse SID register taint
 
-    python -m sidanalysis taint -I c64 lift.c > taint.json
-    python -m sidanalysis taint -I c64 --format c lift.c > annotated.c
-    python -m sidanalysis taint -I c64 --exclude-unresolved lift.c > filtered.json
+    python -m sidlifter.sidanalysis taint -I c64 lift.c > taint.json
+    python -m sidlifter.sidanalysis taint -I c64 --format c lift.c > annotated.c
+    python -m sidlifter.sidanalysis taint -I c64 --exclude-unresolved lift.c > filtered.json
 
 The entry defaults to `cgen_play`. Set `--entry play` to change it. Each
 bit in a mask represents a possible register at $D400 plus the bit index.
@@ -136,8 +136,8 @@ lose or add dependencies. These masks are unsuitable as deletion proofs.
 
 ## Arithmetic across play calls
 
-    python -m sidanalysis recurrences -I c64 --exclude-unresolved lift.c > groups.json
-    python -m sidanalysis recurrences -I c64 --exclude-unresolved --format c lift.c > groups.c
+    python -m sidlifter.sidanalysis recurrences -I c64 --exclude-unresolved lift.c > groups.json
+    python -m sidlifter.sidanalysis recurrences -I c64 --exclude-unresolved --format c lift.c > groups.c
 
 This analysis uses the same entry and register options as `taint`.
 It seeds the next play entry with surviving exit definitions. For each

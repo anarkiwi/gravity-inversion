@@ -4,14 +4,14 @@ import pathlib
 import subprocess
 
 from gen_incoherent import generate
-import mos
-from transliterate import build
+from sidlifter import mos
+from sidlifter.transliterate import build
 
 ROOT = pathlib.Path(__file__).resolve().parent
 BUILD = ROOT / "build"
 FIX = ROOT.parent.parent / "fixtures"
 SID = FIX / "Incoherent_Nightmare_tune_2.sid"
-DRIVER = ROOT.parent.parent / "c64"
+DRIVER = ROOT.parent.parent / "sidlifter" / "c64"
 
 FREQ_HI, SPEED_L, SPEED_R = 0x0D2F, 0x12CA, 0x12E2
 INS_FIRST_WAVE, WAVE_L = 0x0FE0, 0x100B

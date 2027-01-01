@@ -1,14 +1,14 @@
 # Reading copies over a lift archive
 
-`tools/recovery/benchmark.py` recovers every lift of one or more cohort directories and
+`sidlifter/recovery/benchmark.py` recovers every lift of one or more cohort directories and
 decides, per lift, whether its reading copy may replace the lift it was made from. Run it in
 the image that has gcc, mos-c64-clang, clang-format, c-clearly and the pinned jennings
 stack (the Docker discovery stage):
 
-    export PYTHONPATH=tools
-    python -m recovery.benchmark COHORT [COHORT...] OUT -j 24 [--baseline EARLIER]
-    python -m recovery.benchmark COHORT [COHORT...] OUT --partial      # summarize what is stored
-    python -m recovery.benchmark COHORT OUT --no-mos --keys KEYS.json  # census and host object only
+    export PYTHONPATH=.
+    python -m sidlifter.recovery.benchmark COHORT [COHORT...] OUT -j 24 [--baseline EARLIER]
+    python -m sidlifter.recovery.benchmark COHORT [COHORT...] OUT --partial      # summarize what is stored
+    python -m sidlifter.recovery.benchmark COHORT OUT --no-mos --keys KEYS.json  # census and host object only
 
 A cohort holds `<case>/lift.c`, `lift.h` and optionally `status.json` (`interrupt`,
 `scope.calls`), with an optional `sample.json` whose `selected` names the cases and their
@@ -28,7 +28,7 @@ also read from `--baseline`.
 ## Validation
 
 1. The input is compiled by host gcc, its census is taken, and it is linked with
-   `c64/driver.c` by `mos-c64-clang -Os` and run under jennings (`sidtrace.trace_prg`) for
+   `sidlifter/c64/driver.c` by `mos-c64-clang -Os` and run under jennings (`sidtrace.trace_prg`) for
    init and `scope.calls[0]` play calls (3000 where the lift states none). The run records
    every I/O-page write per call in order, the PRG bytes, the 6502 cycles and the most
    cycles of one play call. A lift that does not compile, link or finish its calls is
@@ -69,7 +69,7 @@ and name shape (digits and address tags replaced by `N`), and raw-memory subscri
 array, with sites, bindings, lifts and families.
 
 The comparison is between a lift and its reading copy. It does not compare either with
-the original SID file; `tools/liftcheck.py` does that for one tune.
+the original SID file; `sidlifter/liftcheck.py` does that for one tune.
 
 ## Local names
 

@@ -4,14 +4,14 @@ import pathlib
 import subprocess
 
 from gen_automatas import generate
-import mos
-from transliterate import build
+from sidlifter import mos
+from sidlifter.transliterate import build
 
 ROOT = pathlib.Path(__file__).resolve().parent
 BUILD = ROOT / "build"
 FIX = ROOT.parent.parent / "fixtures"
 SID = FIX / "Automatas.sid"
-DRIVER = ROOT.parent.parent / "c64"
+DRIVER = ROOT.parent.parent / "sidlifter" / "c64"
 CFLAGS = ["-DFRAME_CIA"]
 
 
