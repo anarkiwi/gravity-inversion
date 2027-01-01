@@ -16,6 +16,7 @@ the hosted and offline checks required before merging.
 The lift needs LLVM/MLIR 22, `di-state` and `clang-format`, which the
 [Dockerfile](Dockerfile) installs. The tools that build or measure `tunes/` run from a
 checkout, as `python3 -m sidlifter.<tool>`. [Releasing](docs/releasing.md) covers PyPI.
+See [PSID quality checks](docs/quality.md) for `sidlifter-liftime` and `sidlifter-scorecard`.
 
     docker build -t gi .      # build the development image and lint
     make test-public          # tools without private files
