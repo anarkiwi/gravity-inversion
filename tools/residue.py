@@ -54,6 +54,7 @@ MANIFEST = ROOT / "tests" / "residue_manifest.json"
 PINS = (
     "deity-informant",
     "deity-informant-emitc",
+    "llvm-irbridge",
     "jennings-handler",
     "vagrant-moses",
     "jennings",

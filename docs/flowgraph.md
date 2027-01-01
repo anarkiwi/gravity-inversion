@@ -10,10 +10,10 @@ IR), `tools/flowgraph.py` (graph), `tools/flowsegment.py` (state machines),
     python tools/flowsegment.py OUT GEN.c         # play's state machines of a (conditioned) .c
     python tools/flowsegment.py OUT GEN_*.c --header GEN.h  # of translation units
 
-All need `CLANG` (clang 22 with the llvm-mos-compatible IR, e.g. `../bin/clang22`), `LLVM_LINK` (its
-`llvm-link`) for translation units, `CC`
-(`mos-c64-clang`) for the trace check, `dot`, and `HVSC` (default
-`/scratch/datasets/hvsc/C64Music`).
+Set `CLANG=clang-22` and `LLVM_LINK=llvm-link-22` for `llvm-irbridge` to
+match the LLVM 22 version in `llvmlite`. Docker sets both variables.
+Trace checks use `CC=mos-c64-clang`, graphs use `dot`, and `HVSC` defaults to
+`/scratch/datasets/hvsc/C64Music`.
 
 ## Comparing forms
 

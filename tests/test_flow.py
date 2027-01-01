@@ -94,9 +94,11 @@ def test_webs(player):
 
 
 def test_units_link(player):
-    """The player as two translation units, init's apart, lowered and linked, has the one
-    file's graph."""
-    play, init = player.with_name("gen_play.c"), player.with_name("gen_init.c")
+    """Two translation units named part.c link to the same graph as the whole player."""
+    play = player.parent / "play" / "part.c"
+    init = player.parent / "init" / "part.c"
+    for unit in (play, init):
+        unit.parent.mkdir()
     play.write_text(
         PLAYER.replace("void cgen_init(uint8_t song) { pos = song; }\n", "")
     )

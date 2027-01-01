@@ -15,6 +15,7 @@ import pathlib
 
 #: The packages the lift runs on: ``(distribution, module)``.
 PACKAGES = (
+    ("llvm-irbridge", "llvm_irbridge"),
     ("deity-informant-emitc", "deity_informant_emitc"),
     ("deity-informant", "deity_informant"),
     ("c-clearly", "c_clearly"),
