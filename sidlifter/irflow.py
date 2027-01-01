@@ -2,10 +2,10 @@
 the def-use webs of its cells (docs/flowgraph.md)."""
 
 from collections import defaultdict
-import re
 
 import llvmlite.binding as llvm
 import networkx as nx
+from llvm_irbridge.llvm import operands, split_type
 
 from sidlifter import irmodule
 
@@ -27,35 +27,37 @@ def sroa(text):
 
 def locations(printed):
     """``{function: [(line, column)]}`` of each instruction in the printed module's order."""
-    locs = {int(a): (int(b), int(c)) for a, b, c in irmodule.LOC.findall(printed)}
-    out, fn = {}, None
-    # LLVM emits a switch's location on the closing bracket.
-    instructions = re.sub(
-        r"(?m)^  switch [^\n]*\[\n(?:    [^\n]*\n)*  \]", "  switch", printed
-    )
-    for line in instructions.split("\n"):
-        d = irmodule.DEFINE.match(line)
+    locs, out, fn, cases = irmodule.positions(printed), {}, None, False
+    for line in printed.split("\n"):
+        d = irmodule.defined(line)
         if d:
-            fn = d.group(1)
+            fn = d[0]
             out[fn] = []
         elif line.startswith("}"):
             fn = None
+        elif cases and line.startswith("    "):
+            continue
+        elif line.startswith("  switch ") and line.endswith("["):
+            # LLVM emits a switch's location on the closing bracket.
+            cases = True
         elif fn and line.startswith("  ") and not line.lstrip().startswith(";"):
-            m = irmodule.DBG.search(line)
-            out[fn].append(locs.get(int(m.group(1)), (0, 0)) if m else (0, 0))
+            cases = False
+            out[fn].append(locs.get(irmodule.location(line), (0, 0)))
     return out
-
-
-#: A constant array of pointers: its name and its elements.
-POINTERS = re.compile(r"^@([\w.]+) = [\w ]*constant \[\d+ x ptr\] \[(.*)\]", re.M)
 
 
 def bases(printed):
     """``{array: global}`` of the constant pointer arrays whose elements all point into one
     global (a per-voice pointer table)."""
-    out = {}
-    for name, elems in POINTERS.findall(printed):
-        into = set(re.findall(r"ptr (?:getelementptr \([^,]+, ptr )?@([\w.]+)", elems))
+    named, out = irmodule.types(printed), {}
+    for line in printed.split("\n"):
+        name = irmodule.symbol(line[1:])
+        head, pointers, elems = line.partition(" x ptr] [")
+        if line[:1] != "@" or not pointers or " constant [" not in head:
+            continue
+        elems = operands(elems.rpartition("]")[0])
+        cells = (irmodule.pointer(split_type(e)[1], named) for e in elems)
+        into = {cell[0] for cell in cells if cell}
         if len(into) == 1:
             out[name] = into.pop()
     return out

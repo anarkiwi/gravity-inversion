@@ -3,7 +3,6 @@
 import hashlib
 import json
 from pathlib import Path
-import re
 import subprocess
 import sys
 import tempfile
@@ -37,15 +36,16 @@ def check(path, sid, calls):
         try:
             rec = player.run(song, calls, io)
         except AssertionError as exc:
-            match = re.fullmatch(r"call (\d+): trap (\d+)", str(exc))
-            if not match:
+            call, trapped, trap = str(exc).partition(": trap ")
+            call = call.removeprefix("call ")
+            if not (trapped and call.isdecimal() and trap.isdecimal()):
                 raise
             return {
                 "status": "trap",
                 "song": song,
-                "frame": int(match[1]),
-                "trap": int(match[2]),
-                "site": snap.info.get("trap_info", {}).get(match[2]),
+                "frame": int(call),
+                "trap": int(trap),
+                "site": snap.info.get("trap_info", {}).get(trap),
             }
     got = eventlog.Log(rec, player.sites, player.origins).sid()
     return compare(song, calls, got, eventlog.flat(ref))

@@ -7,8 +7,8 @@ from functools import lru_cache, partial
 import hashlib
 import json
 from pathlib import Path
-import re
 import resource
+import string
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -30,7 +30,6 @@ SHOWN = ("opacity", "opaque-name", "raw-memory", "raw-hardware", *COSTS)
 ARMS = ("before", "baseline", "after")
 RESIDUAL = ("opaque-name", "raw-memory")
 TIMEOUT = 900
-CALL = re.compile(r"call \d+")
 CALLS = 3000
 VALID = ("identical", "replayed")
 HARNESS = (
@@ -63,13 +62,25 @@ def pattern(name):
     """Replace numeric and address tags so generated names group by shape."""
 
     def shape(token):
-        if re.fullmatch(r"[A-Za-z]\d[0-9A-Fa-f]*", token):
-            return token[0] + "N"
-        if re.fullmatch(r"[0-9A-Fa-f]*", token):
+        if csyntax.HEX.issuperset(token) and not token[1:2].isdecimal():
             return "N"
-        return re.sub(r"\d[0-9A-Fa-f]*", "N", token)
+        out = ""
+        while token:
+            digit = token[0].isdecimal()
+            out += "N" if digit else token[0]
+            token = token.lstrip(string.hexdigits) if digit else token[1:]
+        return out
 
     return "_".join(map(shape, name.split("_")))
+
+
+def _reason(message):
+    """A rejection's reason without the number of the call it names."""
+    first, *rest = message.split("call ")
+    return first + "".join(
+        "call " + ("N" + r.lstrip(string.digits) if r[:1].isdecimal() else r)
+        for r in rest
+    )
 
 
 def kinds(source, header, names):
@@ -466,9 +477,7 @@ def summarize(rows, baseline=None):
             lambda row: filter(None, [row["original"].get("c64", {}).get("cause")]),
         ),
         "rejected": causes(rows, lambda row: row.get("rejected", ())),
-        "reasons": causes(
-            rows, lambda row: {CALL.sub("call N", r) for r in row.get("reasons", ())}
-        ),
+        "reasons": causes(rows, lambda row: set(map(_reason, row.get("reasons", ())))),
         "crashes": causes(
             rows,
             lambda row: (

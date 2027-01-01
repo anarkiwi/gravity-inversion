@@ -8,7 +8,6 @@ import argparse
 import json
 import os
 import pathlib
-import re
 import subprocess
 from collections import Counter
 
@@ -33,10 +32,21 @@ ALU = frozenset(
 )
 ARTIFACTS = ("check", "trap", "access", "copy", "frame", "runtime")
 OUT = ROOT / "out" / "owners"
-#: A `#line` marker printed inside a statement (after `__attribute__((fallthrough))`).
-INLINE_MARK = re.compile(r'[ \t]+#line \d+ "[^"\n]*"(?=;)')
 #: The artifact sources listed by size.
 TOP = 10
+
+
+def unmarked(code):
+    """C without the `#line` markers printed inside a statement (after
+    `__attribute__((fallthrough))`)."""
+    first, *rest = code.split(" #line ")
+    out = [first]
+    for part in rest:
+        mark, closed, after = part.partition('";')
+        inline = closed and "\n" not in mark
+        out[-1] = out[-1].rstrip(" ") if inline else out[-1] + " #line "
+        out.append(f";{after}" if inline else part)
+    return "".join(out)
 
 
 def opclass(op):
@@ -95,7 +105,7 @@ def translation(tune):
             ["make", "-s", "-C", str(where), str(path.relative_to(where))], check=True
         )
     c, h, info = transliterate(path.read_bytes(), "gen.h", lines=True, split=True)
-    return {k: INLINE_MARK.sub("", v) for k, v in c.items()}, h, info
+    return {k: unmarked(v) for k, v in c.items()}, h, info
 
 
 def build(tune, out, flags=("-g",), lifted=None):

@@ -7,7 +7,6 @@ back edges), then the counts of gotos and loops in the emitted C.
 
 import argparse
 from pathlib import Path
-import re
 import sys
 from unittest.mock import patch
 
@@ -17,9 +16,9 @@ import networkx as nx
 from tree_sitter import Query, QueryCursor
 
 from sidlifter.csyntax import C, PARSER
+from sidlifter.emitmetrics import pc_of
 from sidlifter.transliterate import transliterate
 
-PC = re.compile(r'"(0x[0-9a-fA-F]+)"')
 CONTROL = Query(
     C, "(goto_statement) @goto [(while_statement) (do_statement) (for_statement)] @loop"
 )
@@ -29,7 +28,12 @@ def dump(fn, want, verbose=False):
     """Print one function's graph if it contains any requested instruction."""
     blocks = fn.regions[0]
     pcs = {
-        b.name: [int(pc, 16) for op in b.ops for pc in PC.findall(op.where)]
+        b.name: [
+            pc
+            for op in b.ops
+            for name in op.where.split('"')[1::2]
+            if (pc := pc_of(name)) is not None
+        ]
         for b in blocks
     }
     if not blocks or (want and not any(want.intersection(at) for at in pcs.values())):

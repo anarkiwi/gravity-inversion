@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 import shutil
 from pathlib import Path
@@ -20,8 +19,6 @@ from tqdm import tqdm
 # pylint: disable=wrong-import-position
 from sidlifter import vtools  # noqa: E402
 
-ROW = re.compile(r"^([0-9a-f]{4}), ([0-9a-f]{4}):  (.*)$")
-ZP = re.compile(r"^(Old|New) zero-page addresses:\s*(.*)$")
 ROLES = {"R": "hi", "Z": "zp", "=": "static", "?": "undetermined", ".": "unused"}
 EXIT = [
     "ok",
@@ -52,10 +49,11 @@ def parse_map(text):
     """``{address: role}`` over the loaded bytes of sidreloc ``-v``'s program map."""
     out = {}
     for line in text.splitlines():
-        m = ROW.match(line)
-        if m:
-            base = int(m.group(1), 16)
-            for i, c in enumerate(m.group(3)):
+        places, row, cells = line.partition(":  ")
+        old, both, _ = places.partition(", ")
+        if row and both and len(places) == len("1000, 2000"):
+            base = int(old, 16)
+            for i, c in enumerate(cells):
                 if c in ROLES:
                     out[base + i] = ROLES[c]
     return out
@@ -64,8 +62,10 @@ def parse_map(text):
 def parse_zp(text):
     """``{old: new}`` zero-page addresses of the tune (equal when kept)."""
     rows = {}
-    for m in filter(None, map(ZP.match, text.splitlines())):
-        rows[m.group(1)] = [int(v, 16) for v in m.group(2).split()]
+    for line in text.splitlines():
+        which, found, addresses = line.partition(" zero-page addresses:")
+        if found:
+            rows[which] = [int(v, 16) for v in addresses.split()]
     return dict(zip(rows.get("Old", []), rows.get("New", [])))
 
 

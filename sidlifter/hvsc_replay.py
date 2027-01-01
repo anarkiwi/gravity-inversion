@@ -50,6 +50,16 @@ def trapped(info, key):
     return {"outcome": f"trap {runtime.get(key, 'unknown')}"}
 
 
+def _stopped(message, info):
+    """The outcome a run's error `message` states, else None."""
+    stop = c64run.stopped(message)
+    if not stop:
+        return None
+    call, reason, trap = stop
+    guarded = reason == "jam" and trap is not None
+    return {"outcome": reason, "call": call} | (trapped(info, trap) if guarded else {})
+
+
 def compared(source, psid, song, calls, info):
     """The outcome of `calls` calls of 0-based `song`, built with its own start state."""
     with tempfile.TemporaryDirectory() as scratch:
@@ -69,13 +79,9 @@ def compared(source, psid, song, calls, info):
                 dropped=info.get("reads", {}).get("dropped", ()),
             )
         except AssertionError as error:
-            stop = c64run.STOP.fullmatch(str(error))
-            if not stop:
+            row = _stopped(str(error), info)
+            if not row:
                 raise
-            outcome = stop[2]
-            row = {"outcome": outcome, "call": int(stop[1])}
-            if outcome == "jam" and stop[3]:
-                row |= trapped(info, int(stop[3]))
             return row
     if bad:
         call, index, want, got = bad

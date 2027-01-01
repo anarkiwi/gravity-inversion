@@ -6,7 +6,6 @@ make check and liftcheck passed, as a Markdown table."""
 import argparse
 import json
 import pathlib
-import re
 import subprocess
 import sys
 
@@ -39,8 +38,9 @@ def status(out, tune, what):
     """``OK``, ``FAILED`` or ``-`` of ``what`` (check, liftcheck) for ``tune`` in ``status.txt``."""
     path = out / "status.txt"
     text = path.read_text("utf-8") if path.exists() else ""
-    m = re.search(rf"^{re.escape(tune)}: {what} (\w+)$", text, re.M)
-    return m.group(1) if m else "-"
+    head = f"{tune}: {what} "
+    found = (line for line in text.splitlines() if line.startswith(head))
+    return next(found, head + "-").removeprefix(head)
 
 
 def measure(gi, out, tune):

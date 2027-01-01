@@ -40,6 +40,9 @@ dependencies = { file = ["requirements.txt"] }
 source-roots = ["tests", "tunes/commando", "tunes/automatas", "tunes/ghouls", "tunes/incoherent", "."]
 init-hook = "import glob, sys; sys.path[:0] = ['.', 'tests'] + sorted(glob.glob('tunes/*/'))"
 
+[tool.pylint.imports]
+deprecated-modules = ["re", "regex"]
+
 [tool.pylint.design]
 max-locals = 20
 max-args = 6

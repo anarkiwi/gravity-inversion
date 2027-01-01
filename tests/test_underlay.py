@@ -1,7 +1,5 @@
 """Tests for tunes that use both a device and the RAM below it, told apart by the 6510 port."""
 
-import re
-
 from deity_informant_evidence import runfacts
 from deity_informant import underlay
 from deity_informant.smc.asm import assemble
@@ -107,13 +105,20 @@ def _replayed(path, data, scope):
     return c, info["memory"]
 
 
+def _calls(code):
+    """The device functions called by the indented lines of C."""
+    inner = (
+        line for line in code.split("\n") if line.startswith(" ") and "io_" in line
+    )
+    return ["io_" + line.rpartition("io_")[2].partition("(")[0] for line in inner]
+
+
 @pytest.mark.parametrize("scope", [runscope.Asked(calls=CALLS), None])
 def test_a_shadow_below_the_sid_is_memory(tmp_path, scope):
     """The C keeps the shadow in memory at its own address and makes the original's SID
     writes, whether the facts hold over some calls or every one."""
     c, memory = _replayed(tmp_path, _shadow()[0], scope)
-    calls = re.findall(r"^ .*(io_\w+)\(", c, re.M)
-    assert calls == ["io_write", "io_write"]
+    assert _calls(c) == ["io_write", "io_write"]
     assert any(lo <= 0xD400 <= hi for lo, hi in memory.values())
 
 
@@ -121,7 +126,7 @@ def test_a_shadow_through_a_pointer_is_memory(tmp_path):
     """No operand names the RAM."""
     data, _ = _shadow(POINTED, "    rts\nkeep: .byte 0", POINT)
     c, _ = _replayed(tmp_path, data, runscope.Asked(calls=CALLS))
-    assert len(re.findall(r"^ .*io_write\(", c, re.M)) == 2
+    assert _calls(c).count("io_write") == 2
 
 
 def test_the_facts_tell_the_two_apart():

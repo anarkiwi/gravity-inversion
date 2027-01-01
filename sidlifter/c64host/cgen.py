@@ -1,7 +1,6 @@
 """Device read effects and the generated driver interface."""
 
 import pathlib
-import re
 
 from vagrant_moses import memmap as mm
 
@@ -71,31 +70,51 @@ __attribute__((noinline, noreturn)) void trap(uint16_t k) {
 }
 """
 
-_STATE = re.compile(r"^uint8_t (\w+)\[\d+\] = (\{0\})?", re.M)
+_UNROLL = ["#ifdef __mos__", "#pragma clang loop unroll(full)", "#endif"]
 
 
-_IO_RUN = re.compile(
-    r"^    (\w+) = (\d+)u;\n"
-    r"(    for \(;;\) \{\n"
-    r"(?:        io_write\(\1, \d+u\);\n)+"
-    r"        if \(!\(\1 != (\d+)u\)\) \{\n"
-    r"            (?:break|return);\n        \}\n"
-    r"        \1 = \1 \+ (1|65535)u;\n    \})",
-    re.M,
-)
+def _between(line, head, tail):
+    """The number between ``head`` and ``tail`` when they make up the line, else None."""
+    number = line.removeprefix(head).removesuffix(tail)
+    return int(number) if number.isdecimal() and line == head + number + tail else None
 
 
-def _direct_io(match):
-    """Expose constant MOS port addresses for a sweep of one SID register bank."""
-    first, last = int(match[2]), int(match[4])
-    if (
-        not mm.SID_BASE <= first <= mm.SID_LAST
-        or first // mm.SID_STRIDE != last // mm.SID_STRIDE
-        or (first < last) != (match[5] == "1")
-    ):
-        return match[0]
-    directive = "#ifdef __mos__\n#pragma clang loop unroll(full)\n#endif\n"
-    return match[0].replace(match[3], directive + match[3])
+def _sweep(lines, at):
+    """``(first, last, step)`` of the loop of constant port writes at line ``at``: an
+    address's assignment, then ``for (;;)``; else None."""
+    name = lines[at].strip().partition(" ")[0]
+    first = _between(lines[at], f"    {name} = ", "u;")
+    if first is None or lines[at + 1] != "    for (;;) {":
+        return None
+    start = at = at + 2
+    while _between(lines[at], f"        io_write({name}, ", "u);") is not None:
+        at += 1
+    test, leave, close, step, end = lines[at : at + 5]
+    last = _between(test, f"        if (!({name} != ", "u)) {")
+    step = _between(step, f"        {name} = {name} + ", "u;")
+    left = (
+        leave in ("            break;", "            return;") and close == "        }"
+    )
+    whole = at > start and left and end == "    }" and step in (1, 65535)
+    return (first, last, step) if whole and last is not None else None
+
+
+def _direct_io(lines):
+    """Expose constant MOS port addresses for each sweep of one SID register bank."""
+    out, padded = [], lines + [""] * 7
+    for at, line in enumerate(lines):
+        out.append(line)
+        if not (found := _sweep(padded, at)):
+            continue
+        first, last, step = found
+        bank = first // mm.SID_STRIDE == last // mm.SID_STRIDE
+        if (
+            bank
+            and mm.SID_BASE <= first <= mm.SID_LAST
+            and (first < last) == (step == 1)
+        ):
+            out += _UNROLL
+    return out
 
 
 def place_state(headers, allocations, fields=()):
@@ -105,17 +124,23 @@ def place_state(headers, allocations, fields=()):
     into the stack for an absolute,Y access to the same element.
     """
 
-    def place(match):
-        if match[1] not in allocations or match[1] in fields:
-            return match[0]
-        section = ".bss" if match[2] else ".data"
-        return (
-            f'#ifdef __mos__\n__attribute__((section("{section}")))\n#endif\n'
-            + match[0]
-        )
+    def place(line):
+        name, _, rest = line.removeprefix("uint8_t ").partition("[")
+        size, initialized, value = rest.partition("] = ")
+        moved = name in allocations and name not in fields and size.isdecimal()
+        if not (moved and initialized and line.startswith("uint8_t ")):
+            return [line]
+        section = ".bss" if value.startswith("{0}") else ".data"
+        return [
+            "#ifdef __mos__",
+            f'__attribute__((section("{section}")))',
+            "#endif",
+            line,
+        ]
 
     for label, header in headers.items():
-        headers[label] = _IO_RUN.sub(_direct_io, _STATE.sub(place, header))
+        placed = [new for line in header.split("\n") for new in place(line)]
+        headers[label] = "\n".join(_direct_io(placed))
 
 
 def trap_source(out_dir):

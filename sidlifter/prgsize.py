@@ -8,11 +8,18 @@ one not built is an error, so a missing build cannot drop its key from the ratch
 import argparse
 import json
 import pathlib
-import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-GEN = re.compile(r"^GEN\s*:?=\s*1\s*$", re.M)
+
+
+def makevar(makefile, name):
+    """The value a Makefile's text first assigns to ``name``, empty when it does not."""
+    for line in makefile.splitlines():
+        key, equals, value = line.partition("=")
+        if equals and key.removesuffix(":").rstrip() == name:
+            return value.strip()
+    return ""
 
 
 def generated(tunes):
@@ -20,7 +27,7 @@ def generated(tunes):
     return sorted(
         m.parent
         for m in pathlib.Path(tunes).glob("*/Makefile")
-        if GEN.search(m.read_text(encoding="utf-8"))
+        if makevar(m.read_text(encoding="utf-8"), "GEN") == "1"
     )
 
 

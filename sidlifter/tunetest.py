@@ -14,9 +14,6 @@ from sidlifter import (
     transliterate,
 )
 
-#: sidtrace's error for a PRG that jams at the trap whose code matches the format field.
-TRAP = r"jam at \$[0-9a-f]+ \(trap {}\)"
-
 
 def variant_params(module, variants, builders):
     """Keep consumers of one module-scoped variant together under xdist."""
@@ -32,16 +29,22 @@ def define(header, name):
     return csyntax.defines(header)[name]
 
 
+def initializers(text):
+    """The text of each innermost ``{...}`` list of an initializer."""
+    return [part.rpartition("{")[2] for part in text.split("}") if "{" in part]
+
+
 def array(header, name):
     """The bytes of initializer-list macro `name` in generated header text."""
     return bytes(csyntax.literals(define(header, name)))
 
 
 def assert_traps(code, prg, *args, **kwargs):
-    """`sidtrace.trace_prg(prg, *args, **kwargs)` jams at a trap whose code matches the
-    regular expression `code`."""
-    with pytest.raises(AssertionError, match=TRAP.format(code)):
+    """`sidtrace.trace_prg(prg, *args, **kwargs)` jams at a trap whose code is `code`."""
+    with pytest.raises(AssertionError) as stopped:
         sidtrace.trace_prg(prg, *args, **kwargs)
+    message = str(stopped.value)
+    assert " jam at $" in message and message.endswith(f" (trap {code})"), message
 
 
 def song_runs(psid, calls, variants, variant_calls):

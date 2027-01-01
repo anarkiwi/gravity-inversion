@@ -1,15 +1,15 @@
 {
  "pins": {
-  "deity-informant": "0.114.0",
-  "deity-informant-emitc": "0.2.14",
-  "llvm-irbridge": "0.2.1",
+  "deity-informant": "0.115.0",
+  "deity-informant-emitc": "0.3.0",
+  "llvm-irbridge": "0.3.0",
   "jennings-handler": "0.52.0",
   "vagrant-moses": "0.72.0",
   "jennings": "0.59.0",
-  "deity-informant-6502": "0.2.1",
-  "deity-informant-analysis": "0.2.1",
-  "deity-informant-memory": "0.1.0",
-  "deity-informant-ir": "0.1.0",
+  "deity-informant-6502": "0.2.2",
+  "deity-informant-analysis": "0.2.2",
+  "deity-informant-memory": "0.1.1",
+  "deity-informant-ir": "0.1.1",
   "deity-informant-evidence": "0.1.0",
   "pysidtracker": "0.81.0"
  },

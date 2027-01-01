@@ -1,36 +1,46 @@
 """Fold a certified storage origin into the linker's address on a flat MOS target."""
 
-import re
 from sidlifter import (
     moswindows,
     mosio,
 )
+from sidlifter.csyntax import names
 
-_DECL = re.compile(
-    r"^static (?:uint8_t|void) ((read|store)_(\w+)_at)\(uint16_t, uint16_t(?:, uint8_t)?\);$",
-    re.M,
+_ACCESSORS = (
+    ("read", "static uint8_t read_", "_at(uint16_t, uint16_t);"),
+    ("store", "static void store_", "_at(uint16_t, uint16_t, uint8_t);"),
 )
-_LINE = re.compile(r'^#line \d+ "[^"]+"\n', re.M)
+
+
+def _accessors(plain):
+    """Yield the declaration, action and array of each typed accessor ``plain`` declares."""
+    for line in plain.split("\n"):
+        for action, head, tail in _ACCESSORS:
+            if line.startswith(head) and line.endswith(tail):
+                yield line, action, line[len(head) : -len(tail)]
 
 
 def _body(code, declaration):
     """The parameter names and single statement of a matching typed definition."""
-    head, params = declaration[:-2].split("(")
-    args = ", ".join(typ + r" (\w+)" for typ in params.split(", "))
-    match = re.search(rf"^({head}\({args}\) \{{)\n    (.+)\n\}}$", code, re.M)
-    if match:
-        return match[1], match.groups()[1:-1], match.groups()[-1]
+    head, _, types = declaration.removesuffix(");").partition("(")
+    lines = code.split("\n")
+    for line, statement, end in zip(lines, lines[1:], lines[2:]):
+        if line.startswith(f"{head}(") and line.endswith(") {"):
+            params = line[len(head) + 1 : -len(") {")].split(", ")
+            params = [param.rpartition(" ") for param in params]
+            typed = ", ".join(typ for typ, _, _ in params) == types
+            if typed and statement.startswith("    ") and end == "}":
+                return line, tuple(name for _, _, name in params), statement[4:]
     return None
 
 
-def _view(plain, match, origin, members=()):
-    name, action, array = match.groups()
-    body = _body(plain, match[0])
+def _view(plain, accessor, origin, members=()):
+    declaration, action, array = accessor
+    name = f"{action}_{array}_at"
+    body = _body(plain, declaration)
     if not body:
         return None
     signature, params, statement = body
-    if len(params) != 2 + (action == "store"):
-        return None
     if array in members:
         array = f"mlir_state.{array}"
     address = f"(unsigned){params[0]} + {params[1]}"
@@ -51,9 +61,7 @@ def _view(plain, match, origin, members=()):
     return signature, statement, macro
 
 
-_SHARED = re.compile(r"^static \w+ (mlir_\w+_part\d+)\([^\n]*\{(.*?\n\})", re.M | re.S)
-_WIDE = re.compile(r"\bu?int(?:16|32|64)_t\b")
-_CALL = re.compile(r"\b(mlir_\w+_part\d+)\(")
+_WIDE = frozenset(f"{sign}int{bits}_t" for sign in ("", "u") for bits in (16, 32, 64))
 _POLICY = """#ifdef __mos__
 #define GI_INLINE static inline __attribute__((always_inline))
 #define GI_SHARED static __attribute__((noinline))
@@ -64,22 +72,32 @@ _POLICY = """#ifdef __mos__
 """
 
 
+def _shared(lines):
+    """``{line: name}`` of each shared tail's definition among the lines of C."""
+    found = {}
+    for at, line in enumerate(lines):
+        words = line.partition("(")[0].split(" ")
+        if words[0] == "static" and len(words) == 3 and line.endswith("{"):
+            stem, _, part = words[2].rpartition("_part")
+            if stem.startswith("mlir_") and part.isdecimal():
+                found[at] = words[2]
+    return found
+
+
 def _helpers(code, maps):
     """Keep nested shared tails out of line unless the call passes multi-byte values."""
-    shared = {match[1] for match in _SHARED.finditer(code)}
-
-    def policy(match):
-        signature = match[0].partition("{")[0]
-        if not _WIDE.search(signature) and not shared.isdisjoint(
-            _CALL.findall(match[2])
-        ):
-            return match[0].replace("static ", "GI_SHARED ", 1)
-        return match[0]
+    lines = code.split("\n")
+    shared = _shared(lines)
+    for at in shared:
+        if _WIDE.isdisjoint(names(lines[at])):
+            body = "\n".join(lines[at + 1 : lines.index("}", at)])
+            if not names(body).isdisjoint(shared.values()):
+                lines[at] = lines[at].replace("static ", "GI_SHARED ", 1)
 
     moved = {n + _POLICY.count("\n"): loc for n, loc in maps.items()}
     maps.clear()
     maps.update(moved)
-    return _POLICY + _SHARED.sub(policy, code).replace("static inline ", "GI_INLINE ")
+    return _POLICY + "\n".join(lines).replace("static inline ", "GI_INLINE ")
 
 
 def _word_join(plain, before, after):
@@ -98,24 +116,29 @@ def _word_join(plain, before, after):
         before[signature] = "#ifndef __mos__"
 
 
+def _plain(code):
+    """C without its ``#line`` directives."""
+    return "\n".join(r for r in code.split("\n") if not r.startswith("#line "))
+
+
 def apply(units, info, header=None):
     """Keep the portable function on hosts and inline the equivalent MOS memory access."""
     origins = {}
     mosio.apply(units, info)
     moswindows.apply(units, info)
     for key, code in units.items():
-        if "static inline " in code or _SHARED.search(code):
+        if "static inline " in code or _shared(code.split("\n")):
             code = units[key] = _helpers(code, info["source_maps"][key])
-        plain = _LINE.sub("", code)
+        plain = _plain(code)
         before, after, replacements = {}, set(), {}
         _word_join(plain, before, after)
-        for match in _DECL.finditer(plain):
-            array = match[3]
+        for accessor in _accessors(plain):
+            array = accessor[2]
             if array not in info["memory"] or array in ("a", "i", "v"):
                 continue
             view = _view(
                 plain,
-                match,
+                accessor,
                 info["memory"][array][0],
                 info.get("state", {}).get("members", ()),
             )
@@ -130,10 +153,10 @@ def apply(units, info, header=None):
                 replacements["    " + stmt] = "    " + stmt.replace(
                     literal, f" - {symbol}"
                 )
-            before[match[0]] = (
+            before[accessor[0]] = (
                 f"#if defined(__mos__) && defined(GI_WRAP_POINTER)\n{macro}\n#else"
             )
-            after.add(match[0])
+            after.add(accessor[0])
             before[signature] = "#if !defined(__mos__) || !defined(GI_WRAP_POINTER)"
         if before:
             maps = info["source_maps"][key]

@@ -5,7 +5,6 @@ each increment with its construct and nesting penalty.
 import argparse
 import json
 import pathlib
-import re
 import subprocess
 import sys
 from collections import Counter, defaultdict
@@ -19,12 +18,8 @@ CHECK = "readability-function-cognitive-complexity"
 CONFIG = (
     f"{{CheckOptions: {{{CHECK}.Threshold: 0, {CHECK}.DescribeBasicIncrements: true}}}}"
 )
-WARN = re.compile(
-    r"^(.*?):(\d+):\d+: warning: function '(\w+)' has cognitive complexity of (\d+)"
-)
-NOTE = re.compile(
-    r"^(.*?):(\d+):(\d+): note: \+(\d+)(?:, including nesting penalty of (\d+))?"
-)
+WARN = (": warning: function '", "' has cognitive complexity of ")
+NOTE = (": note: +", ", including nesting penalty of ")
 KINDS = ("if", "else", "for", "while", "do", "switch", "goto", "&&", "||", "?", "catch")
 
 #: The llvm-mos SDK's C64 headers, copied out of its image (docs/fcomplex.md).
@@ -46,6 +41,11 @@ def kind(lines, n, col):
     )
 
 
+def _leading(text):
+    """The number ``text`` begins with, 0 when there is none."""
+    return int(text[: len(text) - len(text.lstrip("0123456789"))] or 0)
+
+
 def increments(path, includes):
     """{function: [(line, kind, points, nesting penalty)]} by clang-tidy's cognitive complexity
     of `path`, each function with any increment."""
@@ -59,14 +59,18 @@ def increments(path, includes):
         None,
     )
     for row in out.splitlines():
-        if m := WARN.match(row):
-            fn = m.group(3) if pathlib.Path(m.group(1)) == path.resolve() else None
-        elif (
-            (m := NOTE.match(row)) and fn and pathlib.Path(m.group(1)) == path.resolve()
-        ):
-            n, col = int(m.group(2)), int(m.group(3))
+        place, warned, rest = row.partition(WARN[0])
+        if warned and WARN[1] in rest:
+            here = pathlib.Path(place.rsplit(":", 2)[0]) == path.resolve()
+            fn = rest.partition(WARN[1])[0] if here else None
+            continue
+        place, noted, rest = row.partition(NOTE[0])
+        source, *at = place.rsplit(":", 2)
+        if noted and fn and pathlib.Path(source) == path.resolve():
+            n, col = map(int, at)
+            points, _, penalty = rest.partition(NOTE[1])
             got[fn].append(
-                (n, kind(lines, n, col), int(m.group(4)), int(m.group(5) or 0))
+                (n, kind(lines, n, col), _leading(points), _leading(penalty))
             )
     return got
 

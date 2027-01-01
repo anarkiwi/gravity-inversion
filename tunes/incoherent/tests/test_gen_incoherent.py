@@ -1,10 +1,8 @@
 """Tests for gen_incoherent.py."""
 
-import re
-
 import gen_incoherent
 from sidlifter import sidtrace
-from sidlifter.tunetest import array, define
+from sidlifter.tunetest import array, define, initializers
 
 
 def test_data_is_byte_identical(psid):
@@ -19,7 +17,7 @@ def test_data_is_byte_identical(psid):
 def test_state_init(psid):
     """State the player keeps in its image comes from the image, per voice."""
     header = gen_incoherent.generate(psid)
-    voices = re.findall(r"\{([^{}]*)\}", define(header, "VOICE_INIT"))
+    voices = initializers(define(header, "VOICE_INIT"))
     fields = [dict(f.split("=") for f in v.split(",")) for v in voices]
     assert [v[".order"] for v in fields] == ["0x0", "0x1", "0x2"]
     assert [v[".gate"] for v in fields] == ["0xff"] * 3

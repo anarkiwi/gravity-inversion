@@ -1,12 +1,10 @@
 """Tests for gen_automatas.py."""
 
-import re
-
 import pytest
 
 import gen_automatas
 from sidlifter import sidtrace
-from sidlifter.tunetest import array, define
+from sidlifter.tunetest import array, define, initializers
 
 
 def test_data_is_byte_identical(psid):
@@ -29,7 +27,7 @@ def test_data_is_byte_identical(psid):
 def test_voice_init(psid):
     """Voice state held in the player's code comes from the image."""
     header = gen_automatas.generate(psid)
-    voices = re.findall(r"\{([^}]*)\}", define(header, "VOICE_INIT"))
+    voices = initializers(define(header, "VOICE_INIT"))
     fields = [dict(f.split("=") for f in v.split(",")) for v in voices]
     assert [v[".route_or"] for v in fields] == ["0x1", "0x2", "0x4"]
     assert [v[".route_and"] for v in fields] == ["0xfe", "0xfd", "0xfb"]

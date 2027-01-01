@@ -2,12 +2,13 @@
 
 from functools import lru_cache
 from itertools import accumulate
-import re
 import string
 from typing import NamedTuple
 
 from tree_sitter import Language, Parser, Query, QueryCursor
 import tree_sitter_c
+
+from deity_informant.words import words
 
 C = Language(tree_sitter_c.language())
 PARSER = Parser(C)
@@ -37,9 +38,13 @@ _BYTE_LOCALS = Query(
                          (init_declarator declarator: (identifier) @name)])
          (#eq? @type "uint8_t"))""",
 )
-_REGISTER = re.compile(r"reg_([a-z]+)_([0-9a-f]{1,4})(_\d+)?")
-_VIEW_LOCAL = re.compile(r"(next_)?(\w+_[0-9a-fA-F]{4})(_\d+)?")
 HEX = frozenset(string.hexdigits)
+
+
+def slug(label):
+    """``label`` with each run of characters a C name cannot hold as one underscore."""
+    parts = words(label)
+    return "".join(p if p[0].isalnum() or p[0] == "_" else "_" for p in parts)
 
 
 class Token(NamedTuple):
@@ -293,6 +298,30 @@ def state_array(name, arrays=None):
     return numbered(name, "array") if arrays is None else name in arrays
 
 
+def _register(name):
+    """``(register, address, suffix)`` of a generated ``reg_a_1234_2`` local, else None."""
+    head, *parts = name.split("_")
+    if head != "reg" or len(parts) not in (2, 3):
+        return None
+    reg, address, *serial = parts
+    hexadecimal = 0 < len(address) <= 4 and HEX.issuperset(address)
+    spelled = reg.isalpha() and name == name.lower() and hexadecimal
+    suffix = "".join(f"_{n}" for n in serial)
+    return (
+        (reg, address, suffix) if spelled and (suffix or "_0")[1:].isdecimal() else None
+    )
+
+
+def _view_local(name, views):
+    """``(next_ or empty, view, suffix)`` of a local named for one of ``views``, else None."""
+    alias = name.removeprefix("next_")
+    step = name.removesuffix(alias)
+    stem, _, serial = alias.rpartition("_")
+    if alias in views:
+        return step, alias, ""
+    return (step, stem, f"_{serial}") if stem in views and serial.isdecimal() else None
+
+
 def _local_names(code, registers, views, external):
     """Keep register identity and the distance between producer PCs across relocation."""
     root = PARSER.parse(_data(code)).root_node
@@ -303,17 +332,16 @@ def _local_names(code, registers, views, external):
         name = text(node)
         if name in external:
             continue
-        if match := _REGISTER.fullmatch(name):
-            reg, address, suffix = match.groups("")
+        if found := _register(name):
+            reg, address, suffix = found
             if reg in registers and f"reg_{reg}_{address}" not in external:
                 pc = int(address, 16)
                 if origin is None:
                     origin = pc
                 result[name] = f"reg_{reg}_pc{(pc - origin) & 0xffff:04x}{suffix}"
-        elif match := _VIEW_LOCAL.fullmatch(name):
-            step, alias, suffix = match.groups("")
-            if alias in views:
-                result[name] = step + views[alias] + suffix
+        elif found := _view_local(name, views):
+            step, alias, suffix = found
+            result[name] = step + views[alias] + suffix
     return result
 
 
@@ -328,7 +356,7 @@ def relocated(code, registers, layout):
             continue
         if address_table(name):
             tables[name] = f"table{len(tables)}"
-        elif name in definitions and not _REGISTER.fullmatch(name):
+        elif name in definitions and not _register(name):
             prefix, _, suffix = name.rpartition("_")
             if (
                 prefix

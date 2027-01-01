@@ -13,7 +13,7 @@ the hosted and offline checks required before merging.
     pip install sidlifter
     sidlifter tune.sid out/tune --header tune.h   # C units and header of a PSID
 
-The lift needs LLVM/MLIR 22, `di-state` and `clang-format`, which the
+The lift needs LLVM/MLIR 22, `di-state`, `irbridge-read` and `clang-format`, which the
 [Dockerfile](Dockerfile) installs. The tools that build or measure `tunes/` run from a
 checkout, as `python3 -m sidlifter.<tool>`. [Releasing](docs/releasing.md) covers PyPI.
 See [PSID quality checks](docs/quality.md) for `sidlifter-liftime` and `sidlifter-scorecard`.
@@ -123,7 +123,7 @@ tables than deity-informant detects ([docs/validation.md](docs/validation.md#tab
 | `sidlifter/hvsc_replay.py` | [Replay the lifts of a batch against their SIDs](docs/corpus.md#large-discovery-runs) |
 | `sidlifter/hvsc_pair.py`, `sidlifter/hvsc_pairstage.py` | [Lift and replay one HVSC sample with two lifter stacks and list every tune that got worse](docs/corpus.md#two-stacks-over-one-sample) |
 | `sidlifter/lifttriage.py`, `sidlifter/wordreads.py`, `sidlifter/sidwidth.py`, `sidlifter/pitchtables.py` | [Trace word reads and SID register computations to their layout and type evidence](docs/triage-tools.md#typed-word-triage) |
-| `sidlifter/transliterate.py` | PSID → translation units (or one `.c`) + `.h` with deity-informant (needs LLVM/MLIR 22, `di-state`, `clang-format`) |
+| `sidlifter/transliterate.py` | PSID → translation units (or one `.c`) + `.h` with deity-informant (needs LLVM/MLIR 22, `di-state`, `irbridge-read`, `clang-format`) |
 | `sidlifter/wpcorpus.py`, `sidlifter/wpsong.py`, `sidlifter/smclabel.py`, `sidlifter/calldiff.py` | HVSC corpus run, one song in-process, the rows of self-modifying code labels, and the first differing call of a song ([docs/corpus.md](docs/corpus.md)) |
 | `sidlifter/corpussum.py`, `sidlifter/rowsdiff.py`, `sidlifter/corpusequiv.py`, `sidlifter/factsequiv.py`, `sidlifter/decimal_scan.py`, `sidlifter/sidcmp.py` | corpus summaries and run comparisons, decimal-mode songs, and the machine's SID register changes against sidplayfp's ([docs/corpus.md](docs/corpus.md)) |
 | `sidlifter/layout.py`, `sidlifter/ghidra_layout.py`, `sidlifter/layoutscore.py` | a PSID's layout map from deity-informant-memory's certified layout, applied to Ghidra, scored against ground truth ([docs/layout.md](docs/layout.md), [docs/validation.md](docs/validation.md)) |

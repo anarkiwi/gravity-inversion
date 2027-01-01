@@ -3,35 +3,69 @@
 from functools import cache
 import hashlib
 from pathlib import Path
-import re
 import subprocess
 
+from deity_informant.words import words
 import numpy as np
 
 from sidlifter import (
     mos,
     sidtrace,
 )
+from sidlifter.csyntax import HEX
 from sidlifter.mos import C64
 
 DRIVER = C64 / "driver.c"
 #: No global lies in the zero page: llvm-mos gives the address of one less a constant a zero
 #: high byte, so the program reads the wrong page or fails to link.
 LINK = ["-Wl,--threads=1", "-mlto-zp=0"]
-DIAGNOSTIC = re.compile(r"(?:fatal )?error: (.*)")
-QUOTED = re.compile(
-    r"\S+\.o:\([^)]*\): |'[^']*'|\"[^\"]*\"|\b(?:0x)?[0-9a-fA-F]*\d[0-9a-fA-F]*\b"
-)
-STOP = re.compile(r"call (\d+): (\w+) at \$[0-9a-f]{4}(?: \(trap (\d+)\))?")
+
+
+def stopped(text):
+    """``(call, reason, trap or None)`` of ``call 3: jam at $1234 (trap 5)``, else None."""
+    call, _, rest = text.removeprefix("call ").partition(": ")
+    reason, at, place = rest.partition(" at $")
+    trap = place.partition(" (trap ")[2].removesuffix(")")
+    if not (at and text.startswith("call ") and call.isdecimal()):
+        return None
+    return int(call), reason, int(trap) if trap else None
+
+
+def _numeric(word):
+    digits = word.removeprefix("0x")
+    return HEX.issuperset(digits) and any(c.isdecimal() for c in digits)
+
+
+def _named(text):
+    """``(start, end)`` of the first quoted text or object file's place, else the length twice."""
+    spans = [(at, text.find(q, at + 1) + 1) for q in "'\"" if (at := text.find(q)) >= 0]
+    place = text.find(".o:(")
+    if place > 0 and not text[place - 1].isspace():
+        end = text.find(")", place)
+        name = text[:place].split()[-1]
+        spans.append((place - len(name), (end + 3) * text.startswith("): ", end)))
+    return min((s for s in spans if s[1]), default=(len(text),) * 2)
+
+
+def _shape(text):
+    """A diagnostic with its object files, quoted names and numbers as ``_``."""
+    out = []
+    while text:
+        at, end = _named(text)
+        out += ("_" if _numeric(word) else word for word in words(text[:at]))
+        out.append("_" * (at < end))
+        text = text[end:]
+    return "".join(out)
 
 
 def failure(stage, detail):
     """Group a failure by its first diagnostic, names and numbers removed."""
-    match = DIAGNOSTIC.search(detail)
-    first = match[1] if match else (detail.strip().splitlines() or [""])[-1]
+    first = detail.partition("error: ")[2].partition("\n")[0]
+    if "error: " not in detail:
+        first = (detail.strip().splitlines() or [""])[-1]
     return {
         "stage": stage,
-        "cause": f"{stage}: {QUOTED.sub('_', first).strip()[:120]}",
+        "cause": f"{stage}: {_shape(first).strip()[:120]}",
         "detail": detail[-600:],
     }
 
@@ -81,12 +115,13 @@ def run(prg, calls):
             observe=lambda mpu, symbols, log: kept.append(log),
         )
     except AssertionError as error:
-        match = STOP.fullmatch(str(error))
-        if not match:
+        stop = stopped(str(error))
+        if not stop:
             raise
-        stop = {"stage": "run", "cause": "run: " + match[2], "detail": str(error)}
-        if match[2] == "jam" and match[3]:
-            stop.update(cause="run: trap", trap=int(match[3]))
+        _, reason, trap = stop
+        stop = {"stage": "run", "cause": f"run: {reason}", "detail": str(error)}
+        if reason == "jam" and trap is not None:
+            stop.update(cause="run: trap", trap=trap)
         return stop
     log = kept[0]
     spent = np.diff(np.array([*log.starts, log.mpu.processorCycles], dtype=np.int64))

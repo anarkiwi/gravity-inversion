@@ -1,11 +1,11 @@
 """Tests for play coverage, sidlifter/survey.py, sidlifter/sizes.py, sidlifter/owners.py and
 sidlifter/lifterstamp.py."""
 
+from itertools import takewhile
 import hashlib
 import json
 import os
 import subprocess
-import re
 import shutil
 
 import dejennings as dj
@@ -24,20 +24,23 @@ from sidlifter import (
     tunetest,
     constructs,
 )
+from sidlifter.csyntax import HEX
+
+
+def _listing(text):
+    """``(address, rest)`` of each line of a dejennings listing that has an address."""
+    rows = (line.partition("  ") for line in text.splitlines())
+    return [(at, row) for at, _, row in rows if len(at) == 4 and HEX.issuperset(at)]
 
 
 def _listing_bytes(text):
     """Address -> byte from the hex columns of a dejennings listing."""
     out = {}
-    for line in text.splitlines():
-        m = re.match(r"([0-9A-F]{4})  ((?:[0-9A-F]{2} )*)", line)
-        if m:
-            for k, b in enumerate(m[2].split()):
-                out[int(m[1], 16) + k] = int(b, 16)
-        m = re.match(r"([0-9A-F]{4}) +\.byte (.*)", line)
-        if m:
-            for k, b in enumerate(m[2].split(",")):
-                out[int(m[1], 16) + k] = int(b.strip("$"), 16)
+    for at, row in _listing(text):
+        _, data, values = row.partition(".byte ")
+        cells = values.split(",") if data else row.split(" ")
+        held = takewhile(lambda b: len(b) == 2, (b.strip().strip("$") for b in cells))
+        out |= {int(at, 16) + k: int(b, 16) for k, b in enumerate(held)}
     return out
 
 
@@ -81,7 +84,7 @@ def test_disasm_songs(sample_psid):
     """The merged listing covers both shorter and longer observations."""
 
     def code(text):
-        return set(re.findall(r"^([0-9A-F]{4})  (?!.*\.byte)", text, re.M))
+        return {at for at, row in _listing(text) if ".byte" not in row}
 
     merged = code(dj.text(disasm.listing(sample_psid, 100, 0)))
     assert code(dj.text(disasm.listing(sample_psid, 50, 0))) <= merged
@@ -142,7 +145,7 @@ def test_sizes(tmp_path, capsys):
     hand = constructs.ROOT / "tunes" / "commando" / "build" / "commando.prg.elf"
     assert sizes.main(["commando", str(hand), "--runtime", str(runtime)]) == 0
     out = capsys.readouterr().out
-    insns = int(re.search(r"original (\d+) instruction bytes", out)[1])
+    insns = int(out.partition(" instruction bytes")[0].rpartition("original ")[2])
     image = sidtrace.psid_parts(
         (constructs.ROOT / constructs.load("commando")["psid"]).read_bytes()
     )[3]

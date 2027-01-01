@@ -10,7 +10,6 @@ import itertools
 import json
 import os
 import pathlib
-import re
 import subprocess
 from collections import Counter, defaultdict
 from typing import NamedTuple
@@ -48,6 +47,7 @@ from sidlifter.cflow import (
     wrap,
 )
 from sidlifter.constructs import ROOT, load
+from sidlifter.csyntax import slug
 from sidlifter.costs import ast, callee, refs, walk
 from sidlifter.sidtrace import (
     MAX_CYCLES,
@@ -525,7 +525,7 @@ class Ablation:  # pylint: disable=too-many-instance-attributes
 
     def path(self, tag):
         """The work file of `tag`."""
-        return self.work / f"{re.sub(r'\W+', '_', tag).strip('_')}.c"
+        return self.work / f"{slug(tag).strip('_')}.c"
 
     def unit(self, text, tag="ast"):
         """The Unit of C text."""

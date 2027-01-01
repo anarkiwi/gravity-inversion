@@ -57,13 +57,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class GhidraRefDecompile extends GhidraScript {
     private static final int TIMEOUT = 120;
     private static final IllegalCharCppTransformer NAMES = new IllegalCharCppTransformer();
-    private static final Pattern PIECE = Pattern.compile("_(\\d+)_(\\d+)_");
     private static final String DATA = "_data";
     private static final String CODE = "code";
     private final Set<DataType> composites = new LinkedHashSet<>();
@@ -159,7 +156,7 @@ public class GhidraRefDecompile extends GhidraScript {
                 continue;
             }
             String name = NAMES.simplify(t.getText());
-            if (t instanceof ClangSyntaxToken && PIECE.matcher(name).matches()) {
+            if (t instanceof ClangSyntaxToken && !numbers(name).isEmpty()) {
                 piece(tokens, i, text, before);
             } else if (t instanceof ClangTypeToken && name.equals(CODE)
                     && !(i + 1 < tokens.size() && tokens.get(i + 1) instanceof ClangToken n
@@ -213,6 +210,18 @@ public class GhidraRefDecompile extends GhidraScript {
                 called));
     }
 
+    /** The offset and size a piece's name {@code _OFFSET_SIZE_} holds, empty for another name. */
+    private static List<String> numbers(String name) {
+        int middle = name.indexOf('_', 1);
+        int last = name.length() - 1;
+        if (!name.startsWith("_") || !name.endsWith("_") || middle < 2 || middle + 1 >= last) {
+            return List.of();
+        }
+        List<String> parts = List.of(name.substring(1, middle), name.substring(middle + 1, last));
+        boolean numeric = parts.stream().allMatch(p -> p.chars().allMatch(Character::isDigit));
+        return numeric ? parts : List.of();
+    }
+
     private static void piece(List<ClangNode> tokens, int i, Map<ClangToken, String> text,
             Map<ClangToken, String> before) {
         List<ClangToken> prev = new ArrayList<>();
@@ -225,10 +234,9 @@ public class GhidraRefDecompile extends GhidraScript {
                 || !(prev.get(1) instanceof ClangVariableToken)) {
             return;
         }
-        Matcher m = PIECE.matcher(((ClangToken) tokens.get(i)).getText());
-        m.matches();
-        before.put(prev.get(1), "(*(undefined" + m.group(2) + " *)((undefined1 *)&");
-        text.put(prev.get(0), " + " + m.group(1) + "))");
+        List<String> at = numbers(((ClangToken) tokens.get(i)).getText());
+        before.put(prev.get(1), "(*(undefined" + at.get(1) + " *)((undefined1 *)&");
+        text.put(prev.get(0), " + " + at.get(0) + "))");
         text.put((ClangToken) tokens.get(i), "");
     }
 

@@ -3,7 +3,6 @@
 """State evidence across repeated play calls and split translation units."""
 
 import json
-import re
 
 import pytest
 
@@ -202,4 +201,5 @@ def test_annotations(tmp_path, capsysbinary):
     main(["state", str(play), "--state", str(state), "--format", "c"])
     annotated = capsysbinary.readouterr().out.decode()
     assert "x = frequency_low_register_input" in annotated
-    assert re.sub(r" /\* SID .*? \*/", "", annotated) == source
+    first, *rest = annotated.split(" /* SID ")
+    assert first + "".join(part.partition(" */")[2] for part in rest) == source

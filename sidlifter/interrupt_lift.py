@@ -5,7 +5,7 @@ import json
 import multiprocessing
 import os
 from pathlib import Path
-import re
+import string
 import subprocess
 from time import perf_counter
 
@@ -152,9 +152,12 @@ def _instruction(op):
     yield "return cycles;"
 
 
+HEADER = frozenset(string.ascii_letters + string.digits + "_.-")
+
+
 def source(fetches, header):
     """Group instruction sites by observed opcode sets, retaining live operand fetches."""
-    if not re.fullmatch(r"[a-zA-Z0-9_.-]+", header):
+    if not header or not HEADER.issuperset(header):
         raise ValueError("expected a header filename")
     groups = defaultdict(list)
     for pc, ops in sorted(fetches.items()):

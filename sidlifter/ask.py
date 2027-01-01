@@ -10,7 +10,6 @@ import importlib
 import json
 import pathlib
 import pickle
-import re
 import shlex
 import subprocess
 import sys
@@ -28,16 +27,17 @@ from sidlifter import (
 
 YES, NO, UNASKED = 0, 1, 2
 #: A question: its name, colon-separated arguments, origin, threshold and expected value.
-QUESTION = re.compile(
-    r"(?P<name>[a-z-]+)(?::(?P<args>[^@>=]*))?(?:@(?P<origin>\w+))?"
-    r"(?:>=(?P<least>\d+))?(?:=(?P<value>[\w-]+))?"
-)
+QUESTION = "name:arg:arg@origin>=least=value"
 #: The calls of play ``open`` runs unless the question names a number.
 OPEN_CALLS = 1 << 18
 #: The outcomes of a side that are no asymmetry: taken, or proven not to be.
 PROVEN = ("closed", "unreachable")
 #: The strictness levels of ``stray-read``: what is tested, against which reads.
 LEVELS = ("pointer", "reach", "base", "site")
+
+
+def _worded(text):
+    return text.replace("_", "0").isalnum()
 
 
 class Unasked(Exception):
@@ -57,11 +57,26 @@ class Asked:
     @classmethod
     def parse(cls, text):
         """The question `text` spells; :class:`Unasked` where it is not one."""
-        m = QUESTION.fullmatch(text)
-        if m is None or m["name"] not in QUESTIONS:
+        body, bound, rest = text.partition(">=")
+        least, equals, value = (rest if bound else body).partition("=")
+        body = body if bound else least
+        body, at, origin = body.partition("@")
+        name, *args = body.split(":")
+        spelled = (
+            (not bound or least.isdecimal())
+            and (not equals or _worded(value.replace("-", "_")))
+            and (not at or _worded(origin))
+            and not {">", "="} & set(body)
+        )
+        if not spelled or name not in QUESTIONS:
             raise Unasked(f"no such question: {text}")
-        args = tuple(a for a in (m["args"] or "").split(":") if a)
-        return cls(m["name"], args, m["origin"], int(m["least"] or 1), m["value"])
+        return cls(
+            name,
+            tuple(filter(None, args)),
+            origin if at else None,
+            int(least) if bound else 1,
+            value if equals else None,
+        )
 
     def arg(self, i, default=None):
         """Argument `i`, `default` where the question has fewer."""

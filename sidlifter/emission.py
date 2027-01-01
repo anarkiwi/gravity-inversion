@@ -2,7 +2,6 @@
 
 from bisect import bisect_right
 from collections import defaultdict
-import re
 
 import numpy as np
 from deity_informant_analysis.masks import runs
@@ -98,8 +97,10 @@ def _uses(info):
     for lines in info["source_maps"].values():
         for origins in lines.values():
             for loc in origins:
-                match = re.match(r'^"tables:(\d+)"', loc)
-                if match and (site := info["table_accesses"].get(int(match[1]))):
+                table = loc.partition('"tables:')[2].partition('"')[0]
+                if loc.startswith('"tables:') and (
+                    site := info["table_accesses"].get(int(table))
+                ):
                     store, pcs = site
                     owners = set(pcs).union(emitmetrics.origins({0: [loc]})[0])
                     for pc in owners:

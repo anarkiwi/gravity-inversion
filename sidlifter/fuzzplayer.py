@@ -8,7 +8,6 @@ to a shadow buffer copied to the SID after the voices or at the start of the nex
 """
 
 import argparse
-import re
 
 import numpy as np
 
@@ -442,7 +441,10 @@ def player(style, seed, fields=4, seq=None):  # pylint: disable=too-many-locals
         last = copy if seq == "shadow" else []
         play = first + ["JSR main"] + last + ["RTS", "main:"] + play
     lines = ["init:"] + init + ["RTS", "play:"] + play + tables
-    text = "\n".join(l if re.match(r"\w+:", l) else f"        {l}" for l in lines)
+    text = "\n".join(
+        l if l.partition(":")[0].isidentifier() and ":" in l else f"        {l}"
+        for l in lines
+    )
     return f"{HEADER}{text}\n}}\n"
 
 
