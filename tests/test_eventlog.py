@@ -123,10 +123,24 @@ def test_pointer():
     assert irmodule.pointer(gep) == ("C0", 3)
     nested = f"getelementptr inbounds (i8, ptr {gep}, i64 2)"
     assert irmodule.pointer(nested) == ("C0", 5)
-    assert irmodule.pointer("getelementptr (i8, ptr @C0, i64 %x)") == ("C0", None)
+    dynamic = "getelementptr (i8, ptr @C0, i64 %x)"
+    assert irmodule.pointer(dynamic) == ("C0", None)
+    assert irmodule.pointer(f"getelementptr (i8, ptr {dynamic}, i64 3)") == ("C0", None)
     s = "getelementptr inbounds ({ [2 x i8], i16 }, ptr @s, i64 0, i32 1)"
     assert irmodule.pointer(s) == ("s", 2) and irmodule.pointer("%5") is None
     assert irmodule.size("<{ i8, [3 x i16] }>") == 7
+
+
+def test_local_aggregate_gep():
+    """Inline aggregate types can contain commas before the base pointer."""
+    ir = """define i8 @load() {
+  %local = alloca { i8, i8 }
+  %p = getelementptr { i8, i8 }, ptr %local, i32 0, i32 1
+  %b = load i8, ptr %p, align 1
+  ret i8 %b
+}"""
+    _, sites = irmodule.instrument(ir, {}, {})
+    assert not sites
 
 
 def test_pointer_named_types():

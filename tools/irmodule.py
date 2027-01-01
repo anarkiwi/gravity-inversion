@@ -6,12 +6,11 @@ that may read a song data byte (a site) and every store to memory other than a l
 (docs/eventlog.md)."""
 
 import os
-import pathlib
 import re
-import subprocess
-import tempfile
 
 import llvmlite.binding as llvm
+from llvm_irbridge import lower_c
+from llvm_irbridge.llvm import operands, split_type
 
 import csyntax
 
@@ -22,9 +21,7 @@ LOADPTR = re.compile(r"\s*(%[\w.]+) = load ptr, ptr (.+?), align \d+")
 STORE = re.compile(r"\s*store i8 (.+?), ptr (.+?), align \d+")
 CALL = re.compile(r".*\bcall [^@]*@([\w.]+)\(")
 DEFINE = re.compile(r"define [^@]*@([\w.]+)\(([^)]*)\)")
-GEP = re.compile(
-    r"\s*(%[\w.]+) = (alloca|getelementptr (?:inbounds |nuw |nusw )*[^,]+, ptr (.*))"
-)
+GEP = re.compile(r"\s*(%[\w.]+) = (alloca|getelementptr (?:inbounds |nuw |nusw )*(.*))")
 LOCAL = "local"
 DBG = re.compile(r"!dbg !(\d+)")
 LOC = re.compile(r"!(\d+) = !DILocation\(line: (\d+), column: (\d+)")
@@ -54,32 +51,10 @@ def types(text):
     return dict(NAMED.findall(text))
 
 
-def _type(s):
-    """``(type, rest)``: the IR type at the start of ``s`` (arrays and structs nested, a named
-    type by its name)."""
-    s = s.lstrip()
-    if s[0] not in "[{<":
-        m = re.match(r"%?[\w.]+", s)
-        return m.group(0), s[m.end() :]
-    depth = 0
-    for i, ch in enumerate(s):
-        depth += {"[": 1, "{": 1, "]": -1, "}": -1}.get(ch, 0)
-        if not depth and ch in "]}":
-            end = i + 2 if s[0] == "<" else i + 1
-            return s[:end], s[end:]
-    raise ValueError(s)
-
-
 def _fields(ty, named=None):
     """The field types of a (packed) struct type, a named one by its body in ``named``."""
     ty = (named or {}).get(ty, ty)
-    body, out, depth, start = (ty[2:-2] if ty[0] == "<" else ty[1:-1]), [], 0, 0
-    for i, ch in enumerate(body + ","):
-        depth += {"[": 1, "{": 1, "<": 1, "]": -1, "}": -1, ">": -1}.get(ch, 0)
-        if ch == "," and not depth:
-            out.append(_type(body[start:i])[0])
-            start = i + 1
-    return out
+    return operands(ty[2:-2] if ty.startswith("<{") else ty[1:-1])
 
 
 def size(ty, named=None):
@@ -111,9 +86,15 @@ def offset(ty, idx, named=None):
 
 def source_type(gep):
     """The source element type of a ``getelementptr`` instruction's or expression's text."""
-    return _type(
+    return split_type(
         re.split(r"getelementptr (?:inbounds |nuw |nusw )*\(?", gep, maxsplit=1)[1]
     )[0]
+
+
+def _gep(text):
+    """Source type, untyped base pointer and trailing getelementptr operands."""
+    ty, address, *indices = operands(text)
+    return ty, split_type(address)[1], indices
 
 
 def pointer(text, named=None):
@@ -124,56 +105,31 @@ def pointer(text, named=None):
     if not m:
         m = re.fullmatch(r"@([\w.]+)", text)
         return (m.group(1), 0) if m else None
-    ty, rest = _type(m.group(1))
-    rest = rest.split("ptr ", 1)[1]
-    first = _operand(rest)
-    base = pointer(first, named)
-    idx = re.findall(r"i\d+ ([^,]+)", rest[len(first) :])
-    if (
-        base is None
-        or base[1] is None
-        or not all(re.fullmatch(r"-?\d+", i) for i in idx)
-    ):
-        return base and (base[0], None)
+    ty, address, indices = _gep(m.group(1))
+    base = pointer(address, named)
+    if base is None or base[1] is None or not indices:
+        return base
+    idx = [split_type(operand)[1] for operand in indices]
+    if not all(re.fullmatch(r"-?\d+", i) for i in idx):
+        return base[0], None
     return base[0], base[1] + offset(ty, [int(i) for i in idx], named)
-
-
-def _operand(text):
-    """The first operand of a comma-separated list (nested parentheses kept)."""
-    depth = 0
-    for end, ch in enumerate(text + ","):
-        depth += {"(": 1, ")": -1}.get(ch, 0)
-        if ch == "," and not depth:
-            return text[:end].strip()
-    return text
 
 
 def lower(c_paths, includes=(), defines=(), passes=False):
     """The LLVM IR text of a C file, or of translation units (a sequence of paths) each lowered
     and linked by ``llvm-link`` ($LLVM_LINK), at -O0 with line tables; with ``passes`` open to
     function passes, its values named."""
-    paths = (
-        [c_paths]
-        if isinstance(c_paths, (str, os.PathLike))
-        else list(map(str, c_paths))
-    )
+    paths = [c_paths] if isinstance(c_paths, (str, os.PathLike)) else c_paths
     flags = ["-O0", "-gline-tables-only", "-fno-builtin"]
     if passes:
         flags += ["-Xclang", "-disable-O0-optnone", "-fno-discard-value-names"]
     flags += [f"-I{os.path.abspath(i)}" for i in includes] + [f"-D{d}" for d in defines]
-    clang = os.environ.get("CLANG", "clang")
-
-    def run(args, cwd=None):
-        return subprocess.run(
-            args, check=True, capture_output=True, text=True, cwd=cwd
-        ).stdout
-
-    if len(paths) == 1:
-        return run([clang, *flags, "-S", "-emit-llvm", "-o", "-", str(paths[0])])
-    with tempfile.TemporaryDirectory() as tmp:
-        run([clang, *flags, "-c", "-emit-llvm", *map(os.path.abspath, paths)], tmp)
-        bcs = [f"{pathlib.Path(p).stem}.bc" for p in paths]
-        return run([os.environ.get("LLVM_LINK", "llvm-link"), "-S", *bcs], tmp)
+    return lower_c(
+        paths,
+        flags,
+        clang=os.environ.get("CLANG", "clang"),
+        linker=os.environ.get("LLVM_LINK", "llvm-link"),
+    )
 
 
 def target():
@@ -195,7 +151,7 @@ def globals_of(text):
     """``{name: byte size}`` of the module's defined global variables."""
     named = types(text)
     return {
-        m.group(1): size(_type(m.group(2))[0], named)
+        m.group(1): size(split_type(m.group(2))[0], named)
         for m in re.finditer(
             r"^@([\w.]+) = (?:[\w()]+ )*?(?:global|constant) (.*)$", text, re.M
         )
@@ -261,7 +217,7 @@ def instrument(  # pylint: disable=too-many-arguments,too-many-positional-argume
             arg = (re.findall(r"%[\w.]+", d.group(2)) or [None])[0]
         m = GEP.match(line)
         if m:
-            b = LOCAL if m.group(2) == "alloca" else base(_operand(m.group(3)))
+            b = LOCAL if m.group(2) == "alloca" else base(_gep(m.group(3))[1])
             bases[m.group(1)] = b if b in (None, LOCAL) else (b[0], None)
         ld, st, call = LOAD.match(line), STORE.match(line), CALL.match(line)
         if outputs is not None and call and call.group(1) == "io_write":
