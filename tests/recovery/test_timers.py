@@ -2,7 +2,7 @@
 
 import pytest
 from expanded_c import BYTE_ARRAYS, assert_expansion
-from recovery.timers import rewrite
+from sidlifter.recovery.timers import rewrite
 
 HEADER = BYTE_ARRAYS + """#define array4 (C0 + 28)
 #define array5 (C0 + 4)

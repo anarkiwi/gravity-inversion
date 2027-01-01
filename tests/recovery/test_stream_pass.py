@@ -1,6 +1,6 @@
 """Regression cases for guarded traversal and source rewriting."""
 
-from recovery.stream_pass import analyze
+from sidlifter.recovery.stream_pass import analyze
 
 HEADER = b"#define array1 ((uint8_t *)(B + 4))\n"
 

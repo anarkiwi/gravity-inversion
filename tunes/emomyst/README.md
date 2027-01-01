@@ -51,7 +51,7 @@ every byte it reads as data ([docs/footprint.md](../../docs/footprint.md)).
 
 Play calls the track routine `$124D` with X = `$0E`, `$07`, `$00` (`$11F4-$11FE`); init loops
 over the voices (`$1143-$1160`). `seq_read` (`$17C8`) picks one of three per-voice paths by X,
-and the slide effects enter a shared tail at `$1AB4` with Y preset. `tools/residue.py` (kind C2) checks the generated C recovers it.
+and the slide effects enter a shared tail at `$1AB4` with Y preset. `sidlifter/residue.py` (kind C2) checks the generated C recovers it.
 
 ## Gotos
 
@@ -96,7 +96,7 @@ against `make check` and the variant tests) leaves only equivalent mutants.
 ## Generated translation
 
 `make` also builds `build/gen.prg` from the translation units `build/gen/emomyst_*.c` and `.h`, generated from the PSID by
-`tools/transliterate.py`; `make check` compares it over twice the HVSC length, and the tests on each
+`sidlifter/transliterate.py`; `make check` compares it over twice the HVSC length, and the tests on each
 patched variant.
 
 ## Residue

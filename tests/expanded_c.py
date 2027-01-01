@@ -1,6 +1,6 @@
 """Preprocessor equivalence checks for C and header rewrites."""
 
-from recovery.check_layout_c import fingerprint
+from sidlifter.recovery.check_layout_c import fingerprint
 
 BYTE_ARRAYS = """#include <stdint.h>
 #define C0_LEN 256

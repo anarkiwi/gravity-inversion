@@ -7,12 +7,12 @@ B := build
 ifeq ($(origin CC),default)
 CC := mos-c64-clang
 endif
-MOSCFG := $(ROOT)/c64/mos.cfg
+MOSCFG := $(ROOT)/sidlifter/c64/mos.cfg
 CFLAGS := --config=$(MOSCFG) -Wall -Wextra -Werror
-PY := PYTHONPATH=$(ROOT)/tools$(if $(PYTHONPATH),:$(PYTHONPATH)) python3
+PY := PYTHONPATH=$(ROOT)$(if $(PYTHONPATH),:$(PYTHONPATH)) python3
 UNIT := -flto -Xclang -disable-llvm-passes -c
 MERGE := -flto -r -nostdlib -Wl,--lto-O0,--lto-emit-llvm
-DRIVER := $(ROOT)/c64/driver.c $(ROOT)/c64/driver.h $(MOSCFG)
+DRIVER := $(ROOT)/sidlifter/c64/driver.c $(ROOT)/sidlifter/c64/driver.h $(MOSCFG)
 SONGLENGTHS := $(FIX)/DOCUMENTS/Songlengths.md5
 SONGLENGTHS_URL := https://www.hvsc.c64.org/download/C64Music/DOCUMENTS/Songlengths.md5
 SONGLENGTHS_MD5 := 44943c7ba2dcdd04cf2ddd169244d0c5
@@ -29,7 +29,7 @@ endef
 
 # $(call mosbuild,out.prg,include dir,sources): C64 PRG with the shared driver
 define mosbuild
-	$(CC) $(CFLAGS) $(CFLAGS_TUNE) -I$(2) -I$(ROOT)/c64 -o $(1) $(3) $(ROOT)/c64/driver.c
+	$(CC) $(CFLAGS) $(CFLAGS_TUNE) -I$(2) -I$(ROOT)/sidlifter/c64 -o $(1) $(3) $(ROOT)/sidlifter/c64/driver.c
 endef
 
 fixture: $(FIX)/$(FIXTURE)
@@ -53,14 +53,14 @@ TUNE := $(notdir $(CURDIR))
 
 all: $(B)/gen.prg gen-songs
 
-# The PRG of each song but the start song (tools/transliterate.py song_build), listed in
+# The PRG of each song but the start song (sidlifter/transliterate.py song_build), listed in
 # $(B)/songs, each built with its own header; a sub-make builds them by the pattern rules below.
 SONG_PRGS = $$(sed 's,.*,$(B)/song&/gen.prg,' $(B)/songs 2>/dev/null)
 
 # The installed lifter's identity, rewritten only when it changes: a pin or wheel change
 # regenerates the C.
 $(B)/lifter.stamp: FORCE
-	$(PY) $(ROOT)/tools/lifterstamp.py $@
+	$(PY) -m sidlifter.lifterstamp $@
 
 LIFT_TOOLS := transliterate reading playernames wordstores playerlayout tablesources \
               archive_access emitmetrics mosviews moswindows mosio
@@ -72,16 +72,16 @@ LIFT_TOOLS := transliterate reading playernames wordstores playerlayout tablesou
 # declared layout's JSON path, relative to the tune's directory) chooses the lift's tables;
 # LIFT_ARGS its scope (every call unless --scope length or --calls asks: docs/scope.md), the
 # documented lengths those of $(FIX).
-$(B)/gen/units $(B)/gen/$(TUNE).h $(B)/gen/cgen_trap.c $(B)/gen/overruns.json $(B)/gen/song_data.json $(B)/gen/reads.json &: $(PSID) $(addprefix $(ROOT)/tools/,$(addsuffix .py,$(LIFT_TOOLS))) $(B)/lifter.stamp $(SONGLENGTHS)
-	$(PY) $(ROOT)/tools/transliterate.py $< $(B)/gen --header $(TUNE).h --list $(B)/gen/units --overruns $(B)/gen/overruns.json \
+$(B)/gen/units $(B)/gen/$(TUNE).h $(B)/gen/cgen_trap.c $(B)/gen/overruns.json $(B)/gen/song_data.json $(B)/gen/reads.json &: $(PSID) $(addprefix $(ROOT)/sidlifter/,$(addsuffix .py,$(LIFT_TOOLS))) $(B)/lifter.stamp $(SONGLENGTHS)
+	$(PY) -m sidlifter.transliterate $< $(B)/gen --header $(TUNE).h --list $(B)/gen/units --overruns $(B)/gen/overruns.json \
 	  --song-data $(B)/gen/song_data.json --reads $(B)/gen/reads.json --song-builds $(B) --hvsc $(FIX) $(LIFT_ARGS) $(READING_ARGS) $(if $(TABLES),--tables $(TABLES))
 
 # Each unit's bitcode with one song's header, left for the whole program's optimization, linked
-# into one module (tools/transliterate.py UNIT and MERGE): the PRG is optimized as one file is.
+# into one module (sidlifter/transliterate.py UNIT and MERGE): the PRG is optimized as one file is.
 %/gen.bc: %/gen/units $(MOSCFG)
 	for u in $$(cat $*/gen/units); do \
 	  wrap=; if grep -Fq 'defined(GI_WRAP_POINTER)' "$$u"; then wrap="-fwrapv-pointer -DGI_WRAP_POINTER"; fi; \
-	  $(CC) $(CFLAGS) $(CFLAGS_TUNE) -I$*/gen -I$(ROOT)/c64 $(UNIT) $$wrap -o $$u.bc $$u || exit 1; \
+	  $(CC) $(CFLAGS) $(CFLAGS_TUNE) -I$*/gen -I$(ROOT)/sidlifter/c64 $(UNIT) $$wrap -o $$u.bc $$u || exit 1; \
 	done
 	$(CC) $(MERGE) -o $@ $$(sed 's/$$/.bc/' $*/gen/units)
 
@@ -100,20 +100,20 @@ all: $(B)/hand-O0.prg
 hand: $(B)/hand-O0.prg $(B)/$(TUNE).prg
 
 $(B)/hand-O0.prg: src/$(TUNE).c $(B)/$(TUNE)_data.h $(DRIVER)
-	$(CC) -O0 -Wall -Wextra -Werror $(CFLAGS_TUNE) -I$(B) -I$(ROOT)/c64 -o $@ $< $(ROOT)/c64/driver.c
+	$(CC) -O0 -Wall -Wextra -Werror $(CFLAGS_TUNE) -I$(B) -I$(ROOT)/sidlifter/c64 -o $@ $< $(ROOT)/sidlifter/c64/driver.c
 
 # Each song the comparison picks against its own PRG.
 check-gen: $(B)/gen.prg gen-songs $(B)/gen/overruns.json $(B)/gen/song_data.json $(B)/gen/reads.json
-	$(PY) $(ROOT)/tools/sidtrace.py $(PSID) $< $(CHECK_ARGS) --overruns $(B)/gen/overruns.json \
+	$(PY) -m sidlifter.sidtrace $(PSID) $< $(CHECK_ARGS) --overruns $(B)/gen/overruns.json \
 	  --song-data $(B)/gen/song_data.json --reads $(B)/gen/reads.json \
 	  $$(sed 's,.*,--song-prg & $(B)/song&/gen.prg,' $(B)/songs 2>/dev/null) \
 	  $$(sed 's,.*,--song-lift & $(B)/song&/gen,' $(B)/players 2>/dev/null)
 
-# The lift judged by tools/liftcheck.py in $(B)/liftcheck: no unbounded access, no unmirrored
+# The lift judged by sidlifter/liftcheck.py in $(B)/liftcheck: no unbounded access, no unmirrored
 # store, -Werror clean, and the replay, play's orbit and the overrun effects OK.
 LIFTCHECK_ARGS ?= --hvsc $(FIX)
 liftcheck: $(PSID) $(SONGLENGTHS)
-	$(PY) $(ROOT)/tools/liftcheck.py $(PSID) $(B)/liftcheck $(LIFTCHECK_ARGS) --json $(B)/liftcheck.json
+	$(PY) -m sidlifter.liftcheck $(PSID) $(B)/liftcheck $(LIFTCHECK_ARGS) --json $(B)/liftcheck.json
 
 .PHONY: check-gen gen-songs liftcheck
 endif

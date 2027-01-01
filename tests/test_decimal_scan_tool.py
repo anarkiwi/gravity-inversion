@@ -1,11 +1,11 @@
-"""tools/decimal_scan.py: songs that run arithmetic with the decimal flag set."""
+"""sidlifter/decimal_scan.py: songs that run arithmetic with the decimal flag set."""
 
 import json
 
 import pytest
 from pypsid import write_psid
 
-import decimal_scan
+from sidlifter import decimal_scan
 
 LOAD = 0x1000
 PLAY = LOAD

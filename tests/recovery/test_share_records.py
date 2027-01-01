@@ -4,8 +4,8 @@ import json
 import subprocess
 
 import pytest
-from recovery.share_records import run, splice, transform
-from recovery.share_check import check
+from sidlifter.recovery.share_records import run, splice, transform
+from sidlifter.recovery.share_check import check
 
 HEADER = """#define A ((const uint8_t *)(B0 + 0))
 #define A_ORG 0x10

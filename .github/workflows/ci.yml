@@ -23,13 +23,13 @@ jobs:
           context: .
           target: discovery
           load: true
-          tags: gravity-inversion-test
+          tags: sidlifter-test
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: C64 ROM cache key
         id: roms
         run: >-
-          docker run --rm gravity-inversion-test python -c
+          docker run --rm sidlifter-test python -c
           "from vagrant_moses.roms import ASSETS, ROMS;
           print('key=c64-roms-' + '-'.join(r.sha256 for r in {**ROMS, **ASSETS}.values()))"
           >> "$GITHUB_OUTPUT"
@@ -42,7 +42,7 @@ jobs:
         run: >-
           mkdir -p "$RUNNER_TEMP/roms"
           && docker run --rm -u "$(id -u):$(id -g)" -e VAGRANT_MOSES_ROMCACHE=/roms
-          -v "$RUNNER_TEMP/roms:/roms" gravity-inversion-test python -c
+          -v "$RUNNER_TEMP/roms:/roms" sidlifter-test python -c
           "from vagrant_moses.roms import ASSETS, ROMS, fetch_rom;
           [fetch_rom(n) for n in {**ROMS, **ASSETS}]"
       - name: Lint and test without private fixtures
@@ -51,7 +51,7 @@ jobs:
             -e C64_ROMS=/roms -e VAGRANT_MOSES_ROMCACHE=/roms -v "$RUNNER_TEMP/roms:/roms:ro" \
             -e OMP_NUM_THREADS=2 -e MKL_NUM_THREADS=2 -e OPENBLAS_NUM_THREADS=2 \
             -e PYTEST_XDIST_AUTO_NUM_WORKERS="$(nproc)" -e COVERAGE_CORE=sysmon \
-            -e FIXTURECACHE_OFFLINE=1 gravity-inversion-test \
+            -e FIXTURECACHE_OFFLINE=1 sidlifter-test \
             sh -ec 'git config --global --add safe.directory /src; make lint test-public'
   ci:
     if: always()

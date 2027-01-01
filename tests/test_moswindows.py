@@ -2,9 +2,11 @@
 
 import subprocess
 
-import mos
-import moswindows
-import transliterate as tr
+from sidlifter import (
+    mos,
+    moswindows,
+    transliterate as tr,
+)
 
 SOURCE = """#include <stdint.h>
 extern const uint16_t buffer_base;

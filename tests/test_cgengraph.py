@@ -1,7 +1,8 @@
-"""tools/cgengraph.py: the structuring graph of the C functions holding given instructions."""
+"""sidlifter/cgengraph.py: the structuring graph of the C functions holding given instructions."""
 
-import cgengraph
 from pypsid import write_psid
+
+from sidlifter import cgengraph
 
 
 def _heads(sid, argv, capsys):

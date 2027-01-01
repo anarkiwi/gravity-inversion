@@ -8,8 +8,8 @@ import re
 import pytest
 
 from c_clearly.census import Unit
-from sidanalysis.__main__ import main
-from sidanalysis.sidstate import recover
+from sidlifter.sidanalysis.__main__ import main
+from sidlifter.sidanalysis.sidstate import recover
 
 HEAD = """typedef unsigned char byte;
 void io_write(unsigned short,byte);

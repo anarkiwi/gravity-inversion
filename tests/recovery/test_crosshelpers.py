@@ -3,7 +3,7 @@
 from tree_sitter import Language, Parser
 import tree_sitter_c
 import pytest
-from recovery.crosshelpers import analyze
+from sidlifter.recovery.crosshelpers import analyze
 
 
 def scan(helpers, caller):

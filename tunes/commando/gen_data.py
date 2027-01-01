@@ -2,8 +2,8 @@
 
 from jennings.acme import read_symbol_list
 
-from header import c_bytes, cli, defines
-from sidtrace import psid_parts
+from sidlifter.header import c_bytes, cli, defines
+from sidlifter.sidtrace import psid_parts
 
 
 def held(psid, labels):

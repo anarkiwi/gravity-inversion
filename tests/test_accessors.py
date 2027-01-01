@@ -1,12 +1,12 @@
-"""Tests for tools/accessors.py: what a metric counts for the accessors of generated C."""
+"""Tests for sidlifter/accessors.py: what a metric counts for the accessors of generated C."""
 
 import json
 
 import pytest
-import archive_access as lookaside
 from c_clearly.census import census
 
-import accessors
+from sidlifter import archive_access as lookaside
+from sidlifter import accessors
 
 HEADER = """#include <stdint.h>
 extern uint8_t pw_lo[3], pw_hi[3], R0[64];

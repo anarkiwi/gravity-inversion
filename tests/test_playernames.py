@@ -8,12 +8,14 @@ from deity_informant.cgen import harness
 from jennings import dasm
 from pypsid import write_psid
 
-import accessors
-import runscope
-import transliterate
-import mosviews
-from playerlayout import Table
-import playernames
+from sidlifter import (
+    accessors,
+    runscope,
+    transliterate,
+    mosviews,
+)
+from sidlifter.playerlayout import Table
+from sidlifter import playernames
 
 
 def test_packed_lanes():
@@ -115,7 +117,7 @@ def test_provider_names_and_bus_cycles(tmp_path, split, monkeypatch):
     )
     exe = tmp_path / "run"
     subprocess.run(
-        ["gcc", "-DCGEN_HOST", "-Ic64", *paths, driver, "-o", exe], check=True
+        ["gcc", "-DCGEN_HOST", "-Isidlifter/c64", *paths, driver, "-o", exe], check=True
     )
     subprocess.run([exe], check=True)
 

@@ -2,9 +2,11 @@
 
 import subprocess
 
-import mos
-import mosio
-import moswindows
+from sidlifter import (
+    mos,
+    mosio,
+    moswindows,
+)
 
 _SOURCE = """#include <stdint.h>
 void io_write(uint16_t, uint8_t);

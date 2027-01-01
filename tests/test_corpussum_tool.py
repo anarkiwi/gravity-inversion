@@ -1,10 +1,10 @@
-"""tools/corpussum.py: corpus rows summary."""
+"""sidlifter/corpussum.py: corpus rows summary."""
 
 import numpy as np
 
-import corpussum
-
 import _corpus as H
+
+from sidlifter import corpussum
 
 
 def lifted(path, mode, ref, low, jen=None, **kw):

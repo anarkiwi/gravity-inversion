@@ -1,7 +1,7 @@
 """Reaching definitions of mutable bytes at SID register writes."""
 
 import pytest
-from branchroles import rewrite
+from sidlifter.branchroles import rewrite
 
 HEADER = """#include <stdint.h>
 #define C0_LEN 256

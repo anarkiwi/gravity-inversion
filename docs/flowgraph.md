@@ -1,14 +1,14 @@
 # Value-flow graphs and state machines
 
 How the song bytes and state of a generated `.c` become SID writes, as a graph per player
-family, and the state machines under it. Tools: `tools/irflow.py` (value flow of the LLVM
-IR), `tools/flowgraph.py` (graph), `tools/flowsegment.py` (state machines),
-`tools/condition.py` (lift, hand conditioning, trace check and graphs per family).
+family, and the state machines under it. Tools: `sidlifter/irflow.py` (value flow of the LLVM
+IR), `sidlifter/flowgraph.py` (graph), `sidlifter/flowsegment.py` (state machines),
+`sidlifter/condition.py` (lift, hand conditioning, trace check and graphs per family).
 
-    python tools/condition.py [family ...]        # build/flow/<family>/{gen_*.c,graph.*,machines.*,row.json}
-    python tools/flowgraph.py PSID OUT            # whole-program graph of a lift
-    python tools/flowsegment.py OUT GEN.c         # play's state machines of a (conditioned) .c
-    python tools/flowsegment.py OUT GEN_*.c --header GEN.h  # of translation units
+    python -m sidlifter.condition [family ...]        # build/flow/<family>/{gen_*.c,graph.*,machines.*,row.json}
+    python -m sidlifter.flowgraph PSID OUT            # whole-program graph of a lift
+    python -m sidlifter.flowsegment OUT GEN.c         # play's state machines of a (conditioned) .c
+    python -m sidlifter.flowsegment OUT GEN_*.c --header GEN.h  # of translation units
 
 Set `CLANG=clang-22` and `LLVM_LINK=llvm-link-22` for `llvm-irbridge` to
 match the LLVM 22 version in `llvmlite`. Docker sets both variables.
@@ -17,7 +17,7 @@ Trace checks use `CC=mos-c64-clang`, graphs use `dot`, and `HVSC` defaults to
 
 ## Comparing forms
 
-`python tools/flowcmp.py OUT TUNE` checks the effect of branch scheduling.
+`python -m sidlifter.flowcmp OUT TUNE` checks the effect of branch scheduling.
 It emits the same factored blocks twice with explicit temporaries and no
 function outlining. One schedule uses labels and gotos, the other uses
 structured control. It compares every graph and state-machine edge by source,
@@ -134,7 +134,7 @@ hand; Soundmonitor's input is a PSID tune and Blackbird is not done.
 | Future Composer | `MUSICIANS/A/A-Man/Future_Composer_4-Demo_07.sid` | none | |
 | SID-Wizard 1.x | `fixtures/Emomyst.sid` | none | |
 | Music Assembler | `DEMOS/0-9/7_Years.sid` | none | |
-| Soundmonitor | `DEMOS/0-9/1988_Carat_tune_1.sid` | PSID tune | RSID rejected (gravity-inversion #46) |
+| Soundmonitor | `DEMOS/0-9/1988_Carat_tune_1.sid` | PSID tune | RSID rejected (sidlifter #46) |
 | Blackbird | `MUSICIANS/F/Freqvibez/Arhymetriarchy.sid` | not done | SMC jump target set in play (deity #456) |
 
 - **Soundmonitor**: RSID files do not lift; a PSID tune of the same player is used.
@@ -255,11 +255,11 @@ to lift and verify its default song. A family name selects the corresponding
 `condition.FAMILIES` input. Set `HVSC` to the directory containing
 `DOCUMENTS/Songlengths.md5` and the collection.
 
-    python tools/machines.py build/set build/player/gen.c
-    python tools/machines.py build/gt goattracker
-    python tools/machines.py build/dm defmon
-    python tools/machines.py build/command tunes/commando/build/ref.sid --frames 23618
-    python tools/machines.py build/second build/variant/gen.c --same-player build/set/machines.json
+    python -m sidlifter.machines build/set build/player/gen.c
+    python -m sidlifter.machines build/gt goattracker
+    python -m sidlifter.machines build/dm defmon
+    python -m sidlifter.machines build/command tunes/commando/build/ref.sid --frames 23618
+    python -m sidlifter.machines build/second build/variant/gen.c --same-player build/set/machines.json
 
 Use `--frames` for a known duration when the default song has no documented
 length. A PSID run uses a bounded lift of the original paths. For a volatile
@@ -427,7 +427,7 @@ and repeats playback to the comparison horizon.
 Run on a generated player or a [reading copy](readability.md#mutable-locals-and-musical-arithmetic)
 with its matching header.
 
-    python tools/stategraph.py out/readability/reading/automatas.c out/guards
+    python -m sidlifter.stategraph out/readability/reading/automatas.c out/guards
     dot -Tsvg out/guards/state.dot -o out/guards/state.svg
 
 The entry defaults to `cgen_play`. Use `--entry play` for a different root.

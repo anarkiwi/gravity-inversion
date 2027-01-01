@@ -2,8 +2,10 @@
 
 import json
 
-import liftmetrics
-import stages
+from sidlifter import (
+    liftmetrics,
+    stages,
+)
 
 
 def test_measure(tmp_path):

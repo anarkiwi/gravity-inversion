@@ -3,7 +3,7 @@
 import pytest
 from fixturecache import Entry, Manifest, MissingFixture
 
-import gtfixture
+from sidlifter import gtfixture
 
 
 def test_local_release(monkeypatch, tmp_path):

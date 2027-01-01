@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from cursorstudy import main, study
+from sidlifter.cursorstudy import main, study
 
 
 def cohort(root, case, family):

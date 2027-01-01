@@ -1,4 +1,4 @@
-"""Tests for tools/stages.py, tools/why.py and tools/stagediff.py on generated fuzz players:
+"""sidlifter/stages.py, sidlifter/why.py and sidlifter/stagediff.py on generated fuzz players:
 one whose synthetic run alone executes a skipped block, one with a branch side synth leaves
 open, and one whose self-modifying copies fold.
 """
@@ -11,11 +11,13 @@ from types import SimpleNamespace
 
 import pytest
 
-import residue
-import stagediff
-import stages
-import transliterate
-import why
+from sidlifter import (
+    residue,
+    stagediff,
+    stages,
+    transliterate,
+    why,
+)
 
 SKIP, VFLAG, SMC = "fuzz-skip-0", "fuzz-vflag-0", "fuzz-smc-1"
 #: The skipped block of `SKIP`: its branch, its first instruction and its store.

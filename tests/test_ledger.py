@@ -1,4 +1,4 @@
-"""Tests for tools/ledger.py on synthetic PSIDs with a byte of each class: code play's
+"""Tests for sidlifter/ledger.py on synthetic PSIDs with a byte of each class: code play's
 certified runs run, a side the code never takes, a jump table, song data, state, init's code,
 state and data, fill, unrun code and an unread table."""
 
@@ -8,9 +8,11 @@ import numpy as np
 import pytest
 from jennings.acme import assemble
 
-import fuzzplayer
-import ledger
-import liftcheck
+from sidlifter import (
+    fuzzplayer,
+    ledger,
+    liftcheck,
+)
 
 PLAYER = """
 init:

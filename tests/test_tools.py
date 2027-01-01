@@ -1,5 +1,5 @@
-"""Tests for play coverage, tools/survey.py, tools/sizes.py, tools/owners.py and
-tools/lifterstamp.py."""
+"""Tests for play coverage, sidlifter/survey.py, sidlifter/sizes.py, sidlifter/owners.py and
+sidlifter/lifterstamp.py."""
 
 import hashlib
 import json
@@ -12,16 +12,18 @@ import dejennings as dj
 import pytest
 
 from jennings_handler import playcoverage as disasm
-import lifterstamp
-import mos
-import mutate
-import owners
-import sidtrace
-import sizes
-import survey
-import transliterate
-import tunetest
-import constructs
+from sidlifter import (
+    lifterstamp,
+    mos,
+    mutate,
+    owners,
+    sidtrace,
+    sizes,
+    survey,
+    transliterate,
+    tunetest,
+    constructs,
+)
 
 
 def _listing_bytes(text):
@@ -128,7 +130,7 @@ def test_sizes(tmp_path, capsys):
         "void tune_play(void) {}\n",
         encoding="ascii",
     )
-    driver = constructs.ROOT / "c64"
+    driver = constructs.ROOT / "sidlifter" / "c64"
     subprocess.run(
         mos.command(f"-I{driver}", "-o")
         + [tmp_path / "empty.prg", src, driver / "driver.c"],
@@ -232,11 +234,12 @@ void f(void) {
 def test_lifter_stamp(tmp_path):
     """common.mk regenerates a tune's C when the lifter's identity changes, not otherwise."""
     assert lifterstamp.identity((("jennings", "jennings"),)).startswith("jennings ")
-    tools = tmp_path / "tools"
+    tools = tmp_path / "sidlifter"
     tools.mkdir()
+    (tools / "__init__.py").touch()
     shutil.copy(constructs.ROOT / "common.mk", tmp_path)
-    shutil.copy(constructs.ROOT / "tools" / "lifterstamp.py", tools)
-    shutil.copytree(constructs.ROOT / "tools" / "c64host", tools / "c64host")
+    shutil.copy(constructs.ROOT / "sidlifter" / "lifterstamp.py", tools)
+    shutil.copytree(constructs.ROOT / "sidlifter" / "c64host", tools / "c64host")
     (tools / "reading.py").touch()
     (tools / "transliterate.py").write_text(
         "import os, sys\n"
@@ -252,14 +255,15 @@ def test_lifter_stamp(tmp_path):
     )
     tune = tunetest.fake_tune(tmp_path)
     stamp = tune / "build" / "lifter.stamp"
-    # The identity as make's PY (the tools, then the caller's PYTHONPATH) imports the packages.
-    path = ":".join(filter(None, (str(tools), os.environ.get("PYTHONPATH"))))
+    # The identity as make's PY (the package, then the caller's PYTHONPATH) imports the packages.
+    path = ":".join(filter(None, (str(tmp_path), os.environ.get("PYTHONPATH"))))
     made = subprocess.run(
         [
             "python3",
             "-c",
-            "import lifterstamp, sys; sys.stdout.write(lifterstamp.identity())",
+            "from sidlifter import lifterstamp; print(end=lifterstamp.identity())",
         ],
+        cwd=tmp_path,
         env={**os.environ, "PYTHONPATH": path},
         capture_output=True,
         text=True,

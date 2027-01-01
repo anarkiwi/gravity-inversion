@@ -14,8 +14,8 @@ fetched at build time and verified (git commit, sha256), never committed:
 | `gt2reloc`, `examples/*.sng` | GoatTracker 2.77, sourceforge.net/projects/goattracker2 | `GT2_SHA256` |
 
 ```bash
-python tools/vtools.py build     # docker build -f docker/vtools.Dockerfile -t gi-vtools docker/vtools
-python tools/vtools.py check     # exit 0 when the image exists
+python -m sidlifter.vtools build     # docker build -f docker/vtools.Dockerfile -t gi-vtools docker/vtools
+python -m sidlifter.vtools check     # exit 0 when the image exists
 ```
 
 Containers run as the calling user. Bind mounts must come from a path the Docker socket proxy
@@ -34,7 +34,7 @@ player should yield one layout modulo relocation.
 
 ## sidreloc
 
-`python tools/sidreloc.py TUNE.sid... [--pages N] [--zp LO-HI] [--frames F] [--out DIR]`
+`python -m sidlifter.sidreloc TUNE.sid... [--pages N] [--zp LO-HI] [--frames F] [--out DIR]`
 relocates each PSID by `N` whole pages (default 1; zero page kept unless `--zp`) and writes
 `DIR/<name>.reloc.json` (default `out/sidreloc`):
 
@@ -52,7 +52,7 @@ a high byte.
 
 ## Ground truth from source
 
-`python tools/gtruth.py [SNG...] [--variant NAME=OPTS] [--out DIR]` packs each song (default
+`python -m sidlifter.gtruth [SNG...] [--variant NAME=OPTS] [--out DIR]` packs each song (default
 GoatTracker's bundled examples) with `gt2reloc` per variant (default `base`, and `w2000`: player
 at `$2000`, zero page at `$80`). `gt2reloc` is patched (`docker/vtools/gt2-listing.patch`) to
 write its assembler's input (`GT2_SOURCE`) and a JSON listing (`GT2_LISTING`): one line per
@@ -89,8 +89,8 @@ need not be their labels (`lda mt_insad-1,y`): those are the `refs` with a nonze
 
 `tunes/<tune>/tables.json` holds the tune's true tables in the region schema above, the
 player's own (frequency and jump tables, per-voice variables, gosub stacks) as well as the
-song's. `python tools/tabletruth.py build TUNE... [--out DIR]` rebuilds it from the tune's
-source (`SOURCES`; the readers other than ACME's are in `tools/tablesources.py`):
+song's. `python -m sidlifter.tabletruth build TUNE... [--out DIR]` rebuilds it from the tune's
+source (`SOURCES`; the readers other than ACME's are in `sidlifter/tablesources.py`):
 
 | Tune | Source |
 | --- | --- |
@@ -123,17 +123,17 @@ emomyst's ADSR_EXPTB is one table with EXPTABH, FREQTBH and the slope bytes up t
 (player.asm: ADSR_EXPTB "must be right before EXPTABH", and its index adds up to 24), with
 views EXPTABH and FREQTBH.
 
-`tools/playerlayout.py` resolves
+`sidlifter/playerlayout.py` resolves
 the format through pysidtracker's registry and identifies variables, tables and
 pointer pairs in defMON, GoatTracker 1 and 2, and SID-Wizard programs. A missing
-player component leaves the other components available. Gravity Inversion
+player component leaves the other components available. sidlifter
 passes these tables to the C backend through `cgen.Output(layout=..., outline=True)`.
 Outlining keeps shared player logic in helper functions.
 The backend names whole allocations and verified views while preserving the
 physical storage. `info["memory"]` maps C storage names to inclusive address
 ranges. `info["layout"]["storage"]` maps original allocation names to their
 tracker names and `info["layout"]["views"]` gives each view's machine address.
-The C64 device model combines Gravity Inversion's read and timing behavior
+The C64 device model combines sidlifter's read and timing behavior
 with the canonical register metadata and mirrors from Deity Informant's
 `c64` profile. That profile records Vagrant Moses register names, including
 the CPU port and direction register, and the masks of packed SID fields.
@@ -143,7 +143,7 @@ pulse width and filter cutoff. Each byte carries the logical width, bit
 position and register mask. The generated `io_bus_read` and `io_bus_write` macros
 route bus cycles through the same host callbacks as ordinary I/O.
 
-`python tools/tabletruth.py score TUNE...` prints deity-informant's verdicts against the truth:
+`python -m sidlifter.tabletruth score TUNE...` prints deity-informant's verdicts against the truth:
 each table play indexes (the table holding a site's lowest access) is `exact` when one object
 spans it, else `missing`, `split`, `merged`, `early`, `late`, `short` or `long`; and the
 overruns that are inside the site's table (`false`), unreported reads past it (`missed`), and
@@ -155,7 +155,7 @@ strict expected failures (`KNOWN`, `KNOWN_OVERRUNS`).
 
 ## Table layouts
 
-`python tools/tabletruth.py export TUNE... [--out DIR]` writes a tune's truth as
+`python -m sidlifter.tabletruth export TUNE... [--out DIR]` writes a tune's truth as
 deity-informant's declared layout (its docs/extents.md, *Declared tables*) to
 `out/declared/<tune>.json`: each table (an `addr_table` as its two halves) with its record stride
 (a `words` table's 2), fields and addressed views, the truth's `blocks`, and as `overruns` each
@@ -163,8 +163,8 @@ of play's sites (from its certified run facts) reading past its true table (`hom
 those inside a block. deity-informant reports a declared overrun its own placement contradicts,
 or an overrun not declared, as a diagnostic.
 
-The lift takes its table layout from `--tables` (`tools/transliterate.py`,
-`tools/liftcheck.py`) or `TABLES` (`make`, relative to the tune's directory):
+The lift takes its table layout from `--tables` (`sidlifter/transliterate.py`,
+`sidlifter/liftcheck.py`) or `TABLES` (`make`, relative to the tune's directory):
 
 | Value | Layout |
 | --- | --- |
@@ -172,7 +172,7 @@ The lift takes its table layout from `--tables` (`tools/transliterate.py`,
 | `none` | no table detection: no extent object, every indexed access reads the region |
 | a path | the declared layout in that JSON file |
 
-`python tools/tablecompare.py TUNE... [--modes detected,oracle,none] [--frames N] [--jobs J]
+`python -m sidlifter.tablecompare TUNE... [--modes detected,oracle,none] [--frames N] [--jobs J]
 [--json PATH]` lifts each tune once per layout (`oracle` the tune's export; a mode may also be a
 path) into `out/tablecompare/<tune>/<mode>` and prints per tune the layouts side by side:
 extent objects, overrun sites and declared diagnostics; liftcheck's unbounded accesses,
@@ -186,15 +186,15 @@ between `detected` and `oracle` is detection's; one that remains under `oracle` 
 
 ## Scoring layout maps
 
-`tools/layoutscore.py` runs `tools/layout.py` (`--jobs J` processes,
+`sidlifter/layoutscore.py` runs `sidlifter/layout.py` (`--jobs J` processes,
 maps cached by file md5 under `out/layoutscore`) and validates the maps three ways:
 
 ```bash
-python tools/vtools.py build && python tools/gtruth.py           # out/gtruth fixtures
+python -m sidlifter.vtools build && python -m sidlifter.gtruth           # out/gtruth fixtures
 pysidid -m "$HVSC" --json out/hvsc.sidid.json         # player groups
-python tools/layoutscore.py truth [--json OUT]                   # vs ground truth
-python tools/layoutscore.py consistency [--sidid out/hvsc.sidid.json] [--players P...]
-python tools/layoutscore.py sidreloc [--sidid out/hvsc.sidid.json]
+python -m sidlifter.layoutscore truth [--json OUT]                   # vs ground truth
+python -m sidlifter.layoutscore consistency [--sidid out/hvsc.sidid.json] [--players P...]
+python -m sidlifter.layoutscore sidreloc [--sidid out/hvsc.sidid.json]
 ```
 
 ### Ground truth

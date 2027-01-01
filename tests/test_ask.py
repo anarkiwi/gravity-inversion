@@ -1,5 +1,5 @@
-"""Tests for tools/ask.py and tools/reprocheck.py on test_reduce's synthetic sequencer, and on
-stand-in synth results for the questions that read what the installed deity_informant_evidence
+"""Tests for sidlifter/ask.py and sidlifter/reprocheck.py on test_reduce's synthetic sequencer, and
+on stand-in synth results for the questions that read what the installed deity_informant_evidence
 lacks.
 """
 
@@ -12,9 +12,12 @@ from types import SimpleNamespace
 import pytest
 from deity_informant_evidence import runfacts, synth
 
-import ask
-import reprocheck
 from test_reduce import player
+
+from sidlifter import (
+    ask,
+    reprocheck,
+)
 
 #: Opcodes of the stand-in image: ``LDA (zp),Y``, ``BNE``, ``JSR`` and ``LDA`` absolute.
 INDY, BNE, JSR, LDA = 0xB1, 0xD0, 0x20, 0xAD
@@ -399,4 +402,4 @@ def test_reprocheck_reports_each_property_and_fails_while_one_is_present(
     assert reprocheck.main([str(config), "--stack", "false", "--stack", "true"]) == 1
     config.write_text(json.dumps([{**rows[1], "informational": False}]), "utf-8")
     assert reprocheck.main([str(config)]) == 1
-    assert reprocheck.AWSTACK.format("DIR").endswith("tools/awstack.sh DIR python3")
+    assert reprocheck.AWSTACK.format("DIR").endswith("sidlifter/awstack.sh DIR python3")

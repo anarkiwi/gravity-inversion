@@ -1,11 +1,11 @@
-"""tools/opclass.py: opcode roles from P-code agree with deity_informant_6502.isa's mnemonic
+"""sidlifter/opclass.py: opcode roles from P-code agree with deity_informant_6502.isa's mnemonic
 tables."""
 
 import functools
 
 from deity_informant_6502.isa import MEM_MODES, OPCODES, RMW_MNEMONICS, STORE_MNEMONICS
 
-import opclass
+from sidlifter import opclass
 
 
 @functools.cache

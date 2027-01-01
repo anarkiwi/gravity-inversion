@@ -2,9 +2,11 @@
 
 from types import SimpleNamespace
 
-import emitmetrics
-import emission
-from residue import Site
+from sidlifter import (
+    emitmetrics,
+    emission,
+)
+from sidlifter.residue import Site
 
 CODE = """void f(void);
 void f(void) {

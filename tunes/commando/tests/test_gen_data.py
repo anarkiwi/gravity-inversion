@@ -3,8 +3,8 @@
 from pypsid import write_psid
 
 import gen_data
-import sidtrace
-from tunetest import array
+from sidlifter import sidtrace
+from sidlifter.tunetest import array
 
 
 def _psid(load, payload):

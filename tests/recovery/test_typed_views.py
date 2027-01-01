@@ -2,7 +2,7 @@
 
 import subprocess
 import pytest
-from recovery.typed_views import Storage, rewrite
+from sidlifter.recovery.typed_views import Storage, rewrite
 
 HEADER = """#include <stdint.h>
 #define R0_LEN 1024

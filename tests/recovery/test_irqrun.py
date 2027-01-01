@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from recovery import benchmark, c64run, irqrun
+from sidlifter.recovery import benchmark, c64run, irqrun
 
 STEP = """#include "lift.h"
 uint32_t moses_step_v1(Registers *s, uint8_t opcode, void *ctx, Access bus) {

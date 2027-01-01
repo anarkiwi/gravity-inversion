@@ -1,11 +1,11 @@
 # Ghidra reference decompilation
 
-`tools/ghidra_ref.py` decompiles each target (tune or fuzz target) with Ghidra headless, as a
+`sidlifter/ghidra_ref.py` decompiles each target (tune or fuzz target) with Ghidra headless, as a
 reference beside the lifter's C. The PSID's image is loaded at its load address with every
 other address of the 64 KiB space as uninitialized RAM, so references print as Ghidra's
 `DAT_xxxx` globals.
 
-    python3 tools/ghidra_ref.py [targets...] [--out out/ghidra] [-j 8] [--image TAG]
+    python3 -m sidlifter.ghidra_ref [targets...] [--out out/ghidra] [-j 8] [--image TAG]
 
 With no targets it runs every tune and fuzz target (`residue.TUNES + residue.FUZZ`), one
 container per target, `-j` in parallel.
@@ -13,11 +13,11 @@ container per target, `-j` in parallel.
 ## Steps
 
 1. Seeds: the PSID's init and play (a zero play is none), and the original entry address of
-   each function of the lifter (`info["provenance"]["functions"]` of `tools/transliterate.py`).
-2. `tools/ghidra/GhidraRefSeed.java` (pre-script): fills the address space with uninitialized
+   each function of the lifter (`info["provenance"]["functions"]` of `sidlifter/transliterate.py`).
+2. `sidlifter/ghidra/GhidraRefSeed.java` (pre-script): fills the address space with uninitialized
    blocks, creates a function at each seed in initialized memory, and enables the
    *Decompiler Parameter ID* analyzer. Auto-analysis then finds the rest (`JSR` targets).
-3. `tools/ghidra/GhidraRefDecompile.java` (post-script): decompiles every function, commits
+3. `sidlifter/ghidra/GhidraRefDecompile.java` (post-script): decompiles every function, commits
    each decompiled signature and decompiles again until no signature changes, so callers and
    callees agree; writes per function its C, callees and the names it uses undeclared.
 4. The driver writes the outputs below.
@@ -28,7 +28,7 @@ All under `--out` (gitignored `out/ghidra/`; tune-derived, never committed):
 
 | File | Content |
 |---|---|
-| `ghidra.h` | Ghidra's types and operations (`tools/ghidra_types.py`): sized `undefinedN`/`byte`/`word`..., `code`, `CONCAT`, `SUB`, `ZEXT`, `SEXT`, `CARRY`, `SCARRY`, `SBORROW`, `halt_baddata`, clang's `-Wint-conversion` off |
+| `ghidra.h` | Ghidra's types and operations (`sidlifter/ghidra_types.py`): sized `undefinedN`/`byte`/`word`..., `code`, `CONCAT`, `SUB`, `ZEXT`, `SEXT`, `CARRY`, `SCARRY`, `SBORROW`, `halt_baddata`, clang's `-Wint-conversion` off |
 | `<target>/<entry>.c` | one function's C as Ghidra prints it; `<entry>` is 4 lowercase hex digits |
 | `<target>.c` | `#include "ghidra.h"`, Ghidra's composite types, an `extern` per global, a prototype per function, then the body of each decompiled function |
 | `<target>.json` | `{"functions": {name: {"entry", "seed", "calls", "pcs", "ok", "error"}}, "unseeded": [...]}` |
@@ -60,7 +60,7 @@ these rewrites so they parse; `<target>/<entry>.c` keeps Ghidra's text:
 
 ## Comparison
 
-    python3 tools/ghidra_ref.py --compare [targets...] [--ours LABEL=DIR]...
+    python3 -m sidlifter.ghidra_ref --compare [targets...] [--ours LABEL=DIR]...
 
 runs c-clearly's readability census (`c_clearly.census`, docs in c-clearly's
 `docs/census.md`) on Ghidra's `<target>.c` and on ours, and writes `compare.json` under
@@ -87,7 +87,7 @@ ours)` where Ghidra's C has fewer sites than ours and none are missing.
 `docker/ghidra.Dockerfile`: a cached stage downloads Ghidra; the run stage installs
 deity-informant from PyPI at `DEITY_INFORMANT` (build arg) and emits its 6510 SLEIGH into
 Ghidra (`deity-informant emit-sleigh`), world-readable. The driver builds it when missing as
-`gi-ghidra:<deity-informant pin in requirements.txt>`; the scripts in `tools/ghidra/` are
+`gi-ghidra:<deity-informant pin in requirements.txt>`; the scripts in `sidlifter/ghidra/` are
 bind-mounted read-only.
 
     docker build -f docker/ghidra.Dockerfile --build-arg DEITY_INFORMANT=<pin> -t gi-ghidra:<pin> docker

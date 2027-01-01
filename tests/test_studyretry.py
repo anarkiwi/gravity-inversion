@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-import studyretry
+from sidlifter import studyretry
 
 
 def test_retry(tmp_path, monkeypatch):

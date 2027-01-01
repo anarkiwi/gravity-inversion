@@ -5,12 +5,14 @@ import json
 import pytest
 from pysidtracker import notefreq
 
-import discovery
-import lifttriage
-import pitchtables
-import sidwidth
-import stages
-import why
+from sidlifter import (
+    discovery,
+    lifttriage,
+    pitchtables,
+    sidwidth,
+    stages,
+    why,
+)
 
 PRELUDE = """#include "lift.h"
 typedef unsigned char byte;

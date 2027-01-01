@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 from c_clearly.census import Unit
-from recovery.cursorrewrite import rewrite
+from sidlifter.recovery.cursorrewrite import rewrite
 
 PLAYER = """typedef unsigned char byte;
 static byte pos[8], data[256], sink;

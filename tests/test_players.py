@@ -6,16 +6,18 @@ import random
 import pytest
 from jennings.acme import assemble
 
-import eventlog
-import fuzzplayer
-import hvsc_batch
-import hvsc_discovery as survey
-import hvsc_replay
-import liftcheck
-import runscope
-import sidtrace
-import stages
-import transliterate
+from sidlifter import (
+    eventlog,
+    fuzzplayer,
+    hvsc_batch,
+    hvsc_discovery as survey,
+    hvsc_replay,
+    liftcheck,
+    runscope,
+    sidtrace,
+    stages,
+    transliterate,
+)
 
 #: Init copies the player of the song in A to $C000: song 1 the second, any other the first.
 COPY = """

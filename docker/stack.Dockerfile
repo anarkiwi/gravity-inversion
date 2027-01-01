@@ -1,4 +1,4 @@
-# tools/stackimage.sh overlays a local evidence checkout on the dependency image.
+# sidlifter/stackimage.sh overlays a local evidence checkout on the dependency image.
 ARG DEPS
 FROM ${DEPS} AS build
 WORKDIR /evidence

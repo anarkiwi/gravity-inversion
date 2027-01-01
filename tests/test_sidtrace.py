@@ -1,4 +1,4 @@
-"""Tests for the generic parts of tools/sidtrace.py."""
+"""Tests for the generic parts of sidlifter/sidtrace.py."""
 
 import hashlib
 import pathlib
@@ -11,9 +11,11 @@ from pysidtracker.emu import SidWriteLog, wire_mpu
 from pysidtracker.survey import hvsc_capture
 from vagrant_moses.memmap import PAL
 
-import runscope
-import sidtrace
-import transliterate
+from sidlifter import (
+    runscope,
+    sidtrace,
+    transliterate,
+)
 
 # voice 3 at full rate, every control bit then sawtooth: its osc3 read differs by SID model
 OSC3 = bytes.fromhex("a9ff8d0ed48d0fd48d12d4a9208d12d4eaeaad1bd48d00d460")

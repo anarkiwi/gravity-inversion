@@ -1,6 +1,6 @@
 # HVSC corpus run
 
-`tools/wpcorpus.py ROOT --out DIR` runs every song of an HVSC tree once, for its full length,
+`sidlifter/wpcorpus.py ROOT --out DIR` runs every song of an HVSC tree once, for its full length,
 and records everything the whole-program lifter's evaluation uses, so the corpus need not be
 swept again. Options: `--sample N --seed S` (random tunes), `--jobs J`, `--max-cycles C` (per
 init or call, default 2,000,000), `--default-length S` (default 180), `--timeout S` and
@@ -136,7 +136,7 @@ the ROM-less set.
 Where sidplayfp differs from real hardware or the spec it is followed: the SID volume write, the
 driver's IRQ exit, and a VBI PSID's CIA timer left stopped. Not reproduced: the driver's own
 bytes in RAM, its STOP vector ($0328) and NEWSTT trap for an RSID without the BASIC flag.
-`tools/sidcmp.py` compares the SID register changes of interrupt-driven songs with sidplayfp
+`sidlifter/sidcmp.py` compares the SID register changes of interrupt-driven songs with sidplayfp
 (the `anarkiwi/sidtrace` image through `pysidtracker.oracle.run_sidtrace`, with the same ROMs:
 an RSID's real ROMs mounted by its `roms_dir`).
 
@@ -167,23 +167,23 @@ rather than duplicated (e.g. `--redo "needs the C64 BASIC ROM"` for rows of earl
 ## Tools
 
 vagrant-moses' `tools/framediff.py ROOT PATH [--song N --frames N --raw --bisect]` records an interrupt-driven song's frames and shows where the first frame the lift differs in differs (entry state, interrupts, device logs of lift, reference and machine, memory); `--bisect` runs the reference interpreter alone over the recorded frames and shows the first whose memory (page 1 included) differs from the machine's.
-`tools/wpsong.py ROOT PATH [--song N --calls N --label-calls N --out ROW.json]` runs one song
+`sidlifter/wpsong.py ROOT PATH [--song N --calls N --label-calls N --out ROW.json]` runs one song
 through the pipeline in-process (for `py-spy record`, whose raw output deity-informant's
-`tools/profsum.py PROFILE --within FRAME --match FRAME...` summarises). `tools/corpussum.py ROWS [--paths FILE] [--diff OTHER]` prints a rows file's counts by kind, skip, mode and outcome, the non-exact songs, speedup and cost percentiles, stats coverage and the interrupt breakdown (`--diff`: outcome moves to a second file). `tools/corpusequiv.py BEFORE AFTER` lists
+`tools/profsum.py PROFILE --within FRAME --match FRAME...` summarises). `sidlifter/corpussum.py ROWS [--paths FILE] [--diff OTHER]` prints a rows file's counts by kind, skip, mode and outcome, the non-exact songs, speedup and cost percentiles, stats coverage and the interrupt breakdown (`--diff`: outcome moves to a second file). `sidlifter/corpusequiv.py BEFORE AFTER` lists
 the songs whose rows (bar `*_ms` and `timing.*_s`) or facts differ between two runs and the
-`song_ms` speedup per mode. `tools/factsequiv.py ROOT BEFORE AFTER [--list]` lifts each flat
+`song_ms` speedup per mode. `sidlifter/factsequiv.py ROOT BEFORE AFTER [--list]` lifts each flat
 song of both runs from every pairing of their post-init states and facts, attributing a change
 in the lift statistics to the state or the facts.
 
 ## Decimal mode
 
-`python tools/decimal_scan.py ROOT CORPUS_DIR` lists the songs of a corpus run that execute
+`python -m sidlifter.decimal_scan ROOT CORPUS_DIR` lists the songs of a corpus run that execute
 `ADC`, `SBC`, `ARR`, `RRA` or `ISC` with the decimal flag set. A song's facts record names the
 instruction starts it executed and the RAM they ran from; only a song that executes `SED`, `PLP`
 or `RTI` can have the flag set, and a PSID song with a play routine that does is run on the native
 core call by call with a trace of every instruction and its flags (a banked one on flat RAM). The
 records go to `--out`, the paths of the songs that ran decimal arithmetic to `--paths`, which
-`tools/wpcorpus.py --paths` re-runs.
+`sidlifter/wpcorpus.py --paths` re-runs.
 
 ## Playroutine-balanced discovery
 
@@ -191,9 +191,9 @@ Run [discovery](triage-tools.md#discovery) on a read-only HVSC tree. Keep the
 catalog and all results local under `out/`. The catalog records paths relative
 to the HVSC root. Rebuild it when the collection or signature database changes.
 
-    python3 tools/hvsc_discovery.py "$HVSC" --catalog out/hvsc.json \
+    python3 -m sidlifter.hvsc_discovery "$HVSC" --catalog out/hvsc.json \
         --sample 100 --seed 1 --folds 5 --fold 0 --jobs 4 --out out/base
-    python3 tools/hvsc_discovery.py "$HVSC" --catalog out/hvsc.json \
+    python3 -m sidlifter.hvsc_discovery "$HVSC" --catalog out/hvsc.json \
         --sample 100 --seed 1 --folds 5 --fold 0 --jobs 4 --out out/new --against out/base
 
 The first invocation indexes files using `pysidtracker.sidid`. To reuse a
@@ -246,8 +246,8 @@ and its scan in seconds.
 
 To compare saved lifts after updating metrics, rescan both runs in order.
 
-    python3 tools/hvsc_discovery.py --out out/base --rescan
-    python3 tools/hvsc_discovery.py --out out/new --rescan --against out/base
+    python3 -m sidlifter.hvsc_discovery --out out/base --rescan
+    python3 -m sidlifter.hvsc_discovery --out out/new --rescan --against out/base
 
 ### Large discovery runs
 
@@ -261,9 +261,9 @@ Use a catalog with interrupts enabled and the matching Songlengths.md5.
 The directory below must persist for restarts. Use the same working
 directory to keep report paths valid.
 
-    python3 tools/hvsc_discovery.py "$HVSC" --catalog out/all.json --interrupts \
+    python3 -m sidlifter.hvsc_discovery "$HVSC" --catalog out/all.json --interrupts \
         --scope length --plan --sample 10000 --jobs 8 --seed 1 --out out/plan
-    python3 tools/hvsc_batch.py "$HVSC" --catalog out/all.json --scope length \
+    python3 -m sidlifter.hvsc_batch "$HVSC" --catalog out/all.json --scope length \
         --seed 1 --minimum 10000 --jobs 60 --timeout 300 --out out/run
 
 The batch runner consumes the same player-balanced order as the plan.
@@ -279,7 +279,7 @@ that compiles can still issue the wrong writes.
 SECONDS` plays each song for at most that much machine time, and for that long where no
 length is documented, so no tune's scope is every call:
 
-    python3 tools/hvsc_batch.py "$HVSC" --catalog out/all.json --scope length --limit 2 \
+    python3 -m sidlifter.hvsc_batch "$HVSC" --catalog out/all.json --scope length --limit 2 \
         --tunes 10000 --jobs 20 --out out/short
 
 `--slowest N` (default 10) lists the longest lifts, with the function most of their stack
@@ -302,14 +302,14 @@ was sampled.
   breadth. Each partition includes a command for examining an example.
   Use the per-tune file to inspect other occurrences of the same reason.
 
-    python3 tools/hvsc_errors.py out/run
+    python3 -m sidlifter.hvsc_errors out/run
 
 Recheck failed compiler invocations that left a C file. The resulting
 `diagnostics.json` groups each file by its first Clang SARIF error ID.
 Inspect the saved message and location for each digest. Timeouts, missing
 SARIF reports and failures that no longer reproduce have distinct groups.
 
-    python3 tools/hvsc_replay.py "$HVSC" out/run --jobs 60
+    python3 -m sidlifter.hvsc_replay "$HVSC" out/run --jobs 60
 
 Replay every saved lift against its SID without lifting again. A play lift is linked with
 the C64 driver (each [player](players.md) of the tune its own) and every song's writes are compared for at most `--limit` calls of its
@@ -318,17 +318,17 @@ scope, `--timeout` seconds per song. An interrupt lift runs in step with the ori
 per song: `ok`, `writes differ`, `overrun rule changes the original` (the lift matches only an
 original altered by its own overrun rule), `trap KIND`, `cycles`, a compile or link failure, or a
 timeout, with the first call that shows it. The saved C is the readable form, which can
-exceed the C64's memory where the compact build of `tools/liftcheck.py` fits, so a link
+exceed the C64's memory where the compact build of `sidlifter/liftcheck.py` fits, so a link
 failure is no verdict on the lift.
 
 ### Two stacks over one sample
 
-    python3 tools/hvsc_pair.py "$HVSC" --catalog out/all.json --out out/pair \
+    python3 -m sidlifter.hvsc_pair "$HVSC" --catalog out/all.json --out out/pair \
         --stack A= --stack B=out/candidate --tunes 10000 --seconds 10 --jobs 8 --keep B
 
 `--stack NAME=[DIR[:DIR]]` names the directories a stack's workers import from first, the
 installed packages after them: a candidate's packages, or the `site-packages` copied out of an
-image, and GI's own `tools` where it needs others. Each tune of the player-balanced order is
+image, and a directory holding a `sidlifter` package where it needs other modules of that. Each tune of the player-balanced order is
 lifted by both stacks in the same slot, one after the other, the order alternating by the tune's
 digest, each for at most `--timeout` seconds of wall time with the worker's imports and compiled
 kernels already loaded. Each lift is then built and replayed against the original as

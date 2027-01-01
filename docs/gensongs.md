@@ -1,6 +1,6 @@
 # Generated songs
 
-`tools/gensongs.py` uses `pygoattracker.gensongs` for seeded GoatTracker 2 songs
+`sidlifter/gensongs.py` uses `pygoattracker.gensongs` for seeded GoatTracker 2 songs
 and feature sweeps. Each manifest records the size, features, build, seed and
 stream index needed to regenerate a song. GI packs each song with the GoatTracker
 2.76 playroutine, writes the PSID and layout under `out/`, and runs two checks.
@@ -24,7 +24,7 @@ pygoattracker's `songimage.song_image` lays a `TypedSong` out as GoatTracker's r
 (greloc) orders it, every table in a fixed slot from `$1000`: the nine instrument columns
 (64 bytes each), the wave, pulse, filter and speed tables (256 each, row 1 at the slot's
 second byte), the frequency table, the orderlist and pattern pointer tables, then the
-orderlists and the packed patterns. `tools/gtpack.py` packs it with pygoattracker's
+orderlists and the packed patterns. `sidlifter/gtpack.py` packs it with pygoattracker's
 `pack.pack_song`, which assembles `src/player.s` from the pinned GoatTracker 2.76 release
 archive (`make fixture` fetches it into `.fixturecache/`, SHA-256 checked; `gt2sources.parse`) at
 `$8000` with those data labels and the relocator defines. The bytes before the first table,

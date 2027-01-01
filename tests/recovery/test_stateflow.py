@@ -5,8 +5,8 @@ import json
 import pytest
 from c_clearly.census import Unit
 
-import stategraph
-from recovery.stateflow import recover
+from sidlifter import stategraph
+from sidlifter.recovery.stateflow import recover
 
 
 def source(tmp_path, body, helpers=""):

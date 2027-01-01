@@ -3,7 +3,7 @@
 import pytest
 from expanded_c import assert_expansion
 
-from recovery import cells, routines
+from sidlifter.recovery import cells, routines
 
 PLAYER_HEADER = """#ifndef LIFT_H
 #define LIFT_H

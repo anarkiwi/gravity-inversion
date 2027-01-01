@@ -5,7 +5,7 @@
 import pytest
 
 from c_clearly.census import Unit
-from recovery.localcursors import detect
+from sidlifter.recovery.localcursors import detect
 
 
 def scan(tmp_path, text):

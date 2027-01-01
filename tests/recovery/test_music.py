@@ -3,7 +3,7 @@
 import pytest
 from expanded_c import assert_expansion
 
-from recovery.music import rewrite
+from sidlifter.recovery.music import rewrite
 
 HEADER = """#ifndef LIFT_H
 #define LIFT_H

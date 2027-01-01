@@ -31,12 +31,12 @@ writable.
 ## Voice structure in the original
 
 `mainloop` iterates the voices with X (`ldx #2` ... `dex` / `bmi`), Y = `sid,x`; the C keeps the
-loop. `putfreq` and `instrument` are code the original repeats inline. `tools/residue.py` (kind C2)
+loop. `putfreq` and `instrument` are code the original repeats inline. `sidlifter/residue.py` (kind C2)
 checks the generated C keeps the voice loop.
 
 ## Verification
 
-`tools/sidtrace.py` runs the reference PSID (init, then one play per frame) and the
+`sidlifter/sidtrace.py` runs the reference PSID (init, then one play per frame) and the
 C64 PRG (one play per return from `frame_wait`) on the same emulated C64, recording
 every write to `$d400-$d41c`. The tune never stops, so comparison runs to
 the frame at which the last voice wraps its track list.
@@ -48,7 +48,7 @@ vibrato note and the top note (read past the table) on the bass instrument.
 ## Generated translation
 
 `make` also builds `build/gen.prg` from the translation units `build/gen/commando_*.c` and `.h`, generated from
-the PSID by `tools/transliterate.py`; `make check` compares it to the tune loop.
+the PSID by `sidlifter/transliterate.py`; `make check` compares it to the tune loop.
 `tests/test_gen.py` checks that:
 
 - the song variants above give the same `.c` (only the `.h` differs) and identical writes;

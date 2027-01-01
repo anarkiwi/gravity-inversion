@@ -11,8 +11,8 @@ from deity_informant import devices as D
 from deity_informant.smc.asm import assemble
 
 from vagrant_moses import machine as vm, regnames
-from c64host import devices as C
-from c64host import host as c64
+from sidlifter.c64host import devices as C
+from sidlifter.c64host import host as c64
 
 needs_machine = pytest.mark.skipif(not vm.NATIVE, reason="needs the native machine")
 

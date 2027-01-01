@@ -1,6 +1,6 @@
 """The gi-vtools image end to end: GoatTracker ground truth, sidreloc and SIDId agree on it.
 
-Skips unless the image exists (``python tools/vtools.py build``), or ``GI_VTOOLS_BUILD=1`` lets
+Skips unless the image exists (``python -m sidlifter.vtools build``), or ``GI_VTOOLS_BUILD=1`` lets
 the session build it.
 """
 
@@ -11,9 +11,11 @@ import pytest
 from pysidtracker import sidid
 
 
-import gtruth
-import sidreloc
-import vtools
+from sidlifter import (
+    gtruth,
+    sidreloc,
+    vtools,
+)
 
 pytestmark = pytest.mark.local_library
 

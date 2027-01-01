@@ -1,7 +1,7 @@
-"""tools/costs.py names each code-size construct by line and totals its kinds K1-K6, a cost
+"""sidlifter/costs.py names each code-size construct by line and totals its kinds K1-K6, a cost
 report apart from the residue census (docs/costs.md)."""
 
-import costs
+from sidlifter import costs
 
 SAMPLE = """#include <stdint.h>
 uint8_t rd(uint16_t a);

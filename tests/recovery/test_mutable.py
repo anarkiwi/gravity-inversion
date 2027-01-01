@@ -2,7 +2,7 @@
 
 import pytest
 from expanded_c import assert_expansion
-from recovery.branch_roles import rewrite
+from sidlifter.recovery.branch_roles import rewrite
 
 HEADER = """#include <stdint.h>
 extern uint8_t rows1_col1[3], rows1_col2[3];

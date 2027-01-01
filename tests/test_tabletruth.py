@@ -1,6 +1,6 @@
 """deity-informant's table extents against each curated tune's ground-truth tables
-(``tunes/<tune>/tables.json``, ``tools/tabletruth.py``): every table play's indexed accesses reach
-spans exactly one object, and every overrun is a read past its true table whose reported reach
+(``tunes/<tune>/tables.json``, ``sidlifter/tabletruth.py``): every table play's indexed accesses
+reach spans exactly one object, and every overrun is a read past its true table whose reported reach
 covers it and whose overrun entries' kinds the truth bears out.
 """
 
@@ -12,9 +12,11 @@ import pytest
 from deity_informant_memory.extents import label
 from deity_informant.memory_adapter import extents
 
-import tablesources
-import tabletruth
-from constructs import ROOT, load
+from sidlifter import (
+    tablesources,
+    tabletruth,
+)
+from sidlifter.constructs import ROOT, load
 
 TUNES = tuple(
     t

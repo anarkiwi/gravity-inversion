@@ -18,4 +18,4 @@ $(B)/incoherent.prg: src/incoherent.c $(B)/incoherent_data.h $(DRIVER)
 fixture check-gen: $(SONGLENGTHS)
 
 check: $(B)/incoherent.prg $(SONGLENGTHS)
-	$(PY) $(ROOT)/tools/sidtrace.py $(FIX)/$(FIXTURE) $< --hvsc $(FIX)
+	$(PY) -m sidlifter.sidtrace $(FIX)/$(FIXTURE) $< --hvsc $(FIX)

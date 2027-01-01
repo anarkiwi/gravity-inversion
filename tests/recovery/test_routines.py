@@ -3,8 +3,8 @@
 import pytest
 from expanded_c import assert_expansion
 
-import reading
-from recovery.routines import rewrite
+from sidlifter import reading
+from sidlifter.recovery.routines import rewrite
 
 HEADER = """#ifndef LIFT_H
 #define LIFT_H

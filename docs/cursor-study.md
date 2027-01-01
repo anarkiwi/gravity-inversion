@@ -4,7 +4,7 @@ Run from the repository root with two [lift study](liftstudy.md) directories.
 Each needs a sample.json selection. Each held-out case needs its lift.c
 and headers under the case ID.
 
-    python3 tools/cursorstudy.py out/math16-dev out/math16-test > out/cursors.json
+    python3 -m sidlifter.cursorstudy out/math16-dev out/math16-test > out/cursors.json
 
 The cursor panel used seed 1, fold 1 of 5 for development (62 families).
 Its test set is fold 0, previously used for development in the
@@ -48,10 +48,10 @@ Run these commands from the repository root with the project dependencies.
 The benchmark also requires GCC, clang-format and mos-c64-clang from the
 Docker discovery stage.
 
-    export PYTHONPATH=tools
-    python -m recovery.derive_layout out/frozen/math16-test out/layouts
-    python -m recovery.benchmark out/frozen/math16-test out/recovered
-    python -m recovery.layout_eval
+    export PYTHONPATH=.
+    python -m sidlifter.recovery.derive_layout out/frozen/math16-test out/layouts
+    python -m sidlifter.recovery.benchmark out/frozen/math16-test out/recovered
+    python -m sidlifter.recovery.layout_eval
 
 The layout command takes directories containing `<case>/lift.c` and
 `<case>/lift.h`. Each output describes declarations and extents, tables,

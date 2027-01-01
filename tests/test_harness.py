@@ -1,10 +1,12 @@
-"""The reducer harness's Python tools: tools/gi_keys.py and tools/gi_table.py."""
+"""The reducer harness's Python tools: sidlifter/gi_keys.py and sidlifter/gi_table.py."""
 
 import json
 
-import gi_keys
-import gi_table
-from constructs import ROOT
+from sidlifter import (
+    gi_keys,
+    gi_table,
+)
+from sidlifter.constructs import ROOT
 
 
 def test_metrics_read_this_repos_ratchet():

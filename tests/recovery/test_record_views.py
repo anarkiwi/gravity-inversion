@@ -2,7 +2,7 @@
 
 import subprocess
 
-from recovery.record_views import rewrite
+from sidlifter.recovery.record_views import rewrite
 
 HEADER = """#include <stdint.h>
 #define C0_LEN 64

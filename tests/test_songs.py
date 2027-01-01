@@ -4,10 +4,13 @@ and the state it leaves goes in that song's .h, one .c lifted from them all."""
 import pytest
 from pypsid import parse_sid_header, write_psid
 
-import sidtrace
-import transliterate
 from _lifts import TUNES
-from transliterate import compile_prg, main, write
+
+from sidlifter import (
+    sidtrace,
+    transliterate,
+)
+from sidlifter.transliterate import compile_prg, main, write
 
 
 @pytest.mark.slow

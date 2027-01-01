@@ -1,4 +1,4 @@
-"""The names a tune's tracker gives its data (``tools/playerlayout.py``)."""
+"""The names a tune's tracker gives its data (``sidlifter/playerlayout.py``)."""
 
 import json
 from types import SimpleNamespace
@@ -6,10 +6,12 @@ from types import SimpleNamespace
 from pygoattracker import gt1, gt1spec
 import pytest
 
-import playerlayout
-import runscope
-import tabletruth
-import transliterate
+from sidlifter import (
+    playerlayout,
+    runscope,
+    tabletruth,
+    transliterate,
+)
 
 
 def _psid(tune):

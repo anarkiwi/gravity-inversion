@@ -1,7 +1,7 @@
 """Generate ghouls_data.h: the original's data, each array at its original address."""
 
-from header import cli
-from sidtrace import psid_parts
+from sidlifter.header import cli
+from sidlifter.sidtrace import psid_parts
 
 BLOCK_SRC, BLOCK_DST, BLOCK_LEN, BLOCKS = 0x29E7, 0x29FB, 0x2A30, 10
 TABLES_ORG, TABLES_END = 0x6CB7, 0x730E

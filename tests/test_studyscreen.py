@@ -4,9 +4,11 @@ import json
 
 import pytest
 
-import hvsc_discovery
-import liftstudy
-import studyscreen
+from sidlifter import (
+    hvsc_discovery,
+    liftstudy,
+    studyscreen,
+)
 
 
 def test_screen(tmp_path, monkeypatch):

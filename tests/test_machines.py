@@ -10,11 +10,13 @@ import numpy as np
 from pypsid import write_psid
 import pytest
 
-import eventlog
-import fuzzplayer
-import machinecheck
-import machines
-import tunetest
+from sidlifter import (
+    eventlog,
+    fuzzplayer,
+    machinecheck,
+    machines,
+    tunetest,
+)
 
 PLAYER = """#include <stdint.h>
 #include "gen.h"

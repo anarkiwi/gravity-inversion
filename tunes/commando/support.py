@@ -4,14 +4,14 @@ import pathlib
 import subprocess
 
 from gen_data import generate
-import mos
-from sidtrace import psid_parts
-from transliterate import build
+from sidlifter import mos
+from sidlifter.sidtrace import psid_parts
+from sidlifter.transliterate import build
 
 ROOT = pathlib.Path(__file__).resolve().parent
 BUILD = ROOT / "build"
 ASM = ROOT.parent.parent / "fixtures" / "Hubbard_Rob_Commando.asm"
-DRIVER = ROOT.parent.parent / "c64"
+DRIVER = ROOT.parent.parent / "sidlifter" / "c64"
 STOP_FRAMES = 2500
 INS = 8
 VARIANTS = {

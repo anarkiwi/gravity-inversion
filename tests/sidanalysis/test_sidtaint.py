@@ -6,8 +6,8 @@ import json
 import pytest
 
 from c_clearly.census import Unit
-from sidanalysis.__main__ import main
-from sidanalysis.sidtaint import analyze, describe
+from sidlifter.sidanalysis.__main__ import main
+from sidlifter.sidanalysis.sidtaint import analyze, describe
 
 
 @pytest.fixture(name="player")

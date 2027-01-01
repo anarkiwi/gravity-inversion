@@ -1,0 +1,49 @@
+name: Publish
+
+# Publishes to PyPI via trusted publishing (OIDC): project sidlifter, owner anarkiwi,
+# repo anarkiwi/sidlifter, workflow publish.yml, environment pypi.
+
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: |
+          pip install build
+          python -m build
+          test -f "dist/sidlifter-${GITHUB_REF_NAME#v}.tar.gz"
+      - name: Smoke test
+        run: |
+          python -m venv /tmp/smoke
+          /tmp/smoke/bin/pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          /tmp/smoke/bin/python -m pip check
+          /tmp/smoke/bin/sidlifter --help
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/*
+
+  publish:
+    needs: [build]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

@@ -3,7 +3,7 @@
 """Check the scope, meaning and safety of reverse-use names."""
 
 from c_clearly.census import Unit
-from sidanalysis.sidnames import preview
+from sidlifter.sidanalysis.sidnames import preview
 
 
 def labels(path, body):

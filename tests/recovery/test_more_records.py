@@ -5,7 +5,7 @@
 import pytest
 
 from c_clearly.census import Unit
-from recovery.records import records
+from sidlifter.recovery.records import records
 
 
 def analyze(tmp_path, body):

@@ -19,4 +19,4 @@ $(B)/automatas.prg: src/automatas.c $(B)/automatas_data.h $(DRIVER)
 fixture check-gen: $(SONGLENGTHS)
 
 check: $(B)/automatas.prg $(SONGLENGTHS)
-	$(PY) $(ROOT)/tools/sidtrace.py $(FIX)/$(FIXTURE) $< --hvsc $(FIX)
+	$(PY) -m sidlifter.sidtrace $(FIX)/$(FIXTURE) $< --hvsc $(FIX)

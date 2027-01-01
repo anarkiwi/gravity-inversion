@@ -1,8 +1,8 @@
 """Tests for gen_ghouls.py."""
 
 import gen_ghouls
-import sidtrace
-from tunetest import array, define
+from sidlifter import sidtrace
+from sidlifter.tunetest import array, define
 
 
 def test_generate_is_byte_identical(psid):

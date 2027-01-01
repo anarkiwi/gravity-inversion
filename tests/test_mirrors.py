@@ -2,7 +2,7 @@
 
 from pypsid import write_psid
 
-import mirrors
+from sidlifter import mirrors
 
 
 def test_report_lines():

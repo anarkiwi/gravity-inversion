@@ -5,10 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from csyntax import rename
-import reading
-from recovery import pipeline
-from recovery.check_layout_c import fingerprint
+from sidlifter.csyntax import rename
+from sidlifter import reading
+from sidlifter.recovery import pipeline
+from sidlifter.recovery.check_layout_c import fingerprint
 
 
 @pytest.mark.parametrize("stem", ["example", "example_play"])

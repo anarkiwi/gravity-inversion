@@ -6,8 +6,8 @@ lift digest.
 
 ```sh
 mkdir -p out
-python tools/attribute.py "$RUN" out/attribution.json -j 8
-python tools/attribute.py "$RUN" out/example.json --graph "$DIGEST" "$FUNCTION"
+python -m sidlifter.attribute "$RUN" out/attribution.json -j 8
+python -m sidlifter.attribute "$RUN" out/example.json --graph "$DIGEST" "$FUNCTION"
 ```
 
 The first command reads every successful discovery entry. A failed analysis
@@ -40,7 +40,7 @@ can overlap.
 
 ## Archived HVSC measurement
 
-The length-scope discovery archive from gravity-inversion 0.90.0 contains
+The length-scope discovery archive from sidlifter 0.90.0 contains
 10,013 successful lifts. All were analysed, with 1,368,692 cognitive points
 and 1,740,582 local definitions. Of these definitions 109,579 passed the
 available-copy check. An independent check on the first lift from each
@@ -52,7 +52,7 @@ needs a fresh paired run with exact replay on current output.
 The leading aggregate shape is an equality between an identifier and a
 constant in an if nested directly under a switch. It accounts for 231,613
 points in 2,891 lifts. The first example leads to the opcode guard emitted
-by `tools/interrupt_lift.py` in `moses_step_v1`. The guard checks the actual
+by `sidlifter/interrupt_lift.py` in `moses_step_v1`. The guard checks the actual
 opcode against the observed set for that PC. Removing it could change the
 fallback for unseen opcodes.
 

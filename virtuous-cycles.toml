@@ -5,7 +5,7 @@ budget = "budgets/readability.json"
 accepted = "budgets/readability.accepted.json"
 [metric.options]
 files = ["out/readability/typed/*.c"]
-include = ["out/readability/typed", "c64"]
+include = ["out/readability/typed", "sidlifter/c64"]
 key = "{stem}:{class}"
 total = "{stem}:cognitive-complexity"
 reasons = ""
@@ -23,7 +23,7 @@ budget = "budgets/bytewise.json"
 accepted = "budgets/bytewise.accepted.json"
 [metric.options]
 files = ["out/readability/bytes/*.c"]
-include = ["out/readability/bytes", "c64"]
+include = ["out/readability/bytes", "sidlifter/c64"]
 key = "{stem}:{class}"
 total = "{stem}:cognitive-complexity"
 reasons = ""
@@ -40,7 +40,7 @@ adapter = "command"
 budget = "budgets/wordmath.json"
 accepted = "budgets/wordmath.accepted.json"
 [metric.options]
-run = "python3 tools/wordmath.py"
+run = "python3 -m sidlifter.wordmath"
 
 [[metric]]
 name = "prg"
@@ -48,7 +48,7 @@ adapter = "command"
 budget = "budgets/prg.json"
 tolerance = {"*" = 0.10}
 [metric.options]
-run = "python3 tools/prgsize.py"
+run = "python3 -m sidlifter.prgsize"
 
 [[metric]]
 name = "codemetrics"
@@ -56,7 +56,7 @@ adapter = "command"
 budget = "budgets/codemetrics.json"
 accepted = "budgets/codemetrics.accepted.json"
 [metric.options]
-run = "python3 tools/codemetrics.py --jobs auto"
+run = "python3 -m sidlifter.codemetrics --jobs auto"
 [metric.tolerance]
 "automatas:compressed" = 0.01
 "automatas:information" = 0.015

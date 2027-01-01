@@ -12,11 +12,13 @@ from pygoattracker.songimage import BASE
 from pypsid import parse_sid_header
 from pysidtracker.oracle import grid_from_calls
 
-import gensongs
-import gtpack
-import liftcheck
-import songchecks
-import sidtrace
+from sidlifter import (
+    gensongs,
+    gtpack,
+    liftcheck,
+    songchecks,
+    sidtrace,
+)
 
 FRAMES = 400
 

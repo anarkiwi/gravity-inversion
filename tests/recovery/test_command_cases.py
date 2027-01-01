@@ -4,8 +4,8 @@ import subprocess
 
 import pytest
 
-from recovery.command_cases import transform
-from recovery.traversal import parse
+from sidlifter.recovery.command_cases import transform
+from sidlifter.recovery.traversal import parse
 
 HEADER = """#define O0_1 ((const uint8_t *)(B0 + 0))
 #define O0_1_ORG 0x10

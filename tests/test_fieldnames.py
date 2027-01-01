@@ -4,10 +4,12 @@ import pytest
 from jennings import dasm
 from pypsid import write_psid
 
-import emission
-import playerlayout
-import runscope
-import transliterate
+from sidlifter import (
+    emission,
+    playerlayout,
+    runscope,
+    transliterate,
+)
 
 
 @pytest.mark.parametrize("length", [2, 4])

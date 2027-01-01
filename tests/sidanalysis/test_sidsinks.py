@@ -4,7 +4,7 @@
 
 from c_clearly.census import Unit
 from c_clearly.cursors import CursorIndex
-from sidanalysis.sidsinks import register_mask, resolve
+from sidlifter.sidanalysis.sidsinks import register_mask, resolve
 
 
 def sinks(tmp_path, writes, reader=resolve):

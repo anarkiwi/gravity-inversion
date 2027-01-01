@@ -19,4 +19,4 @@ $(B)/commando.prg: src/commando.c $(B)/commando_data.h $(DRIVER)
 	$(call mosbuild,$@,$(B),src/commando.c)
 
 check: $(B)/commando.prg
-	$(PY) $(ROOT)/tools/sidtrace.py $(PSID) $< $(CHECK_ARGS)
+	$(PY) -m sidlifter.sidtrace $(PSID) $< $(CHECK_ARGS)

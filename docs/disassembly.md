@@ -28,14 +28,14 @@ they lack is added there, not written in this repository (deity-informant `docs/
 | Unrun code and the branch sides the code never takes | `deity_informant_analysis.frontier` (`frontier.unreachable`) |
 | A subroutine under coverage, a byte counting for polls | `deity_informant_evidence.coverage.call(mpu, addr, a, max_steps=, counter=(address, steps))` |
 | Branches a coverage run saw go one way | `jennings_handler.playcoverage.one_way(data, cov)` |
-| Play's certified run facts from every song's start state | `deity_informant_evidence.runfacts.certify(states, pc, volatile)` (`tools/transliterate.py` `play_facts`) |
-| Synthetic facts for the code no song runs | `deity_informant_evidence.synth.synth(states, pc, volatile, facts, **deity_informant.memory_adapter.cells.synth_bounds(layout))` (`tools/transliterate.py` `play_synthetic`) |
+| Play's certified run facts from every song's start state | `deity_informant_evidence.runfacts.certify(states, pc, volatile)` (`sidlifter/transliterate.py` `play_facts`) |
+| Synthetic facts for the code no song runs | `deity_informant_evidence.synth.synth(states, pc, volatile, facts, **deity_informant.memory_adapter.cells.synth_bounds(layout))` (`sidlifter/transliterate.py` `play_synthetic`) |
 | Table extents, overruns, song data and mirrors | `deity_informant.memory_adapter.extents.Layout` (the lift's `Program.extents`) |
 | The ROMs a CPU port value maps; I/O, volatile and vector addresses | `vagrant_moses.memmap` (`rom_ranges(port)`, `VOLATILE`, `IO_BASE`, `IO_LAST`) |
-| A PSID's header, image and 64 KiB memory | `pypsid.parse_sid_header(data)`, `pysidtracker.image.SidImage.from_sid(data)` (`.load`, `.image`, `.mem`); `tools/sidtrace.py` `psid_parts(data)` gives `(load, init, play, image)` |
+| A PSID's header, image and 64 KiB memory | `pypsid.parse_sid_header(data)`, `pysidtracker.image.SidImage.from_sid(data)` (`.load`, `.image`, `.mem`); `sidlifter/sidtrace.py` `psid_parts(data)` gives `(load, init, play, image)` |
 | A PSID file from its fields | `pypsid.write_psid(load=, init=, play=, image=, ...)`; `SidHeader.replace(**fields).to_bytes()` |
 | An ACME symbol list | `jennings.acme.read_symbol_list(text)` |
-| Facts of a lift: instruction starts, address sets per access, stores, computed jump targets, register value sets, reaching definitions | the deity-informant `Program` `cgen.lift` returns: `starts`, `addr_sets`, `stores`, `jumps`, `regs`, `pdefs`; `tools/transliterate.py` lifts with play's certified run facts as its proof |
-| Per-opcode roles in the lift | `tools/opclass.py` |
-| Procedure graphs and loop kinds | `tools/passes.py` ([passes.md](passes.md)) |
-| A reference decompilation | `tools/ghidra_ref.py` ([ghidra_ref.md](ghidra_ref.md)) |
+| Facts of a lift: instruction starts, address sets per access, stores, computed jump targets, register value sets, reaching definitions | the deity-informant `Program` `cgen.lift` returns: `starts`, `addr_sets`, `stores`, `jumps`, `regs`, `pdefs`; `sidlifter/transliterate.py` lifts with play's certified run facts as its proof |
+| Per-opcode roles in the lift | `sidlifter/opclass.py` |
+| Procedure graphs and loop kinds | `sidlifter/passes.py` ([passes.md](passes.md)) |
+| A reference decompilation | `sidlifter/ghidra_ref.py` ([ghidra_ref.md](ghidra_ref.md)) |

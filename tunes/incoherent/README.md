@@ -43,7 +43,7 @@ without hard restart) are read from the code.
 
 The channel routine `$0996` is X-indexed: play calls it with `JSR` for X = 0 and 7, then sets
 X = `$0E` and falls into it, its `RTS` returning from play; init does the same into `$0922`. The
-C calls `voice_play` per voice. `tools/residue.py` (kind C2) checks the generated C recovers it.
+C calls `voice_play` per voice. `sidlifter/residue.py` (kind C2) checks the generated C recovers it.
 
 ## Gotos
 
@@ -76,8 +76,8 @@ command byte below `$40`.
 ## Generated translation
 
 `make` also builds `build/gen.prg` from the translation units `build/gen/incoherent_*.c` and `.h`, generated from the PSID by
-`tools/transliterate.py`; `make check` compares it over the HVSC length, and the tests over twice that,
-without init and on the patched songs above. `tools/residue.py` (kind C2) lists its gotos beyond
+`sidlifter/transliterate.py`; `make check` compares it over the HVSC length, and the tests over twice that,
+without init and on the patched songs above. `sidlifter/residue.py` (kind C2) lists its gotos beyond
 `constructs.json`'s.
 
 ## Residue

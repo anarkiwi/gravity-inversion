@@ -1,12 +1,14 @@
-"""Tests for tools/sidtrace.py: the C translation against the original."""
+"""Tests for sidlifter/sidtrace.py: the C translation against the original."""
 
 import pytest
 from pysidtracker.reglog import first_divergence
 
 from support import BUILD, STOP_FRAMES, VARIANTS, build_prg, patched
 import gen_data
-import sidtrace
-import tunetest
+from sidlifter import (
+    sidtrace,
+    tunetest,
+)
 
 LOOP_LIMIT = 20000
 

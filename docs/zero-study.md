@@ -50,13 +50,13 @@ modules installed, the prior word study output mounted at /prior and
 HVSC at /hvsc. Use a fresh output directory.
 
 ```sh
-python tools/hvsc_discovery.py /hvsc --catalog /prior/dev/catalog.json \
+python -m sidlifter.hvsc_discovery /hvsc --catalog /prior/dev/catalog.json \
   --sample 96 --seed 1 --folds 5 --fold 0 --jobs 16 --calls 100 --out out/U
-python tools/liftstudy.py /prior/lift-F out/U --jobs 24 --replay /hvsc \
+python -m sidlifter.liftstudy /prior/lift-F out/U --jobs 24 --replay /hvsc \
   --calls 100 --json out/study.json
-python tools/liftbundle.py out/study.json out/ledger --budget 1
-python tools/attribute.py /prior/lift-F out/base.json -j 16
-python tools/attribute.py out/U out/candidate.json -j 16
+python -m sidlifter.liftbundle out/study.json out/ledger --budget 1
+python -m sidlifter.attribute /prior/lift-F out/base.json -j 16
+python -m sidlifter.attribute out/U out/candidate.json -j 16
 ```
 
 The original graph reports used a prerelease of [c-clearly v0.8.0](https://github.com/anarkiwi/c-clearly/tree/v0.8.0).

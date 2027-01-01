@@ -1,4 +1,4 @@
-"""Tests for tools/liftcheck.py on the sample PSID's lift."""
+"""Tests for sidlifter/liftcheck.py on the sample PSID's lift."""
 
 import json
 import shutil
@@ -7,12 +7,14 @@ import numpy as np
 import pytest
 from deity_informant_6502.isa import OPCODES
 
-import csyntax
-import liftcheck
-import sidtrace
-import survey
-import transliterate
-from recovery.traversal import walk
+from sidlifter import (
+    csyntax,
+    liftcheck,
+    sidtrace,
+    survey,
+    transliterate,
+)
+from sidlifter.recovery.traversal import walk
 
 FRAMES = 120
 PROBE = """

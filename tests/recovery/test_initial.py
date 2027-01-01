@@ -1,7 +1,7 @@
 """Integration checks for cursor recovery with generated headers."""
 
 import pytest
-from recovery.initial import rewrite
+from sidlifter.recovery.initial import rewrite
 
 
 def test_cursor():

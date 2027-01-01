@@ -1,11 +1,13 @@
-"""tools/ghidra_layout.py: the plan of each region kind, check() against hand-built dumps, and
+"""sidlifter/ghidra_layout.py: the plan of each region kind, check() against hand-built dumps, and
 the selftest under Ghidra headless (skipped unless the ``gi-ghidra`` image exists)."""
 
 import pytest
 
 
-import ghidra_layout as gl
-import vtools
+from sidlifter import (
+    ghidra_layout as gl,
+    vtools,
+)
 
 
 def _plan(*regions, image=bytes(0x80), load=0x1000):

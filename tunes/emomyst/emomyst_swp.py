@@ -6,11 +6,11 @@ from typing import NamedTuple
 
 from pypsid import parse_sid_header
 
-import mos
-from sidtrace import psid_parts
+from sidlifter import mos
+from sidlifter.sidtrace import psid_parts
 
 ROOT = pathlib.Path(__file__).resolve().parent
-DRIVER = ROOT.parent.parent / "c64"
+DRIVER = ROOT.parent.parent / "sidlifter" / "c64"
 PACKED = range(0x70, 0x78)
 END = 0xFF
 

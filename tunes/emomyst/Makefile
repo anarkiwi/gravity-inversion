@@ -18,5 +18,5 @@ $(B)/emomyst.prg: src/emomyst.c $(B)/emomyst_data.h $(DRIVER)
 	$(call mosbuild,$@,$(B),src/emomyst.c)
 
 check: $(B)/emomyst.prg $(SONGLENGTHS)
-	$(PY) $(ROOT)/tools/sidtrace.py $(PSID) $< --hvsc $(FIX)
-	$(PY) $(ROOT)/tools/sidtrace.py $(PSID) $< $(CHECK_ARGS)
+	$(PY) -m sidlifter.sidtrace $(PSID) $< --hvsc $(FIX)
+	$(PY) -m sidlifter.sidtrace $(PSID) $< $(CHECK_ARGS)

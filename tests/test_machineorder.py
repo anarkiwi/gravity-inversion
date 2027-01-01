@@ -1,8 +1,10 @@
 """Partial order of straight-line transitions under the generated C memory model."""
 
-import cflow
-import costs
-import machineorder
+from sidlifter import (
+    cflow,
+    costs,
+    machineorder,
+)
 
 
 def test_order(tmp_path):

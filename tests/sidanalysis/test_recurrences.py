@@ -6,8 +6,8 @@ import json
 
 import pytest
 from c_clearly.census import Unit
-from sidanalysis.__main__ import main
-from sidanalysis.recurrences import analyze
+from sidlifter.sidanalysis.__main__ import main
+from sidlifter.sidanalysis.recurrences import analyze
 
 PRELUDE = """typedef unsigned char byte;
 void io_write(unsigned short,byte);

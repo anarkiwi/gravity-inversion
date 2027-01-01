@@ -8,10 +8,13 @@ from deity_informant.smc.asm import assemble
 from pypsid import write_psid
 import pytest
 
-import hvsc_replay
-import runscope
-import transliterate
 from test_interrupt_play import tune
+
+from sidlifter import (
+    hvsc_replay,
+    runscope,
+    transliterate,
+)
 
 CALLS = 12
 SID = frozenset({0xD400, 0xD401})

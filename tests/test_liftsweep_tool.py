@@ -1,4 +1,4 @@
-"""tools/liftsweep.py: exact, deopting, non-returning, timed-out and unreadable files."""
+"""sidlifter/liftsweep.py: exact, deopting, non-returning, timed-out and unreadable files."""
 
 import json
 from pathlib import Path
@@ -9,9 +9,11 @@ from deity_informant.cgen import mlir
 from pypsid import write_psid
 
 import _corpus as H
-import liftsweep
-import runscope
-import transliterate
+from sidlifter import (
+    liftsweep,
+    runscope,
+    transliterate,
+)
 
 pytestmark = pytest.mark.skipif(not NATIVE, reason="needs the native extension")
 

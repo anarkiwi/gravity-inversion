@@ -1,8 +1,8 @@
-"""tools/rowsdiff.py: song outcomes across two corpus runs."""
-
-import rowsdiff
+"""sidlifter/rowsdiff.py: song outcomes across two corpus runs."""
 
 import _corpus as H
+
+from sidlifter import rowsdiff
 
 
 def test_compare(tmp_path, capsys):

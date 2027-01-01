@@ -1,14 +1,17 @@
-"""tools/smclabel.py, wpsong.py and calldiff.py over a small HVSC-like tree."""
+"""sidlifter/smclabel.py, wpsong.py and calldiff.py over a small HVSC-like tree."""
 
 import json
 
 import pytest
-from c64host.oracle import core
 
-import calldiff
-import smclabel
-import wpsong
 from test_wpcorpus_tool import FLAT, IRQ, sid, tree
+
+from sidlifter import (
+    calldiff,
+    smclabel,
+    wpsong,
+)
+from sidlifter.c64host.oracle import core
 
 pytestmark = pytest.mark.skipif(
     not core(), reason="needs vagrant-moses' native machine"

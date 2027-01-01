@@ -1,6 +1,6 @@
 """Type inference checks on synthetic address maps and arbitrary bindings."""
 
-from recovery.layout_types import infer
+from sidlifter.recovery.layout_types import infer
 
 
 def test_packed_views():

@@ -1,7 +1,7 @@
 """Generate automatas_data.h from the original PSID: its data and the state it keeps in code."""
 
-from header import c_bytes, cli, defines, image_tail
-from sidtrace import psid_parts
+from sidlifter.header import c_bytes, cli, defines, image_tail
+from sidlifter.sidtrace import psid_parts
 
 WORDS_ORG, CODE_ORG, TABLES_ORG = 0x1554, 0x168C, 0x177F
 # play's code bytes the word table's high bytes reach past its end

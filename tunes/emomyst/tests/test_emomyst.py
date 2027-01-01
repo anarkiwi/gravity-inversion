@@ -4,11 +4,13 @@ import pytest
 from pysidtracker.reglog import first_divergence
 
 from jennings_handler import playcoverage as disasm
-from playmap import coverage
-import footprint
-import sidtrace
-import survey
-import tunetest
+from sidlifter.playmap import coverage
+from sidlifter import (
+    footprint,
+    sidtrace,
+    survey,
+    tunetest,
+)
 
 TRAP_CALLS = 1000
 

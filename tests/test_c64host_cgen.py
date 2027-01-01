@@ -2,7 +2,7 @@
 
 import pytest
 from vagrant_moses import memmap as mm
-from c64host import cgen
+from sidlifter.c64host import cgen
 
 
 def test_volatile_window():

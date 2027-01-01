@@ -3,7 +3,7 @@
 import pytest
 
 from expanded_c import assert_expansion
-from recovery.music import rewrite
+from sidlifter.recovery.music import rewrite
 
 HEADER = """#include <stdint.h>
 extern uint8_t stored_frequency_lo[3], stored_frequency_hi[3];

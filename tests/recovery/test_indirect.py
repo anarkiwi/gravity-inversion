@@ -1,8 +1,9 @@
 """Regression checks for indirect lvalues, address provenance and alpha-renaming."""
 
 import pytest
-from recovery.indirect import rewrite
 from expanded_c import assert_expansion
+
+from sidlifter.recovery.indirect import rewrite
 
 HEADER = """#include <stdint.h>
 #define R0_LEN 4

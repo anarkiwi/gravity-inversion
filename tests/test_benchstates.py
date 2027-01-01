@@ -2,9 +2,10 @@
 
 import pickle
 
-import benchstates
 from pypsid import parse_sid_header
 from jennings_handler.psid import psid_parts
+
+from sidlifter import benchstates
 
 
 def test_states_per_song_and_the_play_address(tmp_path, sample_psid):

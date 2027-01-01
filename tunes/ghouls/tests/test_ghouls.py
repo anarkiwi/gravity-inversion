@@ -4,11 +4,7 @@ songs."""
 import pytest
 
 from jennings_handler import playcoverage as disasm
-from playmap import coverage
 import gen_ghouls
-import sidtrace
-import tunetest
-from transliterate import song_build
 from ghouls_support import (
     HVSC,
     BUILD,
@@ -18,6 +14,13 @@ from ghouls_support import (
     with_block_src,
     with_pattern,
 )
+
+from sidlifter import (
+    sidtrace,
+    tunetest,
+)
+from sidlifter.playmap import coverage
+from sidlifter.transliterate import song_build
 
 SONGS = range(32)
 PRG = str(BUILD / "ghouls.prg")

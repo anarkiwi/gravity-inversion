@@ -1,12 +1,14 @@
-"""Tests for tools/entryproof.py: which calls are proved to leave the driver's entry alone."""
+"""Tests for sidlifter/entryproof.py: which calls are proved to leave the driver's entry alone."""
 
 from deity_informant_evidence import runfacts
 from pypsid import write_psid
 import pytest
 
-import entryproof
-import runscope
-import transliterate
+from sidlifter import (
+    entryproof,
+    runscope,
+    transliterate,
+)
 
 #: stx $d400, which reads the X the driver enters play with.
 READS = "8e00d4"

@@ -4,7 +4,7 @@
 
 import pytest
 from c_clearly.census import Unit
-from recovery import records as record_pass
+from sidlifter.recovery import records as record_pass
 
 READER = """
 typedef unsigned char byte;

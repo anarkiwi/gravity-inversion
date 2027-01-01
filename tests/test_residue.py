@@ -1,5 +1,5 @@
-"""Residue census (tools/residue.py): every tune's and fuzz player's sites equal the committed
-manifest (tests/residue_manifest.json, `python3 tools/residue.py --write-manifest`), and each
+"""Residue census (sidlifter/residue.py): every tune's and fuzz player's sites equal the committed
+manifest (tests/residue_manifest.json, `python3 -m sidlifter.residue --write-manifest`), and each
 detector finds exactly the sites of a small synthetic lift."""
 
 from collections import Counter
@@ -11,13 +11,16 @@ import pytest
 from deity_informant.cgen import harness
 from jennings.acme import assemble
 
-import cflow
-import costs
-import emission
-import fuzzplayer
-import emitmetrics
-import residue
 from _lifts import TUNES, case
+
+from sidlifter import (
+    cflow,
+    costs,
+    emission,
+    fuzzplayer,
+    emitmetrics,
+    residue,
+)
 
 MANIFEST = residue.read_manifest()
 

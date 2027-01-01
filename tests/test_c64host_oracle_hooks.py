@@ -4,8 +4,8 @@ run calls."""
 
 import pytest
 
-from c64host import oracle
-from c64host.oracle import MachineOracle
+from sidlifter.c64host import oracle
+from sidlifter.c64host.oracle import MachineOracle
 
 pytestmark = pytest.mark.skipif(not oracle.core(), reason="needs the native machine")
 

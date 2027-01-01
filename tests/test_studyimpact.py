@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-import studyimpact
+from sidlifter import studyimpact
 
 
 def test_family_impact(tmp_path, capsys):

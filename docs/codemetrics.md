@@ -1,6 +1,6 @@
 # Code metrics
 
-`tools/codemetrics.py` measures each generated tune's code by what it holds rather than its
+`sidlifter/codemetrics.py` measures each generated tune's code by what it holds rather than its
 bytes: its information (alone and against a hand rewrite), its redundancy, and the bytes the
 lift adds per instruction the original executes. `virtuous-cycles.toml` ratchets them as the
 `codemetrics` metric, each key within a tolerance measured as compiler noise; an approved
@@ -9,17 +9,17 @@ describes for readability. They are the merge gate's size measure in place of PR
 ([readability.md](readability.md#prg-bytes)).
 
     make codemetrics [HAND=DIR] [AGAINST=origin/main]   # measure, then virtuous-cycles -m codemetrics check
-    python3 tools/codemetrics.py [TUNE...] [--hand DIR] --table
-    python3 tools/codemetrics.py [TUNE...] [--hand DIR] --sweep 3,4,6,8,12,16
-    python3 tools/codemetrics.py [TUNE...] [--hand DIR] --cc LABEL=CC ... [--table | --tolerance]
+    python3 -m sidlifter.codemetrics [TUNE...] [--hand DIR] --table
+    python3 -m sidlifter.codemetrics [TUNE...] [--hand DIR] --sweep 3,4,6,8,12,16
+    python3 -m sidlifter.codemetrics [TUNE...] [--hand DIR] --cc LABEL=CC ... [--table | --tolerance]
 
 ## Builds
 
-The ratchet runs `tools/codemetrics.py --jobs auto` with one worker per tune up to the
+The ratchet runs `sidlifter/codemetrics.py --jobs auto` with one worker per tune up to the
 available CPU count. The CLI defaults to serial measurement. Use `--jobs N` to limit
 concurrent builds. Compiler comparisons (`--cc`) always run serially.
 
-Each tune is translated with deity-informant's `#line` markers (as `tools/owners.py` does; a
+Each tune is translated with deity-informant's `#line` markers (as `sidlifter/owners.py` does; a
 marker printed inside a statement, which does not compile, is dropped) and built by
 `transliterate.compile_prg` with `-g` and the tune's `CFLAGS_TUNE`, under `out/codemetrics/<tune>/`.
 `$CC` chooses the compiler.
@@ -85,7 +85,7 @@ building the same C (generated and hand), (max − min) / min, rounded up to 0.0
 ## Measurements
 
 Bytes and B/insn; awhbitahl 0.8.7, deity-informant 0.85.0, levytayshun 0.3.2
-(`gi-reg:rel087-deps`) against gravity-inversion 74b525b's stack, awhbitahl 0.7.5,
+(`gi-reg:rel087-deps`) against sidlifter 74b525b's stack, awhbitahl 0.7.5,
 deity-informant 0.83.0, levytayshun 0.2.0 (`gi-reg:main74b525b-deps`); llvm-mos SDK v23.4.0;
 hand rewrites of the curated tunes (the lift's host and init units beside a hand play).
 

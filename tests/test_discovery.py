@@ -2,7 +2,7 @@
 
 import json
 
-import discovery
+from sidlifter import discovery
 
 SOURCE = """typedef unsigned char byte;
 void use(byte);

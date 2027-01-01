@@ -2,9 +2,11 @@
 
 import pytest
 
-import residue
-import stages
-import studyreplay
+from sidlifter import (
+    residue,
+    stages,
+    studyreplay,
+)
 
 
 def test_replay(tmp_path):

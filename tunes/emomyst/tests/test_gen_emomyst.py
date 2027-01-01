@@ -2,8 +2,8 @@
 
 import pytest
 
-from sidtrace import psid_parts
-from tunetest import array, define
+from sidlifter.sidtrace import psid_parts
+from sidlifter.tunetest import array, define
 
 
 def test_generate_is_byte_identical(gen, psid):
