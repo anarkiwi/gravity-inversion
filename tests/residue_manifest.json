@@ -1,7 +1,7 @@
 {
  "pins": {
-  "deity-informant": "0.111.0",
-  "deity-informant-emitc": "0.2.13",
+  "deity-informant": "0.113.0",
+  "deity-informant-emitc": "0.2.14",
   "llvm-irbridge": "0.2.1",
   "jennings-handler": "0.52.0",
   "vagrant-moses": "0.72.0",
