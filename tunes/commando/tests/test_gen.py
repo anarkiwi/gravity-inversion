@@ -3,10 +3,10 @@ semantics-preserving permutations of its code and a relocation."""
 
 import json
 import pathlib
-import re
 from functools import cache
 
 import pytest
+from deity_informant.words import words
 from jennings.acme import assemble
 from pysidtracker.reglog import first_divergence
 
@@ -62,7 +62,7 @@ def _plain(perm, psid, generated):
 def test_generated_shape(generated):
     """Structured C without goto, with a single state and init definition in the host."""
     c = generated[0]
-    assert not any(re.search(r"\bgoto\b", text) for text in c.values())
+    assert not any("goto" in words(text) for text in c.values())
     assert "void cgen_play(" in c["commando_play.c"]
     assert '#include "commando.h"' in c["commando_host.c"]
     assert '#define GI_ORIGINS_ONLY\n#include "commando.h"' in c["commando_play.c"]

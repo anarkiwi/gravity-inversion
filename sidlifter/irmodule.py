@@ -6,7 +6,7 @@ that may read a song data byte (a site) and every store to memory other than a l
 (docs/eventlog.md)."""
 
 import os
-import re
+import string
 
 import llvmlite.binding as llvm
 from llvm_irbridge import lower_c
@@ -15,16 +15,9 @@ from llvm_irbridge.llvm import operands, split_type
 from sidlifter import csyntax
 
 SIZE = {"i1": 1, "i8": 1, "i16": 2, "i32": 4, "i64": 8, "ptr": 8}
-NAMED = re.compile(r"^(%[\w.]+) = type (.*)$", re.M)
-LOAD = re.compile(r"\s*(%[\w.]+) = load i8, ptr (.+?), align \d+")
-LOADPTR = re.compile(r"\s*(%[\w.]+) = load ptr, ptr (.+?), align \d+")
-STORE = re.compile(r"\s*store i8 (.+?), ptr (.+?), align \d+")
-CALL = re.compile(r".*\bcall [^@]*@([\w.]+)\(")
-DEFINE = re.compile(r"define [^@]*@([\w.]+)\(([^)]*)\)")
-GEP = re.compile(r"\s*(%[\w.]+) = (alloca|getelementptr (?:inbounds |nuw |nusw )*(.*))")
 LOCAL = "local"
-DBG = re.compile(r"!dbg !(\d+)")
-LOC = re.compile(r"!(\d+) = !DILocation\(line: (\d+), column: (\d+)")
+GEP = "getelementptr "
+SYMBOL = string.ascii_letters + string.digits + "_."
 HOOKS = """declare void @cgen_ld(i32, ptr, i8)
 declare void @cgen_st(ptr, i8)
 declare void @cgen_region(ptr, i32, i32)
@@ -46,9 +39,57 @@ def read_helpers(text):
     return {f.name for f in functions if not f.is_declaration and helper(f.name)}
 
 
+def symbol(text):
+    """The unquoted symbol name ``text`` begins with, empty when there is none."""
+    return text[: len(text) - len(text.lstrip(SYMBOL))]
+
+
+def assigned(line):
+    """``(value, instruction)`` of a line of IR, the value empty where it names none."""
+    line = line.strip()
+    value, equals, instruction = line.partition(" = ")
+    named = equals and value.startswith("%")
+    return (value, instruction) if named else ("", line)
+
+
+def defined(line):
+    """``(function, parameters)`` of a line that begins a definition, else None."""
+    if not line.startswith("define "):
+        return None
+    _, _, rest = line.partition("@")
+    name = symbol(rest)
+    return name, rest[len(name) + 1 :].partition(")")[0]
+
+
+def callee(instruction):
+    """The function an instruction calls by name, else None."""
+    kind, _, rest = instruction.partition("call ")
+    name = symbol(rest.partition("@")[2])
+    direct = kind in ("", "tail ", "musttail ", "notail ") and f"@{name}(" in rest
+    return name if name and direct else None
+
+
+def location(line):
+    """The metadata number of a line's ``!dbg`` location, else None."""
+    number = symbol(line.partition("!dbg !")[2])
+    return int(number) if number else None
+
+
+def positions(text):
+    """``{metadata number: (line, column)}`` of the module's ``DILocation`` nodes."""
+    out = {}
+    for line in text.split("\n"):
+        number, found, rest = line.partition(" = !DILocation(line: ")
+        row, both, rest = rest.partition(", column: ")
+        if found and both:
+            out[int(number.removeprefix("!"))] = int(row), int(symbol(rest))
+    return out
+
+
 def types(text):
     """``{name: body}`` of the module's named types (``%struct.voice = type { i8, i8 }``)."""
-    return dict(NAMED.findall(text))
+    rows = (line.partition(" = type ") for line in text.split("\n") if line[:1] == "%")
+    return {name: body for name, found, body in rows if found}
 
 
 def _fields(ty, named=None):
@@ -84,16 +125,21 @@ def offset(ty, idx, named=None):
     return off
 
 
+def _unflagged(text):
+    """The operands that follow ``getelementptr`` and its flags."""
+    while text.startswith(("inbounds ", "nuw ", "nusw ")):
+        text = text.partition(" ")[2]
+    return text
+
+
 def source_type(gep):
     """The source element type of a ``getelementptr`` instruction's or expression's text."""
-    return split_type(
-        re.split(r"getelementptr (?:inbounds |nuw |nusw )*\(?", gep, maxsplit=1)[1]
-    )[0]
+    return split_type(_unflagged(gep.partition(GEP)[2]).removeprefix("("))[0]
 
 
 def _gep(text):
     """Source type, untyped base pointer and trailing getelementptr operands."""
-    ty, address, *indices = operands(text)
+    ty, address, *indices = operands(_unflagged(text))
     return ty, split_type(address)[1], indices
 
 
@@ -101,16 +147,15 @@ def pointer(text, named=None):
     """``(global, byte offset or None)`` of a pointer operand's text; None for a value; named
     types by their bodies in ``named``."""
     text = text.strip()
-    m = re.fullmatch(r"getelementptr (?:inbounds |nuw |nusw )*\((.*)\)", text)
-    if not m:
-        m = re.fullmatch(r"@([\w.]+)", text)
-        return (m.group(1), 0) if m else None
-    ty, address, indices = _gep(m.group(1))
+    if not text.startswith(GEP):
+        name = symbol(text[1:])
+        return (name, 0) if name and text == f"@{name}" else None
+    ty, address, indices = _gep(_unflagged(text.removeprefix(GEP))[1:-1])
     base = pointer(address, named)
     if base is None or base[1] is None or not indices:
         return base
     idx = [split_type(operand)[1] for operand in indices]
-    if not all(re.fullmatch(r"-?\d+", i) for i in idx):
+    if not all(i.removeprefix("-").isdecimal() for i in idx):
         return base[0], None
     return base[0], base[1] + offset(ty, [int(i) for i in idx], named)
 
@@ -149,13 +194,16 @@ def compile_object(text, path):
 
 def globals_of(text):
     """``{name: byte size}`` of the module's defined global variables."""
-    named = types(text)
-    return {
-        m.group(1): size(split_type(m.group(2))[0], named)
-        for m in re.finditer(
-            r"^@([\w.]+) = (?:[\w()]+ )*?(?:global|constant) (.*)$", text, re.M
-        )
-    }
+    named, out = types(text), {}
+    for line in text.split("\n"):
+        name = symbol(line[1:])
+        if name and line.startswith(f"@{name} = "):
+            word, _, rest = line.partition(" = ")[2].partition(" ")
+            while rest and word not in ("global", "constant"):
+                word, _, rest = rest.partition(" ")
+            if rest:
+                out[name] = size(split_type(rest)[0], named)
+    return out
 
 
 def shadow(table, part):
@@ -174,9 +222,7 @@ def instrument(  # pylint: disable=too-many-arguments,too-many-positional-argume
     A read of an element of a table of pointers ``tables`` (``{global: [bytes per element]
     per part]}``) reads its parts' bytes, arrays :func:`shadow` names.
     """
-    lines, locs = text.split("\n"), {
-        int(a): (int(b), int(c)) for a, b, c in LOC.findall(text)
-    }
+    lines, locs = text.split("\n"), positions(text)
     sizes, sites, out, named = globals_of(text), [], [], types(text)
     tables = tables or {}
     sizes.update(
@@ -191,8 +237,8 @@ def instrument(  # pylint: disable=too-many-arguments,too-many-positional-argume
         return bases.get(ptr) if ptr.startswith("%") else pointer(ptr, named)
 
     def loc(line):
-        m = DBG.search(line)
-        return (fn, *(locs[int(m.group(1))] if m else (0, 0)))
+        number = location(line)
+        return (fn, *((0, 0) if number is None else locs[number]))
 
     def site(line):
         sites.append((*loc(line), kinds.get(loc(line), "table")))
@@ -211,23 +257,27 @@ def instrument(  # pylint: disable=too-many-arguments,too-many-positional-argume
         return b is None or (b != LOCAL and b[0] in regions)
 
     for line in lines:
-        d = DEFINE.match(line)
+        d = defined(line)
         if d:
-            fn, bases = d.group(1), {}
-            arg = (re.findall(r"%[\w.]+", d.group(2)) or [None])[0]
-        m = GEP.match(line)
-        if m:
-            b = LOCAL if m.group(2) == "alloca" else base(_gep(m.group(3))[1])
-            bases[m.group(1)] = b if b in (None, LOCAL) else (b[0], None)
-        ld, st, call = LOAD.match(line), STORE.match(line), CALL.match(line)
-        if outputs is not None and call and call.group(1) == "io_write":
+            fn, bases = d[0], {}
+            arg = "%" + symbol(d[1].partition("%")[2])
+        value, ins = assigned(line)
+        if ins.startswith("alloca"):
+            bases[value] = LOCAL
+        elif ins.startswith(GEP):
+            b = base(_gep(ins.removeprefix(GEP))[1])
+            bases[value] = b if b in (None, LOCAL) else (b[0], None)
+        call = callee(ins)
+        if outputs is not None and call == "io_write":
             out.append(f"  store i32 {len(outputs)}, ptr @cgen_output, align 4")
             outputs.append(loc(line))
-        if st and base(st.group(2)) != LOCAL:
-            out.append(f"  call void @cgen_st(ptr {st.group(2)}, i8 {st.group(1)})")
-        if call and call.group(1) in helpers and fn not in helpers:
+        if ins.startswith("store i8 "):
+            stored, ptr = (split_type(x)[1] for x in operands(ins[len("store ") :])[:2])
+            if base(ptr) != LOCAL:
+                out.append(f"  call void @cgen_st(ptr {ptr}, i8 {stored})")
+        if call in helpers and fn not in helpers:
             out.append(f"  store i32 {site(line)}, ptr @cgen_site, align 4")
-        if fn in copies and re.match(r"\s*ret\b", line):
+        if fn in copies and ins.startswith("ret "):
             out.append("  store i8 %cg.old, ptr @cgen_copy, align 1")
         out.append(line)
         if d and fn in copies:
@@ -240,21 +290,24 @@ def instrument(  # pylint: disable=too-many-arguments,too-many-positional-argume
                 f"  %cg.copy = add i8 {arg}, 1",
                 "  store i8 %cg.copy, ptr @cgen_copy, align 1",
             ]
-            if re.match(r"[\w.]+:", line):
+            if line.startswith(f"{symbol(line) or ' '}:"):
                 out += enter
             else:
                 out[-1:-1] = enter
-        if ld and held(ld.group(2)):
-            s = at(line)
-            out.append(
-                f"  call void @cgen_ld(i32 {s}, ptr {ld.group(2)}, i8 {ld.group(1)})"
-            )
-        lp = LOADPTR.match(line)
-        b = base(lp.group(2)) if lp else None
+        if not ins.startswith(("load i8, ", "load ptr, ")):
+            continue
+        ptr = split_type(operands(ins)[1])[1]
+        if ins.startswith("load i8, "):
+            if held(ptr):
+                out.append(
+                    f"  call void @cgen_ld(i32 {at(line)}, ptr {ptr}, i8 {value})"
+                )
+            continue
+        b = base(ptr)
         if b not in (None, LOCAL) and b[0] in tables:
             s, v = at(line), f"%cg.p{len(out)}"
             out += [
-                f"  {v}.a = ptrtoint ptr {lp.group(2)} to i64",
+                f"  {v}.a = ptrtoint ptr {ptr} to i64",
                 f"  {v}.d = sub i64 {v}.a, ptrtoint (ptr @{b[0]} to i64)",
                 f"  {v}.k = udiv i64 {v}.d, {SIZE['ptr']}",
             ]

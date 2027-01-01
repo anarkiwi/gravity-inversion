@@ -5,7 +5,6 @@ detector finds exactly the sites of a small synthetic lift."""
 from collections import Counter
 import ctypes
 import json
-import re
 
 import pytest
 from deity_informant.cgen import harness
@@ -988,7 +987,7 @@ def test_migration_residue_limits():
 
     def overlap_bytes(manifest, kind):
         return sum(
-            int(re.search(r"\((\d+) B\)", detail)[1])
+            int(detail.partition(" B)")[0].rpartition("(")[2])
             for group in manifest["sites"].values()
             for _, detail in group.get(kind, ())
         )

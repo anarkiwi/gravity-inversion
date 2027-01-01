@@ -9,7 +9,6 @@
 import argparse
 import json
 import pathlib
-import re
 import sys
 
 from deity_informant_memory.extents import Declared, label as site_label
@@ -36,13 +35,25 @@ def truth_path(tune):
     return ROOT / "tunes" / tune / "tables.json"
 
 
+def _word(text):
+    """Whether ``text`` is an ACME name."""
+    return text.replace("_", "0").isalnum()
+
+
+def _assignment(line):
+    """``(name, value)`` of an ACME ``name = value`` line, else None."""
+    name, equals, value = line.partition("=")
+    name, value = name.strip(), value.strip()
+    return (name, value) if equals and value and _word(name) else None
+
+
 def acme_labels(path):
     """``{name: address}`` of an ACME ``-l`` label file."""
     out = {}
     for line in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
-        m = re.match(r"\s*(\w+)\s*=\s*\$([0-9a-fA-F]+)", line)
-        if m:
-            out[m[1]] = int(m[2], 16)
+        name, value = _assignment(line) or ("", "")
+        if value.startswith("$"):
+            out[name] = int(value.split()[0][1:], 16)
     return out
 
 
@@ -50,16 +61,17 @@ def _eval(expr, labels):
     """The value of an ACME expression of numbers, names, ``|``, ``&``, ``+`` and ``-``."""
 
     def atom(t):
-        t = t.strip()
         if t.startswith("$"):
             return int(t[1:], 16)
         if t.startswith("%"):
             return int(t[1:], 2)
         return int(t) if t.isdigit() else labels[t]
 
-    parts = re.split(r"([|&+-])", expr)
-    v = atom(parts[0])
-    for op, t in zip(parts[1::2], parts[2::2]):
+    for op in "|&+-":
+        expr = expr.replace(op, f" {op} ")
+    first, *rest = expr.split()
+    v = atom(first)
+    for op, t in zip(rest[::2], rest[1::2], strict=True):
         w = atom(t)
         v = {"|": v | w, "&": v & w, "+": v + w, "-": v - w}[op]
     return v
@@ -90,27 +102,28 @@ def _source(lines):
     consts, macros, out, i = {}, {}, [], 0
     while i < len(lines):
         line = lines[i].split(";")[0].rstrip()
-        m = re.match(r"!macro\s+(\w+)\s+(.*?)\s*\{", line.strip())
-        if m:
+        label, plus, call = (part.strip() for part in line.partition("+"))
+        name, *args = call.split(None, 1)[:2] or [""]
+        if line.split()[:1] == ["!macro"]:
+            _, name, params = line.split(None, 2)
             body = []
             i += 1
             while lines[i].strip() != "}":
                 body.append(lines[i].split(";")[0])
                 i += 1
-            macros[m[1]] = ([a.strip() for a in m[2].split(",")], body)
-        elif (m := re.match(r"(\w+)?\s*\+(\w+)\s+(.*)$", line.strip())) and m[
-            2
-        ] in macros:
-            params, body = macros[m[2]]
-            args = [a.strip() for a in m[3].split(",")]
+            params = params.partition("{")[0].split(",")
+            macros[name] = ([a.strip() for a in params], body)
+        elif plus and args and name in macros and (not label or _word(label)):
+            params, body = macros[name]
+            args = [a.strip() for a in args[0].split(",")]
             for j, b in enumerate(body):
                 for p, a in zip(params, args):
                     b = b.replace(p, a)
-                out.append(((m[1] or "") if j == 0 else "") + " " + b.strip())
+                out.append((label if j == 0 else "") + " " + b.strip())
         else:
-            m = re.match(r"(\w+)\s*=\s*([^*].*)$", line.strip())
-            if m:
-                consts[m[1]] = m[2].strip()
+            name, value = _assignment(line) or ("", "*")
+            if not value.startswith("*"):
+                consts[name] = value
             out.append(line)
         i += 1
     return out, consts
@@ -133,10 +146,20 @@ def acme_data(asm, labels, first):
     every label's address is checked against ``labels``."""
     lines, consts = _source(pathlib.Path(asm).read_text(encoding="utf-8").splitlines())
     syms = _symbols(labels, consts)
+    assigned = map(_assignment, lines)
     start = next(
-        i for i, l in enumerate(lines) if re.match(rf"{first}\s*=\s*\*", l.strip())
+        i for i, a in enumerate(assigned) if a and (a[0], a[1][0]) == (first, "*")
     )
     return _scan(lines[start:], labels, syms, labels[first])
+
+
+def _data(line):
+    """``(label, directive, arguments)`` of a data line, else None."""
+    label, _, rest = line.partition("!")
+    label = label.strip()
+    directive, *args = rest.split(None, 1) or [""]
+    known = directive in ("h", "by", "wo") and args and (not label or _word(label))
+    return (label, f"!{directive}", args[0]) if known else None
 
 
 def _scan(lines, labels, syms, pc):
@@ -144,22 +167,24 @@ def _scan(lines, labels, syms, pc):
     els, views, pending = [], {}, []
     for raw in lines:
         line = raw.split(";")[0].strip()
-        m = re.match(r"(\w+)\s*=\s*\*\s*(?:\+\s*(\d+))?$", line)
-        if m:
-            views[m[1]] = (pc + int(m[2] or 0), int(m[2] or 0))
+        view, value = _assignment(line) or ("", "")
+        if value.startswith("*"):
+            past = int(value[1:].strip().removeprefix("+") or 0)
+            views[view] = (pc + past, past)
             continue
-        m = re.match(r"(\w+)?\s*(!h|!by|!wo)\s+(.*)$", line)
-        if not m:
+        data = _data(line)
+        if not data:
             if line in labels:
                 pending.append(line)
             continue
-        names, pending = pending + ([m[1]] if m[1] else []), []
+        names, pending = pending + [data[0]] * bool(data[0]), []
         for n in names:
             if labels[n] != pc:
                 raise ValueError(f"{n} at ${pc:04X}, label file ${labels[n]:04X}")
-        size, vals = _directive(m[2], m[3], syms)
-        for j, (v, role, target) in enumerate(vals):
-            els.append((pc, size, role, target, names if j == 0 else [], v))
+        size, vals = _directive(*data[1:], syms)
+        for v, role, target in vals:
+            els.append((pc, size, role, target, names, v))
+            names = []
             pc += size
     return els, views
 

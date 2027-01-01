@@ -7,7 +7,6 @@ the hand C's form and why; `check` validates it statically and reports jennings'
 import argparse
 import json
 import pathlib
-import re
 
 import numpy as np
 from deity_informant_evidence.coverage import EXEC
@@ -16,6 +15,7 @@ from deity_informant_6502.isa import OPCODES
 from pysidtracker.image import SidImage
 
 from jennings_handler.playcoverage import listing
+from sidlifter.csyntax import HEX
 from sidlifter.playmap import coverage
 
 #: The opcode of each ``(mnemonic, mode)``: the lowest of deity_informant_6502's that has it.
@@ -26,11 +26,10 @@ for _op, _form in sorted(OPCODES.items()):
 JSR = OPCODE["JSR", "abs"]
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ADDRESS = re.compile(r"\$[0-9A-Fa-f]{4}")
 
 
 def _conv(v):
-    if isinstance(v, str) and ADDRESS.fullmatch(v):
+    if isinstance(v, str) and len(v) == 5 and v[0] == "$" and HEX.issuperset(v[1:]):
         return int(v[1:], 16)
     if isinstance(v, list):
         return [_conv(x) for x in v]

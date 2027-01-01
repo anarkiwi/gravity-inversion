@@ -9,7 +9,6 @@ import concurrent.futures
 import json
 import multiprocessing
 import pathlib
-import re
 import subprocess
 import sys
 import tomllib
@@ -24,6 +23,7 @@ from sidlifter import (
     transliterate,
 )
 from sidlifter.constructs import ROOT, load
+from sidlifter.prgsize import makevar
 
 OUT = ROOT / "out" / "tablecompare"
 MODES = ("detected", "oracle", "none")
@@ -62,8 +62,6 @@ ROWS = (
     ("status-call", "status-call"),
     ("prg", "PRG bytes"),
 )
-#: A tune Makefile's own C flags (common.mk ``CFLAGS_TUNE``).
-CFLAGS_TUNE = re.compile(r"^CFLAGS_TUNE\s*:?=(.*)$", re.M)
 #: common.mk's C flags beside sidlifter/c64/mos.cfg's, which `transliterate.compile_prg` passes.
 WARNINGS = ("-Wall", "-Wextra", "-Werror")
 
@@ -99,8 +97,8 @@ def readability(psid, tables, out, name):
 
 def cflags_tune(tune):
     """The C flags `tune`'s Makefile adds to common.mk's (``CFLAGS_TUNE``)."""
-    m = CFLAGS_TUNE.search((ROOT / "tunes" / tune / "Makefile").read_text("utf-8"))
-    return tuple(m[1].split()) if m else ()
+    makefile = (ROOT / "tunes" / tune / "Makefile").read_text("utf-8")
+    return tuple(makevar(makefile, "CFLAGS_TUNE").split())
 
 
 def prg_bytes(tune, lift):

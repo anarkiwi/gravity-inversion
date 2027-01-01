@@ -6,7 +6,6 @@ and :func:`tables` spells them as :class:`Table`.
 
 import dataclasses
 import functools
-import re
 import sys
 
 from deity_informant_6502.isa import OPCODES
@@ -15,6 +14,7 @@ from pysidtracker.errors import SidError
 from pysidtracker.formats import find_format
 
 from sidlifter import tablesources
+from sidlifter.csyntax import slug
 
 # pylint: disable=import-outside-toplevel
 
@@ -111,7 +111,7 @@ def _labelled(labels, code, mem, channels=3):
         at = labels[name]
         if name.startswith("mt_chn"):
             yield _state(name, at, channels, tablesources.GT2_GROUP)
-        elif re.search("tbl(lo|hi)?$", name):
+        elif name.endswith(("tbl", "tbllo", "tblhi")):
             yield tablesources.region(name, at, end - at)
         elif OPCODES[mem[at]][1] == "imm":
             yield _state(name, at + 1)
@@ -209,7 +209,7 @@ FORMATS = {
 def _spelled(label, names):
     """A reader's `label` as a C name."""
     text = label.removeprefix("mt_").removesuffix(" bodies")
-    return names.get(text) or re.sub(r"\W+", "_", text).lower()
+    return names.get(text) or slug(text).lower()
 
 
 def _parts(region):

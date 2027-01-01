@@ -4,7 +4,6 @@ against their originals, and the five tunes against their hand C's reads of the 
 
 import json
 import pathlib
-import re
 
 import numpy as np
 import pytest
@@ -375,7 +374,8 @@ def test_pointer_table(tmp_path):
 def _fuzz(style, seed, seq=None):
     """``(psid, [(address, label)])`` of a fuzz player, labels sorted, their digits dropped."""
     psid, symbols = assemble(fuzzplayer.player(style, seed, seq=seq))
-    return psid, sorted((a, re.sub(r"\d", "", k)) for k, a in symbols.items())
+    digits = str.maketrans("", "", "0123456789")
+    return psid, sorted((a, k.translate(digits)) for k, a in symbols.items())
 
 
 FUZZ_FRAMES = 200

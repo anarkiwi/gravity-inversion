@@ -13,7 +13,6 @@ import ctypes
 import json
 import os
 import pathlib
-import re
 import subprocess
 import sys
 import tempfile
@@ -228,9 +227,14 @@ def unfold(h_text):
 
 def visible_bytes(text):
     """Make named scalar bytes observable at -O0 without shifting source locations."""
-    return re.sub(
-        r"^(extern )?const(?= uint8_t \w+\s*[=;])", r"\g<1>     ", text, flags=re.M
-    )
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        extern = "extern " if line.startswith("extern ") else ""
+        declared = line.removeprefix(extern + "const uint8_t ")
+        name = declared.replace("=", ";").partition(";")
+        if declared != line and name[1] and name[0].rstrip().isidentifier():
+            lines[i] = extern + " " * len("const") + line[len(extern + "const") :]
+    return "\n".join(lines)
 
 
 def unfolded(c_path, out, *, view=None):

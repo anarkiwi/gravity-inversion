@@ -3,11 +3,10 @@
 """SID display names from register consumers across play calls."""
 
 from collections import defaultdict
-import re
 from pycparser import c_ast as c
 
 from c_clearly import legible
-from c_clearly.c import query as q
+from c_clearly.c import lexemes, query as q
 from c_clearly.c.flow import parameters
 from sidlifter.sidanalysis import sidtaint
 
@@ -116,7 +115,7 @@ def preview(unit):
 
 def render(unit, spans, suggestions):
     """Substitute only whole identifiers with a consistent spelling."""
-    taken = set(re.findall(rb"\b\w+\b", unit.c.text))
+    taken = set(lexemes.tokens(unit.c.text))
     edits = {}
     rows = []
     for ref, row in suggestions:

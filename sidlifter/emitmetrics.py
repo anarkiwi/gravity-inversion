@@ -1,27 +1,43 @@
 """Instruction evidence for quality reports, from the actual C and emitter line maps."""
 
-import re
-
 import networkx as nx
+from llvm_irbridge.ir import quoted
 from tree_sitter import Query, QueryCursor
 
-from sidlifter.csyntax import C, PARSER, field, text
+from sidlifter.csyntax import C, HEX, PARSER, field, text
 
 _FUNCTIONS = Query(C, "(function_definition) @fn")
 _CONTROL = Query(
     C, "(goto_statement) @goto (labeled_statement) @label (switch_statement) @switch"
 )
-_PC = re.compile(r'"(0x[0-9a-fA-F]+)"')
 
 
-_LOCATION = re.compile(r'"(?:[^"\\]|\\.)*"|[()]| at ')
+def pc_of(name):
+    """The address a location named ``0x1234`` gives, else None."""
+    digits = name.removeprefix("0x")
+    return (
+        int(digits, 16) if digits not in ("", name) and HEX.issuperset(digits) else None
+    )
+
+
+def _marks(location):
+    """Yield a location's quoted names, parentheses and each ``at`` of a callsite."""
+    at = 0
+    while at < len(location):
+        name = location.find('"', at)
+        name = len(location) if name < 0 else name
+        code = location[at:name].replace("(", " ( ").replace(")", " ) ")
+        yield from (word for word in code.split() if word in ("(", ")", "at"))
+        if name == len(location):
+            return
+        at = quoted(location, name)
+        yield location[name:at]
 
 
 def _instruction_sites(location):
     """Read fused instructions, skipping each callsite's caller subtree."""
     depth, skip = 0, None
-    for match in _LOCATION.finditer(location):
-        token = match[0]
+    for token in _marks(location):
         if token == "(":
             depth += 1
         elif token == ")":
@@ -29,10 +45,10 @@ def _instruction_sites(location):
                 skip = None
             depth -= 1
         elif skip is None:
-            if token == " at ":
+            if token == "at":
                 skip = depth
-            elif pc := _PC.fullmatch(token):
-                yield int(pc[1], 16)
+            elif (pc := pc_of(token[1:-1])) is not None:
+                yield pc
 
 
 def origins(mapping):

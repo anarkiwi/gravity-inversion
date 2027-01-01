@@ -8,7 +8,6 @@ answered, 1 where `--expect` names another origin than the chain ends in, 2 on b
 import argparse
 import json
 import pathlib
-import re
 import sys
 from collections import defaultdict
 from functools import cached_property
@@ -26,7 +25,7 @@ from sidlifter.stages import Bad
 #: The origin kinds of a fact, strongest first: the chain ends in the first one found.
 KINDS = ("song", "synthetic", "none")
 #: A query: an optional form, then a number or a C name.
-QUERY = re.compile(r"(?:(addr|stride|end|pc|line|fold|name):)?(.+)")
+FORMS = ("addr", "stride", "end", "pc", "line", "fold", "name")
 #: The facts of a group printed as text; ``--json`` holds them all.
 SHOWN = 12
 #: The synthetic runs of one fact printed as text.
@@ -79,7 +78,9 @@ def parse(query):
         return "_load", pair
     if query.startswith("range:"):
         return "_span", bounds(query)
-    form, rest = QUERY.fullmatch(query).groups()
+    form, _, rest = query.partition(":")
+    if form not in FORMS or not rest:
+        form, rest = None, query
     n = number(rest)
     if form is None:
         return ("addr", n) if n is not None else ("name", rest)

@@ -1,6 +1,6 @@
 """Expand the accessor spellings of archived generated C for source metrics."""
 
-import re
+import string
 from pycparser.c_lexer import CLexer
 
 READ, WRITE, NEXT, DATA, ROW = "word", "word_set", "word_at", "data_at", "row_at"
@@ -41,7 +41,18 @@ def spelled(name, low, high, index, value=None):
     return f"{low}[{index}] = {value}; {high}[{index}] = {value} >> 8"
 
 
-FIELD = re.compile(r"\s*->\s*f([0-9A-F]{2,})")
+def _field(text, at):
+    """``(offset, end)`` of the ``->f1A`` that follows ``at``, else None."""
+    for mark in ("->", "f"):
+        while text[at : at + 1].isspace():
+            at += 1
+        if not text.startswith(mark, at):
+            return None
+        at += len(mark)
+    end = at
+    while text[end : end + 1] and text[end] in string.digits + "ABCDEF":
+        end += 1
+    return (int(text[at:end], 16), end) if end - at > 1 else None
 
 
 def bytewise(text, info):
@@ -50,10 +61,10 @@ def bytewise(text, info):
     for start, end, name, args in _calls(text, MACROS.keys() | rows.keys()):
         rest = [bytewise(arg, info) for arg in args[name not in rows :]]
         if name in rows or name == ROW:
-            part = FIELD.match(text, end)
+            part = _field(text, end)
             if not part:
                 raise ValueError(f"row {name} without a byte field")
-            offset, end = int(part[1], 16), part.end()
+            offset, end = part
             offset += rows[name]["offset"] if name in rows else 0
             rest = [f"{offset} + ({x})" if offset else x for x in rest]
         if name in rows:

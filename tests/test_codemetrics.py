@@ -82,7 +82,7 @@ def test_inline_markers_dropped():
     """A marker printed inside a statement goes; one on its own line stays."""
     text = '#line 7 "6502"\n  __attribute__((fallthrough)) #line 7 "6502";\n'
     want = '#line 7 "6502"\n  __attribute__((fallthrough));\n'
-    assert owners.INLINE_MARK.sub("", text) == want
+    assert owners.unmarked(text) == want
 
 
 def test_lift_per_class():

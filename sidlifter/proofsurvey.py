@@ -15,12 +15,13 @@ import multiprocessing
 import os
 import pathlib
 import queue
-import re
+import string
 import resource
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
+from deity_informant.words import words
 from deity_informant_evidence import components as C
 from deity_informant_evidence import runfacts
 from pypsid import SidFormatError, parse_sid_header
@@ -384,13 +385,24 @@ def io_loads(ran, calls):
 
 def generic(text):
     """`text` with its addresses and numbers as ``#``: a reason shared across tunes."""
-    return re.sub(r"\$[0-9A-Fa-f]+|\b\d+\b", "#", text)
+    out = []
+    for word in words(text):
+        digits = word.lstrip(string.hexdigits)
+        if out and out[-1].endswith("$") and digits != word:
+            out[-1] = out[-1][:-1]
+            word = "#" + digits
+        out.append("#" if word.isdecimal() else word)
+    return "".join(out)
 
 
 def refused(message):
     """The reason of an ``Unproven`` `message`, without the entry it names first."""
-    text = re.sub(r"^entry \$[0-9A-Fa-f]{4}:? (is not certified: )?", "", message)
-    if "not its RTS" in text or re.match(r"call \d+ ends ", text):
+    text = message
+    entry, more, rest = message.removeprefix("entry ").partition(" ")
+    if more and message.startswith("entry $") and len(entry.removesuffix(":")) == 5:
+        text = rest.removeprefix("is not certified: ")
+    call = text.split(" ", 3)
+    if "not its RTS" in text or (call[0], *call[2:3]) == ("call", "ends"):
         return "a call does not return"
     return text.split(":", 1)[0]
 
