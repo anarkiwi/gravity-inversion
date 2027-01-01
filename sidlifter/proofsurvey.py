@@ -26,6 +26,7 @@ from deity_informant_evidence import runfacts
 from pypsid import SidFormatError, parse_sid_header
 from pysidtracker.errors import SidError
 from pysidtracker.playspec.outproof import THREAD_VARS
+from retrochipmap import c64
 from tqdm import tqdm
 
 from sidlifter import (
@@ -47,7 +48,7 @@ AFTER = ("ledger",)
 #: The play calls the play stage runs from each song state.
 PLAY_CALLS = 1000
 #: The CPU cycles of a PAL and an NTSC frame.
-FRAME = {False: 19656, True: 17095}
+FRAME = {False: c64.PAL.cycles_per_frame, True: c64.NTSC.cycles_per_frame}
 #: The vectors an init may point at its own interrupt handler.
 VECTORS = (0x0314, 0x0318, 0xFFFA, 0xFFFE)
 #: The bytes of a header read for the index.

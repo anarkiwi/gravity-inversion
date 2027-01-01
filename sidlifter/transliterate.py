@@ -42,7 +42,7 @@ from sidlifter.c64host.cgen import (
     place_state,
     trap_source,
 )
-from sidlifter.c64host.devices import MODEL
+from sidlifter.c64host import MODEL
 from sidlifter.answers import io_mapped
 from sidlifter.sidtrace import (
     MAX_CYCLES,

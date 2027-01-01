@@ -411,7 +411,7 @@ def tune_layout(tune):
     # pylint: disable=import-outside-toplevel
     from deity_informant import cgen
     from sidlifter.c64host.cgen import ENTRIES, SENSITIVE
-    from sidlifter.c64host.devices import MODEL
+    from sidlifter.c64host import MODEL
 
     from sidlifter import transliterate
     from sidlifter.sidtrace import boot_ram, default_song, psid_parts

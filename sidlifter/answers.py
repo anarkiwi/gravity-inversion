@@ -2,7 +2,7 @@
 
 A read of a device answers by the time it is made at, which a translation does not keep. For
 a comparison both sides read through :class:`Answers`: a byte the C64's device model
-(:data:`c64host.devices.MODEL`) lets the register hold after the writes made to it, drawn
+(:data:`c64host.MODEL`) lets the register hold after the writes made to it, drawn
 by the seed, the call, the register and the SID accesses the call made before it. The reads of
 :data:`ORDERED` are accesses too, compared in order with the writes: players alike up to a read
 of one get the same answer there.
@@ -10,10 +10,10 @@ of one get the same answer there.
 
 import zlib
 
-from deity_informant.devices import State
+from retrochipmap import State
 from vagrant_moses import memmap as mm
 
-from sidlifter.c64host.devices import MODEL
+from sidlifter.c64host import MODEL
 
 
 def io_mapped(ddr, port):

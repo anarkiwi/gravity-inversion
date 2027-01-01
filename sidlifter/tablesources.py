@@ -9,6 +9,7 @@ import os
 import pathlib
 import sys
 
+from retrochipmap import c64
 from tqdm import tqdm
 
 from sidlifter.constructs import OPCODE, ROOT
@@ -631,7 +632,6 @@ FOLLIN_NOTES = (0x6D35, 0x6D96, 97)
 FOLLIN_FX = (0x6DF7, 0x6E0D, 22)
 FOLLIN_FX_PATCH = (0x622E, 0x6231, 3)
 FOLLIN_VOICES = (0, 2, 4)
-NTSC_CLOCK = 1022727
 STOPS = ("JMP", "RTS", "RTI")
 LDA_IMM, LDA_ABSX = OPCODE["LDA", "imm"], OPCODE["LDA", "absx"]
 STA_ABSX = OPCODE["STA", "absx"]
@@ -677,7 +677,7 @@ def _idiom(mem, lo, hi):
 
 def equal_tempered(n):
     """The SID frequency word of note ``n`` from C0: A4 = 440 Hz on the NTSC clock."""
-    return min(0xFFFF, int(440 * 2 ** ((n - 57) / 12) * (1 << 24) / NTSC_CLOCK))
+    return min(0xFFFF, int(440 * 2 ** ((n - 57) / 12) * (1 << 24) / c64.NTSC.clock_hz))
 
 
 def _follin_jumps(mem, bad):

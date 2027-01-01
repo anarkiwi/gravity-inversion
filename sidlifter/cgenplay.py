@@ -14,7 +14,7 @@ from deity_informant.cgen import Translation, harness
 from deity_informant.cgen.__main__ import addr_range
 from pysidtracker.image import SidImage
 from vagrant_moses.memmap import VOLATILE
-from sidlifter.c64host.devices import MODEL
+from sidlifter.c64host import MODEL
 
 
 def program(data):

@@ -1,5 +1,5 @@
-"""c64host.devices, the C64's deity-informant device model: every read the emulated
-machine makes lies in the model's set for the state the program's writes leave."""
+"""c64host.MODEL, the C64's device model: every read the emulated machine makes lies in the
+model's set for the state the program's writes leave."""
 
 import random
 
@@ -7,11 +7,13 @@ import pytest
 
 # pylint: disable=wrong-import-position
 from deity_informant import NATIVE, wholeprog
-from deity_informant import devices as D
 from deity_informant.smc.asm import assemble
+from retrochipmap import State
+from retrochipmap.reads import ALL
 
-from vagrant_moses import machine as vm, regnames
-from sidlifter.c64host import devices as C
+from vagrant_moses import machine as vm
+from vagrant_moses import memmap as mm
+from sidlifter.c64host import MODEL
 from sidlifter.c64host import host as c64
 
 needs_machine = pytest.mark.skipif(not vm.NATIVE, reason="needs the native machine")
@@ -24,27 +26,41 @@ SID_CTRL = [
     w | t for w in (0x10, 0x20, 0x40, 0x80, 0x30, 0x00) for t in (0, 0x08, 0x04, 0x0C)
 ]
 WRITES = (
-    [(C.SID + r, None) for r in (0x0E, 0x0F, 0x10, 0x11)]
-    + [(C.SID + 0x12, SID_CTRL), (C.SID + 0x32, SID_CTRL), (C.SID + 0x2E, None)]
-    + [(C.VIC + r, None) for r in range(0x2F) if r not in (0x19, 0x1E, 0x1F)]
+    [(mm.SID_BASE + r, None) for r in (0x0E, 0x0F, 0x10, 0x11)]
     + [
-        (C.VIC + 0x15, [0, 0xFF]),
-        (C.VIC + 0x11, [0x1B, 0x0B, 0x9B]),
-        (C.VIC + 0x1A, [0, 1]),
+        (mm.SID_BASE + 0x12, SID_CTRL),
+        (mm.SID_BASE + 0x32, SID_CTRL),
+        (mm.SID_BASE + 0x2E, None),
     ]
-    + [(C.CIA1 + r, None) for r in (2, 3, 4, 5, 6, 7)]
+    + [(mm.VIC_BASE + r, None) for r in range(0x2F) if r not in (0x19, 0x1E, 0x1F)]
     + [
-        (C.CIA1 + 0x0E, [0x01, 0x11, 0x09, 0x21, 0]),
-        (C.CIA1 + 0x0F, [0x01, 0x11, 0x41, 0]),
+        (mm.VIC_BASE + 0x15, [0, 0xFF]),
+        (mm.VIC_BASE + 0x11, [0x1B, 0x0B, 0x9B]),
+        (mm.VIC_BASE + 0x1A, [0, 1]),
     ]
-    + [(C.CIA1 + 0x0D, [0x7F, 0x81, 0x01, 0x82]), (C.CIA2 + 0x0D, [0x7F, 0x01])]
-    + [(C.CIA2 + r, None) for r in (2, 3, 0x0E, 0x0F)]
-    + [(C.COLOUR + r, None) for r in (0, 1, 0x3E7)]
+    + [(mm.CIA1_BASE + r, None) for r in (2, 3, 4, 5, 6, 7)]
+    + [
+        (mm.CIA1_BASE + 0x0E, [0x01, 0x11, 0x09, 0x21, 0]),
+        (mm.CIA1_BASE + 0x0F, [0x01, 0x11, 0x41, 0]),
+    ]
+    + [
+        (mm.CIA1_BASE + 0x0D, [0x7F, 0x81, 0x01, 0x82]),
+        (mm.CIA2_BASE + 0x0D, [0x7F, 0x01]),
+    ]
+    + [(mm.CIA2_BASE + r, None) for r in (2, 3, 0x0E, 0x0F)]
+    + [(mm.COLOUR_RAM + r, None) for r in (0, 1, 0x3E7)]
     + [(0x00, None), (0x01, [0x35, 0x36, 0x37, 0x07, 0x05])]
 )
 READS = sorted(
-    set(C.MODEL.described([(0xD000, 0xD800), (0xDC00, 0xDE00)])) - {C.CIA2 + 0x01}
-    | {C.SID + 0x1B, C.SID + 0x3B, 0x00, 0x01, C.COLOUR, C.COLOUR + 1}
+    set(MODEL.addresses([(0xD000, 0xD800), (0xDC00, 0xDE00)])) - {mm.CIA2_BASE + 0x01}
+    | {
+        mm.SID_BASE + 0x1B,
+        mm.SID_BASE + 0x3B,
+        0x00,
+        0x01,
+        mm.COLOUR_RAM,
+        mm.COLOUR_RAM + 1,
+    }
 )
 
 
@@ -96,7 +112,7 @@ def test_emulated_reads_lie_in_the_models_sets(model, ntsc):
     for _ in range(60):
         code, ops, cycles = program(rng, 40)
         ram = run(code, cycles, model, ntsc)
-        st = D.State(C.MODEL)
+        st = State(MODEL)
         for write, addr, v, at in ops:
             if write:
                 st.write(addr, v, at)
@@ -155,7 +171,7 @@ def test_released_oscillator_reads_lie_in_the_models_sets(model):
     for _ in range(300):
         code, ops, cycles = voice3(rng)
         ram = run(code, cycles, model, rng.random() < 0.5)
-        st = D.State(C.MODEL)
+        st = State(MODEL)
         for write, addr, v, at in ops:
             if write:
                 st.write(addr, v, at)
@@ -171,7 +187,7 @@ def test_released_sawtooth_reads_a_few_values_either_model():
     """Voice 3's sawtooth released from the test bit at full frequency reads a few values,
     the 6581's and the 8580's both among them; with time unknown it reads any."""
     for model, want in (("6581", 3), ("8580", 2)):
-        st = D.State(C.MODEL)
+        st = State(MODEL)
         code = [0x78]
         for addr, v in ((0xD40E, 0xFF), (0xD40F, 0xFF), (0xD412, 0xFF), (0xD412, 0x20)):
             code += [0xA9, v, 0x8D, addr & 0xFF, addr >> 8]
@@ -184,68 +200,7 @@ def test_released_sawtooth_reads_a_few_values_either_model():
         got = st.read(0xD41B, 2 + 6 * 4 + 3)
         assert want in got and 2 < len(got) < 256
         st.wait()
-        assert st.read(0xD41B, 40) == D.ALL
-
-
-def test_kinds():
-    """A latch reads its last write through its mask and mirrors, a write-only register and an
-    undescribed address any byte, a counter recurs at every value, a status register's
-    acknowledge makes it sensitive, a derived register follows its control register."""
-    st = D.State(C.MODEL)
-    assert st.read(0xD020) == frozenset(range(0xF0, 0x100))
-    st.write(0xD060, 0x05, 0)
-    assert st.read(0xD020) == {0xF5} and st.read(0xD0E0) == {0xF5}
-    assert (
-        st.read(0xD400) == D.ALL and st.read(0xDE00) is None and st.recur(0xDE00) == []
-    )
-    assert st.recur(0xD012) == [frozenset({v}) for v in range(256)]
-    assert 0xDC0D in C.MODEL.sensitive([(0xDC00, 0xDD00)])
-    assert 0xD020 not in C.MODEL.sensitive([(0xD000, 0xD400)])
-    st.write(0xD412, 0x41, 0)
-    assert st.read(0xD41B) == {0, 0xFF}
-    st.write(0xD412, 0x28, 0)
-    assert st.read(0xD41B) == {0}
-
-
-def test_timer_flag_recurs_while_its_timer_runs():
-    """The ICR's timer A flag recurs once timer A runs continuously with its interrupt masked
-    off; a one-shot timer or an unknown mask claims nothing."""
-    st = D.State(C.MODEL)
-    st.write(0xDC0E, 0x01, 0)
-    assert st.recur(0xDC0D) == []
-    st.write(0xDC0D, 0x7F, 0)
-    (flag,) = st.recur(0xDC0D)
-    assert all(v & 1 for v in flag) and 0x81 in flag
-    st.write(0xDC0D, 0x81, 0)
-    assert st.recur(0xDC0D) == []
-    st.write(0xDC0D, 0x01, 0)
-    st.write(0xDC0E, 0x09, 0)
-    assert st.recur(0xDC0D) == []
-
-
-def test_raster_flag_recurs_below_the_last_line():
-    """``$D019``'s raster flag recurs for a compare line every frame reaches, its interrupt
-    off."""
-    st = D.State(C.MODEL)
-    for addr, v in ((0xD011, 0x1B), (0xD012, 0x30), (0xD01A, 0)):
-        st.write(addr, v, 0)
-    assert len(st.recur(0xD019)) == 1
-    st.write(0xD011, 0x9B, 0)
-    assert st.recur(0xD019) == []
-
-
-def test_lowered_registers():
-    """The lowering gives each canonical register once, its mirrors as addresses, a derived
-    register's sets per control value and a latch none."""
-    regs, addrs = C.MODEL.lower([(0xD400, 0xD800)])
-    assert len(addrs) == 0x400 and len(regs) == 0x20
-    by = {r[0]: r for r in regs}
-    osc = by[0xD41B]
-    assert osc[4] == 0xD412 and osc[5] == 0xFE and len(osc[6]) == 128
-    assert osc[6][0] == D.bitmap(D.ALL)
-    assert osc[6][D.submasks(0xFE).index(0x28)] == D.bitmap({0})
-    regs, _ = C.MODEL.lower([(0xD020, 0xD021)])
-    assert regs == [(0xD020, 0x0F, 0xF0, 0, -1, 0, [])]
+        assert st.read(0xD41B, 40) == ALL
 
 
 #: A latch written through a mirror and read, a probe of voice 3 under its test bit, and a
@@ -276,7 +231,7 @@ def test_lift_takes_device_reads_from_the_model():
     img, lab = assemble(LIFTED, 0x1000)
     kw = {"entry_sp": 0xFD, "loaded": (0x1000, 0x1020)}
     vol = [(0xD000, 0xE000)]
-    with_model = wholeprog.lift(img, [lab["entry"]], vol, devices=C.MODEL, **kw)
+    with_model = wholeprog.lift(img, [lab["entry"]], vol, devices=MODEL, **kw)
     without = wholeprog.lift(img, [lab["entry"]], vol, **kw)
     tax, tay, end = lab["entry"] + 8, lab["entry"] + 17, lab["entry"] + 21
     assert (
@@ -285,48 +240,3 @@ def test_lift_takes_device_reads_from_the_model():
     )
     assert _held(with_model, tay + 1, 2) == {0}
     assert _held(with_model, end, 0) == _held(without, end, 0) == set(range(256))
-
-
-def test_names_are_the_register_tables_canonical_registers():
-    """A canonical register is named as the register tables name it, an indexed one with its
-    first item's address and the items' stride; a mirror and an unnamed address are not.
-    """
-    assert C.named(0xD020) == D.Named("VIC_EXTCOL", None, 0xD020)
-    ctrl = C.named(0xD412)
-    assert (ctrl.name, ctrl.index, ctrl.base, ctrl.stride) == (
-        "SID_V_CTRL",
-        2,
-        0xD404,
-        7,
-    )
-    assert all(C.named(0xD400 + i).selector == "voice" for i in range(21))
-    assert C.named(0xD418).selector == "index"
-    assert C.named(0xDC0D) == D.Named("CIA1_ICR", None, 0xDC0D)
-    assert (
-        C.named(0xD060) is None and C.named(0xD02F) is None and C.named(0x1000) is None
-    )
-
-
-def test_static_registers():
-    """Expose fixed CPU cells and packed SID fields without naming ordinary RAM."""
-    assert C.named(0) == D.Named("CPU_DDR", None, 0, fixed=True)
-    assert C.named(1) == D.Named("CPU_PORT", None, 1, fixed=True)
-    assert C.named(0x0314) is None
-    for addr in regnames.symbols().values():
-        assert dict(C.named(addr).fields) == dict(regnames.bit_fields(addr))
-    extra = C.MODEL.with_banks(C.SID, 32, (0xD500,))
-    assert dict(extra.names(0xD518).fields)["SID2_VOLUME"] == 0x0F
-    assert extra.canon(0xD538) == 0xD418
-
-
-def test_sid_value_parts():
-    """Preserve the significant bits and byte position for every SID voice and cutoff."""
-    for voice in range(3):
-        base = C.SID + 7 * voice
-        assert C.named(base).part == ("SID_V_FREQ", 16, 0, 0xFF)
-        assert C.named(base + 1).part == ("SID_V_FREQ", 16, 8, 0xFF)
-        assert C.named(base + 2).part == ("SID_V_PW", 12, 0, 0xFF)
-        assert C.named(base + 3).part == ("SID_V_PW", 12, 8, 0x0F)
-    assert C.named(0xD415).part == ("SID_FC", 11, 0, 0x07)
-    assert C.named(0xD416).part == ("SID_FC", 11, 3, 0xFF)
-    assert C.named(0xD420) is None
