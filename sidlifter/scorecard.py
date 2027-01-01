@@ -2,11 +2,11 @@
 
 import hashlib
 
-from deity_informant.profiles import builtin
 from deity_informant.smc import exercise, scorecard
 from pypsid import PSID_MAGIC, SidFile
+from retrochipmap import machine
 
-C64 = builtin("c64")
+C64 = machine("c64").with_labels("ram", "vectors")
 
 
 def psid(path, row):
