@@ -5,7 +5,7 @@ deity-informant-analysis[nmos]==0.2.1
 deity-informant-memory==0.1.0
 dejennings==0.15.0
 jennings-handler[sid]==0.52.0
-llvm-irbridge==0.1.0
+llvm-irbridge==0.2.1
 llvmlite==0.50.0
 networkx==3.7
 pyelftools==0.33
@@ -14,9 +14,9 @@ pylibresidfp==0.6.2
 pysidtracker[survey]==0.81.0
 pyfixturecache==0.1.0
 pygoattracker==0.16.0
-deity-informant-emitc==0.2.12
+deity-informant-emitc==0.2.13
 pycparser==3.12
-deity-informant==0.109.0
+deity-informant==0.111.0
 vagrant-moses[cpu]==0.72.0
 tqdm==4.70.2
 pebble==5.2.3
